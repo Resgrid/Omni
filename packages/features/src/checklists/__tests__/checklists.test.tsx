@@ -423,6 +423,15 @@ describe('checklists screen', () => {
     await waitFor(() => expect(mockPreview).toHaveBeenCalledWith('occ7'));
   });
 
+  it('opens the run named in the route by its completion id (My reviews, a correction run), read fresh', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ runId: 'h1' });
+    await render(<ChecklistsScreen />);
+    await waitFor(() => expect(useChecklistsStore.getState().fetchRun).toHaveBeenCalledWith('h1', undefined, { bypassCache: true }));
+    await waitFor(() => expect(screen.getByTestId('checklist-run-state', hidden)).toBeTruthy());
+    // Without Workforce Pro review the run sheet shows no review panel.
+    expect(screen.queryByTestId('checklist-review-panel', hidden)).toBeNull();
+  });
+
   it('shows the unavailable state when the department has checklists off', async () => {
     featureFlagsStore.setState({ flags: { 'Checklists.System': { enabled: false } }, isLoaded: true });
     await render(<ChecklistsScreen />);

@@ -162,6 +162,16 @@ export const CANONICAL_ROUTES = {
   fireWatches: route('/fire-watches', [], { module: 'fire-watch' }),
   fireWatchDetail: route('/fire-watches/[id]', ['id'], { module: 'fire-watch' }),
   fireImpairmentDetail: route('/fire-watches/impairments/[id]', ['id'], { module: 'fire-watch' }),
+  // Workforce Pro Tasks (shifts plan §11.4 SM10a; Workforce.Pro + Workforce.Tasks and rights TasksOffered at run time).
+  tasks: route('/tasks', [], { module: 'tasks' }),
+  taskNew: route('/tasks/new', [], { module: 'tasks' }),
+  taskBoard: route('/tasks/board', [], { module: 'tasks' }),
+  taskDetail: route('/tasks/[id]', ['id'], { module: 'tasks' }),
+  // Workforce Pro supervisor review: My reviews (shifts plan §11.5 SM11; Workforce.Pro + Workforce.Reviews at run time).
+  reviews: route('/reviews', [], { module: 'reviews' }),
+  // Workforce Pro shift log and handover: My crew's log and one log (shifts plan §11.6 SM12; Workforce.Pro + Workforce.ShiftLog at run time).
+  shiftLogs: route('/shift-logs', [], { module: 'shift-logs' }),
+  shiftLogDetail: route('/shift-logs/[id]', ['id'], { module: 'shift-logs' }),
   /** Scan a Resgrid label (`?watchId=` adds checkpoint codes to that watch's round instead of opening the target). */
   scan: route('/scan', [], labelScanner),
   // BigBoard: the dashboard lives at /home (homeTab); its configure screen takes ?widget=.

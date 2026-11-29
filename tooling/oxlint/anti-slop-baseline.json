@@ -2131,9 +2131,6 @@
   "packages/features/src/checklists/components/checklist-rows.tsx": {
     "anti-slop/require-readable-spacing": 3
   },
-  "packages/features/src/checklists/components/checklist-run-sheet.tsx": {
-    "anti-slop/require-readable-spacing": 12
-  },
   "packages/features/src/checklists/components/checklist-tab-panel.tsx": {
     "anti-slop/require-readable-spacing": 1
   },

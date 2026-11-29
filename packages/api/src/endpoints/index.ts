@@ -51,13 +51,22 @@ export * from './records';
 
 // Recurring calls (Core M0319/M0320); the domains stay alphabetical across this break.
 export * from './recurring-calls';
+
+// Workforce Pro supervisor review (shifts plan §11.5); the domains stay alphabetical across this break.
+export * from './reviews';
 export * from './routes';
 export * from './routing';
 export * from './run-cards';
 export * from './security';
+
+// Workforce Pro shift logs and handover (shifts plan §11.6); the domains stay alphabetical across this break.
+export * from './shift-logs';
 export * from './shifts';
 export * from './statuses';
 export * from './sync';
+
+// Workforce Pro Tasks (shifts plan §11.4); the domains stay alphabetical across this break.
+export * from './tasks';
 
 // Baseline training and the LMS learner (protocols-training-knowledge plan); the domains stay alphabetical across this break.
 export * from './training';

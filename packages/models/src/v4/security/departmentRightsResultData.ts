@@ -42,6 +42,18 @@ export class DepartmentRightsResultData {
    * the boards of incidents they are on. Undefined from servers that predate the field, where CanLoginToCommandApp decided.
    */
   public CanViewCommandBoards?: boolean;
+  /**
+   * Workforce Pro Tasks is offered to the department (Workforce.Pro and Workforce.Tasks on): the Tasks module is shown. Each
+   * task's actions still come from its own `Can` flags (Tasks/GetTask). Undefined from servers that predate the field.
+   */
+  public TasksOffered?: boolean;
+  /** The member holds a Workforce Pro seat (shifts plan §12.4 rule 7). Undefined from servers that predate the field. */
+  public HoldsWorkforceProSeat?: boolean;
+  /**
+   * Licensed (not read-only), seated and the Manage tasks permission: the board, assigning to others, verifying. Navigation
+   * only; the server checks every action. Undefined from servers that predate the field.
+   */
+  public CanManageTasks?: boolean;
   public Groups: GroupRightResultData[] = []; // Group Rights
 }
 

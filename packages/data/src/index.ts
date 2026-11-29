@@ -298,6 +298,70 @@ export { MESSAGE_SEND_EVENT, MESSAGES_MAX_ROWS, MESSAGES_RETENTION_MS, messageSe
 export { type ShiftActionOutcome, type ShiftRefreshScope, type ShiftsState, toShiftOutcome, useShiftsStore } from './shifts/shifts-store';
 export { useWorkOrdersStore, WORK_ORDER_REPORT_EVENT, workOrderReportHandler, type WorkOrdersState } from './work-orders/work-orders-store';
 
+// Workforce Pro supervisor review (shifts plan §11.5 SM11); the member modules stay alphabetical across this break.
+export { isReviewsReadOnlyError, isReviewsUnavailable, REVIEW_BATCH_MAX, REVIEW_INBOX_PER_LANE, type ReviewDecision, type ReviewsAvailability, type ReviewsState, useReviewsStore, viewAfterDecision } from './reviews';
+
+// Workforce Pro shift logs and handover (shifts plan §11.6 SM12); the member modules stay alphabetical across this break.
+export {
+  entryAlreadyAdded,
+  isShiftLogsReadOnlyError,
+  isShiftLogsUnavailable,
+  type QueuedShiftLogEntry,
+  selectQueuedForLog,
+  SHIFT_LOG_DETAILS_MAX,
+  SHIFT_LOG_ENTRY_EVENT,
+  type ShiftLogCommand,
+  type ShiftLogEntryDraft,
+  shiftLogEntryHandler,
+  type ShiftLogEntryPayload,
+  shiftLogOrderKey,
+  type ShiftLogsAvailability,
+  type ShiftLogsState,
+  useShiftLogsStore,
+  withoutLogText,
+} from './shift-logs';
+
+// Workforce Pro Tasks (shifts plan §11.4 SM10a); the member modules stay alphabetical across this break.
+export {
+  boardQueryFor,
+  commentAlreadyPosted,
+  isTasksReadOnlyError,
+  isTasksUnavailable,
+  NO_TASK_PERMISSIONS,
+  permissionsAfterStep,
+  type QueuedTaskWrite,
+  selectQueuedForTask,
+  stepAlreadyApplied,
+  summaryAfterStep,
+  TASK_COMMENT_EVENT,
+  TASK_CREATE_EVENT,
+  TASK_DETAILS_MAX,
+  TASK_OFFLINE_STEPS,
+  TASK_REPLAY_CLOCK_SKEW_MS,
+  TASK_STEP_EVENT,
+  TASK_UPLOAD_TIMEOUT_MS,
+  type TaskBoardFilter,
+  taskCommentHandler,
+  type TaskCommentPayload,
+  taskCreateHandler,
+  type TaskCreateOptions,
+  type TaskFileUpload,
+  type TaskLaneKey,
+  type TaskListKey,
+  type TaskListState,
+  type TaskOfflineStep,
+  type TaskOnlineStep,
+  taskOrderKey,
+  TASKS_PAGE_SIZE,
+  type TasksAvailability,
+  type TasksState,
+  type TaskStep,
+  taskStepHandler,
+  type TaskStepPayload,
+  useTasksStore,
+  withoutPrivateText,
+} from './tasks';
+
 // Field modules
 export { type CalOesMarsState, selectMarsItemsForDeployment, useCalOesMarsStore } from './cal-oes-mars/cal-oes-mars-store';
 

@@ -20,9 +20,12 @@ import { offlineMapsNav } from '@resgrid/features/offline-maps/nav';
 import { operationsNav } from '@resgrid/features/operations/nav';
 import { protocolsNav } from '@resgrid/features/protocols/nav';
 import { recordsNav } from '@resgrid/features/records/nav';
+import { reviewsNav } from '@resgrid/features/reviews/nav';
 import { scannerNav } from '@resgrid/features/scanner/nav';
 import { settingsNavEntries } from '@resgrid/features/settings/nav';
+import { shiftLogsNav } from '@resgrid/features/shift-logs/nav';
 import { shiftsNav } from '@resgrid/features/shifts/nav';
+import { tasksNav } from '@resgrid/features/tasks/nav';
 import { trainingNav } from '@resgrid/features/training/nav';
 import { weatherAlertsNav } from '@resgrid/features/weather-alerts/nav';
 import { workOrdersNav } from '@resgrid/features/work-orders/nav';
@@ -34,7 +37,7 @@ import variant from './variant';
 // per-variant route contract test (packages/app-shell) fails otherwise. Feature entries come from each feature's nav.ts
 // (imported directly so this file stays light); the menu follows the legacy Responder side menu, with chat beside
 // messages and no notifications entry (the app bar bell opens the inbox): home, messages, chat, contacts, map, notes,
-// protocols, calendar, shifts, weather alerts, checklists, records, operations, work orders, certifications, training, fire watches,
+// protocols, calendar, shifts, tasks, my reviews, my crew's log, weather alerts, checklists, records, operations, work orders, certifications, training, fire watches,
 // inventory, scan a label, settings.
 // Personnel, units and calls are the member home's nested tabs (/home/*).
 
@@ -67,6 +70,13 @@ export const routes = defineRoutes([
   'shifts',
   'shiftDay',
   'shiftTrade',
+  'tasks',
+  'taskNew',
+  'taskBoard',
+  'taskDetail',
+  'reviews',
+  'shiftLogs',
+  'shiftLogDetail',
   'poiDetail',
   'weatherAlerts',
   'weatherAlertDetail',
@@ -131,6 +141,9 @@ export const nav = defineNav([
   ...featureNav(protocolsNav, 'sidebar', { order: 31 }),
   ...featureNav(calendarNav, 'sidebar', { order: 40 }),
   ...featureNav(shiftsNav, 'sidebar', { order: 41 }),
+  ...featureNav(tasksNav, 'sidebar', { order: 42 }),
+  ...featureNav(reviewsNav, 'sidebar', { order: 43 }),
+  ...featureNav(shiftLogsNav, 'sidebar', { order: 44 }),
   ...featureNav(weatherAlertsNav, { 'weather-alerts': 'sidebar' }, { order: 50 }),
   ...featureNav(checklistsNav, 'sidebar', { order: 60 }),
   ...featureNav(recordsNav, 'sidebar', { order: 61, overrides: { records: { requiresFlag: [FeatureFlagKeys.RecordsSystem, FeatureFlagKeys.RecordsFieldResponder] } } }),

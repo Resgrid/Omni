@@ -27,7 +27,9 @@ import { protocolAcknowledgeHandler } from '../protocols/protocol-acknowledgment
 import { useProtocolsStore } from '../protocols/protocols-store';
 import { recordCommandHandler, recordDraftSaveHandler } from '../records/records-store';
 import { routeReachStartHandler, routeStopCheckInHandler, routeStopCheckOutHandler, routeStopSkipHandler, useRoutesStore } from '../routes/routes-store';
+import { shiftLogEntryHandler } from '../shift-logs/shift-logs-store';
 import { useShiftsStore } from '../shifts/shifts-store';
+import { taskCommentHandler, taskCreateHandler, taskStepHandler, useTasksStore } from '../tasks/tasks-store';
 import { useUnitRolesStore } from '../units/unit-roles-store';
 import { unitStatusSetHandler } from '../units/unit-status-store';
 import { useUnitsStore } from '../units/units-store';
@@ -61,6 +63,10 @@ const HANDLERS: Record<DataOutboxType, OutboxHandler[]> = {
   'protocols.acknowledge': [protocolAcknowledgeHandler as OutboxHandler],
   // SAFETY: as above.
   'fireWatch.round.record': [fireWatchRoundHandler as OutboxHandler],
+  // Workforce Pro Tasks: create (one entry per RequestId), the offline steps and comments (ordered per task). SAFETY: as above.
+  'tasks.write': [taskCreateHandler, taskStepHandler, taskCommentHandler] as OutboxHandler[],
+  // Workforce Pro shift log entries (encrypted, ordered per log). SAFETY: as above.
+  'shiftLogs.entry.add': [shiftLogEntryHandler as OutboxHandler],
   ic: incidentCommandHandlers as unknown as OutboxHandler[],
 };
 
@@ -189,6 +195,17 @@ const STEPS: Record<DataHydrationStepId, StepDefinition> = {
       if (useFireProtectionStore.getState().availability === 'available') await store.fetchMyWatches(bypass);
     },
     isCurrent: () => useFireProtectionStore.getState().availability === 'unavailable' || fresh(useFireProtectionStore.getState(), ['board', 'mine']),
+  },
+  // Workforce Pro Tasks: access says whether the module is on (a department without it ends the step quietly); my lane and
+  // the categories are read so My tasks and New task work offline.
+  'data.tasks': {
+    run: async () => {
+      const store = useTasksStore.getState();
+      await store.fetchAccess(bypass);
+
+      if (useTasksStore.getState().availability === 'available') await Promise.all([store.fetchLane('mine', bypass), store.fetchCategories(bypass)]);
+    },
+    isCurrent: () => useTasksStore.getState().availability === 'unavailable' || fresh(useTasksStore.getState(), ['access', 'mine']),
   },
   'data.incident-command': {
     run: () => useCommandStore.getState().syncFromServer(),

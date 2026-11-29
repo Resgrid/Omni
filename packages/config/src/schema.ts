@@ -53,6 +53,12 @@ export const FEATURE_MODULES = [
   'training',
   // Fire watches and impairments (Industrial ERT G3 FW3, Readiness Pro + Readiness.FireWatch).
   'fire-watch',
+  // Workforce Pro Tasks (shifts plan §11.4 SM10a; Workforce.Pro + Workforce.Tasks at run time, rights TasksOffered).
+  'tasks',
+  // Workforce Pro supervisor review (shifts plan §11.5 SM11; Workforce.Pro + Workforce.Reviews at run time).
+  'reviews',
+  // Workforce Pro shift log and handover (shifts plan §11.6 SM12; Workforce.Pro + Workforce.ShiftLog at run time).
+  'shift-logs',
   'approve-sign-in',
   'unit-status',
   'unit-routes',

@@ -1,5 +1,6 @@
 import { useAuthStore } from '@resgrid/auth';
 import { toDataError, useChecklistsStore } from '@resgrid/data';
+import { ChecklistReviewPanel } from '@resgrid/features/reviews/components/checklist-review-panel';
 import { useTranslation } from '@resgrid/i18n';
 import type { ChecklistAnswer, ChecklistInput, ChecklistItem, ChecklistRun } from '@resgrid/models';
 import { Button, ButtonText, DateTimeField, Image, ImageViewer, Input, InputField, KeyboardAwareScrollView, NativeModal, NativeModalScreen, Pressable, Text, Textarea, TextareaInput, useFormFactor } from '@resgrid/ui';
@@ -27,6 +28,8 @@ export interface ChecklistRunSheetProps {
   onClose: () => void;
   /** The run as the server now holds it (after save, submit or attest). */
   onSaved?: (run: ChecklistRun | null) => void;
+  /** Opens another run by its completion id (a correction run started from this run's supervisor review). */
+  onOpenRun?: (completionId: string) => void;
 }
 
 const TEXT_TYPES: ReadonlySet<number> = new Set([ChecklistItemType.Number, ChecklistItemType.Quantity, ChecklistItemType.Text]);
@@ -37,13 +40,13 @@ const TEXT_TYPES: ReadonlySet<number> = new Set([ChecklistItemType.Number, Check
  * the registered run writer (see `registerChecklistRunWriter`); a run awaiting a witness can be attested by a
  * different member. Photo and signature evidence can be viewed; capturing it needs the evidence upload in the data layer.
  */
-export const ChecklistRunSheet: React.FC<ChecklistRunSheetProps> = ({ run, onClose, onSaved }) => (
+export const ChecklistRunSheet: React.FC<ChecklistRunSheetProps> = ({ run, onClose, onSaved, onOpenRun }) => (
   <NativeModal visible={run !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} testID="checklist-run-sheet">
-    {run ? <RunBody key={`${run.Id}:${run.Revision}:${run.State}`} run={run} onClose={onClose} onSaved={onSaved} /> : null}
+    {run ? <RunBody key={`${run.Id}:${run.Revision}:${run.State}`} run={run} onClose={onClose} onSaved={onSaved} onOpenRun={onOpenRun} /> : null}
   </NativeModal>
 );
 
-function RunBody({ run, onClose, onSaved }: { run: ChecklistRun; onClose: () => void; onSaved?: (run: ChecklistRun | null) => void }) {
+function RunBody({ run, onClose, onSaved, onOpenRun }: { run: ChecklistRun; onClose: () => void; onSaved?: (run: ChecklistRun | null) => void; onOpenRun?: (completionId: string) => void }) {
   const { t } = useTranslation();
   const { isPhone } = useFormFactor();
   const writer = useChecklistRunWriter();
@@ -78,6 +81,7 @@ function RunBody({ run, onClose, onSaved }: { run: ChecklistRun; onClose: () => 
     setBusy(true);
     setErrorKey(null);
     setNotice(null);
+
     try {
       await work();
     } catch (error) {
@@ -90,8 +94,10 @@ function RunBody({ run, onClose, onSaved }: { run: ChecklistRun; onClose: () => 
   const save = (submit: boolean) =>
     act(async () => {
       if (!writer) return;
+
       if (submit) {
         const missing = missingAnswers(run.Form, input);
+
         if (missing.length > 0) {
           setErrorKey('validation');
           setStep(
@@ -100,14 +106,19 @@ function RunBody({ run, onClose, onSaved }: { run: ChecklistRun; onClose: () => 
               items.findIndex((candidate) => candidate.Id === missing[0].Id)
             )
           );
+
           return;
         }
       }
+
       const result = await writer.save({ run, input: submit ? { ...input, ClientCompletedOn: input.ClientCompletedOn ?? new Date().toISOString() } : input, submit });
+
       if (result.outcome === 'rejected') {
         setErrorKey('validation');
+
         return;
       }
+
       setNotice(result.outcome === 'queued' ? t('checklists.ui.queued') : t('checklists.saved'));
       onSaved?.(result.run ?? null);
     });
@@ -115,10 +126,13 @@ function RunBody({ run, onClose, onSaved }: { run: ChecklistRun; onClose: () => 
   const attest = () =>
     act(async () => {
       const updated = await attestRun({ Id: run.Id, SubmissionHash: run.SubmissionHash ?? null, Attestation: attestation.trim() });
+
       if (!updated) {
         setErrorKey(checklistErrorKey(useChecklistsStore.getState().actionError) ?? 'retry');
+
         return;
       }
+
       setAttestation('');
       onSaved?.(updated);
     });
@@ -174,6 +188,7 @@ function RunBody({ run, onClose, onSaved }: { run: ChecklistRun; onClose: () => 
                 <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel={item.Name}>
                   {choices.map((choice) => {
                     const selected = answer?.Status === ChecklistAnswerStatus.Answered && answer.Value === choice.value;
+
                     return (
                       <Button
                         key={choice.value}
@@ -331,6 +346,8 @@ function RunBody({ run, onClose, onSaved }: { run: ChecklistRun; onClose: () => 
               {`${t(run.State === ChecklistRunState.AwaitingWitness ? 'checklists.labels.AwaitingWitness' : 'checklists.labels.Submitted')} · ${t('checklists.labels.Score')}: ${run.Score ?? '—'}`}
             </Text>
           ) : null}
+          {/* Workforce Pro supervisor review of a submitted run (renders nothing without the module, its flags or a review). */}
+          {run.IsPreview || run.State === ChecklistRunState.InProgress ? null : <ChecklistReviewPanel completionId={run.Id} onOpenRun={onOpenRun} />}
           <Button variant="outline" className="mt-3" onPress={onClose} testID="checklist-run-dismiss">
             <ButtonText>{t('checklists.ui.close')}</ButtonText>
           </Button>

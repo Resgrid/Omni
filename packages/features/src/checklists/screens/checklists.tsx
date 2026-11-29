@@ -25,6 +25,8 @@ export interface ChecklistsScreenProps {
   occurrenceId?: string;
   /** Defaults to the `definitionId` route param: starts that on-demand checklist (a scanned label). */
   definitionId?: string;
+  /** Defaults to the `runId` route param: opens that run by its completion id (a review in My reviews, a correction run). */
+  runId?: string;
 }
 
 /** Pages of on-demand checklists read to find a scanned one before saying it cannot be started here. */
@@ -59,13 +61,15 @@ const HISTORY_FILTER_LABEL: Record<HistoryFilter, string> = {
  * name. The run sheet opens over them. Nothing is cached on the device — runs can carry protected answers; a protected
  * department shows the reveal bar. Wide screens centre the tabs in a readable column.
  */
-export default function ChecklistsScreen({ occurrenceId: occurrenceProp, definitionId: definitionProp }: ChecklistsScreenProps) {
+export default function ChecklistsScreen({ occurrenceId: occurrenceProp, definitionId: definitionProp, runId: runProp }: ChecklistsScreenProps) {
   const { t } = useTranslation();
-  const params = useLocalSearchParams<{ occurrenceId?: string | string[]; definitionId?: string | string[] }>();
+  const params = useLocalSearchParams<{ occurrenceId?: string | string[]; definitionId?: string | string[]; runId?: string | string[] }>();
   const routeOccurrence = firstParam(params.occurrenceId);
   const occurrenceId = occurrenceProp ?? (routeOccurrence && isSafeRouteId(routeOccurrence) ? routeOccurrence : undefined);
   const routeDefinition = firstParam(params.definitionId);
   const definitionId = definitionProp ?? (routeDefinition && isSafeRouteId(routeDefinition) ? routeDefinition : undefined);
+  const routeRun = firstParam(params.runId);
+  const runId = runProp ?? (routeRun && isSafeRouteId(routeRun) ? routeRun : undefined);
   const { isPhone } = useFormFactor();
   const flagStatus = useChecklistsFlagStatus();
   const unitId = useChecklistUnitId();
@@ -114,6 +118,16 @@ export default function ChecklistsScreen({ occurrenceId: occurrenceProp, definit
     },
     [userId, access?.IsProtected]
   );
+
+  const openRun = useCallback((id: string) => void open(() => fetchRun(id, undefined, { bypassCache: true })), [open, fetchRun]);
+
+  // A run linked by its completion id (My reviews, a correction run): opened once, read fresh.
+  const openedRun = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (!enabled || !runId || openedRun.current === runId) return;
+    openedRun.current = runId;
+    openRun(runId);
+  }, [enabled, runId, openRun]);
 
   const opened = React.useRef<string | null>(null);
   useEffect(() => {
@@ -321,6 +335,7 @@ export default function ChecklistsScreen({ occurrenceId: occurrenceProp, definit
       <ChecklistRunSheet
         run={active}
         onClose={() => setActive(null)}
+        onOpenRun={openRun}
         onSaved={(run) => {
           if (run) setActive(run);
           void reload();

@@ -38,13 +38,16 @@ import { protocolLibraryEndpoints } from './endpoints/protocols/protocol-library
 import { protocolsEndpoints } from './endpoints/protocols/protocols';
 import { recordsEndpoints } from './endpoints/records/records';
 import { recurringCallsEndpoints } from './endpoints/recurring-calls/recurring-calls';
+import { reviewsEndpoints } from './endpoints/reviews/reviews';
 import { routesEndpoints } from './endpoints/routes/routes';
 import { routingEndpoints } from './endpoints/routing/routing';
 import { runCardsEndpoints } from './endpoints/run-cards/run-cards';
 import { securityEndpoints } from './endpoints/security/security';
+import { shiftLogsEndpoints } from './endpoints/shift-logs/shift-logs';
 import { shiftsEndpoints } from './endpoints/shifts/shifts';
 import { statusesEndpoints } from './endpoints/statuses/statuses';
 import { syncEndpoints } from './endpoints/sync/sync';
+import { tasksEndpoints } from './endpoints/tasks/tasks';
 import { trainingEndpoints } from './endpoints/training/training';
 import { unitsEndpoints } from './endpoints/units/units';
 import { userDefinedFieldsEndpoints } from './endpoints/user-defined-fields/user-defined-fields';
@@ -93,13 +96,16 @@ export const endpointDomains = {
   'protocol-library': protocolLibraryEndpoints,
   records: recordsEndpoints,
   'recurring-calls': recurringCallsEndpoints,
+  reviews: reviewsEndpoints,
   routes: routesEndpoints,
   routing: routingEndpoints,
   'run-cards': runCardsEndpoints,
   security: securityEndpoints,
+  'shift-logs': shiftLogsEndpoints,
   shifts: shiftsEndpoints,
   statuses: statusesEndpoints,
   sync: syncEndpoints,
+  tasks: tasksEndpoints,
   training: trainingEndpoints,
   units: unitsEndpoints,
   'user-defined-fields': userDefinedFieldsEndpoints,
