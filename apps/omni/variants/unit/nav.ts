@@ -16,6 +16,7 @@ import { operationsNav } from '@resgrid/features/operations/nav';
 import { protocolsNav } from '@resgrid/features/protocols/nav';
 import { recordsNav } from '@resgrid/features/records/nav';
 import { routePlansNav } from '@resgrid/features/route-plans/nav';
+import { scannerNav } from '@resgrid/features/scanner/nav';
 import { settingsNavEntries } from '@resgrid/features/settings/nav';
 import { unitRoutesNav } from '@resgrid/features/unit-routes/nav';
 import { unitStatusNav } from '@resgrid/features/unit-status/nav';
@@ -55,6 +56,11 @@ export const routes = defineRoutes([
   'unitConsole',
   'inventory',
   'inventoryCount',
+  'inventoryLookup',
+  'inventoryItem',
+  'inventoryAsset',
+  'inventoryLocation',
+  'scan',
   'contacts',
   'contactDetail',
   'notes',
@@ -105,6 +111,7 @@ export const nav = defineNav([
   ...featureNav(unitStatusNav, 'sidebar', { order: 39 }),
   ...featureNav(checklistsNav, 'sidebar', { order: 40 }),
   ...featureNav(inventoryNav, 'sidebar', { order: 40 }),
+  ...featureNav(scannerNav, 'sidebar', { order: 40 }),
   ...featureNav(recordsNav, 'sidebar', { order: 41, overrides: { records: { requiresFlag: [FeatureFlagKeys.RecordsSystem, FeatureFlagKeys.RecordsFieldUnit] } } }),
   ...featureNav(operationsNav, 'sidebar', { order: 42 }),
   ...featureNav(chatNav, { chat: 'sidebar', chatbot: 'hidden' }, { order: 50 }),

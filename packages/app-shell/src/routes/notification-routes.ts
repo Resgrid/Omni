@@ -33,6 +33,12 @@ export function resolveNotificationRoute(target: NotificationTarget, href: HrefB
     case 'deskBreak':
       // A break reminder or "break over": the desk's breaks screen.
       return href.build('dispatcherDesk', {}, { breakId: target.id });
+    case 'fireWatch':
+      // A fire watch alert (assigned, handover offered, round missed or escalated, issue found) or a round reminder.
+      return href.fireWatchDetail(target.id);
+    case 'fireImpairment':
+      // An impairment over its out-of-service threshold.
+      return href.fireImpairmentDetail(target.id);
     case 'unitStatusTimer':
       // The unit's own status timer (a notification the app scheduled): its status console, where the crew updates it.
       return href.unitConsole();

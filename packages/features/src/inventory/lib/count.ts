@@ -14,6 +14,9 @@ export interface ContentText {
   LotNumber?: string | null;
   AssetTag?: string | null;
   VarianceLineCount?: number | null;
+  /** Items: catalog code and barcode; assets: barcode. */
+  Code?: string | null;
+  Barcode?: string | null;
 }
 
 export const contentOf = (content?: string | null): ContentText => {

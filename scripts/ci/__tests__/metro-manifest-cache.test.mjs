@@ -1,0 +1,160 @@
+// node --test scripts/ci/__tests__ — scripts/ci/metro-manifest-cache.mjs (the dev client's manifest, answered from a copy).
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import net from 'node:net';
+import { after, before, describe, it } from 'node:test';
+
+import { createManifestCacheProxy, manifestCacheKey } from '../metro-manifest-cache.mjs';
+
+const listen = (server) =>
+  new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve(server.address().port));
+  });
+
+const request = (port, { method = 'GET', path = '/', headers = {} } = {}) =>
+  new Promise((resolve, reject) => {
+    const outgoing = http.request({ host: '127.0.0.1', port, method, path, headers, agent: false }, (response) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks).toString('utf8') }));
+    });
+
+    outgoing.on('error', reject);
+    outgoing.end();
+  });
+
+const manifestHeaders = { 'expo-platform': 'ios', accept: 'application/expo+json,application/json', forwarded: 'host="localhost:8081";proto=http' };
+
+describe('manifestCacheKey', () => {
+  it('keys the dev launchers’ manifest requests by method, platform, accept and forwarded authority', () => {
+    const get = manifestCacheKey({ method: 'GET', url: '/', headers: manifestHeaders });
+    assert.ok(get);
+    assert.notEqual(get, manifestCacheKey({ method: 'HEAD', url: '/', headers: manifestHeaders }));
+    assert.notEqual(get, manifestCacheKey({ method: 'GET', url: '/', headers: { ...manifestHeaders, 'expo-platform': 'android' } }));
+    assert.notEqual(get, manifestCacheKey({ method: 'GET', url: '/', headers: { ...manifestHeaders, forwarded: undefined } }));
+    assert.equal(get, manifestCacheKey({ method: 'GET', url: '/?ignored=1', headers: manifestHeaders }));
+  });
+
+  it('passes over everything that is not a manifest request', () => {
+    assert.equal(manifestCacheKey({ method: 'GET', url: '/', headers: {} }), null);
+    assert.equal(manifestCacheKey({ method: 'POST', url: '/', headers: manifestHeaders }), null);
+    assert.equal(manifestCacheKey({ method: 'GET', url: '/apps/omni/index.ts.bundle?platform=ios', headers: manifestHeaders }), null);
+    assert.equal(manifestCacheKey({ method: 'GET', url: '/status', headers: manifestHeaders }), null);
+  });
+});
+
+describe('createManifestCacheProxy', () => {
+  const seen = [];
+  const upgraded = [];
+  let manifestStatus = 200;
+  let metro;
+  let proxy;
+  let proxyPort;
+
+  before(async () => {
+    metro = http.createServer((incoming, response) => {
+      seen.push({ method: incoming.method, url: incoming.url, host: incoming.headers.host });
+
+      if (incoming.url === '/' && incoming.headers['expo-platform']) {
+        const body = JSON.stringify({ id: `manifest-${seen.length}`, launchAsset: { url: 'apps/omni/index.ts.bundle?platform=ios' } });
+        response.writeHead(manifestStatus, { 'content-type': 'application/expo+json', 'content-length': Buffer.byteLength(body) });
+        response.end(incoming.method === 'HEAD' ? undefined : body);
+
+        return;
+      }
+
+      response.writeHead(200, { 'content-type': 'application/javascript' });
+      response.write('chunk-1;');
+      response.end('chunk-2;');
+    });
+    metro.on('upgrade', (incoming, socket) => {
+      upgraded.push(socket);
+      socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
+      socket.on('data', (data) => socket.write(`echo:${data.toString('utf8')}`));
+    });
+    const metroPort = await listen(metro);
+
+    ({ server: proxy } = createManifestCacheProxy({ host: '127.0.0.1', port: metroPort }));
+    proxyPort = await listen(proxy);
+  });
+
+  // Keep-alive connections (the proxy's agent reuses its sockets to Metro) and tunnelled sockets would hold the run open.
+  after(() => {
+    for (const socket of upgraded) socket.destroy();
+    proxy.closeAllConnections();
+    metro.closeAllConnections();
+    proxy.close();
+    metro.close();
+  });
+
+  it('asks Metro for each kind of manifest once and answers again from the copy', async () => {
+    seen.length = 0;
+    const first = await request(proxyPort, { headers: manifestHeaders });
+    const second = await request(proxyPort, { headers: manifestHeaders });
+    assert.equal(first.status, 200);
+    assert.equal(second.body, first.body);
+    assert.equal(JSON.parse(second.body).launchAsset.url, 'apps/omni/index.ts.bundle?platform=ios');
+
+    const head = await request(proxyPort, { method: 'HEAD', headers: manifestHeaders });
+    await request(proxyPort, { method: 'HEAD', headers: manifestHeaders });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers['content-type'], 'application/expo+json');
+    assert.equal(head.body, '');
+
+    assert.deepEqual(
+      seen.map((entry) => entry.method),
+      ['GET', 'HEAD']
+    );
+  });
+
+  it('shares one Metro request between manifest requests that arrive together', async () => {
+    seen.length = 0;
+    const android = { ...manifestHeaders, 'expo-platform': 'android' };
+    const answers = await Promise.all([request(proxyPort, { headers: android }), request(proxyPort, { headers: android }), request(proxyPort, { headers: android })]);
+    assert.deepEqual(new Set(answers.map((answer) => answer.body)).size, 1);
+    assert.equal(seen.length, 1);
+  });
+
+  it('does not keep an error answer', async () => {
+    seen.length = 0;
+    manifestStatus = 500;
+    const headers = { ...manifestHeaders, 'expo-platform': 'web' };
+    assert.equal((await request(proxyPort, { headers })).status, 500);
+    manifestStatus = 200;
+    assert.equal((await request(proxyPort, { headers })).status, 200);
+    assert.equal(seen.length, 2);
+  });
+
+  it('streams every other request through with its Host header', async () => {
+    seen.length = 0;
+    const bundle = await request(proxyPort, { path: '/apps/omni/index.ts.bundle?platform=ios', headers: { ...manifestHeaders, host: 'localhost:8081' } });
+    await request(proxyPort, { path: '/apps/omni/index.ts.bundle?platform=ios', headers: { host: 'localhost:8081' } });
+    assert.equal(bundle.body, 'chunk-1;chunk-2;');
+    assert.equal(seen.length, 2);
+    assert.equal(seen[0].host, 'localhost:8081');
+  });
+
+  it('tunnels WebSocket upgrades to Metro', async () => {
+    const reply = await new Promise((resolve, reject) => {
+      const socket = net.connect(proxyPort, '127.0.0.1', () => {
+        socket.write('GET /hot HTTP/1.1\r\nHost: localhost:8081\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
+      });
+
+      let received = '';
+      socket.on('data', (data) => {
+        received += data.toString('utf8');
+
+        if (received.includes('\r\n\r\n') && !received.includes('echo:')) socket.write('ping');
+
+        if (received.includes('echo:ping')) {
+          socket.end();
+          resolve(received);
+        }
+      });
+      socket.on('error', reject);
+    });
+
+    assert.match(reply, /^HTTP\/1\.1 101/);
+    assert.match(reply, /echo:ping$/);
+  });
+});

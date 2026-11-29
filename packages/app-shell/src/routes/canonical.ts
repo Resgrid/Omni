@@ -36,9 +36,11 @@ const route = <const P extends string, const A extends readonly string[] = reado
 
 const canCreateCalls = (m: VariantManifest): boolean => m.capabilities.calls.create !== 'none';
 const hasChatHub = (m: VariantManifest): boolean => m.capabilities.realtime.chatHub;
+
 /** Field Records exist where the variant has its own `Records.Field.<App>` flag (BigBoard has none). */
 const hasFieldRecords = (m: VariantManifest): boolean => recordsFieldFlagKey(m.id) !== null;
 const commandTier = { requires: (m: VariantManifest) => m.capabilities.incidentCommand === 'command', module: 'incident-command' } as const;
+
 /** The custom / indoor maps browser (`features/custom-maps`). */
 const customIndoorMaps = { requires: (m: VariantManifest) => m.capabilities.maps.customIndoor } as const;
 
@@ -50,6 +52,9 @@ const dispatcherDesk = { requires: (m: VariantManifest) => m.capabilities.calls.
 
 /** Route plan previews and the department's routes (`features/route-plans`, `features/routes-overview`; Core M0322). */
 const routesPreview = { requires: (m: VariantManifest) => m.capabilities.routes.preview } as const;
+
+/** The camera label scanner (`features/scanner`): variants that link expo-camera (manifest native module `camera`). */
+const labelScanner = { requires: (m: VariantManifest) => m.native.modules.includes('camera') } as const;
 
 export const CANONICAL_ROUTES = {
   home: route('/'),
@@ -109,6 +114,11 @@ export const CANONICAL_ROUTES = {
   certifications: route('/certifications', [], { module: 'certifications' }),
   certificationDetail: route('/certifications/[id]', ['id'], { module: 'certifications' }),
   certificationEdit: route('/certifications/edit', [], { module: 'certifications' }),
+  training: route('/training', [], { module: 'training' }),
+  trainingDetail: route('/training/[id]', ['id'], { module: 'training' }),
+  trainingCourse: route('/training/course/[id]', ['id'], { module: 'training' }),
+  trainingSubmit: route('/training/submit', [], { module: 'training' }),
+  trainingSubmission: route('/training/submission/[id]', ['id'], { module: 'training' }),
   shifts: route('/shifts', [], { module: 'shifts' }),
   shiftDay: route('/shifts/day/[id]', ['id'], { module: 'shifts' }),
   shiftTrade: route('/shifts/trade/[id]', ['id'], { module: 'shifts' }),
@@ -143,6 +153,17 @@ export const CANONICAL_ROUTES = {
   navigate: route('/navigate', [], { requires: (m) => m.capabilities.maps.navigationInApp }),
   inventory: route('/inventory', [], { module: 'inventory' }),
   inventoryCount: route('/inventory/count/[id]', ['id'], { module: 'inventory' }),
+  // Member inventory (Industrial ERT G5 M4): look up (search or scan), an item's stock, an asset, a location's contents.
+  inventoryLookup: route('/inventory/lookup', [], { module: 'inventory' }),
+  inventoryItem: route('/inventory/item/[id]', ['id'], { module: 'inventory' }),
+  inventoryAsset: route('/inventory/asset/[id]', ['id'], { module: 'inventory' }),
+  inventoryLocation: route('/inventory/location/[id]', ['id'], { module: 'inventory' }),
+  // Fire watches and impairments (Industrial ERT G3 FW3; Readiness Pro + Readiness.FireWatch at run time).
+  fireWatches: route('/fire-watches', [], { module: 'fire-watch' }),
+  fireWatchDetail: route('/fire-watches/[id]', ['id'], { module: 'fire-watch' }),
+  fireImpairmentDetail: route('/fire-watches/impairments/[id]', ['id'], { module: 'fire-watch' }),
+  /** Scan a Resgrid label (`?watchId=` adds checkpoint codes to that watch's round instead of opening the target). */
+  scan: route('/scan', [], labelScanner),
   // BigBoard: the dashboard lives at /home (homeTab); its configure screen takes ?widget=.
   dashboardConfigure: route('/configure', [], { module: 'dashboard' }),
   // Dispatch: call queues and awaiting resources (conditional run cards).
@@ -180,7 +201,9 @@ export const CANONICAL_ROUTES = {
 } as const;
 
 export type CanonicalRoutes = typeof CANONICAL_ROUTES;
+
 export type RouteKey = keyof CanonicalRoutes;
+
 export type RouteParamNames<K extends RouteKey> = CanonicalRoutes[K]['params'];
 
 export const ROUTE_KEYS = Object.keys(CANONICAL_ROUTES) as RouteKey[];
@@ -190,8 +213,10 @@ export const isRouteKey = (value: string): value is RouteKey => Object.prototype
 /** Whether a variant is entitled to a canonical route (its capability and module gates pass). */
 export function isRouteAvailableFor(key: RouteKey, manifest: VariantManifest): boolean {
   const spec: RouteSpec = CANONICAL_ROUTES[key];
+
   if (spec.module && !manifest.modules.includes(spec.module)) {
     return false;
   }
+
   return spec.requires ? spec.requires(manifest) : true;
 }

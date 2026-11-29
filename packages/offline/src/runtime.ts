@@ -15,6 +15,7 @@ import { type ConnectivitySource, createNetInfoConnectivitySource } from './outb
 import { createOutbox, type Outbox, type OutboxOptions } from './outbox/outbox';
 import { defaultOutboxHandlerRegistry, type OutboxHandlerRegistry } from './outbox/registry';
 import { OUTBOX_DROPPED_TABLE, OUTBOX_TABLE, outboxSchemaModule } from './outbox/schema';
+import { beginPendingWipe } from './reset/pending-wipe';
 import { defaultResetRegistry, type ResetRegistry } from './reset/registry';
 import { createScopeWiper, type ScopeWiper } from './reset/wipe';
 import { createSyncOrchestrator, type SyncOrchestrator } from './sync/orchestrator';
@@ -55,6 +56,17 @@ export interface OfflineRuntime {
   storageManager: StorageManager;
   sync: SyncOrchestrator;
   connectivity: ConnectivitySource | null;
+  /**
+   * Whether the wipe a killed sign-out left (run first thing in `initOffline`) has removed everything it must; true when
+   * none was pending. When its last pass left data behind it runs again first. Startup reads no preference, session or
+   * persisted store until this is true, so the leaving user's data never reaches whoever uses the app next.
+   */
+  completePendingWipe(): Promise<boolean>;
+  /**
+   * Startup has registered everything it registers: a wipe a killed sign-out left stops applying itself to late
+   * registrations, and its mark goes. Idempotent; a no-op when there was none.
+   */
+  settlePendingWipe(): Promise<void>;
   dispose(): void;
 }
 
@@ -66,6 +78,7 @@ export function registerOutboxRetention(registry: RetentionRegistry, outbox: Out
     registry.registerHook({ id: 'outbox.dead', apply: () => outbox.pruneDead(RETENTION_DEFAULTS.outboxDead) }),
     registry.registerHook({ id: 'outbox.foreign', apply: () => outbox.pruneForeign(RETENTION_DEFAULTS.outboxForeignHoldMs) }),
   ];
+
   return () => disposers.forEach((dispose) => dispose());
 }
 
@@ -76,6 +89,7 @@ export function registerOutboxRetention(registry: RetentionRegistry, outbox: Out
 export async function initOffline(options: InitOfflineOptions): Promise<OfflineRuntime> {
   if (options.logger) setOfflineLogger(options.logger);
   const manifest = options.manifest ?? getActiveVariant();
+
   const registries = {
     outbox: options.registries?.outbox ?? defaultOutboxHandlerRegistry,
     reset: options.registries?.reset ?? defaultResetRegistry,
@@ -102,6 +116,10 @@ export async function initOffline(options: InitOfflineOptions): Promise<OfflineR
   const disposeApiCachePrune = registries.retention.registerHook({ id: 'api-cache.prune', apply: async () => apiCache.prune() });
 
   const wiper = createScopeWiper({ registry: registries.reset, kvInstances: () => storage.all(), db, outbox, variantId: manifest.id });
+  // A sign-out the app was killed in finishes here, before preferences, the session or any persisted store is read: the
+  // next person to sign in must never get the leaving user's data back from storage. What startup registers later
+  // (push and local-notification teardown, offline map packs) catches up as it registers, until settlePendingWipe().
+  const pendingWipe = await beginPendingWipe(storage.main, wiper);
   const sync = createSyncOrchestrator({ kv: storage.main });
 
   const storageManager = createStorageManager({
@@ -118,6 +136,7 @@ export async function initOffline(options: InitOfflineOptions): Promise<OfflineR
     getLastSyncAt: () => sync.getLastSyncAt(),
     getLastHydrationAt: () => sync.getLastHydrationAt(),
   });
+
   const disposeSyncListener = sync.onSyncCompleted(() => {
     void storageManager.scheduler.afterSync().catch(() => undefined);
   });
@@ -135,13 +154,19 @@ export async function initOffline(options: InitOfflineOptions): Promise<OfflineR
     storageManager,
     sync,
     connectivity,
+    completePendingWipe: () => pendingWipe?.ensureComplete() ?? Promise.resolve(true),
+    settlePendingWipe: async () => {
+      await pendingWipe?.settle();
+    },
     dispose() {
+      pendingWipe?.abandon();
       stopTriggers();
       disposeSyncListener();
       disposeRetention();
       disposeApiCacheReset();
       disposeApiCachePrune();
       storageManager.scheduler.dispose();
+
       if (ownsConnectivity && 'dispose' in connectivity && typeof connectivity.dispose === 'function') connectivity.dispose();
     },
   };

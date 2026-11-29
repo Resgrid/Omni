@@ -7,11 +7,14 @@ import { ConfirmationRequiredError, createOutbox, type Outbox } from '../../outb
 import { createOutboxHandlerRegistry } from '../../outbox/registry';
 import { setOfflineLogger } from '../../util/logger';
 import { createResetRegistry, defaultResetRegistry, getRegisteredStoreCount, getRegisteredStoreNames, registerStoreReset, type ResetRegistry, unregisterStoreReset } from '../registry';
-import { createScopeWiper } from '../wipe';
+import { createScopeWiper, isWipeComplete, WipeIncompleteError, wipeScopeCompletely } from '../wipe';
 
 const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+
 beforeAll(() => setOfflineLogger(logger));
+
 afterAll(() => setOfflineLogger(null));
+
 beforeEach(() => jest.clearAllMocks());
 
 const legacyValues = () => ({
@@ -106,6 +109,102 @@ describe('wipeScope', () => {
     expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ message: 'Failed to reset store', context: expect.objectContaining({ storeName: 'broken' }) }));
   });
 
+  it('counts a failed teardown that removes data (scheduled notifications) as incomplete, but not one that stops runtime work', async () => {
+    registry.registerTeardown('livekit', () => {
+      throw new Error('room gone');
+    });
+    const runtimeOnly = await wiper().wipeScope('logout');
+    expect(runtimeOnly.dataTeardownsFailed).toEqual([]);
+    expect(isWipeComplete(runtimeOnly)).toBe(true);
+
+    registry.registerTeardown(
+      'notifications',
+      () => {
+        throw new Error('2 local notifications are still scheduled');
+      },
+      { removesData: true }
+    );
+    const report = await wiper().wipeScope('logout');
+    expect(report.teardowns.failed).toEqual(['livekit', 'notifications']);
+    expect(report.dataTeardownsFailed).toEqual(['notifications']);
+    expect(isWipeComplete(report)).toBe(false);
+    await expect(wipeScopeCompletely(wiper(), 'logout')).rejects.toBeInstanceOf(WipeIncompleteError);
+
+    // Registered again without the option, it only stops runtime work.
+    registry.registerTeardown('notifications', () => undefined);
+    expect(registry.teardownRemovesData('notifications')).toBe(false);
+  });
+
+  it('reports a wipe table it could not clear, and every wipe table when it cannot list them, as incomplete', async () => {
+    expect(isWipeComplete(await wiper().wipeScope('logout'))).toBe(true);
+
+    await db.insert('cache_calls', { id: 'c2' });
+    jest.spyOn(db, 'delete').mockRejectedValueOnce(new Error('SQLITE_BUSY'));
+    const failedDelete = await wiper().wipeScope('logout');
+    expect(failedDelete.tablesFailed).toEqual(['cache_calls']);
+    expect(failedDelete.tablesCleared).toEqual([]);
+    expect(isWipeComplete(failedDelete)).toBe(false);
+
+    jest.spyOn(db, 'listTables').mockRejectedValueOnce(new Error('SQLITE_IOERR'));
+    const unlisted = await wiper().wipeScope('logout');
+    expect(unlisted.tablesFailed).toEqual(['cache_calls']);
+    expect(isWipeComplete(unlisted)).toBe(false);
+  });
+
+  it('counts a failed store reset as incomplete, but not a failed teardown', async () => {
+    registry.registerTeardown('livekit', () => {
+      throw new Error('room gone');
+    });
+    expect(isWipeComplete(await wiper().wipeScope('logout'))).toBe(true);
+
+    registry.registerStoreReset('broken', () => {
+      throw new Error('reset failed');
+    });
+    expect(isWipeComplete(await wiper().wipeScope('logout'))).toBe(false);
+  });
+
+  it('counts an MMKV instance it could not clear as incomplete', async () => {
+    jest.spyOn(auth.backend, 'clearAll').mockImplementation(() => {
+      throw new Error('disk full');
+    });
+    const report = await wiper().wipeScope('logout');
+
+    expect(report.kv['auth-storage']).toEqual({ removed: 0, preserved: 0, failed: 1 });
+    expect(auth.contains('auth-storage')).toBe(true);
+    expect(isWipeComplete(report)).toBe(false);
+    await expect(wipeScopeCompletely(wiper(), 'logout')).rejects.toBeInstanceOf(WipeIncompleteError);
+  });
+
+  it('counts a failed discard as incomplete, but not a failed count of held writes', async () => {
+    jest.spyOn(outbox, 'countUnsent').mockRejectedValueOnce(new Error('SQLITE_BUSY'));
+    const held = await wiper().wipeScope('logout', { scope: scopeA });
+    expect(held.discardFailed).toBe(false);
+    expect(isWipeComplete(held)).toBe(true);
+
+    jest.spyOn(outbox, 'deleteForScope').mockRejectedValueOnce(new Error('SQLITE_BUSY'));
+    const discarded = await wiper().wipeScope('logout', { scope: scopeA, unsentWrites: 'discard', confirmedDiscard: true });
+    expect(discarded.discardFailed).toBe(true);
+    expect(isWipeComplete(discarded)).toBe(false);
+  });
+
+  it('wipeScopeCompletely resolves with the report only when the wipe removed everything, so sign-out keeps its mark otherwise', async () => {
+    await expect(wipeScopeCompletely(wiper(), 'logout')).resolves.toMatchObject({ reason: 'logout', tablesFailed: [] });
+
+    registry.registerTeardown('livekit', () => {
+      throw new Error('room gone');
+    });
+    await expect(wipeScopeCompletely(wiper(), 'logout')).resolves.toMatchObject({ teardowns: { failed: ['livekit'] } });
+
+    await db.insert('cache_calls', { id: 'c3' });
+    jest.spyOn(db, 'delete').mockRejectedValueOnce(new Error('SQLITE_BUSY'));
+    await expect(wipeScopeCompletely(wiper(), 'logout')).rejects.toBeInstanceOf(WipeIncompleteError);
+
+    registry.registerStoreReset('broken', () => {
+      throw new Error('reset failed');
+    });
+    await expect(wipeScopeCompletely(wiper(), 'auth-rejected')).rejects.toBeInstanceOf(WipeIncompleteError);
+  });
+
   it('passes the reason to every reset', async () => {
     const reset = jest.fn();
     registry.registerStoreReset('calls', reset);
@@ -117,7 +216,7 @@ describe('wipeScope', () => {
     const report = await wiper().wipeScope('logout');
     expect(main.keys().sort()).toEqual(['IS_FIRST_TIME', 'KEEP_ALIVE_ENABLED', 'NAVIGATION_APP', 'SELECTED_THEME', 'baseUrl', 'local', 'unitDeviceUuid']);
     expect(auth.keys()).toEqual([]);
-    expect(report.kv.ResgridDispatch).toEqual({ removed: 6, preserved: 7 });
+    expect(report.kv.ResgridDispatch).toEqual({ removed: 6, preserved: 7, failed: 0 });
     expect(report.tablesCleared).toEqual(['cache_calls']);
     expect(await db.count('cache_calls')).toBe(0);
   });

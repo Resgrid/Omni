@@ -13,6 +13,11 @@ export interface GetJsonOptions<T> {
 export interface ClearResult {
   removed: number;
   preserved: number;
+  /**
+   * Keys that may still be stored: each delete the backend refused, every key a failed `clearAll` covered, or 1 when the
+   * instance's keys could not be listed (how many remain is unknown). Zero means the clear removed everything it had to.
+   */
+  failed: number;
 }
 
 const toPredicate = (filter: KeyFilter | undefined): ((key: string) => boolean) => {
@@ -46,6 +51,24 @@ export class DurableKv {
     }
   }
 
+  /** Runs a backend write; false when it threw (logged by `guard`). */
+  private attempt(operation: string, key: string | null, fn: () => void): boolean {
+    return this.guard(
+      operation,
+      key,
+      () => {
+        fn();
+        return true;
+      },
+      false
+    );
+  }
+
+  /** This instance's keys, or null when the backend could not list them. */
+  private listKeys(): string[] | null {
+    return this.guard('getAllKeys', null, () => this.backend.getAllKeys(), null);
+  }
+
   getString(key: string): string | undefined {
     return this.guard('getString', key, () => this.backend.getString(key), undefined);
   }
@@ -67,15 +90,7 @@ export class DurableKv {
   }
 
   set(key: string, value: string | number | boolean): boolean {
-    return this.guard(
-      'set',
-      key,
-      () => {
-        this.backend.set(key, value);
-        return true;
-      },
-      false
-    );
+    return this.attempt('set', key, () => this.backend.set(key, value));
   }
 
   getJSON<T>(key: string, options: GetJsonOptions<T> = {}): T | null {
@@ -105,14 +120,14 @@ export class DurableKv {
       return false;
     }
     if (serialized === undefined) {
-      this.delete(key);
-      return true;
+      return this.delete(key);
     }
     return this.set(key, serialized);
   }
 
-  delete(key: string): void {
-    this.guard('delete', key, () => this.backend.delete(key), undefined);
+  /** Removes the key; false when the backend refused (logged), so the value may still be stored. */
+  delete(key: string): boolean {
+    return this.attempt('delete', key, () => this.backend.delete(key));
   }
 
   contains(key: string): boolean {
@@ -120,15 +135,14 @@ export class DurableKv {
   }
 
   keys(): string[] {
-    return this.guard('getAllKeys', null, () => this.backend.getAllKeys(), []);
+    return this.listKeys() ?? [];
   }
 
-  /** Delete every key the filter matches. */
+  /** Delete every key the filter matches; returns how many were removed. */
   deleteWhere(filter: (key: string) => boolean): number {
     let removed = 0;
     for (const key of this.keys()) {
-      if (filter(key)) {
-        this.delete(key);
+      if (filter(key) && this.delete(key)) {
         removed++;
       }
     }
@@ -138,26 +152,39 @@ export class DurableKv {
   /**
    * Clear this instance except the preserved keys. Uses the backend's own instance-scoped clear when
    * it has one (snapshot preserved values → clearAll → restore, Responder's order), otherwise deletes
-   * key by key. Never touches other instances or, on web, keys outside this instance.
+   * key by key. Never touches other instances or, on web, keys outside this instance. What it could not remove is
+   * reported in `failed`, never counted as removed.
    */
   clear(options: { preserve?: KeyFilter } = {}): ClearResult {
     const isPreserved = toPredicate(options.preserve);
-    const keys = this.keys();
+    const keys = this.listKeys();
+
+    if (keys === null) {
+      return { removed: 0, preserved: 0, failed: 1 };
+    }
+
     const preservedKeys = keys.filter(isPreserved);
 
     if (this.backend.clearAll && preservedKeys.length === 0) {
-      this.guard('clearAll', null, () => this.backend.clearAll?.(), undefined);
-      return { removed: keys.length, preserved: 0 };
+      const cleared = this.attempt('clearAll', null, () => this.backend.clearAll?.());
+
+      return cleared ? { removed: keys.length, preserved: 0, failed: 0 } : { removed: 0, preserved: 0, failed: keys.length };
     }
 
     let removed = 0;
+    let failed = 0;
+
     for (const key of keys) {
-      if (!isPreserved(key)) {
-        this.delete(key);
+      if (isPreserved(key)) continue;
+
+      if (this.delete(key)) {
         removed++;
+      } else {
+        failed++;
       }
     }
-    return { removed, preserved: preservedKeys.length };
+
+    return { removed, preserved: preservedKeys.length, failed };
   }
 
   /** Rough size of this instance's content (key + value characters); MMKV exposes no exact size. */

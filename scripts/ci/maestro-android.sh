@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Maestro e2e inside reactivecircus/android-emulator-runner (nightly.yml). The runner executes its `script` one line
-# per shell, so the steps live here. Metro must already be serving on :8081 (the workflow starts it).
+# Maestro e2e inside reactivecircus/android-emulator-runner (app-platforms.yml, nightly.yml). The runner executes its
+# `script` one line per shell, so the steps live here. Metro must already be serving on :8081 (the workflow starts it).
 #
 # Env: APP_VARIANT, APK_PATH, [APP_ENV=development], [MAESTRO_OUTPUT]
 set -euo pipefail
@@ -9,7 +9,38 @@ set -euo pipefail
 out="${MAESTRO_OUTPUT:-apps/omni/e2e/maestro-output/${APP_VARIANT}-android}"
 
 adb wait-for-device
+timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d "\r")" = "1" ]; do sleep 2; done'
+
+# The apps hide the navigation bar (FocusAwareStatusBar); a fresh device answers that with a "Viewing full screen"
+# notice over the app until someone taps Got it. Confirmed up front, as the local QA run does (e2e/qa-regression.ts).
+adb shell settings put secure immersive_mode_confirmations confirmed
+# A loaded runner makes the emulator's own processes miss deadlines, and their "isn't responding" dialog then covers
+# whatever the flow checks. Hidden as test harnesses do: an app that crashes still fails the flow (it is gone). Android
+# still shows some (the Pixel Launcher's), so the flows also tap Wait on any left (maestro/shared/await-screen.yaml).
+adb shell settings put global hide_error_dialogs 1
+
 # -g grants runtime permissions (notifications, location) so system dialogs do not cover the app.
 adb install -r -g "$APK_PATH"
 adb reverse tcp:8081 tcp:8081
-node apps/omni/e2e/maestro/run-maestro.mjs --variant "$APP_VARIANT" --platform android --app-env "${APP_ENV:-development}" --dev-client-url http://localhost:8081 --output "$out"
+
+run_flows() {
+  node apps/omni/e2e/maestro/run-maestro.mjs --variant "$APP_VARIANT" --platform android --app-env "${APP_ENV:-development}" --dev-client-url http://localhost:8081 --output "$out"
+}
+
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+
+if run_flows 2>&1 | tee "$log"; then
+  exit 0
+fi
+
+# adb sometimes loses the emulator mid-run ("device offline"), which says nothing about the app: run the flows once more
+# on the same device. Any other failure stands. Maestro's console can print only "Unknown error"; its own log names it.
+if ! grep -q 'device offline' "$log" && ! grep -rqs 'device offline' "$HOME/.maestro/tests"; then
+  exit 1
+fi
+
+echo "::warning::The emulator went offline during the Maestro run; running the flows once more."
+timeout 120 adb wait-for-device
+adb reverse tcp:8081 tcp:8081
+run_flows

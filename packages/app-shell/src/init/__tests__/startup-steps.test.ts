@@ -1,10 +1,11 @@
 import { getBaseApiUrl, switchServer, useAuthStore } from '@resgrid/auth';
 import { initI18n, loadLanguage } from '@resgrid/i18n';
 import { configureLocation } from '@resgrid/location';
-import { configureNotifications, type NotificationsDependencies, pushNotificationService } from '@resgrid/notifications';
-import { defaultResetRegistry, secureKeyName } from '@resgrid/offline';
+import { configureNotifications, ensureLocalNotificationsCancelled, type NotificationsDependencies, pushNotificationService } from '@resgrid/notifications';
+import { defaultResetRegistry, PENDING_WIPE_KEY, secureKeyName } from '@resgrid/offline';
 import { __resetSecureStoreFake, setItemAsync } from '@resgrid/offline/__tests__/fakes/expo-secure-store';
 import { __getMmkvFile, __resetMmkvFake, __seedMmkvFile } from '@resgrid/offline/__tests__/fakes/mmkv';
+import { __emitNetInfo, __resetNetInfoFake } from '@resgrid/offline/__tests__/fakes/netinfo';
 import { configureRealtime, teardownRealtime } from '@resgrid/realtime';
 import { configureVoice, registerVoiceResets } from '@resgrid/voice';
 
@@ -14,7 +15,7 @@ import { setRouteContract } from '../../routes/href';
 import { getShellRuntime, resetShellRuntimeForTests } from '../../runtime/runtime-holder';
 import { getShellState, resetShellStateForTests } from '../../runtime/shell-state';
 import { createAppInit } from '../create-app-init';
-import { createStartupSteps, LANGUAGE_LOAD_BUDGET_MS, resetDefaultStepsForTests } from '../default-steps';
+import { createStartupSteps, LANGUAGE_LOAD_BUDGET_MS, registerDefaultInitSteps, resetDefaultStepsForTests } from '../default-steps';
 
 const LEGACY_KEY = '9f066882-5c07-47a4-9bf3-783074b590d5';
 const DEVICE_KEY = 'DEVICEKEY0123456';
@@ -33,6 +34,7 @@ const notificationDeps = (): NotificationsDependencies => {
 describe('startup steps', () => {
   beforeEach(() => {
     __resetMmkvFake();
+    __resetNetInfoFake();
     resetShellRuntimeForTests();
     resetShellStateForTests();
     __resetSecureStoreFake();
@@ -121,6 +123,92 @@ describe('startup steps', () => {
     expect(__getMmkvFile('ResgridUnit')?.data.has('SELECTED_THEME')).toBe(false);
   });
 
+  // A sign-out the app was killed in leaves its wipe pending, and its push registration (with the ended session's
+  // token) for the push service to take off. The launch's first act is that wipe: it must keep the push record.
+  it('keeps the push sign-out it has not confirmed through the wipe a killed sign-out left', async () => {
+    await setItemAsync(secureKeyName('ResgridUnit'), DEVICE_KEY);
+    __seedMmkvFile('ResgridUnit', DEVICE_KEY, {
+      [PENDING_WIPE_KEY]: 'logout',
+      nativePushPendingSignOuts: '[{"id":"1"}]',
+      nativePushRegistration: '{"Token":"device-token"}',
+      nativePushStaleRegistrations: '[]',
+      'calls-storage': '{}',
+      local: 'de',
+    });
+    const variant = activateVariant('unit');
+    const init = createAppInit({ name: 'startup-test', retry: false });
+    registerDefaultInitSteps(init, createAppInit({ name: 'session-test', retry: false }), { variant, i18nResources: undefined });
+
+    await init.run();
+    await getShellRuntime().offline?.settlePendingWipe();
+
+    const main = __getMmkvFile('ResgridUnit')?.data;
+    expect(main?.has(PENDING_WIPE_KEY)).toBe(false);
+    expect(main?.has('calls-storage')).toBe(false);
+    expect(main?.get('nativePushPendingSignOuts')).toBe('[{"id":"1"}]');
+    // The registration slots are the notifications teardown's to empty (it keeps what an unstored sign-out still needs).
+    expect(main?.get('nativePushRegistration')).toBe('{"Token":"device-token"}');
+    expect(main?.get('nativePushStaleRegistrations')).toBe('[]');
+    expect(main?.get('local')).toBe('de');
+    // The notifications teardown registers after storage opened (startup.packages): it caught up with the wipe, so the
+    // ended session's scheduled local notifications, delivered pushes and badge are gone too.
+    expect(pushNotificationService.clearLocalState).toHaveBeenCalledTimes(1);
+  });
+
+  // A wipe that left data behind must not let this launch read the leaving user's session or stores: the step runs it
+  // again at once, and while it still leaves data behind startup stops before preferences and the session are read.
+  it('stops before preferences or the session are read while the wipe a killed sign-out left is incomplete', async () => {
+    await setItemAsync(secureKeyName('ResgridUnit'), DEVICE_KEY);
+    __seedMmkvFile('ResgridUnit', DEVICE_KEY, { [PENDING_WIPE_KEY]: 'logout', 'calls-storage': '{}' });
+    const reset = jest.fn().mockRejectedValueOnce(new Error('EBUSY')).mockRejectedValueOnce(new Error('EBUSY')).mockResolvedValue(undefined);
+    defaultResetRegistry.registerStoreReset('data.calls', reset);
+    const { init } = startup();
+
+    const stopped = await init.run();
+    expect(reset).toHaveBeenCalledTimes(2);
+    expect(stopped).toMatchObject({ state: 'failed', failedStep: 'startup.offline' });
+    expect(stopped.completedSteps).not.toContain('startup.preferences');
+    expect(getShellRuntime().auth).toBeNull();
+    expect(__getMmkvFile('ResgridUnit')?.data.has(PENDING_WIPE_KEY)).toBe(true);
+
+    const ready = await init.retryNow();
+    expect(ready.state).toBe('ready');
+    expect(reset).toHaveBeenCalledTimes(3);
+    expect(getShellRuntime().auth).not.toBeNull();
+
+    await getShellRuntime().offline?.settlePendingWipe();
+    expect(__getMmkvFile('ResgridUnit')?.data.has(PENDING_WIPE_KEY)).toBe(false);
+  });
+
+  it('runs no teardown at startup when no wipe was left pending', async () => {
+    await setItemAsync(secureKeyName('ResgridUnit'), DEVICE_KEY);
+    __seedMmkvFile('ResgridUnit', DEVICE_KEY, { 'calls-storage': '{}' });
+    const variant = activateVariant('unit');
+    const init = createAppInit({ name: 'startup-test', retry: false });
+    registerDefaultInitSteps(init, createAppInit({ name: 'session-test', retry: false }), { variant, i18nResources: undefined });
+
+    await init.run();
+
+    expect(pushNotificationService.clearLocalState).not.toHaveBeenCalled();
+    expect(__getMmkvFile('ResgridUnit')?.data.has('calls-storage')).toBe(true);
+  });
+
+  it('settles the pending wipe once startup is ready, so nothing registered after sign-in is wiped', async () => {
+    await setItemAsync(secureKeyName('ResgridUnit'), DEVICE_KEY);
+    __seedMmkvFile('ResgridUnit', DEVICE_KEY, { [PENDING_WIPE_KEY]: 'logout' });
+    const variant = activateVariant('unit');
+    const init = createAppInit({ name: 'startup-test', retry: false });
+    registerDefaultInitSteps(init, createAppInit({ name: 'session-test', retry: false }), { variant, i18nResources: undefined });
+
+    await init.run();
+
+    while (__getMmkvFile('ResgridUnit')?.data.has(PENDING_WIPE_KEY)) await Promise.resolve();
+
+    const afterSignIn = jest.fn();
+    defaultResetRegistry.registerStoreReset('registered-after-sign-in', afterSignIn);
+    expect(afterSignIn).not.toHaveBeenCalled();
+  });
+
   it('wires notifications deep links to the route contract', async () => {
     const { init } = startup();
     await init.run();
@@ -141,6 +229,18 @@ describe('startup steps', () => {
     expect(registerVoiceResets).toHaveBeenCalledWith(defaultResetRegistry);
   });
 
+  // Each local-notification cancel only logs its failure: the teardown checks what is left, so the wipe stays pending.
+  it('registers the notifications teardown as removing data, failing while a local notification is still scheduled', async () => {
+    const { init } = startup();
+    await init.run();
+
+    expect(defaultResetRegistry.teardownRemovesData('notifications')).toBe(true);
+    expect(defaultResetRegistry.teardownRemovesData('realtime')).toBe(false);
+    jest.mocked(ensureLocalNotificationsCancelled).mockRejectedValueOnce(new Error('still scheduled'));
+    await expect(defaultResetRegistry.getTeardowns().get('notifications')?.('logout')).rejects.toThrow('still scheduled');
+    expect(pushNotificationService.clearLocalState).toHaveBeenCalledTimes(1);
+  });
+
   it('sign-out unregisters push as the ending session BEFORE a server switch changes the URL, then tears down', async () => {
     const { init } = startup();
     await init.run();
@@ -159,6 +259,43 @@ describe('startup steps', () => {
     expect(getBaseApiUrl()).not.toBe(before);
     expect(teardownRealtime).toHaveBeenCalled();
     expect(pushNotificationService.clearLocalState).toHaveBeenCalled();
+  });
+
+  // A registration that waited on the network (or on a previous session's push sign-out) used to wait for the app to
+  // leave and re-enter the foreground.
+  it('tries push registration again once the network is back, after the reconnect sequence, without prompting', async () => {
+    const { init } = startup();
+    await init.run();
+    const runtime = getShellRuntime().offline;
+    const order: string[] = [];
+
+    if (!runtime) throw new Error('no offline runtime');
+    jest.spyOn(runtime.sync, 'onReconnect').mockImplementation(async () => {
+      order.push('reconnect');
+
+      return { ok: true, completed: [], failed: [] };
+    });
+    jest.mocked(pushNotificationService.registerForPushNotifications).mockImplementation(async () => {
+      order.push('push');
+
+      return null;
+    });
+    const signedOut = useAuthStore.getState();
+    useAuthStore.setState({ status: 'signedIn', accessToken: 'token', refreshToken: 'refresh', userId: 'user-1' });
+
+    try {
+      __emitNetInfo({ isConnected: false, isInternetReachable: false });
+      __emitNetInfo({ isConnected: true, isInternetReachable: true });
+
+      for (let turn = 0; turn < 50 && order.length < 2; turn += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    } finally {
+      useAuthStore.setState(signedOut, true);
+    }
+
+    expect(order).toEqual(['reconnect', 'push']);
+    expect(pushNotificationService.registerForPushNotifications).toHaveBeenCalledWith({ requestPermission: false });
   });
 
   it('is idempotent across runs (a background relaunch reuses what startup opened)', async () => {

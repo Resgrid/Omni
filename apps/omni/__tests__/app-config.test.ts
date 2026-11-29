@@ -3,6 +3,12 @@ import path from 'node:path';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { createAppConfig, VARIANT_IDS } = require('@resgrid/config-plugins');
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { withPlugins } = require('@expo/config-plugins');
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { compileModsAsync } = require('@expo/config-plugins/build/plugins/mod-compiler');
 const variantIds: string[] = VARIANT_IDS;
 
 /** One `plugins` entry of the Expo config: a plugin specifier, or the specifier and its options. */
@@ -95,6 +101,24 @@ describe('app.config per variant', () => {
     expect(pluginNames(build('unit'))).not.toContain('expo-calendar');
     expect(pluginNames(build('ic'))).toContain('withoutBackgroundLocation.js');
     expect(pluginNames(build('unit'))).not.toContain('withoutBackgroundLocation.js');
+    // The label scanner (native module `camera`): the field apps only.
+    expect(pluginNames(build('responder'))).toContain('expo-camera');
+    expect(pluginNames(build('unit'))).toContain('expo-camera');
+    expect(pluginNames(build('dispatch'))).not.toContain('expo-camera');
+    expect(pluginNames(build('bigboard'))).not.toContain('expo-camera');
+  });
+
+  // Runs the iOS Info.plist mods of every plugin the way `expo prebuild` does: Expo applies them in reverse registration
+  // order and a truthy value replaces the earlier one, so the camera string the member sees comes from expo-image-picker.
+  it.each(variantIds)('%s asks for the camera with the purpose its native modules need', async (variant) => {
+    const config = build(variant);
+    const withAll = withPlugins({ ...config, _internal: { projectRoot } }, config.plugins);
+    const compiled = await compileModsAsync(withAll, { projectRoot, platforms: ['ios'], introspect: true, assertMissingModProviders: false });
+    const camera: string = compiled.ios.infoPlist.NSCameraUsageDescription;
+    expect(camera).toContain(`${config.name} uses the camera to take photos`);
+
+    if (['responder', 'unit'].includes(variant)) expect(camera).toContain('scan Resgrid QR labels');
+    else expect(camera).not.toContain('scan Resgrid QR labels');
   });
 
   // docs/build/app-icons-and-splash.md: every path the config names exists, and the splash fits Android 12+'s mask.

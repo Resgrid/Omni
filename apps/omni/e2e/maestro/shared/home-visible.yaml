@@ -2,14 +2,20 @@
 # signed in, or the ShellGate (testID `shell-gate`: onboarding or sign-in) on a fresh install. Both show the
 # variant's identity.name. React Native testIDs are resource-ids on Android and accessibility identifiers on iOS,
 # so `id:` (a regex) works on both.
-# Variables: APP_ID, APP_NAME, APP_VARIANT.
+# Variables: APP_ID, APP_NAME, APP_VARIANT, DEV_CLIENT_URL, DEV_CLIENT_LINK.
 appId: ${APP_ID}
 ---
+# A dev client builds or loads the Metro bundle on first open; await-screen.yaml waits for it and clears what can get in
+# the way (system "isn't responding" dialogs, the dev launcher's load error and server list).
+- runFlow:
+    file: await-screen.yaml
+    env:
+      SCREEN_ID: 'home-placeholder|shell-gate'
+# The gate's first step is its loading screen ("Starting <app>…") while startup runs, so the name on its own appears
+# only once the app reaches home, onboarding (its first slide) or sign-in. Two minutes for that, counted like every
+# Maestro wait from the last interaction, which await-screen.yaml's rounds say how long ago was.
 - extendedWaitUntil:
     visible:
-      id: 'home-placeholder|shell-gate'
-    # A dev client builds the Metro bundle on first open; allow for a cold transform cache.
-    timeout: 300000
-- assertVisible:
-    text: ${APP_NAME}
+      text: ${APP_NAME}
+    timeout: ${output.awaitScreenRounds * 30000 + 120000}
 - takeScreenshot: home-${APP_VARIANT}

@@ -10,6 +10,7 @@ export {
   isRetryableError,
   NoActiveSessionError,
   problemDetailOf,
+  problemTitleOf,
   problemTypeOf,
   ProblemTypes,
   sanitizePath,

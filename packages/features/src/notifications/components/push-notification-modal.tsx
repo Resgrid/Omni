@@ -2,7 +2,7 @@ import { recordPushResponse } from '@resgrid/api';
 import { useTranslation } from '@resgrid/i18n';
 import { getNotificationsDependencies, navigateToNotificationTarget, type NotificationKind, type NotificationTarget, usePushNotificationModalStore } from '@resgrid/notifications';
 import { Button, ButtonText, HStack, Modal, ModalBackdrop, ModalBody, ModalContent, ModalFooter, ModalHeader, Text, useToast, VStack } from '@resgrid/ui';
-import { AlertCircle, Bell, Bot, CloudLightning, Coffee, Headset, KeyRound, Mail, MessageCircle, Phone, RadioTower, Repeat, Timer, Wrench } from 'lucide-react-native';
+import { AlertCircle, Bell, Bot, CloudLightning, Coffee, Flame, Headset, KeyRound, Mail, MessageCircle, Phone, RadioTower, Repeat, ShieldAlert, Timer, Wrench } from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
 
 type ModalKind = NotificationKind | 'unknown';
@@ -21,6 +21,8 @@ const ICONS: Record<ModalKind, React.ComponentType<{ size?: number; color?: stri
   recurringCallAlert: Repeat,
   deskItem: Headset,
   deskBreak: Coffee,
+  fireWatch: Flame,
+  fireImpairment: ShieldAlert,
   unknown: Bell,
 };
 
@@ -38,6 +40,8 @@ const COLORS: Record<ModalKind, string> = {
   recurringCallAlert: '#EA580C',
   deskItem: '#2563EB',
   deskBreak: '#0D9488',
+  fireWatch: '#DC2626',
+  fireImpairment: '#B45309',
   unknown: '#6B7280',
 };
 
@@ -55,6 +59,8 @@ const TYPE_KEYS: Record<ModalKind, string> = {
   recurringCallAlert: 'push_notifications.types.recurring_call_alert',
   deskItem: 'push_notifications.types.desk_item',
   deskBreak: 'push_notifications.types.desk_break',
+  fireWatch: 'push_notifications.types.fire_watch',
+  fireImpairment: 'push_notifications.types.fire_impairment',
   unknown: 'push_notifications.types.notification',
 };
 
@@ -70,6 +76,8 @@ const VIEW_KEYS: Partial<Record<NotificationKind, string>> = {
   recurringCallAlert: 'push_notifications.view_recurring_call_alerts',
   deskItem: 'push_notifications.view_desk_item',
   deskBreak: 'push_notifications.view_desk_break',
+  fireWatch: 'push_notifications.view_fire_watch',
+  fireImpairment: 'push_notifications.view_fire_impairment',
 };
 
 /** Whether this variant has a screen for the target (the variant's deep-link resolver decides; absent routes stay hidden). */

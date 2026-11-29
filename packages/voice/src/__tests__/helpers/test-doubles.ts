@@ -36,7 +36,7 @@ export interface TestStorage extends VoicePreferenceStorage {
   values: Map<string, unknown>;
   setJSON: jest.Mock<boolean, [string, unknown]>;
   set: jest.Mock<boolean, [string, string | number | boolean]>;
-  delete: jest.Mock<void, [string]>;
+  delete: jest.Mock<boolean, [string]>;
 }
 
 /** In-memory stand-in for the DurableKv subset voice uses. */
@@ -64,6 +64,8 @@ export const createTestStorage = (): TestStorage => {
     }),
     delete: jest.fn((key: string) => {
       values.delete(key);
+
+      return true;
     }),
   };
 };

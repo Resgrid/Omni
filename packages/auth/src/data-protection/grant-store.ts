@@ -285,6 +285,28 @@ export const verifyStepUpFederated = (): Promise<boolean> =>
     return completeStepUpFederated(ctx, { SsoTransactionId: trip.trip.ssoTransactionId, SsoCode: trip.trip.ssoCode, CodeVerifier: trip.trip.codeVerifier });
   });
 
+/**
+ * The session a grant is requested in. A caller reads it before awaiting the request and hands it to `adoptProtectedGrant`,
+ * so an answer that lands after a sign-out, a shared-session lock or a reset is refused, even once someone has signed in again.
+ */
+export const protectedGrantSession = (): number => sessionGeneration;
+
+/**
+ * Takes the grant a `StepUp/Verify` for protected data answered (round 10 A5: the one step-up sheet verifies every area). The same
+ * rules as any grant: memory only, an absolute window, refused once expired, dropped with the session, and refused when the
+ * session it was requested in (`session`, from `protectedGrantSession()`) has ended.
+ */
+export function adoptProtectedGrant(grantToken: string, expiresAtUtc: string, options: { session?: number; now?: number } = {}): boolean {
+  const expiresAt = parseUtc(expiresAtUtc);
+  const session = options.session ?? sessionGeneration;
+
+  if (!grantToken || expiresAt === null || expiresAt <= (options.now ?? Date.now()) || session !== sessionGeneration || !canHoldGrants()) return false;
+  dataProtectionStore.setState({ grantToken, stepUpExpiresAt: expiresAt, isVerifying: false, lastError: null, isPromptOpen: false });
+  scheduleExpiry(expiresAt);
+
+  return true;
+}
+
 /** Opens the single step-up prompt — never for a reveal whose request outlived the session. */
 export function openStepUpPrompt(): void {
   if (!canHoldGrants()) {

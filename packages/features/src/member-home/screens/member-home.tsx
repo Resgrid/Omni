@@ -12,6 +12,7 @@ import {
   useWeatherAlertsStore,
 } from '@resgrid/data';
 import { DueChecksCard as ChecklistsDueChecksCard } from '@resgrid/features/checklists';
+import { FireWatchHomeCard } from '@resgrid/features/fire-watch/components/fire-watch-home-card';
 import { StaffingButtons, UserStaffingCard } from '@resgrid/features/staffing';
 import { PersonnelStatusSheet, type StatusPickerTab, useStatusContext } from '@resgrid/features/status';
 import { WeatherAlertBanner, weatherAlertsRoutes } from '@resgrid/features/weather-alerts';
@@ -184,6 +185,10 @@ export default function MemberHomeScreen({ dueChecks, onClearActiveCall }: Membe
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void handleRefresh()} />} testID="member-home-scroll">
         <VStack className="w-full max-w-3xl self-center">
           <View testID="member-home-due-checks">{dueChecksContent}</View>
+          {/* The member's fire watches (Readiness Pro): renders nothing unless the department has them and the member holds one. */}
+          <View testID="member-home-fire-watches">
+            <FireWatchHomeCard />
+          </View>
           <WeatherAlertBanner />
 
           <HStack space="md" className="p-4">

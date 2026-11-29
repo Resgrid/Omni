@@ -111,6 +111,10 @@
     "routes": {
       "preview": true
     },
+    "protocols": {
+      "acknowledgments": true,
+      "stepThrough": true
+    },
     "platform": {
       "webEdition": true,
       "electron": true,
@@ -120,7 +124,23 @@
   },
   "modules": ["unit-status", "unit-routes", "inventory"],
   "native": {
-    "modules": ["background-location", "task-manager", "livekit", "callkeep", "ble-manager", "live-activity", "secure-store", "video", "passkey", "media-button", "in-call-audio", "maplibre", "sqlite", "notifee"],
+    "modules": [
+      "background-location",
+      "task-manager",
+      "livekit",
+      "callkeep",
+      "ble-manager",
+      "live-activity",
+      "secure-store",
+      "video",
+      "passkey",
+      "media-button",
+      "in-call-audio",
+      "maplibre",
+      "sqlite",
+      "notifee",
+      "camera"
+    ],
     "iosBackgroundModes": ["remote-notification", "audio", "bluetooth-central", "voip", "location"],
     "androidPermissions": [
       "android.permission.WAKE_LOCK",

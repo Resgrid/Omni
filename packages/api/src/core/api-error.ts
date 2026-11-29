@@ -137,6 +137,19 @@ export const errorBodyString = (error: ApiError, key: string): string | undefine
 /** The RFC 7807 problem `detail` of a failed request's response body (e.g. the running instance id of `route_in_progress`). */
 export const problemDetailOf = (error: ApiError): string | undefined => bodyString(error.data, 'detail');
 
+/** Longest problem `title` kept for display; anything longer is not a message written for a person. */
+const PROBLEM_TITLE_MAX = 300;
+
+/**
+ * The RFC 7807 problem `title` of a failed request, for controllers that localize it for the member (fire protection's
+ * `fire_protection_<Code>` refusals). Only shown on screen, never logged or sent to telemetry; undefined when absent or too long.
+ */
+export const problemTitleOf = (error: ApiError): string | undefined => {
+  const title = bodyString(error.data, 'title')?.trim();
+
+  return title && title.length <= PROBLEM_TITLE_MAX ? title : undefined;
+};
+
 /** A machine reason code (`certifications_file_too_large`); anything else in the header is ignored. */
 const REASON_CODE = /^[a-z][a-z0-9_]{0,79}$/;
 

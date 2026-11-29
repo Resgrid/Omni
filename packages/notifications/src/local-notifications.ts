@@ -30,6 +30,7 @@ import {
   localNotificationSignature,
   readLocalNotificationData,
 } from './local-notification-data';
+import { cancelLocalRemindersByPrefix } from './local-reminders';
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -163,7 +164,32 @@ export function syncLocalNotifications(kind: LocalNotificationKind, set: LocalNo
   return enqueue(() => syncNow(kind, set, Date.now())).catch((cause: unknown) => logger.warn({ message: 'Local notifications could not be synced', context: { kind, errorName: errorName(cause) } }));
 }
 
-/** Cancels every local notification of every kind and removes delivered ones (sign-out). */
-export function cancelAllLocalNotifications(): Promise<void> {
-  return Promise.all(LOCAL_NOTIFICATION_KIND_IDS.map((kind) => syncLocalNotifications(kind, null))).then(() => undefined);
+/** Sign-out could not cancel every local notification: some may still fire for the ended session. */
+export class LocalNotificationsRemainError extends Error {
+  constructor(readonly remaining: number) {
+    super('Local notifications are still scheduled.');
+    this.name = 'LocalNotificationsRemainError';
+  }
+}
+
+/**
+ * Cancels every local notification of every kind and removes delivered ones (sign-out). Reminders are cancelled again
+ * through their own queue, behind reminder work already running, so that work cannot leave one scheduled. Never rejects:
+ * each cancel logs its own failure, and `ensureLocalNotificationsCancelled()` tells whether any is left.
+ */
+export async function cancelAllLocalNotifications(): Promise<void> {
+  await Promise.all(LOCAL_NOTIFICATION_KIND_IDS.map((kind) => syncLocalNotifications(kind, null)));
+  await cancelLocalRemindersByPrefix('');
+}
+
+/**
+ * Rejects when any of this app's local notifications is still scheduled (LocalNotificationsRemainError), or when what
+ * is scheduled cannot be read: the sign-out wipe asks after cancelling them all, so one left keeps the wipe pending.
+ */
+export async function ensureLocalNotificationsCancelled(): Promise<void> {
+  const remaining = (await Notifications.getAllScheduledNotificationsAsync()).filter((request) => LOCAL_NOTIFICATION_KIND_IDS.some((kind) => belongsTo(kind, request.identifier))).length;
+
+  if (remaining > 0) {
+    throw new LocalNotificationsRemainError(remaining);
+  }
 }

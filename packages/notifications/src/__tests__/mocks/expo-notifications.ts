@@ -29,6 +29,7 @@ export const mockNotificationState = {
 
 export const SchedulableTriggerInputTypes = { DATE: 'date', TIME_INTERVAL: 'timeInterval', DAILY: 'daily', WEEKLY: 'weekly', MONTHLY: 'monthly', YEARLY: 'yearly', CALENDAR: 'calendar' };
 export const AndroidNotificationPriority = { MIN: 'min', LOW: 'low', DEFAULT: 'default', HIGH: 'high', MAX: 'max' };
+export const IosAuthorizationStatus = { NOT_DETERMINED: 0, DENIED: 1, AUTHORIZED: 2, PROVISIONAL: 3, EPHEMERAL: 4 };
 
 export const scheduleNotificationAsync = jest.fn(async (request: MockScheduledRequest) => {
   mockNotificationState.scheduling.push(`schedule:${request.identifier}`);
@@ -106,6 +107,13 @@ export const requestPermissionsAsync = jest.fn(async (_options?: unknown) => {
 });
 
 export const getDevicePushTokenAsync = jest.fn(async () => ({ type: 'ios', data: mockNotificationState.token }));
+
+/** Android deletes the FCM token: the next one asked for is new. */
+export const unregisterForNotificationsAsync = jest.fn(async () => {
+  mockNotificationState.calls.push('unregisterForNotificationsAsync');
+  mockNotificationState.token = `${String(mockNotificationState.token)}-rotated`;
+});
+
 export const setBadgeCountAsync = jest.fn(async (_count: number) => true);
 
 export const dismissAllNotificationsAsync = jest.fn(async () => {

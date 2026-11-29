@@ -12,6 +12,8 @@ export const syncLocalNotifications = (_kind: LocalNotificationKind, _set: Local
 
 export const cancelAllLocalNotifications = (): Promise<void> => Promise.resolve();
 
+export const ensureLocalNotificationsCancelled = (): Promise<void> => Promise.resolve();
+
 export const getExactAlarmAccess = (): Promise<ExactAlarmAccess> => Promise.resolve('notNeeded');
 
 export const requestExactAlarmAccess = (): Promise<ExactAlarmAccess> => Promise.resolve('notNeeded');

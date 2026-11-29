@@ -1,5 +1,6 @@
 {
   "checklists.capture_unavailable": "Photo and signature evidence is added from the web app for now.",
+  "checklists.errors.scan_not_available": "This checklist cannot be started here. It may belong to another unit or need to be started on the web.",
   "checklists.save_unavailable": "Saving checklist runs from this app is not available yet. Your answers are not kept when you close this check.",
   "checklists.saved": "Checklist saved.",
   "checklists.ui.filterAll": "All",

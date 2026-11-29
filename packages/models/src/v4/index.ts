@@ -38,6 +38,9 @@ export * from './dispatch';
 // The dispatcher desk (Core M0324); the domains stay alphabetical across this break.
 export * from './dispatcherDesk';
 export * from './featureToggles';
+
+// Fire watches and impairments (Industrial ERT G3); the domains stay alphabetical across this break.
+export * from './fireProtection';
 export * from './forms';
 export * from './geocoding';
 export * from './groups';
@@ -48,6 +51,9 @@ export * from './incidentCommand';
 // Enhanced AI intake screening and spam dismissal (Core M0326); the domains stay alphabetical across this break.
 export * from './intakeScreening';
 export * from './inventory';
+
+// Scan labels (Industrial ERT G5 M3); the domains stay alphabetical across this break.
+export * from './labels';
 export * from './mapping';
 export * from './messages';
 export * from './notes';
@@ -57,6 +63,9 @@ export * from './personnel';
 export * from './personnelLocation';
 export * from './personnelStaffing';
 export * from './personnelStatuses';
+
+// The protocol library: versions, acknowledgments and call step-through (protocols plan P1–P3); the domains stay alphabetical across this break.
+export * from './protocolLibrary';
 export * from './records';
 
 // Recurring call schedules, their calendar and alerts (Core M0319/M0320); the domains stay alphabetical across this break.
@@ -70,6 +79,9 @@ export * from './shifts';
 export * from './sso';
 export * from './statuses';
 export * from './templates';
+
+// Baseline training and the LMS learner (protocols-training-knowledge plan); the domains stay alphabetical across this break.
+export * from './training';
 export * from './unitLocation';
 export * from './unitRoles';
 export * from './units';
