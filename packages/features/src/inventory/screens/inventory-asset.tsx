@@ -34,12 +34,7 @@ function AssetContent({ assetId }: { assetId: string }) {
   const load = useCallback(async () => {
     const store = useInventoryStore.getState();
 
-    const [loaded] = await Promise.all([
-      store.fetchAsset(assetId),
-      store.fetchMemberAccess(),
-      userId ? store.fetchMyIssuances(userId) : Promise.resolve(),
-      store.locations.length === 0 ? store.fetchCatalog() : Promise.resolve(),
-    ]);
+    const [loaded] = await Promise.all([store.fetchAsset(assetId), store.fetchMemberAccess(), userId ? store.fetchMyIssuances(userId) : Promise.resolve(), store.fetchMissingCatalog(['items', 'locations'])]);
 
     const state = useInventoryStore.getState();
 

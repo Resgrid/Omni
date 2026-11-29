@@ -28,8 +28,14 @@ export interface WipeReport {
   tablesCleared: string[];
   /** Wipe tables that may still hold the scope's rows (a failed delete, or tables that could not be listed). */
   tablesFailed: string[];
+  /** Per MMKV instance; a `failed` count above zero means some of its keys may still be stored. */
   kv: Record<string, ClearResult>;
   unsentWrites: { policy: UnsentWritesPolicy; discarded: number; held: number };
+  /**
+   * The `discard` policy's delete failed: unsent writes the user chose to drop may remain. A failed count under `hold` only
+   * loses the number reported: held writes stay on the device by design, encrypted and replayed only for their owner.
+   */
+  discardFailed: boolean;
 }
 
 export interface ScopeWiperOptions {
@@ -70,11 +76,12 @@ export class WipeIncompleteError extends Error {
 }
 
 /**
- * Whether a wipe removed everything it must: every store reset and wipe table. Teardowns stop the session's runtime work
- * (hubs, timers, listeners) and hold no data, so one that fails is logged and the wipe still counts as complete.
+ * Whether a wipe removed everything it must: every store reset, wipe table and MMKV key, and the unsent writes it was
+ * told to discard. Teardowns stop the session's runtime work (hubs, timers, listeners) and hold no data, so one that
+ * fails is logged and the wipe still counts as complete.
  */
 export function isWipeComplete(report: WipeReport): boolean {
-  return report.stores.failed.length === 0 && report.tablesFailed.length === 0;
+  return report.stores.failed.length === 0 && report.tablesFailed.length === 0 && Object.values(report.kv).every((result) => result.failed === 0) && !report.discardFailed;
 }
 
 /**
@@ -124,7 +131,16 @@ export function createScopeWiper(options: ScopeWiperOptions = {}): ScopeWiper {
     }
     logger.info({ message: 'Wiping local data for scope change', context: { reason, unsentWrites: policy } });
 
-    const report: WipeReport = { reason, teardowns: { ok: [], failed: [] }, stores: { ok: [], failed: [] }, tablesCleared: [], tablesFailed: [], kv: {}, unsentWrites: { policy, discarded: 0, held: 0 } };
+    const report: WipeReport = {
+      reason,
+      teardowns: { ok: [], failed: [] },
+      stores: { ok: [], failed: [] },
+      tablesCleared: [],
+      tablesFailed: [],
+      kv: {},
+      unsentWrites: { policy, discarded: 0, held: 0 },
+      discardFailed: false,
+    };
 
     for (const [name, teardown] of registry.getTeardowns()) {
       try {
@@ -154,6 +170,7 @@ export function createScopeWiper(options: ScopeWiperOptions = {}): ScopeWiper {
           report.unsentWrites.held = await options.outbox.countUnsent(wipeOptions.scope ?? null);
         }
       } catch (error) {
+        report.discardFailed = policy === 'discard';
         logger.error({ message: 'Outbox step failed during wipe', context: { reason, error: describeError(error) } });
       }
     }
@@ -184,7 +201,7 @@ export function createScopeWiper(options: ScopeWiperOptions = {}): ScopeWiper {
 
     for (const kv of options.kvInstances?.() ?? []) {
       if (reason === 'department-switch' && sessionInstances.has(kv.id)) {
-        report.kv[kv.id] = { removed: 0, preserved: kv.keys().length };
+        report.kv[kv.id] = { removed: 0, preserved: kv.keys().length, failed: 0 };
         continue;
       }
       report.kv[kv.id] = kv.clear({ preserve: preservedKeysFor(reason, kv.id) });
@@ -198,6 +215,7 @@ export function createScopeWiper(options: ScopeWiperOptions = {}): ScopeWiper {
         storeFailures: report.stores.failed.length,
         tables: report.tablesCleared.length,
         tableFailures: report.tablesFailed.length,
+        kvFailures: Object.values(report.kv).reduce((total, result) => total + result.failed, 0),
         discarded: report.unsentWrites.discarded,
         held: report.unsentWrites.held,
       },

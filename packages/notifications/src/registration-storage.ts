@@ -160,9 +160,9 @@ export class RegistrationStore {
     }
   }
 
-  /** Written synchronously, before any request: it is what survives an app killed during sign-out. */
-  addPendingSignOut(record: PendingPushSignOut): void {
-    this.setPendingSignOuts([...this.getPendingSignOuts().filter((entry) => entry.id !== record.id), record]);
+  /** Written synchronously, before any request: it is what survives an app killed during sign-out. Resolves whether it was stored. */
+  addPendingSignOut(record: PendingPushSignOut): boolean {
+    return this.setPendingSignOuts([...this.getPendingSignOuts().filter((entry) => entry.id !== record.id), record]);
   }
 
   /** Drops a registration the server took off (or that can never be taken off as that session); `retry` keeps it. */
@@ -174,14 +174,21 @@ export class RegistrationStore {
     this.setPendingSignOuts(this.getPendingSignOuts().map((entry) => (entry.id === id ? { ...entry, registrations: entry.registrations.filter((stored) => !isSameRegistration(stored, registration)) } : entry)));
   }
 
-  private setPendingSignOuts(records: PendingPushSignOut[]): void {
+  /** Whether storage took the records (`DurableKv.setJSON` answers false when it could not write). */
+  private setPendingSignOuts(records: PendingPushSignOut[]): boolean {
     const remaining = records.filter((entry) => entry.registrations.length > 0);
 
     try {
-      if (remaining.length > 0) this.kv.setJSON(NATIVE_PUSH_PENDING_SIGN_OUTS_KEY, remaining);
-      else this.kv.delete(NATIVE_PUSH_PENDING_SIGN_OUTS_KEY);
+      if (remaining.length > 0) {
+        return this.kv.setJSON(NATIVE_PUSH_PENDING_SIGN_OUTS_KEY, remaining) !== false;
+      }
+
+      this.kv.delete(NATIVE_PUSH_PENDING_SIGN_OUTS_KEY);
+
+      return true;
     } catch {
       // As above: the sign-out still tries now, it just is not retried after a restart.
+      return false;
     }
   }
 }

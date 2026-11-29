@@ -114,12 +114,24 @@ export const StepUpSheet: React.FC = () => {
     await (activeSecret === 'totp' ? verifyStepUpCode(value) : verifyStepUpPassword(value));
   };
 
+  // Each approval request shows and clears only its own number: one stopped by a closed or replaced sheet (or by a newer
+  // request) never shows its number on the open sheet, nor hides the number of the request that replaced it.
   const approve = async () => {
     const controller = new AbortController();
 
+    approvalAbort.current?.abort();
     approvalAbort.current = controller;
-    await startStepUpApproval(setApprovalNumber, controller.signal);
-    setApprovalNumber(null);
+
+    const isCurrent = () => approvalAbort.current === controller && !controller.signal.aborted;
+
+    await startStepUpApproval((number) => {
+      if (isCurrent()) setApprovalNumber(number);
+    }, controller.signal);
+
+    if (approvalAbort.current === controller) {
+      approvalAbort.current = null;
+      setApprovalNumber(null);
+    }
   };
 
   const enroll = () => {

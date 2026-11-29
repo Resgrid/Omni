@@ -286,13 +286,21 @@ export const verifyStepUpFederated = (): Promise<boolean> =>
   });
 
 /**
- * Takes the grant a `StepUp/Verify` for protected data answered (round 10 A5: the one step-up sheet verifies every area). The same
- * rules as any grant: memory only, an absolute window, refused once expired, dropped with the session.
+ * The session a grant is requested in. A caller reads it before awaiting the request and hands it to `adoptProtectedGrant`,
+ * so an answer that lands after a sign-out, a shared-session lock or a reset is refused, even once someone has signed in again.
  */
-export function adoptProtectedGrant(grantToken: string, expiresAtUtc: string, now: number = Date.now()): boolean {
-  const expiresAt = parseUtc(expiresAtUtc);
+export const protectedGrantSession = (): number => sessionGeneration;
 
-  if (!grantToken || expiresAt === null || expiresAt <= now || !canHoldGrants()) return false;
+/**
+ * Takes the grant a `StepUp/Verify` for protected data answered (round 10 A5: the one step-up sheet verifies every area). The same
+ * rules as any grant: memory only, an absolute window, refused once expired, dropped with the session, and refused when the
+ * session it was requested in (`session`, from `protectedGrantSession()`) has ended.
+ */
+export function adoptProtectedGrant(grantToken: string, expiresAtUtc: string, options: { session?: number; now?: number } = {}): boolean {
+  const expiresAt = parseUtc(expiresAtUtc);
+  const session = options.session ?? sessionGeneration;
+
+  if (!grantToken || expiresAt === null || expiresAt <= (options.now ?? Date.now()) || session !== sessionGeneration || !canHoldGrants()) return false;
   dataProtectionStore.setState({ grantToken, stepUpExpiresAt: expiresAt, isVerifying: false, lastError: null, isPromptOpen: false });
   scheduleExpiry(expiresAt);
 

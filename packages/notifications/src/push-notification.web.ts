@@ -145,12 +145,16 @@ function readJson<T>(key: string): T | null {
   }
 }
 
-function writeJson(key: string, value: unknown): void {
+/** Resolves whether storage took the write. */
+function writeJson(key: string, value: unknown): boolean {
   try {
     if (value === null) window.localStorage.removeItem(key);
     else window.localStorage.setItem(key, JSON.stringify(value));
+
+    return true;
   } catch {
-    // Storage unavailable: the registration just isn't remembered across reloads.
+    // Storage unavailable (full, or blocked): the registration just isn't remembered across reloads.
+    return false;
   }
 }
 
@@ -158,7 +162,7 @@ const readRegistration = (): StoredRegistration | null => {
   const stored = readJson<StoredRegistration>(WEB_PUSH_REGISTRATION_KEY);
   return stored && typeof stored.token === 'string' && typeof stored.prefix === 'string' ? stored : null;
 };
-const writeRegistration = (registration: StoredRegistration | null): void => writeJson(WEB_PUSH_REGISTRATION_KEY, registration);
+const writeRegistration = (registration: StoredRegistration | null): boolean => writeJson(WEB_PUSH_REGISTRATION_KEY, registration);
 
 /** The Electron push bridge, when this page runs in the desktop shell and the variant has desktop push. */
 export function getDesktopPushBridge(): DesktopPushBridge | null {
@@ -432,13 +436,20 @@ async function runSync(): Promise<void> {
   const registeredIdentity = currentIdentity(deps);
   if (!registeredIdentity || keyOf(registeredIdentity) !== keyOf(identity)) {
     // The session ended (or moved to another subject) while Core accepted it: take it off as that session and kill the
-    // token here. Without that session's token, keep the record unmarked: the sign-out cleanup or the sync queued
-    // behind this one takes it off and rotates the token.
+    // token here. The record is kept unmarked first, so when neither works (or there is no session token to do it with)
+    // the sign-out cleanup or the sync queued behind this one still finds it, takes it off and rotates the token.
+    const unmarked = { ...registration, registeredAt: 0 };
+
+    writeRegistration(unmarked);
+
     if (sessionAccess) {
-      await Promise.all([unregisterAtServer(registration, sessionAccess.accessToken, sessionAccess.apiUrl, sessionAccess.headers), deleteLocalToken(config)]);
+      const [removed, tokenKilled] = await Promise.all([unregisterAtServer(registration, sessionAccess.accessToken, sessionAccess.apiUrl, sessionAccess.headers), deleteLocalToken(config)]);
+
+      if (removed || tokenKilled) {
+        freeSlotIfHolds(unmarked);
+      }
+
       notifyStatus();
-    } else {
-      writeRegistration({ ...registration, registeredAt: 0 });
     }
     return;
   }
@@ -581,7 +592,20 @@ const readPendingSignOuts = (): PendingWebSignOut[] => {
     : [];
 };
 
-const writePendingSignOuts = (records: PendingWebSignOut[]): void => writeJson(WEB_PUSH_PENDING_SIGN_OUT_KEY, records.length > 0 ? records : null);
+const writePendingSignOuts = (records: PendingWebSignOut[]): boolean => writeJson(WEB_PUSH_PENDING_SIGN_OUT_KEY, records.length > 0 ? records : null);
+
+/**
+ * Empties the registration slot when it still holds `registration` (same token, key and registration time), so a newer
+ * registration written there since is never freed.
+ */
+function freeSlotIfHolds(registration: StoredRegistration | PendingWebSignOut['registration']): void {
+  const slot = keptRegistrationSchema.safeParse(readJson<unknown>(WEB_PUSH_REGISTRATION_KEY));
+  const kept = keptRegistrationSchema.safeParse(registration);
+
+  if (slot.success && kept.success && slot.data.token === kept.data.token && slot.data.key === kept.data.key && slot.data.registeredAt === kept.data.registeredAt) {
+    writeRegistration(null);
+  }
+}
 
 /**
  * Kills the token here and takes the ended session's registration off the server as that session (its token, while Core
@@ -589,14 +613,17 @@ const writePendingSignOuts = (records: PendingWebSignOut[]): void => writeJson(W
  * worked, or when nothing was registered; otherwise it stays, for the next load and the next sync (`runSync`).
  */
 async function signOutCleanup(queued: PendingWebSignOut, config: WebPushFirebaseConfig | null, headers: Record<string, string>): Promise<void> {
-  const pending = readPendingSignOuts().find((entry) => entry.id === queued.id) ?? queued;
+  const records = readPendingSignOuts();
+  const pending = records.find((entry) => entry.id === queued.id) ?? queued;
   // The ended session's registration is read once, when its cleanup first runs, and kept with the record: its slot is
-  // freed now, and a later try must not take off whatever registers there after this.
+  // freed then, and a later try must not take off whatever registers there after this.
   const registration = pending.registration === undefined ? readRegistration() : pending.registration;
+  // Only once the record holds it: a write storage refused leaves it in its slot, for the next try to read again.
+  const recorded = pending.registration !== undefined || (records.some((entry) => entry.id === pending.id) && writePendingSignOuts(records.map((entry) => (entry.id === pending.id ? { ...entry, registration } : entry))));
 
-  if (pending.registration === undefined) {
-    writePendingSignOuts(readPendingSignOuts().map((entry) => (entry.id === pending.id ? { ...entry, registration } : entry)));
-    writeRegistration(null);
+  // Also on a later try: a run stopped between recording it and freeing the slot left it in both.
+  if (recorded && registration) {
+    freeSlotIfHolds(registration);
   }
 
   const accessToken = Date.now() - pending.signedOutAt < PENDING_SIGN_OUT_MAX_AGE_MS ? pending.accessToken : null;
@@ -608,6 +635,9 @@ async function signOutCleanup(queued: PendingWebSignOut, config: WebPushFirebase
 
   if (!registration || tokenKilled || removed) {
     writePendingSignOuts(readPendingSignOuts().filter((entry) => entry.id !== pending.id));
+
+    // A registration the record could not hold stayed in its slot: it is dealt with now.
+    if (registration) freeSlotIfHolds(registration);
 
     return;
   }

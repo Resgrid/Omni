@@ -110,6 +110,29 @@ export async function loadDepartmentConfig(options: { forceRefresh?: boolean } =
 // ---------------------------------------------------------------------------------------------------------------
 // Startup phase
 
+/**
+ * Reconnect sequence (plan §8.4): refresh auth → pull deltas → drain the outbox → resume realtime. Then push: a
+ * registration that waited for the network (or for a previous session's push sign-out, which it runs first) tries
+ * again now, not only at the next return to the foreground.
+ */
+async function runReconnect(runtime: OfflineRuntime): Promise<void> {
+  try {
+    await runtime.sync.onReconnect();
+  } catch (error) {
+    logger.warn({ message: 'Reconnect sequence failed', context: { error } });
+  }
+
+  if (!isSessionSignedIn()) {
+    return;
+  }
+
+  try {
+    await pushNotificationService.registerForPushNotifications({ requestPermission: false });
+  } catch (error) {
+    logger.warn({ message: 'Push registration after reconnect failed', context: { error } });
+  }
+}
+
 function wireOfflineStatus(runtime: OfflineRuntime): void {
   const update = (): void => {
     const online = runtime.connectivity?.isOnline() ?? true;
@@ -125,9 +148,8 @@ function wireOfflineStatus(runtime: OfflineRuntime): void {
   runtime.connectivity?.subscribe((online) => {
     update();
 
-    // Reconnect sequence (plan §8.4): refresh auth → pull deltas → drain the outbox → resume realtime.
     if (online && wasOffline && isSessionSignedIn()) {
-      void runtime.sync.onReconnect().catch((error: unknown) => logger.warn({ message: 'Reconnect sequence failed', context: { error } }));
+      void runReconnect(runtime);
     }
 
     wasOffline = !online;

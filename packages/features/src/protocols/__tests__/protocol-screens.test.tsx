@@ -188,6 +188,26 @@ describe('ProtocolDetailScreen signing', () => {
     await fireEvent.press(screen.getByTestId('protocol-acknowledgment-sign', hidden));
     expect(mockAcknowledge).toHaveBeenCalledWith(31, 'hash-3');
   });
+
+  it("never shows the protocol's own text for an owed version, and signs only once that version has something on screen", async () => {
+    useProtocolAcknowledgmentsStore.setState({ acknowledgments: [ack()] });
+    useProtocolsStore.setState({ versionContentById: { '31': { ...content('31'), ContentHtml: '', ContentJson: '{"blocks":[]}' } } });
+    await render(<ProtocolDetailScreen />);
+
+    expect(screen.queryByTestId('protocol-detail-html', hidden)).toBeNull();
+    expect(screen.getByTestId('protocol-acknowledgment-content-needed', hidden)).toBeTruthy();
+    expect(screen.getByTestId('protocol-acknowledgment-sign', hidden)).toBeDisabled();
+
+    // Its steps are that version's own: the member can sign what they read.
+    await act(async () =>
+      useProtocolsStore.setState({
+        versionContentById: { '31': { ...content('31'), ContentHtml: '', Steps: [{ Id: 's1', Text: 'Check air', Kind: null, Group: null, Anchor: null, Order: 0, State: 0, At: null, ByUserId: null, Note: null }] } },
+      })
+    );
+    expect(screen.queryByTestId('protocol-detail-html', hidden)).toBeNull();
+    await fireEvent.press(screen.getByTestId('protocol-acknowledgment-sign', hidden));
+    expect(mockAcknowledge).toHaveBeenCalledWith(31, 'hash-3');
+  });
 });
 
 describe('QuizForm accessibility', () => {
@@ -215,6 +235,13 @@ describe('QuizForm accessibility', () => {
 
     await fireEvent.press(screen.getByTestId('quiz-option-2-z'));
     expect(screen.getByTestId('quiz-option-2-z')).toBeChecked();
+  });
+
+  it('does not present a written answer as a group of radios', async () => {
+    await render(<QuizForm questions={[{ id: '3', text: 'Describe the hazard', multiple: false, freeText: true, options: [] }]} onSubmit={jest.fn()} testID="quiz" />);
+    expect(screen.getByTestId('quiz-question-3').props.accessibilityRole).toBeUndefined();
+    expect(screen.getByTestId('quiz-question-3').props.accessibilityLabel).toBeUndefined();
+    expect(screen.getByTestId('quiz-text-3').props.accessibilityLabel).toBe('Describe the hazard');
   });
 });
 

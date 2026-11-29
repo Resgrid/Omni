@@ -126,14 +126,27 @@ export default function ChecklistsScreen({ occurrenceId: occurrenceProp, definit
   // several leave the member on Start, narrowed to it). Not startable by this person or device here: say so.
   const started = React.useRef<string | null>(null);
   const searchedPages = React.useRef(0);
+  const searching = React.useRef(false);
   const selectRouteTab = routeTab.selectIndex;
   useEffect(() => {
     if (!enabled || !definitionId || !due || isLoading || isLoadingMore || started.current === definitionId) return;
+
+    // A read that failed (offline, server error) proves nothing: the page it missed is searched again after a refresh, and
+    // the label is never called unavailable on the strength of it.
+    if (errorKey) {
+      if (searching.current) searchedPages.current -= 1;
+      searching.current = false;
+
+      return;
+    }
+
+    searching.current = false;
     const definition = due.Definitions.find((candidate) => candidate.Id === definitionId);
 
     if (!definition) {
       if (due.HasMoreDefinitions && searchedPages.current < DEFINITION_SEARCH_PAGES) {
         searchedPages.current += 1;
+        searching.current = true;
         void loadMore();
 
         return;
@@ -155,7 +168,7 @@ export default function ChecklistsScreen({ occurrenceId: occurrenceProp, definit
 
     setQuery(definition.PublishedForm.Name ?? '');
     selectRouteTab(TABS.indexOf('start'));
-  }, [definitionId, due, enabled, isLoading, isLoadingMore, loadMore, selectRouteTab, startDefinition]);
+  }, [definitionId, due, enabled, errorKey, isLoading, isLoadingMore, loadMore, selectRouteTab, startDefinition]);
 
   const selectTab = useCallback(
     (index: number) => {

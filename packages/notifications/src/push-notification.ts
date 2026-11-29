@@ -593,40 +593,50 @@ class NativePushNotificationService implements PushNotificationService {
     const store = this.getStore();
     const registrations = [this.getRegistration(), ...store.getStale()].filter((entry): entry is StoredNativePushRegistration => entry !== null);
 
-    this.setRegistration(null);
-    store.setStale([]);
+    // Only the session that made a registration takes it off (IC): another user's token is not this one's to remove.
+    const own = registrations.filter((entry) => !signingOutUserId || entry.UserId === signingOutUserId);
+    // Recorded before the registrations leave their own slots, so an app killed between the two still finds them in one
+    // or the other. Storage that refuses the record keeps them where they are.
+    const pending = this.recordPendingSignOut(accessToken, apiUrl, own);
+
+    if (!pending || pending.stored) {
+      this.setRegistration(null);
+      store.setStale([]);
+    }
+
     this.registeredKey = null;
     // A registration still in flight belongs to this session and takes itself off the same way once it lands.
     this.session.signOut = { accessToken, apiUrl, headers };
     this.session = {};
 
-    // Only the session that made a registration takes it off (IC): another user's token is not this one's to remove.
-    const own = registrations.filter((entry) => !signingOutUserId || entry.UserId === signingOutUserId);
-
-    return this.takeOffAsEndedSession(accessToken, apiUrl, headers, own);
+    return pending ? this.settleRecord(pending.record, headers) : Promise.resolve();
   }
 
   private async unregisterAfterSignOut(session: PushSession, registration: StoredNativePushRegistration): Promise<void> {
     const signOut = session.signOut;
+    const pending = this.recordPendingSignOut(signOut?.accessToken ?? null, signOut?.apiUrl ?? '', [registration]);
 
-    await this.takeOffAsEndedSession(signOut?.accessToken ?? null, signOut?.apiUrl ?? '', signOut?.headers ?? {}, [registration]);
+    if (pending) {
+      await this.settleRecord(pending.record, signOut?.headers ?? {});
+    }
   }
 
   /**
-   * Takes an ended session's registrations off the server as that session. Core keeps a token on every user that
-   * registered it and removes it only for the user whose access token asks, so this is the one way the next person on
-   * the device stops getting the previous one's pushes. The record is written before any request, survives a killed
-   * app and every wipe, and is tried again at launch and before the next registration until the server answers.
+   * Records an ended session's registrations for taking off the server as that session. Core keeps a token on every user
+   * that registered it and removes it only for the user whose access token asks, so this is the one way the next person
+   * on the device stops getting the previous one's pushes. The record is written before any request, survives a killed
+   * app and every wipe, and is tried again at launch and before the next registration until the server answers. Null
+   * when there is nothing to take off; `stored` says whether storage took the record.
    */
-  private async takeOffAsEndedSession(accessToken: string | null, apiUrl: string, headers: Record<string, string>, registrations: StoredNativePushRegistration[]): Promise<void> {
+  private recordPendingSignOut(accessToken: string | null, apiUrl: string, registrations: StoredNativePushRegistration[]): { record: PendingPushSignOut; stored: boolean } | null {
     if (registrations.length === 0) {
-      return;
+      return null;
     }
 
     pendingSignOutSequence += 1;
     const record: PendingPushSignOut = { id: `${Date.now()}-${pendingSignOutSequence}`, accessToken, apiUrl, signedOutAt: Date.now(), registrations };
-    this.getStore().addPendingSignOut(record);
-    await this.settleRecord(record, headers);
+
+    return { record, stored: this.getStore().addPendingSignOut(record) };
   }
 
   /** Tries every registration of a pending sign-out once; one already being tried is waited for, not sent twice. */
@@ -653,8 +663,11 @@ class NativePushNotificationService implements PushNotificationService {
         })
       );
 
-      // A refused registration stays recorded until the device token is replaced: an app killed before that, or a
-      // replacement that fails, tries again at the next launch or registration.
+      // A refused registration stays recorded until the device token has been replaced: an app killed before that, or a
+      // replacement that fails, tries again at the next launch or registration. A refusal is final, so the record goes
+      // once the replacement ran, even when iOS hands the same token back: that token then still delivers the ended
+      // session's pushes whether or not anything registers it, and keeping the record would only stop the next session
+      // registering it, so its own pushes, call alerts included, never arrive.
       if (refused.length > 0 && (await this.rotateDeviceToken())) {
         refused.forEach((registration) => this.getStore().settlePendingSignOut(record.id, registration, 'refused'));
       }
@@ -800,7 +813,10 @@ const registerInBackground = (requestPermission: boolean): void => {
 /**
  * Keeps this device registered while signed in: registers when the session's identity changes (prompting for
  * permission), and checks again WITHOUT prompting whenever the app returns to the foreground — that retries a failed
- * registration and picks up a permission granted in system settings or a rotated token.
+ * registration and picks up a permission granted in system settings or a rotated token. The app shell also checks again
+ * when the network comes back (`default-steps.ts`), so a registration that waited on the network, or on a previous
+ * session's sign-out, does not wait for the app to leave the foreground. A server that recovers while the network stayed
+ * up is picked up at the next of those.
  */
 export const usePushNotifications = (trigger: PushRegistrationTrigger): UsePushNotificationsResult => {
   const { isActive } = useAppLifecycle();

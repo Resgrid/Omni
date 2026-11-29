@@ -168,6 +168,35 @@ describe('StepUpSheet', () => {
     expect(signal?.aborted).toBe(true);
   });
 
+  it("never shows or clears another sheet's approval number: each request sets and clears only its own", async () => {
+    const requests: { onNumber: (n: string) => void; finish: () => void }[] = [];
+    mockStartApproval.mockImplementation(
+      (onNumber: (n: string) => void) =>
+        new Promise<boolean>((resolve) => {
+          requests.push({ onNumber, finish: () => resolve(false) });
+        })
+    );
+    await render(<StepUpSheet />);
+    await open();
+    await fireEvent.press(screen.getByTestId('step-up-approval', hidden));
+
+    // Sheet A is replaced while its request is still being made; its number arrives on sheet B.
+    await open(requirement({ area: 'signatures' }));
+    await act(() => requests[0].onNumber('11'));
+    expect(screen.queryByTestId('step-up-approval-panel', hidden)).toBeNull();
+    expect(screen.getByTestId('step-up-approval', hidden)).toBeTruthy();
+
+    // B asks for its own approval; A's request ending afterwards leaves B's number on screen.
+    await fireEvent.press(screen.getByTestId('step-up-approval', hidden));
+    await act(() => requests[1].onNumber('22'));
+    expect(screen.getByTestId('step-up-approval-number', hidden)).toHaveTextContent('22');
+    await act(async () => requests[0].finish());
+    expect(screen.getByTestId('step-up-approval-number', hidden)).toHaveTextContent('22');
+
+    await act(async () => requests[1].finish());
+    await waitFor(() => expect(screen.queryByTestId('step-up-approval-panel', hidden)).toBeNull());
+  });
+
   it('tells a member with nothing usable to set up 2FA, with a way to do it in the app', async () => {
     await render(<StepUpSheet />);
     await open(requirement({ usableMethods: [], mfaMethods: [], canComplete: false }), options({ UsableMethods: [], MfaMethods: [], CanComplete: false }));

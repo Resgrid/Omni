@@ -6,7 +6,8 @@ import { LOCAL_NOTIFICATION_KINDS, openLocalNotification, readLocalNotificationD
 import { cancelAllLocalNotifications } from '../local-notifications';
 import { LOCAL_REMINDERS_MAX, type LocalReminder, planReminderSync, reminderData, reminderIdentifier, reminderSignature, wantedReminders } from '../local-reminder-plan';
 import { cancelLocalReminder, cancelLocalRemindersByPrefix, reconcileLocalReminders, scheduleLocalReminder } from '../local-reminders';
-import { mockFireScheduled, mockNotificationState, mockResetNotifications } from './mocks/expo-notifications';
+import { logger } from './mocks/core';
+import { getAllScheduledNotificationsAsync, getPermissionsAsync, mockFireScheduled, mockNotificationState, mockResetNotifications } from './mocks/expo-notifications';
 
 const T0 = Date.parse('2026-11-28T12:00:00Z');
 
@@ -54,6 +55,14 @@ describe('planReminderSync (pure)', () => {
     const scheduled = wanted.map((entry) => ({ identifier: reminderIdentifier(entry.id), signature: reminderSignature(entry) }));
 
     expect(planReminderSync(scheduled, wanted, { prefix: 'fw:', now: T0 })).toEqual({ cancel: [], schedule: [] });
+  });
+
+  it('reschedules a reminder whose text moved across a separator, which a joined signature would read as unchanged', () => {
+    const before = reminder('fw:w1:a', 15, { title: 'Round|East', body: 'Due' });
+    const after = reminder('fw:w1:a', 15, { title: 'Round', body: 'East|Due' });
+
+    expect(reminderSignature(after)).not.toBe(reminderSignature(before));
+    expect(planReminderSync([{ identifier: reminderIdentifier(before.id), signature: reminderSignature(before) }], [after], { prefix: 'fw:', now: T0 }).schedule).toEqual([after]);
   });
 
   it('drops past times and duplicate ids, orders by time and caps the count', () => {
@@ -123,6 +132,34 @@ describe('local reminder service (expo-notifications)', () => {
     await reconcileLocalReminders('fw:', [reminder('fw:w1:a', 15)]);
     await cancelAllLocalNotifications();
     expect(scheduledIds()).toEqual([]);
+  });
+
+  it('leaves nothing scheduled by reminder work that was still running when sign-out cancelled everything', async () => {
+    let allow = (): void => undefined;
+    getPermissionsAsync.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          allow = () => resolve({ status: 'granted' });
+        })
+    );
+    const running = reconcileLocalReminders('fw:', [reminder('fw:w1:a', 15), reminder('fw:w1:b', 30)]);
+    const signingOut = cancelAllLocalNotifications();
+
+    await new Promise((resolve) => setImmediate(resolve));
+    allow();
+    await signingOut;
+    await running;
+    expect(scheduledIds()).toEqual([]);
+  });
+
+  it('logs which reminder operation failed, without its content, and keeps the queue going', async () => {
+    getAllScheduledNotificationsAsync.mockRejectedValueOnce(new TypeError('native module gone'));
+
+    await expect(scheduleLocalReminder(reminder('fw:w1:a', 15))).resolves.toBeUndefined();
+    expect(logger.warn).toHaveBeenCalledWith({ message: 'Local reminders could not be updated', context: { operation: 'schedule', errorName: 'TypeError' } });
+
+    await reconcileLocalReminders('fw:', [reminder('fw:w1:b', 30)]);
+    expect(scheduledIds()).toEqual(['reminder:fw:w1:b']);
   });
 
   it('opens nothing for a reminder without a target', async () => {

@@ -18,7 +18,8 @@ const usage = {
     `${n} uses your photo library so you can attach existing photos to calls and chat messages. For example, you can select a saved photo of an incident scene and share it with dispatch and other responders on the call.`,
   camera: (n) =>
     `${n} uses the camera to take photos that you attach to calls and for video during department video sessions. For example, you can photograph an incident scene and attach the image to the active call for other responders to see.`,
-  // Variants that link expo-camera (manifest native module `camera`) also scan QR labels; expo-camera writes this string last.
+  // Variants that link expo-camera (manifest native module `camera`) also scan QR labels: app-config.js passes this string to
+  // every plugin that writes NSCameraUsageDescription there (Expo applies them in reverse order, so the last one is image-picker).
   cameraWithScanning: (n) =>
     `${n} uses the camera to take photos that you attach to calls, for video during department video sessions and to scan Resgrid QR labels on equipment, checklists and fire watch checkpoints. For example, you can scan the label on a checkpoint to record your fire watch round.`,
   microphone: (n) =>

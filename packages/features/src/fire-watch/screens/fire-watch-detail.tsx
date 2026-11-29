@@ -22,7 +22,7 @@ import { scannerRoutes } from '@resgrid/features/scanner/routes';
 import { useTranslation } from '@resgrid/i18n';
 import { type FireWatchCheckpoint, FireWatchObservation, type FireWatchRound, FireWatchState } from '@resgrid/models';
 import { Badge, BadgeText, Button, ButtonSpinner, ButtonText, HStack, Loading, Pressable, RefreshControl, ScreenHeader, ScrollView, showToast, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { CheckCircle2, Circle, Flame, ScanLine } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -168,9 +168,11 @@ function WatchContent({ id }: { id: string }) {
 
   const watch = view?.Watch;
   const working = !!watch && watch.State === FireWatchState.Active && !!view && (view.IsWatcher || view.CanRecord);
+  const focused = useIsFocused();
 
-  // The phone stays awake while a watch the member works is on screen (countdown and Record round in sight).
-  useKeepScreenAwake(KEEP_AWAKE_TAG, working);
+  // The phone stays awake while a watch the member works is on screen (countdown and Record round in sight), not while
+  // another screen (the scanner, another watch) covers it.
+  useKeepScreenAwake(KEEP_AWAKE_TAG, working && focused);
 
   const queued = useMemo(() => Object.values(queuedAll).filter((round) => round.watchId === id), [queuedAll, id]);
   const covered = useMemo(() => (view ? coveredCheckpointIds(draft, view) : new Set<string>()), [draft, view]);
@@ -229,7 +231,8 @@ function WatchContent({ id }: { id: string }) {
       const input = buildRoundInput(id, draft, view, { requestId: generateDataId(), recordedOn: new Date().toISOString(), offline: !online, location: fix ? { latitude: fix.latitude, longitude: fix.longitude } : null });
       const outcome = await useFireProtectionStore.getState().recordRound(input);
 
-      useFireProtectionStore.getState().setRoundDraft(id, null);
+      // A refused round keeps what the member entered, to correct (a missing scan) and record again.
+      if (outcome.outcome !== 'rejected') useFireProtectionStore.getState().setRoundDraft(id, null);
 
       if (outcome.outcome === 'sent') showToast('success', t('fire_watch.round_recorded'));
       else if (outcome.outcome === 'queued') showToast('info', t('fire_watch.round_recorded_offline'));
@@ -338,8 +341,9 @@ function WatchContent({ id }: { id: string }) {
                     <Pressable
                       key={observation}
                       onPress={() => setDraft({ ...draft, observation })}
+                      disabled={busy !== null}
                       accessibilityRole="radio"
-                      accessibilityState={{ selected }}
+                      accessibilityState={{ selected, disabled: busy !== null }}
                       className={`flex-1 items-center justify-center rounded-lg border px-3 py-3 ${selected ? (observation === FireWatchObservation.IssueFound ? 'border-error-500 bg-background-error' : 'border-success-500 bg-background-success') : 'border-outline-200 bg-background-0'}`}
                       testID={`fire-watch-observation-${observation}`}
                     >

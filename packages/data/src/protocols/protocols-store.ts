@@ -95,8 +95,9 @@ function mergeLibrary(listed: Record<string, ProtocolLibraryEntry>, current: Rec
     if (!merged.has(protocolId) && writtenLater(protocolId)) merged.set(protocolId, entry);
   }
 
-  for (const protocolId of [...library.writtenBy.keys()]) {
-    if (!merged.has(protocolId)) library.writtenBy.delete(protocolId);
+  // The removal keeps this read's ticket, so a detail read that started before it cannot bring the entry back (a later one can).
+  for (const protocolId of Object.keys(current)) {
+    if (!merged.has(protocolId)) library.writtenBy.set(protocolId, ticket);
   }
 
   return Object.fromEntries(merged);

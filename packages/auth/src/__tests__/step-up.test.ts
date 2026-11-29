@@ -25,7 +25,7 @@ import {
 } from '../step-up/step-up';
 import { __resetWebBrowserFake, __setNextAuthSessionResult, calls as authSessionCalls } from './fakes/expo-web-browser';
 import { __setPasskeyOutcome } from './fakes/react-native-passkey';
-import { type FakeServer, v4 } from './helpers/fake-server';
+import { type FakeReply, type FakeServer, v4 } from './helpers/fake-server';
 import { flush, type Harness, setupHarness } from './helpers/harness';
 import { tokenResponse } from './helpers/jwt';
 
@@ -401,6 +401,39 @@ describe('step-up for an area (in the app, every method)', () => {
     await flush(10);
     expect(settled).toBe(true);
     expect(getProtectedGrantHeaders()).toEqual({ 'X-Resgrid-Protected-Grant': 'grant-2' });
+  });
+
+  it('keeps a grant answered after its sheet closed in the same session, but never adopts one into a session signed in meanwhile', async () => {
+    h.server.on('GET', '/StepUp/Options', { data: options({ Area: 'protected_data' }) });
+    let answer: () => void = () => undefined;
+
+    const grantAnswer = (token: string) => () =>
+      new Promise<FakeReply>((resolve) => (answer = () => resolve({ data: verified('protected_data', 'totp', { GrantId: token, GrantToken: token, GrantExpiresAt: new Date(Date.now() + 15 * 60_000).toISOString() }) })));
+
+    // Same session: the member closes the sheet while the code is in flight; the server issued the grant, so it is kept.
+    void requestStepUp(requirementFor({ area: 'protected_data' }));
+    await flush(10);
+    h.server.once('POST', '/StepUp/Verify', grantAnswer('grant-same'));
+    const closed = verifyStepUpCode('123456');
+    await flush(10);
+    cancelStepUp();
+    answer();
+    await expect(closed).resolves.toBe(false);
+    expect(getProtectedGrantHeaders()).toEqual({ 'X-Resgrid-Protected-Grant': 'grant-same' });
+
+    // Signed out and in again while the code is in flight: the old session's answer is not the new session's grant.
+    void requestStepUp(requirementFor({ area: 'protected_data' }));
+    await flush(10);
+    h.server.once('POST', '/StepUp/Verify', grantAnswer('grant-old-session'));
+    const stale = verifyStepUpCode('123456');
+    await flush(10);
+    await useAuthStore.getState().logout();
+    await useAuthStore.getState().login({ username: 'member', password: 'pw' });
+    expect(useAuthStore.getState().status).toBe('signedIn');
+    answer();
+    await expect(stale).resolves.toBe(false);
+    expect(getProtectedGrantHeaders()).toEqual({});
+    expect(dataProtectionStore.getState().grantToken).toBeNull();
   });
 
   it('discards a passkey, SSO or approval result that arrives after its sheet was replaced, without sending it', async () => {

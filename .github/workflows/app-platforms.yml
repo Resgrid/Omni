@@ -146,6 +146,9 @@ jobs:
         env:
           APP_TARBALL: ${{ runner.temp }}/app/${{ matrix.variant }}-dev-sim.tar.gz
           MAESTRO_OUTPUT: ${{ github.workspace }}/maestro-output
+          # Milliseconds. The XCTest driver starts slowly on a freshly booted simulator on the hosted macOS runners
+          # ("iOS driver not ready in time" at the default).
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '300000'
         run: bash scripts/ci/maestro-ios.sh
       - name: Upload screenshots and Maestro results
         if: ${{ !cancelled() }}

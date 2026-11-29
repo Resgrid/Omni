@@ -110,7 +110,7 @@ export {
 export { createScopeWiper, isWipeComplete, type ScopeWiper, type ScopeWiperOptions, type UnsentWritesPolicy, WipeIncompleteError, type WipeOptions, type WipeReport, wipeScopeCompletely } from './reset/wipe';
 
 // A wipe the app did not live through (sign-out marks it; initOffline finishes it)
-export { beginPendingWipe, clearPendingWipe, finishPendingWipe, markWipePending, PENDING_WIPE_KEY, type PendingWipeReason, type PendingWipeRun, readPendingWipe } from './reset/pending-wipe';
+export { beginPendingWipe, clearPendingWipe, finishPendingWipe, markWipePending, PENDING_WIPE_KEY, PendingWipeMarkError, type PendingWipeReason, type PendingWipeRun, readPendingWipe } from './reset/pending-wipe';
 
 // Maintenance and the Storage & sync screen
 export { createStorageAreaRegistry, defaultStorageAreaRegistry, type ExternalStorageArea, registerStorageArea, type StorageAreaRegistry } from './maintenance/areas';

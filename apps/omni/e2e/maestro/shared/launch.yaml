@@ -9,7 +9,12 @@ appId: ${APP_ID}
     when:
       true: ${DEV_CLIENT_URL != 'none'}
     commands:
+      # The link must start the app: one that reaches the dev launcher while the launch above is still starting it is
+      # dropped on Android, and the launcher stays on its server list.
+      - stopApp
       - openLink: ${DEV_CLIENT_LINK}
+      # iOS asks "Open in “<app>”?" before following a link to the app's own scheme.
+      - runFlow: ../qa/accept-open-prompt.yaml
       # The first dev-client launch shows the developer-menu onboarding sheet.
       - tapOn:
           text: 'Continue'

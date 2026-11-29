@@ -88,8 +88,11 @@ export default function ProtocolDetailScreen({ protocolId: protocolIdProp }: Pro
   const effectiveText = effective ? formatUtcInDepartmentTime(effective, timeZone, { dateStyle: 'medium' }) : '';
   const label = content?.Label ?? (owed ? owed.VersionLabel : entry?.VersionLabel) ?? null;
   const isDocument = isDocumentVersion(content, owed);
-  const html = isDocument ? '' : protocolDisplayHtml(protocol, content);
+  // An owed version is shown by its own text only: the protocol's text is not tied to a version, so it is never what a member
+  // signs for. Signing waits until that version has something on screen (its text, steps or document).
+  const html = isDocument ? '' : owed ? (content?.ContentHtml ?? '') : protocolDisplayHtml(protocol, content);
   const steps = content?.Steps ?? NO_STEPS;
+  const signedHash = content && (isDocument || !!content.ContentHtml || steps.length > 0) ? content.ContentHash : null;
 
   const attachments = (entry?.Attachments ?? protocol.Attachments.map((attachment) => ({ ...attachment, Size: null }))).map((attachment) => ({
     id: attachment.Id,
@@ -107,8 +110,8 @@ export default function ProtocolDetailScreen({ protocolId: protocolIdProp }: Pro
       <ScreenHeader title={protocol.Name} onBack={back} />
       <ScrollView contentContainerStyle={styles.scroll}>
         {/* Keyed by the owed version: a different acknowledgment starts with a fresh panel (no earlier quiz or score). `content` is
-            that version's (`versionId` follows `owed`), so its hash is null until the text being signed has loaded. */}
-        {owed ? <AcknowledgmentPanel key={owed.ProtocolVersionId} acknowledgment={owed} contentHash={content?.ContentHash ?? null} testID="protocol-acknowledgment" /> : null}
+            that version's (`versionId` follows `owed`), so its hash is null until the text being signed is on screen. */}
+        {owed ? <AcknowledgmentPanel key={owed.ProtocolVersionId} acknowledgment={owed} contentHash={signedHash} testID="protocol-acknowledgment" /> : null}
         <View className="mb-3 rounded-xl border border-outline-200 bg-background-0 p-4">
           <HStack space="sm" className="mb-2 flex-wrap items-center" testID="protocol-version-stamp">
             <Text size="xs" className="text-typography-600">

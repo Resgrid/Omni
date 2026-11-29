@@ -81,6 +81,10 @@ function createAppConfig({ variant, appEnv, runNumber, projectRoot, env = proces
   const backgroundLocation = caps.location.background && has('background-location');
   // The location purpose strings name turn-by-turn navigation where the app has it.
   const locationUsage = { navigation: caps.maps.navigationInApp };
+  // One NSCameraUsageDescription for every plugin that writes it: Expo applies plugin mods in reverse registration order and
+  // a truthy value replaces the one before, so expo-image-picker (registered first) writes it last. Variants that link
+  // expo-camera (native module `camera`) also scan QR labels, so that purpose has to be in every writer's text.
+  const cameraUsage = has('camera') ? usage.cameraWithScanning(name) : usage.camera(name);
 
   const plugins = [
     // Async routes are on for web by default since SDK 58. Off: the screens are reached through feature barrels that the
@@ -100,7 +104,7 @@ function createAppConfig({ variant, appEnv, runNumber, projectRoot, env = proces
     ['expo-notifications', { icon: `${assets}/notification-icon.png`, color: identity.notificationColor }],
     ['expo-screen-orientation', { initialOrientation: 'DEFAULT' }],
     ['expo-document-picker', { iCloudContainerEnvironment: 'Production' }],
-    ['expo-image-picker', { photosPermission: usage.photos(name), cameraPermission: usage.camera(name) }],
+    ['expo-image-picker', { photosPermission: usage.photos(name), cameraPermission: cameraUsage }],
     // Only `hidden`: Android is edge-to-edge, and SDK 58 dropped the pre-edge-to-edge `position` and `behavior` options.
     ['expo-navigation-bar', { hidden: true }],
     [
@@ -151,7 +155,7 @@ function createAppConfig({ variant, appEnv, runNumber, projectRoot, env = proces
 
   // QR label scanning. The microphone string is the one expo-audio writes (never a default or a deletion); no Android
   // RECORD_AUDIO from here (the scanner records no video).
-  if (has('camera')) plugins.push(['expo-camera', { cameraPermission: usage.cameraWithScanning(name), microphonePermission: usage.microphone(name), recordAudioAndroid: false, barcodeScannerEnabled: true }]);
+  if (has('camera')) plugins.push(['expo-camera', { cameraPermission: cameraUsage, microphonePermission: usage.microphone(name), recordAudioAndroid: false, barcodeScannerEnabled: true }]);
 
   if (has('video')) plugins.push('expo-video');
 
@@ -162,7 +166,7 @@ function createAppConfig({ variant, appEnv, runNumber, projectRoot, env = proces
   // are published only to the livekit/podspecs spec repo. Without options this plugin only adds that Podfile source.
   plugins.push('@livekit/react-native-expo-plugin');
 
-  if (has('livekit')) plugins.push(['@config-plugins/react-native-webrtc', { cameraPermission: usage.camera(name) }]);
+  if (has('livekit')) plugins.push(['@config-plugins/react-native-webrtc', { cameraPermission: cameraUsage }]);
 
   if (has('callkeep')) plugins.push('@config-plugins/react-native-callkeep');
 

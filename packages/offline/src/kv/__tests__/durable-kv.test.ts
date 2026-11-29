@@ -101,7 +101,7 @@ describe('DurableKv', () => {
     it('keeps preserved keys and removes the rest', () => {
       const kv = new DurableKv(createMemoryKvBackend('test', { local: 'de', SELECTED_THEME: 'dark', authResponse: '{}', api_cache_x: '{}' }));
       const result = kv.clear({ preserve: ['local', 'SELECTED_THEME'] });
-      expect(result).toEqual({ removed: 2, preserved: 2 });
+      expect(result).toEqual({ removed: 2, preserved: 2, failed: 0 });
       expect(kv.keys().sort()).toEqual(['SELECTED_THEME', 'local']);
     });
 
@@ -124,6 +124,35 @@ describe('DurableKv', () => {
       const kv = new DurableKv(backend);
       expect(kv.clear().removed).toBe(2);
       expect(kv.keys()).toEqual([]);
+    });
+
+    it('reports a delete the backend refused, and never counts it as removed', () => {
+      const backend = createMemoryKvBackend('test', { local: 'de', authResponse: '{}', api_cache_x: '{}' });
+      const remove = backend.delete.bind(backend);
+      jest.spyOn(backend, 'delete').mockImplementation((key) => {
+        if (key === 'authResponse') throw new Error('disk full');
+        remove(key);
+      });
+      const kv = new DurableKv(backend);
+
+      expect(kv.delete('authResponse')).toBe(false);
+      expect(kv.clear({ preserve: ['local'] })).toEqual({ removed: 1, preserved: 1, failed: 1 });
+      expect(kv.keys().sort()).toEqual(['authResponse', 'local']);
+      expect(kv.deleteWhere((key) => key !== 'local')).toBe(0);
+      expect(kv.delete('local')).toBe(true);
+    });
+
+    it('reports every key when clearAll fails, and an unlisted instance as not cleared', () => {
+      const backend = createMemoryKvBackend('test', { a: '1', b: '2' });
+      jest.spyOn(backend, 'clearAll').mockImplementation(() => {
+        throw new Error('io');
+      });
+      expect(new DurableKv(backend).clear()).toEqual({ removed: 0, preserved: 0, failed: 2 });
+
+      jest.spyOn(backend, 'getAllKeys').mockImplementation(() => {
+        throw new Error('io');
+      });
+      expect(new DurableKv(backend).clear()).toEqual({ removed: 0, preserved: 0, failed: 1 });
     });
   });
 

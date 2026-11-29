@@ -1,5 +1,6 @@
 import { useHasModule } from '@resgrid/config';
 import { useAppLifecycle } from '@resgrid/core/lifecycle/app-lifecycle';
+import { useNow } from '@resgrid/core/lifecycle/use-now';
 import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { useFireProtectionStore } from '@resgrid/data';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
@@ -26,6 +27,9 @@ const FireWatchRemindersHost: React.FC = () => {
   const { isActive } = useAppLifecycle();
   const myWatches = useFireProtectionStore((state) => state.myWatches);
   const fetchedAt = useFireProtectionStore((state) => state.fetchedAt.mine ?? 0);
+  // Re-read on each return to the app and every few minutes while open, whether or not the watches sync: offline for hours,
+  // the watches on the device still plan the rounds after the reminders already delivered.
+  const planFrom = useNow(REFRESH_MS, isActive && visibility === 'visible');
 
   // Read the member's watches on start and on every return to the foreground (and every few minutes while open).
   useEffect(() => {
@@ -36,16 +40,17 @@ const FireWatchRemindersHost: React.FC = () => {
     return () => clearInterval(timer);
   }, [isActive, visibility]);
 
-  // Rebuilt on every sync (fetchedAt), even one that returned the same watches: "now" moves past reminders already delivered.
+  // Rebuilt on every sync (fetchedAt), even one that returned the same watches, and as time moves on (planFrom): "now" moves
+  // past reminders already delivered.
   const reminders = useMemo(
     () =>
       visibility === 'visible'
-        ? fireWatchReminders(myWatches, Math.max(Date.now(), fetchedAt), (watch, at) => ({
+        ? fireWatchReminders(myWatches, Math.max(Date.now(), fetchedAt, planFrom), (watch, at) => ({
             title: t('fire_watch.reminder_title', { title: watch.Title || t('fire_watch.untitled') }),
             body: t('fire_watch.reminder_body', { time: formatUtcInDepartmentTime(new Date(at).toISOString(), timeZone, { hour: 'numeric', minute: '2-digit' }) }),
           }))
         : [],
-    [myWatches, fetchedAt, t, timeZone, visibility]
+    [myWatches, fetchedAt, planFrom, t, timeZone, visibility]
   );
 
   useEffect(() => {

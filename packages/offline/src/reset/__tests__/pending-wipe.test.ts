@@ -2,7 +2,7 @@ import { createMemoryDb } from '../../db/memory-db';
 import { DurableKv } from '../../kv/durable-kv';
 import { createMemoryKvBackend } from '../../kv/memory-backend';
 import { setOfflineLogger } from '../../util/logger';
-import { beginPendingWipe, clearPendingWipe, finishPendingWipe, markWipePending, PENDING_WIPE_KEY, readPendingWipe } from '../pending-wipe';
+import { beginPendingWipe, clearPendingWipe, finishPendingWipe, markWipePending, PENDING_WIPE_KEY, PendingWipeMarkError, readPendingWipe } from '../pending-wipe';
 import { createResetRegistry } from '../registry';
 import { createScopeWiper, WipeIncompleteError } from '../wipe';
 
@@ -107,6 +107,21 @@ describe('finishPendingWipe (startup)', () => {
     });
     await expect(finishPendingWipe(kv, createScopeWiper({ registry: teardowns, kvInstances: () => [kv] }))).resolves.toBe('logout');
     expect(readPendingWipe(kv)).toBeNull();
+  });
+
+  it('rejects when storage refuses to remove the mark, and keeps it', async () => {
+    const backend = createMemoryKvBackend('ResgridUnit', { [PENDING_WIPE_KEY]: 'logout', 'calls-storage': '{}' });
+    const remove = backend.delete.bind(backend);
+    jest.spyOn(backend, 'delete').mockImplementation((key) => {
+      if (key === PENDING_WIPE_KEY) throw new Error('disk full');
+      remove(key);
+    });
+    const kv = new DurableKv(backend);
+
+    expect(() => clearPendingWipe(kv)).toThrow(PendingWipeMarkError);
+    await expect(finishPendingWipe(kv, createScopeWiper({ registry: createResetRegistry(), kvInstances: () => [kv] }))).rejects.toBeInstanceOf(PendingWipeMarkError);
+    expect(readPendingWipe(kv)).toBe('logout');
+    expect(kv.contains('calls-storage')).toBe(false);
   });
 });
 

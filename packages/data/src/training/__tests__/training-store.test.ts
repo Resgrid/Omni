@@ -47,6 +47,18 @@ describe('training store reads', () => {
     expect(Object.keys(useTrainingStore.getState().trainingsById)).toEqual(['4']);
   });
 
+  it('drops the offline copy when Core answers HTTP 404 (training deleted, or Training off), and keeps it on a server error', async () => {
+    useTrainingStore.setState({ trainingsById: { 3: detail(3), 4: detail(4) } });
+
+    jest.mocked(getTraining).mockRejectedValueOnce(new ApiError({ kind: 'http', status: 404 }));
+    await expect(useTrainingStore.getState().fetchTraining(3, { bypassCache: true })).resolves.toBeNull();
+    expect(Object.keys(useTrainingStore.getState().trainingsById)).toEqual(['4']);
+
+    jest.mocked(getTraining).mockRejectedValueOnce(new ApiError({ kind: 'http', status: 503 }));
+    await expect(useTrainingStore.getState().fetchTraining(4, { bypassCache: true })).resolves.toEqual(detail(4));
+    expect(Object.keys(useTrainingStore.getState().trainingsById)).toEqual(['4']);
+  });
+
   it('reads the transcript again after a read already in flight when a refresh asks for it (after a write)', async () => {
     let release: (response: TranscriptResponse) => void = () => undefined;
     jest

@@ -216,8 +216,18 @@ export const useTrainingStore = create<TrainingState>()(
 
           const result = await runner.run(
             'detail',
-            async () => unwrapItem(await getTraining(ctx(), { trainingId })),
-            // Core answered that the training is gone (`not_found`): its offline copy goes too. A failed read keeps it.
+            async () => {
+              try {
+                return unwrapItem(await getTraining(ctx(), { trainingId }));
+              } catch (error) {
+                // Core's GetTraining answers HTTP 404 for a deleted training and when Training is off: the member can open it
+                // either way no longer, so it is read as gone.
+                if (isApiError(error) && error.kind === 'http' && error.status === 404) return null;
+
+                throw error;
+              }
+            },
+            // Core answered that the training is gone (`not_found`, or 404): its offline copy goes too. A failed read keeps it.
             (training, state) => ({ trainingsById: training ? { ...state.trainingsById, [trainingId]: training } : withoutKey(state.trainingsById, trainingId) }),
             { flightKey: `detail:${trainingId}`, raceKey: `detail:${trainingId}` }
           );

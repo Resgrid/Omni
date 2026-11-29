@@ -1,8 +1,19 @@
-import { cancelInventoryCount, completeInventoryCount, getInventoryCount, getInventoryCounts, saveInventoryCount } from '@resgrid/api';
-import { type InventoryCount, type InventoryCountDetail, InventoryCountStatus } from '@resgrid/models';
+import {
+  cancelInventoryCount,
+  completeInventoryCount,
+  getInventoryAssets,
+  getInventoryCount,
+  getInventoryCounts,
+  getInventoryItem,
+  getInventoryItems,
+  getInventoryLocations,
+  getInventoryStocks,
+  saveInventoryCount,
+} from '@resgrid/api';
+import { type InventoryCount, type InventoryCountDetail, InventoryCountStatus, type InventoryItem, type InventoryStock, InventoryTrackingMode } from '@resgrid/models';
 import { defaultResetRegistry } from '@resgrid/offline';
 
-import { createDataTestRuntime, type DataTestRuntime, ok, persisted } from '../../__tests__/helpers';
+import { createDataTestRuntime, type DataTestRuntime, networkError, ok, persisted } from '../../__tests__/helpers';
 import { INVENTORY_RECENT_COUNTS_MAX, settleObserved, useInventoryStore } from '../inventory-store';
 
 jest.mock('@resgrid/api', () => ({
@@ -12,7 +23,32 @@ jest.mock('@resgrid/api', () => ({
   saveInventoryCount: jest.fn(),
   completeInventoryCount: jest.fn(),
   cancelInventoryCount: jest.fn(),
+  getInventoryItems: jest.fn(),
+  getInventoryItem: jest.fn(),
+  getInventoryAssets: jest.fn(),
+  getInventoryLocations: jest.fn(),
+  getInventoryStocks: jest.fn(),
 }));
+
+const catalogItem = (Id: string, overrides: Partial<InventoryItem> = {}): InventoryItem => ({ Id, Revision: 1, TrackingMode: InventoryTrackingMode.Bulk, Content: null, ...overrides });
+
+const stock = (Id: string, LocationId: string, Quantity: number): InventoryStock => ({ Id, Revision: 1, ItemId: 'i1', LocationId, Quantity });
+
+interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+}
+
+/** A promise the test settles, to land answers in a chosen order. */
+function deferred<T>(): Deferred<T> {
+  let resolve: (value: T) => void = () => undefined;
+
+  const promise = new Promise<T>((settle) => {
+    resolve = settle;
+  });
+
+  return { promise, resolve };
+}
 
 const count = (Id: string, SnapshotOn: string | null, Status: number = InventoryCountStatus.Draft): InventoryCount => ({ Id, Revision: 1, Status, SnapshotOn, LocationId: 'loc', Content: null });
 
@@ -123,5 +159,81 @@ describe('inventory store: completion and cancel', () => {
     await defaultResetRegistry.getStoreResets().get('data.inventory')?.('logout');
     expect(useInventoryStore.getState().observedByCount).toEqual({});
     expect(useInventoryStore.getState().countsByUnit).toEqual({});
+  });
+});
+
+describe('inventory store: member catalog', () => {
+  const page = <T>(Items: T[]) => ok({ Items, HasMore: false });
+
+  beforeEach(() => {
+    jest.mocked(getInventoryItems).mockReset();
+    jest.mocked(getInventoryItem).mockReset();
+    jest.mocked(getInventoryAssets).mockReset().mockResolvedValue(page([]));
+    jest.mocked(getInventoryLocations).mockReset().mockResolvedValue(page([]));
+  });
+
+  it('keeps an item read by id past the catalog pages, whichever answer lands first', async () => {
+    jest.mocked(getInventoryItem).mockResolvedValue(ok(catalogItem('far')));
+    jest.mocked(getInventoryItems).mockResolvedValue(page([catalogItem('a')]));
+    await useInventoryStore.getState().fetchItem('far');
+    await useInventoryStore.getState().fetchCatalog();
+    expect(useInventoryStore.getState().items.map((row) => row.Id)).toEqual(['a', 'far']);
+
+    await defaultResetRegistry.getStoreResets().get('data.inventory')?.('logout');
+    const catalog = deferred<Awaited<ReturnType<typeof getInventoryItems>>>();
+    jest.mocked(getInventoryItems).mockReturnValue(catalog.promise);
+    const reading = useInventoryStore.getState().fetchCatalog();
+    await useInventoryStore.getState().fetchItem('far');
+    catalog.resolve(page([catalogItem('a')]));
+    await reading;
+    expect(useInventoryStore.getState().items.map((row) => row.Id)).toEqual(['a', 'far']);
+  });
+
+  it('lists an item read by id only when the member may see it, as the catalog does', async () => {
+    jest.mocked(getInventoryItem).mockResolvedValue(ok(catalogItem('old', { IsActive: false })));
+    jest.mocked(getInventoryItems).mockResolvedValue(page([catalogItem('a'), catalogItem('gone', { IsDeleted: true })]));
+    useInventoryStore.setState({ items: [catalogItem('old')] });
+    await useInventoryStore.getState().fetchItem('old');
+    expect(useInventoryStore.getState().items.map((row) => row.Id)).toEqual([]);
+
+    jest.mocked(getInventoryItem).mockResolvedValue(ok(catalogItem('gone')));
+    await useInventoryStore.getState().fetchItem('gone');
+    await useInventoryStore.getState().fetchCatalog();
+    expect(useInventoryStore.getState().items.map((row) => row.Id)).toEqual(['a']);
+  });
+
+  it('reads again only the catalog lists that are empty or failed', async () => {
+    jest.mocked(getInventoryItems).mockResolvedValue(page([catalogItem('a')]));
+    useInventoryStore.setState({ items: [catalogItem('a')], locations: [] });
+    await useInventoryStore.getState().fetchMissingCatalog(['items', 'locations']);
+    expect(getInventoryItems).not.toHaveBeenCalled();
+    expect(getInventoryLocations).toHaveBeenCalledTimes(1);
+    expect(getInventoryAssets).not.toHaveBeenCalled();
+
+    useInventoryStore.setState({ locations: [{ Id: 'loc-1', Revision: 1, LocationType: 1 }], errors: { items: { code: 'network', messageKey: 'errors.data.network' } } });
+    await useInventoryStore.getState().fetchMissingCatalog(['items', 'locations']);
+    expect(getInventoryItems).toHaveBeenCalledTimes(1);
+    expect(getInventoryLocations).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('inventory store: stock positions', () => {
+  beforeEach(() => jest.mocked(getInventoryStocks).mockReset());
+
+  it('keeps an item stock list and a location stock list whole when one item at one location is read', async () => {
+    const everywhere = [stock('s1', 'loc-1', 4), stock('s2', 'loc-2', 9)];
+    useInventoryStore.setState({ stocksByItem: { i1: everywhere }, stocksByLocation: { 'loc-1': [stock('s1', 'loc-1', 4)] } });
+    jest.mocked(getInventoryStocks).mockResolvedValue(ok({ Items: [stock('s1', 'loc-1', 3)], HasMore: false }));
+
+    expect(await useInventoryStore.getState().fetchStocks({ itemId: 'i1', locationId: 'loc-1' })).toEqual([stock('s1', 'loc-1', 3)]);
+    expect(useInventoryStore.getState().stocksByItem.i1).toEqual(everywhere);
+    expect(useInventoryStore.getState().stocksByLocation['loc-1']).toEqual([stock('s1', 'loc-1', 4)]);
+
+    jest.mocked(getInventoryStocks).mockRejectedValue(networkError());
+    expect(await useInventoryStore.getState().fetchStocks({ itemId: 'i1', locationId: 'loc-2' })).toEqual([stock('s2', 'loc-2', 9)]);
+
+    jest.mocked(getInventoryStocks).mockResolvedValue(ok({ Items: [stock('s3', 'loc-3', 1)], HasMore: false }));
+    await useInventoryStore.getState().fetchStocks({ itemId: 'i1' });
+    expect(useInventoryStore.getState().stocksByItem.i1).toEqual([stock('s3', 'loc-3', 1)]);
   });
 });

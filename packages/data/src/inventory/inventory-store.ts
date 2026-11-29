@@ -57,6 +57,11 @@ export const inventoryCountCoalesceKey = (countId: string): string => `inventory
 
 type InventorySlice = 'access' | 'equipment' | 'count' | 'counts' | 'memberAccess' | 'items' | 'assets' | 'locations' | 'stocks' | 'issuances';
 
+/** The member catalog's lists, each read on its own (one can fail while the others load). */
+export type InventoryCatalogSlice = 'items' | 'assets' | 'locations';
+
+const INVENTORY_CATALOG_SLICES: readonly InventoryCatalogSlice[] = ['items', 'assets', 'locations'];
+
 /** Catalog pages read for a member's look-up (the server pages up to 500 rows; a larger catalog is searched in what loaded). */
 export const INVENTORY_CATALOG_MAX_PAGES = 4;
 
@@ -134,6 +139,8 @@ export interface InventoryState extends InventoryData {
   fetchMemberAccess: (options?: FetchOptions) => Promise<InventoryFieldAccess | null>;
   /** The catalog, assets and locations for look-up (first pages, up to `INVENTORY_CATALOG_MAX_PAGES`). */
   fetchCatalog: (options?: FetchOptions) => Promise<void>;
+  /** Reads the catalog lists among `needed` that are empty or whose last read failed (each list loads on its own). */
+  fetchMissingCatalog: (needed: readonly InventoryCatalogSlice[]) => Promise<void>;
   /** One item, asset or location by id (a scanned label can name one past the pages read), merged into the lists. */
   fetchItem: (id: string) => Promise<InventoryItem | null>;
   fetchAsset: (id: string) => Promise<InventoryAsset | null>;
@@ -148,22 +155,50 @@ export interface InventoryState extends InventoryData {
   returnIssuance: (input: InventoryReturnInput) => Promise<InventoryWriteOutcome>;
 }
 
-const initialData = (): InventoryData => ({
-  ...emptySliceMeta<InventorySlice>(),
-  accessByUnit: {},
-  equipmentByUnit: {},
-  countsById: {},
-  countsByUnit: {},
-  observedByCount: {},
-  completionIdByCount: {},
-  items: [],
-  assets: [],
-  locations: [],
-  stocksByItem: {},
-  stocksByLocation: {},
-  myIssuances: [],
-  actionError: null,
-});
+/**
+ * Rows read by id this session (a scanned label can name one past the catalog pages read): a catalog read that does not
+ * return them keeps them, whichever answer lands first.
+ */
+const readById: Record<InventoryCatalogSlice, Set<string>> = { items: new Set(), assets: new Set(), locations: new Set() };
+
+/** What a member's look-up lists: active items, and assets and locations that are not deleted. */
+const listedItem = (item: InventoryItem): boolean => !item.IsDeleted && item.IsActive !== false;
+const listedRow = (row: { IsDeleted?: boolean }): boolean => !row.IsDeleted;
+
+/** A catalog read's rows the member may see, plus rows read by id this session that the read did not return. */
+function applyCatalogRows<T extends { Id: string }>(read: readonly T[], current: readonly T[], byId: ReadonlySet<string>, listed: (row: T) => boolean): T[] {
+  const readIds = new Set(read.map((row) => row.Id));
+
+  return [...read.filter(listed), ...current.filter((row) => byId.has(row.Id) && !readIds.has(row.Id))];
+}
+
+/** A row read by id, merged into its list: added or replaced when the member may see it, else dropped (as a catalog read would). */
+function applyRowById<T extends { Id: string }>(rows: readonly T[], row: T, byId: Set<string>, listed: (row: T) => boolean): T[] {
+  byId.add(row.Id);
+
+  return listed(row) ? upsertById(rows, row) : rows.filter((existing) => existing.Id !== row.Id);
+}
+
+const initialData = (): InventoryData => {
+  Object.values(readById).forEach((ids) => ids.clear());
+
+  return {
+    ...emptySliceMeta<InventorySlice>(),
+    accessByUnit: {},
+    equipmentByUnit: {},
+    countsById: {},
+    countsByUnit: {},
+    observedByCount: {},
+    completionIdByCount: {},
+    items: [],
+    assets: [],
+    locations: [],
+    stocksByItem: {},
+    stocksByLocation: {},
+    myIssuances: [],
+    actionError: null,
+  };
+};
 
 /** Reads up to `maxPages` pages of a paged inventory list (stops at the first page without more). */
 export async function readInventoryPages<T>(readPage: (page: number) => Promise<InventoryApiResult<InventoryPage<T>>>, maxPages: number = INVENTORY_CATALOG_MAX_PAGES): Promise<T[]> {
@@ -245,6 +280,34 @@ export const useInventoryStore = create<InventoryState>()(
         if (detail?.Count?.Id) set((state) => ({ countsById: { ...state.countsById, [detail.Count.Id]: detail } }));
 
         return detail;
+      };
+
+      const catalogReads: Record<InventoryCatalogSlice, () => Promise<void>> = {
+        items: async () => {
+          await runner.run(
+            'items',
+            () => readInventoryPages((page) => getInventoryItems(ctx(), { page })),
+            (items, state) => ({ items: applyCatalogRows(items, state.items, readById.items, listedItem) })
+          );
+        },
+        assets: async () => {
+          await runner.run(
+            'assets',
+            () => readInventoryPages((page) => getInventoryAssets(ctx(), { page })),
+            (assets, state) => ({ assets: applyCatalogRows(assets, state.assets, readById.assets, listedRow) })
+          );
+        },
+        locations: async () => {
+          await runner.run(
+            'locations',
+            () => readInventoryPages((page) => getInventoryLocations(ctx(), { page })),
+            (locations, state) => ({ locations: applyCatalogRows(locations, state.locations, readById.locations, listedRow) })
+          );
+        },
+      };
+
+      const readCatalog = async (slices: readonly InventoryCatalogSlice[]): Promise<void> => {
+        await Promise.all(slices.map((slice) => catalogReads[slice]()));
       };
 
       return {
@@ -399,29 +462,18 @@ export const useInventoryStore = create<InventoryState>()(
           return result.ok ? result.value : (get().accessByUnit[MEMBER_ACCESS_KEY] ?? null);
         },
         fetchCatalog: async () => {
-          await Promise.all([
-            runner.run(
-              'items',
-              () => readInventoryPages((page) => getInventoryItems(ctx(), { page })),
-              (items) => ({ items: items.filter((item) => !item.IsDeleted && item.IsActive !== false) })
-            ),
-            runner.run(
-              'assets',
-              () => readInventoryPages((page) => getInventoryAssets(ctx(), { page })),
-              (assets) => ({ assets: assets.filter((asset) => !asset.IsDeleted) })
-            ),
-            runner.run(
-              'locations',
-              () => readInventoryPages((page) => getInventoryLocations(ctx(), { page })),
-              (locations) => ({ locations: locations.filter((location) => !location.IsDeleted) })
-            ),
-          ]);
+          await readCatalog(INVENTORY_CATALOG_SLICES);
+        },
+        fetchMissingCatalog: async (needed) => {
+          const state = get();
+
+          await readCatalog(needed.filter((slice) => state[slice].length === 0 || !!state.errors[slice]));
         },
         fetchItem: async (id) => {
           const result = await runner.run(
             'items',
             async () => dataOf(await getInventoryItem(ctx(), { itemId: id })),
-            (item, state) => (item?.Id ? { items: upsertById(state.items, item) } : {}),
+            (item, state) => (item?.Id ? { items: applyRowById(state.items, item, readById.items, listedItem) } : {}),
             {
               flightKey: `item:${id}`,
               raceKey: `item:${id}`,
@@ -434,7 +486,7 @@ export const useInventoryStore = create<InventoryState>()(
           const result = await runner.run(
             'assets',
             async () => dataOf(await getInventoryAsset(ctx(), { id })),
-            (asset, state) => (asset?.Id ? { assets: upsertById(state.assets, asset) } : {}),
+            (asset, state) => (asset?.Id ? { assets: applyRowById(state.assets, asset, readById.assets, listedRow) } : {}),
             {
               flightKey: `asset:${id}`,
               raceKey: `asset:${id}`,
@@ -447,7 +499,7 @@ export const useInventoryStore = create<InventoryState>()(
           const result = await runner.run(
             'locations',
             async () => dataOf(await getInventoryLocation(ctx(), { id })),
-            (location, state) => (location?.Id ? { locations: upsertById(state.locations, location) } : {}),
+            (location, state) => (location?.Id ? { locations: applyRowById(state.locations, location, readById.locations, listedRow) } : {}),
             {
               flightKey: `location:${id}`,
               raceKey: `location:${id}`,
@@ -459,15 +511,19 @@ export const useInventoryStore = create<InventoryState>()(
         fetchStocks: async (filter) => {
           const key = `stocks:${filter.itemId ?? ''}:${filter.locationId ?? ''}`;
 
+          // An item's stock everywhere, or a location's stock of everything; one item at one location is neither list.
+          const itemOnly = filter.itemId && !filter.locationId ? filter.itemId : null;
+          const locationOnly = filter.locationId && !filter.itemId ? filter.locationId : null;
+
           const result = await runner.run(
             'stocks',
             () => readInventoryPages((page) => getInventoryStocks(ctx(), { page, ...filter }), 2),
             (stocks, state) => {
               const patch: Partial<InventoryData> = {};
 
-              if (filter.itemId) patch.stocksByItem = { ...state.stocksByItem, [filter.itemId]: stocks };
+              if (itemOnly) patch.stocksByItem = { ...state.stocksByItem, [itemOnly]: stocks };
 
-              if (filter.locationId) patch.stocksByLocation = { ...state.stocksByLocation, [filter.locationId]: stocks };
+              if (locationOnly) patch.stocksByLocation = { ...state.stocksByLocation, [locationOnly]: stocks };
 
               return patch;
             },
@@ -475,9 +531,13 @@ export const useInventoryStore = create<InventoryState>()(
           );
 
           if (result.ok) return result.value;
-          const cached = filter.itemId ? get().stocksByItem[filter.itemId] : filter.locationId ? get().stocksByLocation[filter.locationId] : undefined;
+          const state = get();
 
-          return cached ?? [];
+          if (itemOnly) return state.stocksByItem[itemOnly] ?? [];
+
+          if (locationOnly) return state.stocksByLocation[locationOnly] ?? [];
+
+          return filter.itemId && filter.locationId ? (state.stocksByItem[filter.itemId] ?? []).filter((stock) => stock.LocationId === filter.locationId) : [];
         },
         fetchMyIssuances: async (userId) => {
           await runner.run(

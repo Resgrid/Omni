@@ -65,6 +65,8 @@ export default function FireWatchesScreen() {
   const board = useFireProtectionStore((state) => state.board);
   const impairments = useFireProtectionStore((state) => state.impairments);
   const boardError = useFireProtectionStore((state) => state.errors.board ?? null);
+  const mineError = useFireProtectionStore((state) => state.errors.mine ?? null);
+  const impairmentsError = useFireProtectionStore((state) => state.errors.impairments ?? null);
   const loadingBoard = useFireProtectionStore((state) => state.loading.board === true);
   const [refreshing, setRefreshing] = useState(false);
   const routeTab = useRouteTab(TAB_KEYS);
@@ -127,7 +129,10 @@ export default function FireWatchesScreen() {
       badgeVariant: 'critical',
       content: panel(
         'mine',
-        mine.length === 0 ? (
+        // A read that failed with nothing on the device is not "no watches".
+        mine.length === 0 && mineError ? (
+          <ZeroState isError icon={Flame} heading={t('fire_watch.load_failed')} onRetry={load} testID="fire-watches-mine-load-failed" />
+        ) : mine.length === 0 ? (
           <ZeroState icon={Flame} heading={t('fire_watch.none_mine')} description={t('fire_watch.none_mine_help')} onRetry={load} testID="fire-watches-mine-empty" />
         ) : (
           mine.map((summary) => <FireWatchRow key={summary.Watch.Id} summary={summary} onOpen={openWatch} />)
@@ -158,7 +163,9 @@ export default function FireWatchesScreen() {
         'impairments',
         <>
           <Text className="mb-2 text-sm text-typography-500">{t('fire_watch.impairment.read_only')}</Text>
-          {impairments.length === 0 ? (
+          {impairments.length === 0 && impairmentsError ? (
+            <ZeroState isError icon={ShieldAlert} heading={t('fire_watch.load_failed')} onRetry={load} testID="fire-impairments-load-failed" />
+          ) : impairments.length === 0 ? (
             <ZeroState icon={ShieldAlert} heading={t('fire_watch.impairment.none')} onRetry={load} testID="fire-impairments-empty" />
           ) : (
             impairments.map((row) => <ImpairmentRow key={row.Impairment.Id} row={row} onOpen={openImpairment} />)

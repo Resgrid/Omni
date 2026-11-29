@@ -30,6 +30,7 @@ import {
   localNotificationSignature,
   readLocalNotificationData,
 } from './local-notification-data';
+import { cancelLocalRemindersByPrefix } from './local-reminders';
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -163,7 +164,11 @@ export function syncLocalNotifications(kind: LocalNotificationKind, set: LocalNo
   return enqueue(() => syncNow(kind, set, Date.now())).catch((cause: unknown) => logger.warn({ message: 'Local notifications could not be synced', context: { kind, errorName: errorName(cause) } }));
 }
 
-/** Cancels every local notification of every kind and removes delivered ones (sign-out). */
-export function cancelAllLocalNotifications(): Promise<void> {
-  return Promise.all(LOCAL_NOTIFICATION_KIND_IDS.map((kind) => syncLocalNotifications(kind, null))).then(() => undefined);
+/**
+ * Cancels every local notification of every kind and removes delivered ones (sign-out). Reminders are cancelled again
+ * through their own queue, behind reminder work already running, so that work cannot leave one scheduled.
+ */
+export async function cancelAllLocalNotifications(): Promise<void> {
+  await Promise.all(LOCAL_NOTIFICATION_KIND_IDS.map((kind) => syncLocalNotifications(kind, null)));
+  await cancelLocalRemindersByPrefix('');
 }

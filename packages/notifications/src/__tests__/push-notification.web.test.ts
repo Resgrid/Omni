@@ -318,6 +318,85 @@ describe('browser', () => {
     );
   });
 
+  it('keeps the registration in its slot when storage refuses to move it into the sign-out record', async () => {
+    permission = 'granted';
+    await web.syncWebPush();
+    const workingStorage = globals.localStorage;
+    globals.localStorage = {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (key === web.WEB_PUSH_PENDING_SIGN_OUT_KEY && value.includes('"registration"')) throw new Error('QuotaExceededError');
+
+        storage.set(key, value);
+      },
+      removeItem: (key: string) => storage.delete(key),
+    };
+
+    getWorkerRegistrations.mockRejectedValueOnce(new Error('worker unavailable'));
+    fetchMock.mockResolvedValueOnce(webUnregisterAnswer('Failure'));
+
+    await web.pushNotificationService.unregisterAtSignOut('access-token');
+
+    expect(JSON.parse(storage.get(web.WEB_PUSH_REGISTRATION_KEY) ?? 'null')).toEqual(expect.objectContaining({ token: 'browser-token', unitId: '12' }));
+    expect(pendingSignOuts()).toEqual([expect.not.objectContaining({ registration: expect.anything() })]);
+
+    // The next load reads it from its slot again, takes it off and frees the slot.
+    globals.localStorage = workingStorage;
+    web.resetWebPushForTests();
+    ctx.state.signedIn = false;
+    fetchMock.mockResolvedValueOnce(webUnregisterAnswer('Success'));
+    await web.pushNotificationService.initialize();
+
+    while (storage.has(web.WEB_PUSH_PENDING_SIGN_OUT_KEY)) await flush();
+
+    expect(storage.has(web.WEB_PUSH_REGISTRATION_KEY)).toBe(false);
+  });
+
+  it('frees the slot a cleanup stopped between recording its registration and freeing it, but never a newer registration', async () => {
+    permission = 'granted';
+    await web.syncWebPush();
+    const registration: { registeredAt: number } = JSON.parse(storage.get(web.WEB_PUSH_REGISTRATION_KEY) ?? 'null');
+    const leftBehind = (id: string) => storage.set(web.WEB_PUSH_PENDING_SIGN_OUT_KEY, JSON.stringify([{ id, accessToken: 'ended-token', apiUrl: BASE_API_URL, signedOutAt: Date.now(), registration }]));
+
+    const nextLoad = async () => {
+      web.resetWebPushForTests();
+      ctx.state.signedIn = false;
+      await web.pushNotificationService.initialize();
+
+      while (storage.has(web.WEB_PUSH_PENDING_SIGN_OUT_KEY)) await flush();
+    };
+
+    fetchMock.mockImplementation(async () => webUnregisterAnswer('Success'));
+
+    leftBehind('stopped');
+    await nextLoad();
+    expect(storage.has(web.WEB_PUSH_REGISTRATION_KEY)).toBe(false);
+
+    const newer = { ...registration, registeredAt: registration.registeredAt + 1 };
+    storage.set(web.WEB_PUSH_REGISTRATION_KEY, JSON.stringify(newer));
+    leftBehind('stopped-again');
+    await nextLoad();
+    expect(JSON.parse(storage.get(web.WEB_PUSH_REGISTRATION_KEY) ?? 'null')).toEqual(newer);
+  });
+
+  it('keeps a registration Core accepted as the session ended for the queued cleanup when taking it off fails', async () => {
+    permission = 'granted';
+    let signOut: Promise<void> = Promise.resolve();
+    ctx.api.respond.mockImplementationOnce(async () => {
+      ctx.state.signedIn = false;
+      signOut = web.pushNotificationService.unregisterAtSignOut('access-token');
+
+      return { Status: 'Queued' };
+    });
+    getWorkerRegistrations.mockRejectedValue(new Error('worker unavailable'));
+    fetchMock.mockImplementation(async () => webUnregisterAnswer('Failure'));
+
+    await web.syncWebPush();
+    await signOut;
+
+    expect(pendingSignOuts()).toEqual([expect.objectContaining({ accessToken: 'access-token', registration: expect.objectContaining({ token: 'browser-token', unitId: '12' }) })]);
+  });
+
   it('keeps a second sign-out recorded until its own cleanup has run', async () => {
     permission = 'granted';
     await web.syncWebPush();

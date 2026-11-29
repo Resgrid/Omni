@@ -5,6 +5,7 @@ import { configureNotifications, type NotificationsDependencies, pushNotificatio
 import { defaultResetRegistry, PENDING_WIPE_KEY, secureKeyName } from '@resgrid/offline';
 import { __resetSecureStoreFake, setItemAsync } from '@resgrid/offline/__tests__/fakes/expo-secure-store';
 import { __getMmkvFile, __resetMmkvFake, __seedMmkvFile } from '@resgrid/offline/__tests__/fakes/mmkv';
+import { __emitNetInfo, __resetNetInfoFake } from '@resgrid/offline/__tests__/fakes/netinfo';
 import { configureRealtime, teardownRealtime } from '@resgrid/realtime';
 import { configureVoice, registerVoiceResets } from '@resgrid/voice';
 
@@ -33,6 +34,7 @@ const notificationDeps = (): NotificationsDependencies => {
 describe('startup steps', () => {
   beforeEach(() => {
     __resetMmkvFake();
+    __resetNetInfoFake();
     resetShellRuntimeForTests();
     resetShellStateForTests();
     __resetSecureStoreFake();
@@ -210,6 +212,43 @@ describe('startup steps', () => {
     expect(getBaseApiUrl()).not.toBe(before);
     expect(teardownRealtime).toHaveBeenCalled();
     expect(pushNotificationService.clearLocalState).toHaveBeenCalled();
+  });
+
+  // A registration that waited on the network (or on a previous session's push sign-out) used to wait for the app to
+  // leave and re-enter the foreground.
+  it('tries push registration again once the network is back, after the reconnect sequence, without prompting', async () => {
+    const { init } = startup();
+    await init.run();
+    const runtime = getShellRuntime().offline;
+    const order: string[] = [];
+
+    if (!runtime) throw new Error('no offline runtime');
+    jest.spyOn(runtime.sync, 'onReconnect').mockImplementation(async () => {
+      order.push('reconnect');
+
+      return { ok: true, completed: [], failed: [] };
+    });
+    jest.mocked(pushNotificationService.registerForPushNotifications).mockImplementation(async () => {
+      order.push('push');
+
+      return null;
+    });
+    const signedOut = useAuthStore.getState();
+    useAuthStore.setState({ status: 'signedIn', accessToken: 'token', refreshToken: 'refresh', userId: 'user-1' });
+
+    try {
+      __emitNetInfo({ isConnected: false, isInternetReachable: false });
+      __emitNetInfo({ isConnected: true, isInternetReachable: true });
+
+      for (let turn = 0; turn < 50 && order.length < 2; turn += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    } finally {
+      useAuthStore.setState(signedOut, true);
+    }
+
+    expect(order).toEqual(['reconnect', 'push']);
+    expect(pushNotificationService.registerForPushNotifications).toHaveBeenCalledWith({ requestPermission: false });
   });
 
   it('is idempotent across runs (a background relaunch reuses what startup opened)', async () => {

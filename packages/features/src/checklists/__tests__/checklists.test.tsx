@@ -1,5 +1,6 @@
 import '../../calls/__tests__/test-setup';
 
+import { ApiError } from '@resgrid/api';
 import { featureFlagsStore, useAuthStore } from '@resgrid/auth';
 import { useChecklistsStore } from '@resgrid/data';
 import { StatusProvider } from '@resgrid/features/status';
@@ -392,6 +393,28 @@ describe('checklists screen', () => {
     expect(screen.getByTestId('checklist-history-h1')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('checklists-history-filter-failed'));
     expect(screen.getByTestId('checklists-history-list-empty')).toHaveTextContent('checklists.ui.noMatches');
+  });
+
+  it('keeps looking for a scanned checklist after a failed page read instead of calling it unavailable', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ definitionId: 'def5' });
+    let pageOneFails = true;
+    mockFetchDue.mockImplementation(async (page: number) => {
+      if (page === 0) return { ...duePage(), HasMoreDefinitions: true };
+
+      if (pageOneFails) throw new ApiError({ kind: 'network' });
+
+      return { ...duePage(0), Definitions: [{ ...definition, Id: 'def5' }], HasMoreDefinitions: false };
+    });
+    await render(<ChecklistsScreen />);
+    await waitFor(() => expect(screen.getByTestId('checklists-error')).toHaveTextContent('checklists.errors.offline'));
+    await act(() => jest.runOnlyPendingTimers());
+    expect(mockFetchDue.mock.calls.filter(([page]) => page === 1)).toHaveLength(1);
+    expect(screen.getByTestId('checklists-error')).not.toHaveTextContent('checklists.errors.scan_not_available');
+
+    pageOneFails = false;
+    await act(() => emitRealtimeEvent('checklistUpdated', 'occ1'));
+    await waitFor(() => expect(screen.getByTestId('checklist-item-lights', hidden)).toBeTruthy());
+    expect(screen.queryByTestId('checklists-error')).toBeNull();
   });
 
   it('opens the occurrence named in the route', async () => {

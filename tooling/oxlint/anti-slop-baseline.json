@@ -522,7 +522,7 @@
     "anti-slop/require-readable-spacing": 36
   },
   "packages/app-shell/src/init/default-steps.ts": {
-    "anti-slop/no-unknown-parameters": 2
+    "anti-slop/no-unknown-parameters": 1
   },
   "packages/app-shell/src/nav/__tests__/nav.test.ts": {
     "anti-slop/no-shape-in-symbol-names": 11,
@@ -1246,7 +1246,6 @@
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/core/src/utils/__tests__/keep-alive.test.ts": {
-    "anti-slop/require-readable-spacing": 2,
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/core/src/utils/__tests__/request-errors.test.ts": {
@@ -4856,7 +4855,7 @@
   "packages/offline/src/kv/durable-kv.ts": {
     "anti-slop/no-runtime-typeof": 2,
     "anti-slop/no-unknown-parameters": 1,
-    "anti-slop/require-readable-spacing": 22,
+    "anti-slop/require-readable-spacing": 18,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/offline/src/kv/keys.ts": {

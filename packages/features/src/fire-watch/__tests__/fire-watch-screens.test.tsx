@@ -8,11 +8,12 @@ import { useFireProtectionStore, type WriteResult } from '@resgrid/data';
 import { FireWatchObservation, type FireWatchRoundInput, FireWatchRoundMethod, type FireWatchSummary, type FireWatchView } from '@resgrid/models';
 import { cancelLocalRemindersByPrefix, reconcileLocalReminders } from '@resgrid/notifications';
 import { useToastStore } from '@resgrid/ui';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 
 import responderManifest from '../../../../../apps/omni/variants/responder/variant.json';
+import { FireWatchHomeCard } from '../components/fire-watch-home-card';
 import { FireWatchReminders } from '../components/fire-watch-reminders';
 import FireWatchDetailScreen from '../screens/fire-watch-detail';
 import FireWatchesScreen from '../screens/fire-watches';
@@ -134,6 +135,40 @@ describe('FireWatchesScreen', () => {
     expect(screen.getByTestId('fire-watches-unavailable')).toBeTruthy();
     expect(store.fetchBoard).not.toHaveBeenCalled();
   });
+
+  it('says my watches could not be read, not that there are none, when the read failed with nothing on the device', async () => {
+    useFireProtectionStore.setState({ myWatches: [], errors: { mine: { code: 'network', messageKey: 'errors.data.network' } } });
+    await render(<FireWatchesScreen />);
+    expect(screen.getByTestId('fire-watches-mine-load-failed')).toBeTruthy();
+    expect(screen.queryByTestId('fire-watches-mine-empty')).toBeNull();
+  });
+
+  it('says the impairments could not be read, not that there are none, when the read failed with nothing on the device', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ tab: 'impairments' });
+    useFireProtectionStore.setState({ impairments: [], errors: { impairments: { code: 'network', messageKey: 'errors.data.network' } } });
+    await render(<FireWatchesScreen />);
+    expect(screen.getByTestId('fire-impairments-load-failed')).toBeTruthy();
+    expect(screen.queryByTestId('fire-impairments-empty')).toBeNull();
+  });
+});
+
+describe('FireWatchHomeCard', () => {
+  it('counts a watch overdue once its next round falls due, before the watches sync again', async () => {
+    jest.useFakeTimers({ now: Date.parse('2030-11-28T12:14:00Z') });
+
+    try {
+      useFireProtectionStore.setState({ myWatches: [summary({ Overdue: false, Watch: watch({ NextRoundDueOn: '2030-11-28T12:15:00Z' }) })] });
+      await render(<FireWatchHomeCard />);
+      expect(screen.getByTestId('home-fire-watches')).not.toHaveTextContent(/fire_watch.home_overdue/);
+
+      await act(async () => {
+        jest.advanceTimersByTime(2 * 60_000);
+      });
+      expect(screen.getByTestId('home-fire-watches')).toHaveTextContent(/fire_watch.home_overdue/);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
 
 describe('FireWatchDetailScreen', () => {
@@ -165,6 +200,44 @@ describe('FireWatchDetailScreen', () => {
     await waitFor(() => expect(toasts()).toContain('info:fire_watch.round_recorded_offline'));
     // The draft is gone once the round is on its way.
     expect(useFireProtectionStore.getState().roundDrafts.w1).toBeUndefined();
+  });
+
+  it('keeps the round the member entered when the server refuses it, to correct and record again', async () => {
+    store.recordRound.mockResolvedValueOnce({ outcome: 'rejected', id: 'req' });
+    await render(<FireWatchDetailScreen />);
+    await fireEvent.press(screen.getByTestId('fire-watch-checkpoint-cp2'));
+    await fireEvent.press(screen.getByTestId(`fire-watch-observation-${FireWatchObservation.IssueFound}`));
+    await fireEvent.press(screen.getByTestId('fire-watch-record'));
+
+    await waitFor(() => expect(toasts()).toContain('error:fire_watch.round_rejected'));
+    expect(useFireProtectionStore.getState().roundDrafts.w1).toMatchObject({ confirmedCheckpointIds: ['cp2'], observation: FireWatchObservation.IssueFound });
+  });
+
+  it('locks the observation while a round is being recorded', async () => {
+    let finish: (result: WriteResult) => void = () => undefined;
+    store.recordRound.mockImplementationOnce(
+      () =>
+        new Promise<WriteResult>((resolve) => {
+          finish = resolve;
+        })
+    );
+    await render(<FireWatchDetailScreen />);
+    await fireEvent.press(screen.getByTestId('fire-watch-record'));
+
+    expect(screen.getByTestId(`fire-watch-observation-${FireWatchObservation.IssueFound}`)).toBeDisabled();
+    await act(async () => finish({ outcome: 'queued', id: 'req' }));
+    expect(screen.getByTestId(`fire-watch-observation-${FireWatchObservation.IssueFound}`)).not.toBeDisabled();
+  });
+
+  it('lets the screen sleep while another screen covers the watch', async () => {
+    jest.mocked(useIsFocused).mockReturnValue(false);
+
+    try {
+      await render(<FireWatchDetailScreen />);
+      expect(useKeepScreenAwake).toHaveBeenLastCalledWith('fire-watch', false);
+    } finally {
+      jest.mocked(useIsFocused).mockReturnValue(true);
+    }
   });
 
   it('opens the scanner for the watch’s labelled checkpoints and blocks recording until they are scanned on a scan-only watch', async () => {
@@ -222,6 +295,27 @@ describe('FireWatchReminders', () => {
     expect(call?.[0]).toBe('fw:');
     expect(reminders.length).toBeGreaterThan(0);
     expect(reminders.every((reminder) => reminder.id.startsWith('fw:w1:') && reminder.data?.targetId === 'w1')).toBe(true);
+  });
+
+  it('plans the rounds after the reminders already delivered as time passes, even when the watches cannot be read', async () => {
+    jest.useFakeTimers({ now: Date.parse('2030-11-28T08:00:00Z') });
+
+    try {
+      useFireProtectionStore.setState({ myWatches: [summary({ Watch: watch({ NextRoundDueOn: '2030-11-28T08:10:00Z', MonitoringEndOn: '2030-11-29T08:00:00Z' }) })] });
+      await render(<FireWatchReminders />);
+      await waitFor(() => expect(reconcileLocalReminders).toHaveBeenCalled());
+
+      // Hours offline with the app open: every read fails (the store's watches stay as they were).
+      await act(async () => {
+        jest.advanceTimersByTime(4 * 60 * 60_000);
+      });
+
+      const reminders = jest.mocked(reconcileLocalReminders).mock.calls.at(-1)?.[1] ?? [];
+      expect(reminders.length).toBeGreaterThan(0);
+      expect(reminders.every((reminder) => reminder.at > Date.now())).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('cancels every fire watch reminder when the module is unavailable', async () => {

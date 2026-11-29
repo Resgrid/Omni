@@ -4,7 +4,7 @@ import { create } from 'zustand';
 
 import { authData } from '../api/auth-request';
 import { mfaApprovalEndpoints, ssoEndpoints, stepUpEndpoints } from '../api/endpoints';
-import { adoptProtectedGrant } from '../data-protection/grant-store';
+import { adoptProtectedGrant, protectedGrantSession } from '../data-protection/grant-store';
 import { bodyOf, httpFailureOf } from '../errors/http-shape';
 import { type ApprovalWaitResult, waitForApproval } from '../mfa/approval-wait';
 import type { ApprovalRequestData, ApprovalStatusData, SsoBeginData, WebAuthnOptions } from '../mfa/types';
@@ -281,13 +281,16 @@ export function stepUpErrorCode(cause: unknown): string {
   return failure.status === 429 ? 'too_many_attempts' : 'step_up_failed';
 }
 
-/** Protected data is verified only once its grant is held: one that expired in transit (or none at all) leaves the reveal refused. */
-function holdsGrant(area: StepUpArea, data: AreaStepUpVerifyData | null | undefined): boolean {
+/**
+ * Protected data is verified only once its grant is held: one that expired in transit (or none at all), or one answered after
+ * the session that asked for it (`session`) ended, leaves the reveal refused.
+ */
+function holdsGrant(area: StepUpArea, data: AreaStepUpVerifyData | null | undefined, session: number): boolean {
   if (area !== 'protected_data') return true;
 
   if (!data?.GrantToken || !data.GrantExpiresAt) return false;
 
-  return adoptProtectedGrant(data.GrantToken, data.GrantExpiresAt);
+  return adoptProtectedGrant(data.GrantToken, data.GrantExpiresAt, { session });
 }
 
 /**
@@ -304,10 +307,13 @@ async function verify(body: StepUpVerifyFields, method: StepUpMethod, sheetId: n
 
   stepUpStore.setState({ isVerifying: true, lastError: null });
 
+  const session = protectedGrantSession();
+
   try {
     const data = await authData<AreaStepUpVerifyData>(getAuthApiContext(), stepUpEndpoints.verify, { body: { Area: area, Method: method, ...body } });
-    // The server issued the grant either way: it is kept even when the sheet that asked for it has closed meanwhile.
-    const granted = holdsGrant(area, data);
+    // The server issued the grant either way: it is kept even when the sheet that asked for it has closed meanwhile, but only
+    // in the session that asked for it (never one signed in while the request was in flight).
+    const granted = holdsGrant(area, data, session);
 
     if (!openSheetOf(pending.id)) return false;
 
@@ -386,7 +392,8 @@ export async function startStepUpApproval(onNumber: (number: string) => void, si
     const ctx = getAuthApiContext();
     const started = await authData<ApprovalRequestData>(ctx, mfaApprovalEndpoints.request, { body: approvalBody(area) });
 
-    onNumber(started.MatchNumber);
+    // A request stopped while it was being made has no number to show; the wait below cancels it at once.
+    if (!signal?.aborted) onNumber(started.MatchNumber);
 
     const decided: ApprovalWaitResult = await waitForApproval(() => authData<ApprovalStatusData>(ctx, mfaApprovalEndpoints.status, { body: { ApprovalRequestId: started.ApprovalRequestId } }), signal);
 

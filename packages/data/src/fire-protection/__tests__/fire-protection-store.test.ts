@@ -4,7 +4,7 @@ import { FireWatchObservation, FireWatchRoundMethod, type FireWatchSummary, type
 import { defaultResetRegistry } from '@resgrid/offline';
 
 import { createDataTestRuntime, type DataTestRuntime, flush, httpError, networkError, ok } from '../../__tests__/helpers';
-import { FIRE_WATCH_ROUND_EVENT, fireWatchRoundOrderKey, isFireProtectionUnavailable, retainById, useFireProtectionStore } from '../fire-protection-store';
+import { FIRE_WATCH_ROUND_EVENT, FIRE_WATCH_VIEWS_MAX, fireWatchRoundOrderKey, isFireProtectionUnavailable, retainById, useFireProtectionStore } from '../fire-protection-store';
 import { addScanToDraft, buildRoundInput, coveredCheckpointIds, emptyRoundDraft, OFFLINE_ROUND_DELAY_MS, roundInputForSend, unscannedLabelledCheckpoints, watchAfterRound } from '../round-payload';
 
 jest.mock('@resgrid/api', () => {
@@ -239,5 +239,113 @@ describe('retention', () => {
     const record = { a: 1, b: 2, c: 3, d: 4 };
     expect(Object.keys(retainById(record, new Set(['a']), ['d', 'c'], 3)).sort()).toEqual(['a', 'c', 'd']);
     expect(retainById(record, new Set(), [], 10)).toBe(record);
+  });
+
+  it('drops the least recently read watch view at the cap, not one read a moment ago', async () => {
+    jest.mocked(api.getFireWatch).mockImplementation(async (_ctx, query) => ok(view({ Watch: watch(query.id) })));
+
+    for (let index = 1; index <= FIRE_WATCH_VIEWS_MAX; index++) await useFireProtectionStore.getState().fetchWatch(`w${index}`);
+    // w1 is read again (from the device), then a new watch fills the cap.
+    await useFireProtectionStore.getState().fetchWatch('w1');
+    await useFireProtectionStore.getState().fetchWatch('w-new');
+
+    const kept = Object.keys(useFireProtectionStore.getState().watchesById);
+    expect(kept).toHaveLength(FIRE_WATCH_VIEWS_MAX);
+    expect(kept).toEqual(expect.arrayContaining(['w-new', 'w1', `w${FIRE_WATCH_VIEWS_MAX}`]));
+    expect(kept).not.toContain('w2');
+  });
+});
+
+const deferred = <T>() => {
+  let resolve: (value: T) => void = () => undefined;
+  let reject: (reason: Error) => void = () => undefined;
+
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+
+  return { promise, resolve, reject };
+};
+
+const resetStore = async () => {
+  await defaultResetRegistry.getStoreResets().get('data.fire-protection')?.('logout');
+};
+
+describe('fire protection store: answers from before a sign-out', () => {
+  it('a board 404 that lands after a reset does not mark the next session’s module unavailable', async () => {
+    const late = deferred<never>();
+    jest.mocked(api.getFireProtectionBoard).mockReturnValueOnce(late.promise);
+    const reading = useFireProtectionStore.getState().fetchBoard({ bypassCache: true });
+
+    await resetStore();
+    useFireProtectionStore.setState({ availability: 'available', myWatches: [summary()] });
+    late.reject(httpError(404));
+    await reading;
+
+    expect(useFireProtectionStore.getState().availability).toBe('available');
+    expect(useFireProtectionStore.getState().myWatches).toHaveLength(1);
+  });
+
+  it('a command answered after a reset neither stores its watch nor reads the next session’s watches', async () => {
+    const late = deferred<Awaited<ReturnType<typeof api.acceptFireWatch>>>();
+    jest.mocked(api.acceptFireWatch).mockReturnValueOnce(late.promise);
+    jest.mocked(api.getMyFireWatches).mockClear();
+    const accepting = useFireProtectionStore.getState().acceptWatch('w1');
+
+    await resetStore();
+    late.resolve(ok(view()));
+
+    await expect(accepting).resolves.toBeNull();
+    await flush();
+    expect(useFireProtectionStore.getState().watchesById).toEqual({});
+    expect(api.getMyFireWatches).not.toHaveBeenCalled();
+  });
+
+  it('a command refused after a reset leaves no failure and reads nothing', async () => {
+    const late = deferred<never>();
+    jest.mocked(api.closeFireWatch).mockReturnValueOnce(late.promise);
+    jest.mocked(api.getFireWatch).mockClear();
+    const closing = useFireProtectionStore.getState().closeWatch('w1', 3);
+
+    await resetStore();
+    late.reject(httpError(403));
+
+    await expect(closing).resolves.toBeNull();
+    await flush();
+    expect(useFireProtectionStore.getState().actionFailure).toBeNull();
+    expect(api.getFireWatch).not.toHaveBeenCalled();
+  });
+});
+
+describe('fire protection store: a refused round', () => {
+  it('takes back the round’s move of the next round even when the reads after the refusal fail', async () => {
+    jest.mocked(api.getFireWatch).mockResolvedValueOnce(ok(view({ Overdue: true })));
+    jest.mocked(api.getMyFireWatches).mockResolvedValueOnce(ok([summary({ Overdue: true })]));
+    await useFireProtectionStore.getState().fetchWatch('w1', { bypassCache: true });
+    await useFireProtectionStore.getState().fetchMyWatches({ bypassCache: true });
+
+    runtime.connectivity.setOnline(false);
+
+    const round = buildRoundInput('w1', emptyRoundDraft(FireWatchObservation.AllClear), view(), {
+      requestId: '77777777-7777-4777-8777-777777777777',
+      recordedOn: new Date(runtime.clock.now()).toISOString(),
+      offline: true,
+    });
+
+    await useFireProtectionStore.getState().recordRound(round);
+    expect(useFireProtectionStore.getState().myWatches[0]?.Overdue).toBe(false);
+
+    jest.mocked(api.recordFireWatchRound).mockRejectedValue(httpError(409));
+    jest.mocked(api.getFireWatch).mockRejectedValue(networkError());
+    jest.mocked(api.getMyFireWatches).mockRejectedValue(networkError());
+    runtime.connectivity.setOnline(true);
+    await runtime.outbox.drain();
+    await flush();
+
+    const state = useFireProtectionStore.getState();
+    expect(state.queuedRounds[round.RequestId]?.state).toBe('rejected');
+    expect(state.watchesById.w1).toMatchObject({ Overdue: true, Watch: { NextRoundDueOn: '2026-10-31T12:15:00', LastRoundOn: null } });
+    expect(state.myWatches[0]).toMatchObject({ Overdue: true, Watch: { NextRoundDueOn: '2026-10-31T12:15:00' } });
   });
 });

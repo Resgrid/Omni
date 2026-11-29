@@ -149,7 +149,14 @@ export const useChecklistsStore = create<ChecklistsState>()(
 
           if (start && !queuedStarts.has(run.Id)) {
             queuedStarts.add(run.Id);
-            await submitWrite<ChecklistRunStartPayload>({ type: CHECKLIST_RUN_START_EVENT, payload: { runId: run.Id, input: start }, orderKey: `checklist-run:${run.Id}` }, { deliverNow: false });
+
+            try {
+              await submitWrite<ChecklistRunStartPayload>({ type: CHECKLIST_RUN_START_EVENT, payload: { runId: run.Id, input: start }, orderKey: `checklist-run:${run.Id}` }, { deliverNow: false });
+            } catch (error) {
+              // Nothing was queued: the next save queues the start again.
+              queuedStarts.delete(run.Id);
+              throw error;
+            }
           }
 
           try {
@@ -214,6 +221,10 @@ export const checklistRunStartHandler = defineDataHandler<ChecklistRunStartPaylo
     queuedStarts.delete(event.payload.runId);
 
     if (run) useChecklistsStore.getState().applySavedRun(run);
+  },
+  // Refused for good or discarded: Core holds no run, so the next save of this run queues its start again.
+  rollback: (event) => {
+    queuedStarts.delete(event.payload.runId);
   },
 });
 

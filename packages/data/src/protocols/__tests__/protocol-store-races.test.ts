@@ -293,6 +293,28 @@ describe('protocol library', () => {
     expect(useProtocolsStore.getState().libraryById['2']?.CurrentVersionId).toBe('50');
   });
 
+  it('does not let an older detail answer bring back a protocol a newer list read removed', async () => {
+    // SAFETY: a test double: it carries only the fields the code under test reads.
+    jest.mocked(getAllProtocols).mockResolvedValueOnce({ ...envelope, Data: [wire('1', '31'), wire('2', '50')] } as never);
+    await useProtocolsStore.getState().fetchProtocols();
+    const detail = deferred<unknown>();
+    // SAFETY: a test double: it carries only the fields the code under test reads.
+    jest.mocked(getProtocol).mockReturnValueOnce(detail.promise as never);
+    const reading = useProtocolsStore.getState().fetchProtocol('1', { bypassCache: true });
+    // SAFETY: a test double: it carries only the fields the code under test reads.
+    jest.mocked(getAllProtocols).mockResolvedValueOnce({ ...envelope, Data: [wire('2', '50')] } as never);
+    await useProtocolsStore.getState().fetchProtocols({ bypassCache: true });
+    detail.resolve({ ...envelope, Data: wire('1', '31') });
+    await reading;
+    expect(useProtocolsStore.getState().libraryById['1']).toBeUndefined();
+
+    // A detail read that starts after the removal still restores the entry.
+    // SAFETY: a test double: it carries only the fields the code under test reads.
+    jest.mocked(getProtocol).mockResolvedValueOnce({ ...envelope, Data: wire('1', '33') } as never);
+    await useProtocolsStore.getState().fetchProtocol('1', { bypassCache: true });
+    expect(useProtocolsStore.getState().libraryById['1']?.CurrentVersionId).toBe('33');
+  });
+
   it('does not write back a version a library refresh pruned while it was being read', async () => {
     // SAFETY: a test double: it carries only the fields the code under test reads.
     jest.mocked(getAllProtocols).mockResolvedValueOnce({ ...envelope, Data: [wire('1', '31')] } as never);

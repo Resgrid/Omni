@@ -30,7 +30,7 @@ function ItemContent({ itemId }: { itemId: string }) {
   const load = useCallback(async () => {
     const store = useInventoryStore.getState();
 
-    await Promise.allSettled([store.fetchItem(itemId), store.fetchStocks({ itemId }), store.fetchMemberAccess(), store.locations.length === 0 ? store.fetchCatalog() : undefined]);
+    await Promise.allSettled([store.fetchItem(itemId), store.fetchStocks({ itemId }), store.fetchMemberAccess(), store.fetchMissingCatalog(['assets', 'locations'])]);
   }, [itemId]);
 
   useEffect(() => {

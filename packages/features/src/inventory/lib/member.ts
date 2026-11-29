@@ -66,13 +66,20 @@ export function searchInventory(
   return results.slice(0, Math.max(0, max));
 }
 
-/** Still out with the member (all of it, or part). */
-export const isOutstanding = (issuance: Pick<InventoryIssuance, 'Status'>): boolean =>
-  issuance.Status === undefined || issuance.Status === InventoryIssuanceStatus.Outstanding || issuance.Status === InventoryIssuanceStatus.PartiallyReturned;
-
 /** What is left to return of an issuance. */
 export const remainingQuantity = (issuance: Pick<InventoryIssuance, 'Quantity' | 'ReturnedQuantity'>): number =>
   Math.max(0, Math.round(((issuance.Quantity ?? 0) - (issuance.ReturnedQuantity ?? 0)) * 1_000_000) / 1_000_000);
+
+/** Still out with the member (all of it, or part): something is left to return, and its status (when given) is open. */
+export const isOutstanding = (issuance: Pick<InventoryIssuance, 'Status' | 'Quantity' | 'ReturnedQuantity'>): boolean =>
+  remainingQuantity(issuance) > 0 && (issuance.Status === undefined || issuance.Status === InventoryIssuanceStatus.Outstanding || issuance.Status === InventoryIssuanceStatus.PartiallyReturned);
+
+/** Locations whose name matches every word of the query (all of them for an empty query), sorted by name. */
+export function searchLocations(query: string, locations: readonly InventoryLocation[], fallback: string): InventoryLocation[] {
+  const sorted = [...locations].sort((a, b) => locationName(a, '').localeCompare(locationName(b, '')));
+
+  return query.trim() === '' ? sorted : sorted.filter((location) => matchesQuery(query, [locationName(location, fallback)]));
+}
 
 /** An asset the member can take: in service, at a location. */
 export const isIssuable = (asset: Pick<InventoryAsset, 'Status' | 'CurrentLocationId'>): boolean => asset.Status === InventoryAssetStatus.InService && !!asset.CurrentLocationId;

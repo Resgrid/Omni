@@ -5,7 +5,7 @@ import { MEMBER_ACCESS_KEY, useInventoryStore } from '@resgrid/data';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import type { InventoryIssuance } from '@resgrid/models';
-import { Button, ButtonText, HStack, Pressable, RefreshControl, ScrollView, Text, View, VStack } from '@resgrid/ui';
+import { Button, ButtonText, HStack, Pressable, RefreshControl, ScrollView, Spinner, Text, View, VStack } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -33,13 +33,17 @@ export default function MemberInventoryHome() {
   const items = useInventoryStore((state) => state.items);
   const locations = useInventoryStore((state) => state.locations);
   const loadError = useInventoryStore((state) => state.errors.memberAccess ?? null);
+  const gearError = useInventoryStore((state) => state.errors.issuances ?? null);
+  const gearLoading = useInventoryStore((state) => state.loading.issuances === true);
+  const gearRead = useInventoryStore((state) => state.fetchedAt.issuances !== undefined);
   const [action, setAction] = useState<InventoryAction | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     const store = useInventoryStore.getState();
 
-    await Promise.allSettled([store.fetchMemberAccess(), userId ? store.fetchMyIssuances(userId) : undefined, store.items.length === 0 ? store.fetchCatalog() : undefined]);
+    // Each catalog list on its own: one that failed (or is still empty) is read again even when the others are kept.
+    await Promise.allSettled([store.fetchMemberAccess(), userId ? store.fetchMyIssuances(userId) : undefined, store.fetchMissingCatalog(['items', 'assets', 'locations'])]);
   }, [userId]);
 
   useEffect(() => {
@@ -80,7 +84,17 @@ export default function MemberInventoryHome() {
 
           <VStack space="xs" testID="inventory-my-gear">
             <Text className="font-semibold text-typography-900">{t('inventory.member.my_gear')}</Text>
-            {outstanding.length === 0 ? <Text className="text-typography-500">{t('inventory.member.no_gear')}</Text> : null}
+            {outstanding.length > 0 ? null : gearError ? (
+              <Text accessibilityRole="alert" className="text-error-600" testID="inventory-gear-error">
+                {t(inventoryErrorKey(gearError), { defaultValue: t('inventory.errors.retry') })}
+              </Text>
+            ) : !gearRead && (gearLoading || !!userId) ? (
+              <Spinner testID="inventory-gear-loading" />
+            ) : (
+              <Text className="text-typography-500" testID="inventory-no-gear">
+                {t('inventory.member.no_gear')}
+              </Text>
+            )}
             {outstanding.map((issuance) => {
               const name = nameOf(issuance);
               const since = formatUtcInDepartmentTime(issuance.IssuedOn, timeZone, { month: 'short', day: 'numeric' });

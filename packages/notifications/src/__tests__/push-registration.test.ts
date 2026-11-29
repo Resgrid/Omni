@@ -397,6 +397,40 @@ describe('sign-out', () => {
       expect(notifications.unregisterForNotificationsAsync).not.toHaveBeenCalled();
     });
 
+    it('records the sign-out before the registration leaves its own slot, so an app killed between the two keeps one', async () => {
+      await register();
+      const order: string[] = [];
+      const setJSON = ctx.storage.setJSON.bind(ctx.storage);
+      const remove = ctx.storage.delete.bind(ctx.storage);
+      jest.spyOn(ctx.storage, 'setJSON').mockImplementation((key, value) => {
+        order.push(`set ${key}`);
+
+        return setJSON(key, value);
+      });
+      jest.spyOn(ctx.storage, 'delete').mockImplementation((key) => {
+        order.push(`delete ${key}`);
+        remove(key);
+      });
+      fetchMock.mockRejectedValueOnce(new Error('Network Error'));
+
+      await pushNotificationService.unregisterAtSignOut('ended-token');
+
+      expect(order.indexOf(`set ${NATIVE_PUSH_PENDING_SIGN_OUTS_KEY}`)).toBeGreaterThanOrEqual(0);
+      expect(order.indexOf(`set ${NATIVE_PUSH_PENDING_SIGN_OUTS_KEY}`)).toBeLessThan(order.indexOf(`delete ${NATIVE_PUSH_REGISTRATION_KEY}`));
+    });
+
+    it('leaves the registration in its slot when storage refuses the sign-out record', async () => {
+      await register();
+      const setJSON = ctx.storage.setJSON.bind(ctx.storage);
+      jest.spyOn(ctx.storage, 'setJSON').mockImplementation((key, value) => (key === NATIVE_PUSH_PENDING_SIGN_OUTS_KEY ? false : setJSON(key, value)));
+      fetchMock.mockRejectedValueOnce(new Error('Network Error'));
+
+      await pushNotificationService.unregisterAtSignOut('ended-token');
+
+      expect(pending()).toBeNull();
+      expect(ctx.storage.getJSON(NATIVE_PUSH_REGISTRATION_KEY)).toEqual({ UserId: 'user-1', Token: 'device-token', Prefix: 'DEPT', UnitId: '12' });
+    });
+
     it('takes the token off as the ended session at the next launch when the app died during sign-out', async () => {
       await register();
       // The request never answers: the app is killed while sign-out waits on it.

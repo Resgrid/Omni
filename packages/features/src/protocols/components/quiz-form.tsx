@@ -59,8 +59,9 @@ export const QuizForm: React.FC<QuizFormProps> = ({ questions, onSubmit, isSubmi
         <VStack
           key={question.id}
           space="sm"
-          accessibilityRole={question.multiple ? undefined : 'radiogroup'}
-          accessibilityLabel={question.multiple ? undefined : question.text}
+          // Only a single-choice question is a group of radios; a written answer is a text field named by the question itself.
+          accessibilityRole={question.freeText || question.multiple ? undefined : 'radiogroup'}
+          accessibilityLabel={question.freeText || question.multiple ? undefined : question.text}
           testID={`${testID}-question-${question.id}`}
         >
           <Text className="font-semibold text-typography-900">{`${index + 1}. ${question.text}`}</Text>

@@ -16,12 +16,13 @@ import {
   InventoryTrackingMode,
 } from '@resgrid/models';
 import { useToastStore } from '@resgrid/ui';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 
 import responderManifest from '../../../../../apps/omni/variants/responder/variant.json';
 import { hidden } from '../../unit-status/__tests__/test-helpers';
+import { RETURN_LOCATIONS_SHOWN } from '../components/inventory-action-sheet';
 import { isOutstanding, quantityProblem, remainingQuantity, searchInventory } from '../lib/member';
 import { inventoryRoutes } from '../routes';
 import InventoryHomeScreen from '../screens/inventory-home';
@@ -67,6 +68,7 @@ const posted: InventoryWriteOutcome = { ok: true, awaitingWitness: false, result
 const store = {
   fetchMemberAccess: jest.fn(async () => null),
   fetchCatalog: jest.fn(async () => undefined),
+  fetchMissingCatalog: jest.fn(async () => undefined),
   fetchItem: jest.fn(async () => null),
   fetchStocks: jest.fn(async () => []),
   fetchMyIssuances: jest.fn(async () => undefined),
@@ -121,10 +123,15 @@ describe('member inventory helpers', () => {
     expect(quantityProblem(5, { max: 4 })).toBe('over');
     expect(quantityProblem(2.5, { max: 40 })).toBeNull();
     expect(remainingQuantity({ Quantity: 3, ReturnedQuantity: 1 })).toBe(2);
-    expect(isOutstanding({ Status: InventoryIssuanceStatus.PartiallyReturned })).toBe(true);
-    expect(isOutstanding({ Status: InventoryIssuanceStatus.Returned })).toBe(false);
+    expect(isOutstanding({ Quantity: 3, ReturnedQuantity: 1, Status: InventoryIssuanceStatus.PartiallyReturned })).toBe(true);
+    expect(isOutstanding({ Quantity: 3, ReturnedQuantity: 0, Status: InventoryIssuanceStatus.Returned })).toBe(false);
   });
 
+  it('counts an issuance as outstanding only while something is left to return, with or without a status', () => {
+    expect(isOutstanding({ Quantity: 1, ReturnedQuantity: 0 })).toBe(true);
+    expect(isOutstanding({ Quantity: 1, ReturnedQuantity: 1 })).toBe(false);
+    expect(isOutstanding({ Quantity: 2, ReturnedQuantity: 2, Status: InventoryIssuanceStatus.Outstanding })).toBe(false);
+  });
   it('builds safe member routes', () => {
     expect(inventoryRoutes.lookup()).toBe('/inventory/lookup');
     expect(inventoryRoutes.item('i1')).toBe('/inventory/item/i1');
@@ -191,5 +198,99 @@ describe('member inventory screens', () => {
 
     expect(screen.getByTestId('inventory-action-quantity-problem', hidden)).toHaveTextContent('inventory.member.quantity_over:40');
     expect(screen.getByTestId('inventory-action-submit', hidden)).toBeDisabled();
+  });
+
+  it('refuses any quantity where none is on hand', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'i1' });
+    useInventoryStore.setState({ stocksByItem: { i1: [{ Id: 's1', Revision: 1, ItemId: 'i1', LocationId: 'loc-2', Quantity: 0 }] } });
+    await render(<InventoryItemScreen />);
+    await fireEvent.press(screen.getByTestId('inventory-item-use-s1'));
+
+    expect(screen.getByTestId('inventory-action-quantity-problem', hidden)).toHaveTextContent('inventory.member.quantity_over:0');
+    expect(screen.getByTestId('inventory-action-submit', hidden)).toBeDisabled();
+  });
+
+  it('holds an entry that may have been recorded as it was sent, and frees it once the server answers', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'i1' });
+    store.recordUsage
+      .mockResolvedValueOnce({ ok: false, error: { code: 'timeout', messageKey: 'errors.data.timeout' } })
+      .mockResolvedValueOnce({ ok: false, error: { code: 'forbidden', status: 403, problemType: 'inventory_PermissionRequired', messageKey: 'errors.data.forbidden' } });
+    await render(<InventoryItemScreen />);
+    await fireEvent.press(screen.getByTestId('inventory-item-use-s1'));
+    await fireEvent.changeText(screen.getByTestId('inventory-action-quantity', hidden), '3');
+    await fireEvent.press(screen.getByTestId('inventory-action-submit', hidden));
+
+    await waitFor(() => expect(screen.getByTestId('inventory-action-retry-unchanged', hidden)).toHaveTextContent('inventory.member.retry_unchanged'));
+    expect(screen.getByTestId('inventory-action-quantity', hidden).props.readOnly).toBe(true);
+    expect(screen.getByTestId('inventory-action-note', hidden).props.editable).toBe(false);
+
+    await fireEvent.press(screen.getByTestId('inventory-action-submit', hidden));
+    await waitFor(() => expect(store.recordUsage).toHaveBeenCalledTimes(2));
+    const [first, second] = store.recordUsage.mock.calls.map(([input]) => input);
+    expect(second).toEqual(first);
+    await waitFor(() => expect(screen.getByTestId('inventory-action-quantity', hidden).props.readOnly).toBe(false));
+    expect(screen.queryByTestId('inventory-action-retry-unchanged', hidden)).toBeNull();
+  });
+
+  it('keeps an open return as entered when the locations list refreshes, and defaults to where the gear came from', async () => {
+    await render(<InventoryHomeScreen />);
+    await fireEvent.press(screen.getByTestId('inventory-gear-return-iss-1'));
+    expect(screen.getByTestId('inventory-return-location-loc-1', hidden).props.accessibilityState).toMatchObject({ selected: true });
+
+    await fireEvent.press(screen.getByTestId('inventory-return-location-loc-2', hidden));
+    await fireEvent.changeText(screen.getByTestId('inventory-action-note', hidden), 'Strap frayed');
+    await act(async () => {
+      useInventoryStore.setState({ locations: [location('loc-1', 'Station 1 store'), location('loc-2', 'Engine 1 cab'), location('loc-3', 'Rescue 2')] });
+    });
+    await fireEvent.press(screen.getByTestId('inventory-action-submit', hidden));
+
+    await waitFor(() => expect(store.returnIssuance).toHaveBeenCalledTimes(1));
+    expect(store.returnIssuance.mock.calls[0][0]).toMatchObject({ ToLocationId: 'loc-2', Note: 'Strap frayed' });
+  });
+
+  it('returns to the first location when the issuance names none, once the locations arrive', async () => {
+    useInventoryStore.setState({ locations: [], myIssuances: [issuance('iss-3', { LocationId: null })] });
+    await render(<InventoryHomeScreen />);
+    await fireEvent.press(screen.getByTestId('inventory-gear-return-iss-3'));
+    expect(screen.getByTestId('inventory-action-submit', hidden)).toBeDisabled();
+
+    await act(async () => {
+      useInventoryStore.setState({ locations: [location('loc-9', 'Station 9')] });
+    });
+    expect(screen.getByTestId('inventory-return-location-loc-9', hidden).props.accessibilityState).toMatchObject({ selected: true });
+  });
+
+  it('reaches every return destination by search when there are more than the sheet lists', async () => {
+    const many = Array.from({ length: RETURN_LOCATIONS_SHOWN + 5 }, (_, index) => location(`many-${index}`, `Locker ${String(index).padStart(2, '0')}`));
+    useInventoryStore.setState({ locations: many, myIssuances: [issuance('iss-1', { LocationId: 'many-0' })] });
+    await render(<InventoryHomeScreen />);
+    await fireEvent.press(screen.getByTestId('inventory-gear-return-iss-1'));
+    expect(screen.queryByTestId(`inventory-return-location-many-${RETURN_LOCATIONS_SHOWN + 4}`, hidden)).toBeNull();
+    expect(screen.getByTestId('inventory-return-location-more', hidden)).toHaveTextContent('inventory.member.return_more:5');
+
+    await fireEvent.changeText(screen.getByTestId('inventory-return-location-search', hidden), `Locker ${RETURN_LOCATIONS_SHOWN + 4}`);
+    await fireEvent.press(screen.getByTestId(`inventory-return-location-many-${RETURN_LOCATIONS_SHOWN + 4}`, hidden));
+    await fireEvent.press(screen.getByTestId('inventory-action-submit', hidden));
+
+    await waitFor(() => expect(store.returnIssuance).toHaveBeenCalledTimes(1));
+    expect(store.returnIssuance.mock.calls[0][0]).toMatchObject({ ToLocationId: `many-${RETURN_LOCATIONS_SHOWN + 4}` });
+  });
+
+  it('says the gear list could not load instead of that nothing is issued', async () => {
+    useInventoryStore.setState({ myIssuances: [], errors: { issuances: { code: 'network', messageKey: 'errors.data.network' } } });
+    await render(<InventoryHomeScreen />);
+    expect(screen.getByTestId('inventory-gear-error')).toHaveTextContent('inventory.errors.retry');
+    expect(screen.queryByTestId('inventory-no-gear')).toBeNull();
+
+    await act(async () => {
+      useInventoryStore.setState({ errors: {}, fetchedAt: { issuances: 1 } });
+    });
+    expect(screen.getByTestId('inventory-no-gear')).toHaveTextContent('inventory.member.no_gear');
+  });
+
+  it('asks for the catalog lists each screen shows, read again when one is missing', async () => {
+    await render(<InventoryHomeScreen />);
+    await waitFor(() => expect(store.fetchMissingCatalog).toHaveBeenCalledWith(['items', 'assets', 'locations']));
+    expect(store.fetchCatalog).not.toHaveBeenCalled();
   });
 });

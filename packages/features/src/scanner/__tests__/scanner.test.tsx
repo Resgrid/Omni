@@ -116,6 +116,21 @@ describe('ScanScreen', () => {
     expect(lookUpLabel).toHaveBeenCalledWith('7K3M9QXA2B');
   });
 
+  it('opens nothing when the lookup answers after the scanner was left', async () => {
+    let answer: (value: Awaited<ReturnType<typeof lookUpLabel>>) => void = () => undefined;
+    jest.mocked(lookUpLabel).mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    jest.mocked(router.replace).mockClear();
+    const { unmount } = await render(<ScanScreen />);
+    await typeCode('7K3M9QXA2B');
+    await waitFor(() => expect(lookUpLabel).toHaveBeenCalledWith('7K3M9QXA2B'));
+
+    await unmount();
+    answer({ kind: 'found', label: label() });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
   it('says so for text that is not a Resgrid label, without asking the server', async () => {
     await render(<ScanScreen />);
     await typeCode('0123456789012');

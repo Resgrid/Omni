@@ -134,6 +134,30 @@ describe('wipeScope', () => {
     expect(isWipeComplete(await wiper().wipeScope('logout'))).toBe(false);
   });
 
+  it('counts an MMKV instance it could not clear as incomplete', async () => {
+    jest.spyOn(auth.backend, 'clearAll').mockImplementation(() => {
+      throw new Error('disk full');
+    });
+    const report = await wiper().wipeScope('logout');
+
+    expect(report.kv['auth-storage']).toEqual({ removed: 0, preserved: 0, failed: 1 });
+    expect(auth.contains('auth-storage')).toBe(true);
+    expect(isWipeComplete(report)).toBe(false);
+    await expect(wipeScopeCompletely(wiper(), 'logout')).rejects.toBeInstanceOf(WipeIncompleteError);
+  });
+
+  it('counts a failed discard as incomplete, but not a failed count of held writes', async () => {
+    jest.spyOn(outbox, 'countUnsent').mockRejectedValueOnce(new Error('SQLITE_BUSY'));
+    const held = await wiper().wipeScope('logout', { scope: scopeA });
+    expect(held.discardFailed).toBe(false);
+    expect(isWipeComplete(held)).toBe(true);
+
+    jest.spyOn(outbox, 'deleteForScope').mockRejectedValueOnce(new Error('SQLITE_BUSY'));
+    const discarded = await wiper().wipeScope('logout', { scope: scopeA, unsentWrites: 'discard', confirmedDiscard: true });
+    expect(discarded.discardFailed).toBe(true);
+    expect(isWipeComplete(discarded)).toBe(false);
+  });
+
   it('wipeScopeCompletely resolves with the report only when the wipe removed everything, so sign-out keeps its mark otherwise', async () => {
     await expect(wipeScopeCompletely(wiper(), 'logout')).resolves.toMatchObject({ reason: 'logout', tablesFailed: [] });
 
@@ -163,7 +187,7 @@ describe('wipeScope', () => {
     const report = await wiper().wipeScope('logout');
     expect(main.keys().sort()).toEqual(['IS_FIRST_TIME', 'KEEP_ALIVE_ENABLED', 'NAVIGATION_APP', 'SELECTED_THEME', 'baseUrl', 'local', 'unitDeviceUuid']);
     expect(auth.keys()).toEqual([]);
-    expect(report.kv.ResgridDispatch).toEqual({ removed: 6, preserved: 7 });
+    expect(report.kv.ResgridDispatch).toEqual({ removed: 6, preserved: 7, failed: 0 });
     expect(report.tablesCleared).toEqual(['cache_calls']);
     expect(await db.count('cache_calls')).toBe(0);
   });

@@ -46,7 +46,8 @@ export interface ReminderSyncPlan {
 
 export const reminderIdentifier = (id: string): string => `${REMINDER_IDENTIFIER_PREFIX}${id}`;
 
-export const reminderSignature = (reminder: LocalReminder): string => [reminder.at, reminder.title, reminder.body, reminder.data?.targetKind ?? '', reminder.data?.targetId ?? ''].join('|');
+/** What a scheduled reminder is compared by. JSON, not a joined string: a separator inside a title or body cannot make two reminders match. */
+export const reminderSignature = (reminder: LocalReminder): string => JSON.stringify([reminder.at, reminder.title, reminder.body, reminder.data?.targetKind ?? '', reminder.data?.targetId ?? '']);
 
 /** `content.data` a reminder is scheduled with (the push service routes its tap through it). */
 export const reminderData = (reminder: LocalReminder): LocalNotificationData => {

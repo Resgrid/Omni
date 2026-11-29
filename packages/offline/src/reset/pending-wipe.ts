@@ -16,9 +16,19 @@ export function markWipePending(kv: DurableKv, reason: PendingWipeReason): void 
   kv.set(PENDING_WIPE_KEY, reason);
 }
 
-/** The wipe has run: nothing is left for the next launch to finish. */
+/** Storage refused to remove the pending-wipe mark: it stays, so the next launch runs the wipe again. */
+export class PendingWipeMarkError extends Error {
+  constructor() {
+    super('The pending-wipe mark could not be removed.');
+    this.name = 'PendingWipeMarkError';
+  }
+}
+
+/** The wipe has run: nothing is left for the next launch to finish. Throws PendingWipeMarkError when the mark stays. */
 export function clearPendingWipe(kv: DurableKv): void {
-  kv.delete(PENDING_WIPE_KEY);
+  if (!kv.delete(PENDING_WIPE_KEY)) {
+    throw new PendingWipeMarkError();
+  }
 }
 
 /** The pending wipe's reason, or null. A mark that cannot be read still means a wipe never finished, so it reads as `logout`. */
@@ -36,9 +46,9 @@ export function readPendingWipe(kv: DurableKv): PendingWipeReason | null {
 export interface PendingWipeRun {
   reason: PendingWipeReason;
   /**
-   * Startup has registered everything: stop catching up, wait for that work, and remove the mark. Rejects
-   * (WipeIncompleteError) and keeps the mark when a store reset or wipe table failed, in the wipe or as it caught up.
-   * Idempotent.
+   * Startup has registered everything: stop catching up, wait for that work, and remove the mark. Rejects and keeps the
+   * mark when a part that removes data failed, in the wipe or as it caught up (WipeIncompleteError), or when storage
+   * refused to remove the mark (PendingWipeMarkError). Idempotent.
    */
   settle(): Promise<void>;
   /** Stops catching up and keeps the mark, so the next launch runs it all again (teardown without settling). */
@@ -79,7 +89,10 @@ export async function beginPendingWipe(kv: DurableKv, wiper: Pick<ScopeWiper, 'w
   const complete = isWipeComplete(report);
 
   if (!complete) {
-    logger.error({ message: 'Part of the pending wipe failed; the next launch runs it again', context: { reason, storeFailures: report.stores.failed.length, tableFailures: report.tablesFailed.length } });
+    logger.error({
+      message: 'Part of the pending wipe failed; the next launch runs it again',
+      context: { reason, storeFailures: report.stores.failed.length, tableFailures: report.tablesFailed.length, kvFailures: Object.values(report.kv).reduce((total, result) => total + result.failed, 0) },
+    });
   }
 
   const close = wiper.catchUp(reason);

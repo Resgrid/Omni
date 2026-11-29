@@ -19,12 +19,14 @@ import { type LocalReminder, planReminderSync, REMINDER_IDENTIFIER_PREFIX, remin
 
 let queue: Promise<unknown> = Promise.resolve();
 
-const enqueue = (task: () => Promise<void>): Promise<void> => {
+type ReminderOperation = 'reconcile' | 'schedule' | 'cancel';
+
+const enqueue = (operation: ReminderOperation, task: () => Promise<void>): Promise<void> => {
   const run = queue.then(task);
 
   queue = run.catch(() => undefined);
 
-  return run.catch((cause: unknown) => logger.warn({ message: 'Local reminders could not be updated', context: { errorName: cause instanceof Error ? cause.name : 'UnknownError' } }));
+  return run.catch((cause: unknown) => logger.warn({ message: 'Local reminders could not be updated', context: { operation, errorName: cause instanceof Error ? cause.name : 'UnknownError' } }));
 };
 
 /** Whether the member allows this app's notifications (iOS provisional counts). */
@@ -89,12 +91,12 @@ async function reconcileNow(prefix: string, reminders: readonly LocalReminder[])
 
 /** Makes the reminders under `prefix` exactly `reminders` (the caller's whole wanted set); '' covers every reminder. */
 export function reconcileLocalReminders(prefix: string, reminders: readonly LocalReminder[]): Promise<void> {
-  return enqueue(() => reconcileNow(prefix, reminders));
+  return enqueue('reconcile', () => reconcileNow(prefix, reminders));
 }
 
 /** Schedules one reminder; the same id, time, text and target already scheduled is left alone. */
 export function scheduleLocalReminder(reminder: LocalReminder): Promise<void> {
-  return enqueue(async () => {
+  return enqueue('schedule', async () => {
     const now = Date.now();
 
     if (!(await notificationsAllowed())) return;
@@ -113,7 +115,7 @@ export function scheduleLocalReminder(reminder: LocalReminder): Promise<void> {
 
 /** Cancels one reminder (and removes it from the tray once delivered). */
 export function cancelLocalReminder(id: string): Promise<void> {
-  return enqueue(async () => {
+  return enqueue('cancel', async () => {
     const identifier = reminderIdentifier(id);
 
     await Notifications.cancelScheduledNotificationAsync(identifier);

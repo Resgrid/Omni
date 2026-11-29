@@ -5,7 +5,7 @@ import { useTranslation } from '@resgrid/i18n';
 import { FireWatchObservation } from '@resgrid/models';
 import { Button, ButtonSpinner, ButtonText, HStack, Input, InputField, KeyboardAwareScrollView, ScreenHeader, showToast, Text, VStack } from '@resgrid/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { LabelCamera } from '../components/label-camera';
 import { type ActiveRound, getLabelTargetRoutes, labelAction } from '../lib/label-targets';
@@ -51,6 +51,16 @@ export default function ScanScreen() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ScanResult | null>(null);
   const working = useRef(false);
+  // A lookup can outlive the screen (Back during it): it must not then open a screen over whatever is in front.
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const activeRound = useMemo(
     (): ActiveRound | null => (activeRoundWatchId && activeView ? { watchId: activeRoundWatchId, codes: new Set(checkpointsByCode(activeView).keys()) } : null),
@@ -112,6 +122,8 @@ export default function ScanScreen() {
 
       try {
         const lookup = await lookUpLabel(code);
+
+        if (!mounted.current) return;
 
         if (lookup.kind !== 'found') {
           setResult({ kind: lookup.kind });

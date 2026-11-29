@@ -11,7 +11,7 @@ import {
   recordFireWatchRound,
   toApiError,
 } from '@resgrid/api';
-import type { FireImpairmentSummary, FireImpairmentView, FireProtectionBoard, FireProtectionResult, FireWatchRound, FireWatchRoundInput, FireWatchSummary, FireWatchView } from '@resgrid/models';
+import type { FireImpairmentSummary, FireImpairmentView, FireProtectionBoard, FireProtectionResult, FireWatch, FireWatchRound, FireWatchRoundInput, FireWatchSummary, FireWatchView } from '@resgrid/models';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -58,6 +58,12 @@ export interface QueuedFireWatchRound {
   state: 'queued' | 'rejected';
 }
 
+/** A watch's round timing as the server last sent it, before rounds recorded on this device moved it on. */
+export interface FireWatchRoundBaseline {
+  watch: Pick<FireWatch, 'LastRoundOn' | 'NextRoundDueOn' | 'MissedSince' | 'EscalationStep'>;
+  overdue: boolean;
+}
+
 export interface FireProtectionActionFailure {
   error: DataError;
   /** Core's localized ProblemDetails title, shown as is (memory only, never persisted or logged). */
@@ -72,6 +78,11 @@ interface FireProtectionData extends SliceMeta<FireProtectionSlice> {
   impairments: FireImpairmentSummary[];
   impairmentsById: Record<string, FireImpairmentView>;
   queuedRounds: Record<string, QueuedFireWatchRound>;
+  /** Per watch id: its timing in the server's last copy, so a refused round can be taken back without reading the watch again. */
+  roundBaselines: Record<string, FireWatchRoundBaseline>;
+  /** Ids in `watchesById` / `impairmentsById`, most recently read first (which views stay when the cap is reached). */
+  watchRecency: string[];
+  impairmentRecency: string[];
   /** The round being put together per watch (memory only). */
   roundDrafts: Record<string, FireWatchRoundDraft>;
   /** The watch whose Record round screen is open: the scanner adds checkpoint codes to its draft. */
@@ -100,6 +111,8 @@ export interface FireProtectionState extends FireProtectionData {
   setQueuedRound: (id: string, round: QueuedFireWatchRound | null) => void;
   /** Outbox handler: the watch's next round moved by a round recorded on this device (until the server's copy is read). */
   applyLocalRound: (watchId: string, performedOn: string) => void;
+  /** Outbox handler: a refused round no longer counts: the watch's timing is the server's last copy, moved by the rounds still queued. */
+  undoLocalRound: (watchId: string) => void;
 }
 
 const initialData = (): FireProtectionData => ({
@@ -111,12 +124,18 @@ const initialData = (): FireProtectionData => ({
   impairments: [],
   impairmentsById: {},
   queuedRounds: {},
+  roundBaselines: {},
+  watchRecency: [],
+  impairmentRecency: [],
   roundDrafts: {},
   activeRoundWatchId: null,
   actionFailure: null,
 });
 
-/** A record keyed by id, cut to `max` entries: the ids in `keep` stay, then the most recently written others. */
+/** The ids most recently used first, `id` now the newest. */
+const usedNow = (recency: readonly string[], id: string): string[] => [id, ...recency.filter((other) => other !== id)];
+
+/** A record keyed by id, cut to `max` entries: the ids in `keep` stay, then the most recently used others (`newestFirst`). */
 export function retainById<T>(record: Record<string, T>, keep: ReadonlySet<string>, newestFirst: readonly string[], max: number): Record<string, T> {
   const ids = Object.keys(record);
 
@@ -135,6 +154,31 @@ const watchIdsToKeep = (state: Pick<FireProtectionData, 'myWatches' | 'board'>):
 const withWatch = (summaries: FireWatchSummary[], view: FireWatchView): FireWatchSummary[] =>
   summaries.map((summary) => (summary.Watch.Id === view.Watch.Id ? { ...summary, Watch: view.Watch, Overdue: view.Overdue, PendingForMe: view.HasPendingAssignment } : summary));
 
+/**
+ * The baselines with the server's copies of these watches recorded, kept only for watches the store still holds. Copies the
+ * server sent: a round recorded on this device moves the shown watch, never its baseline.
+ */
+function withBaselines(state: Pick<FireProtectionData, 'roundBaselines' | 'watchesById' | 'myWatches' | 'board'>, copies: readonly { Watch: FireWatch; Overdue: boolean }[]): FireProtectionData['roundBaselines'] {
+  const held = new Set([...Object.keys(state.watchesById), ...state.myWatches.map((summary) => summary.Watch.Id), ...(state.board?.Watches ?? []).map((summary) => summary.Watch.Id)]);
+  const next: FireProtectionData['roundBaselines'] = {};
+
+  for (const [id, baseline] of Object.entries(state.roundBaselines)) if (held.has(id)) next[id] = baseline;
+
+  for (const { Watch: copy, Overdue: overdue } of copies) {
+    if (!copy?.Id) continue;
+    next[copy.Id] = { watch: { LastRoundOn: copy.LastRoundOn ?? null, NextRoundDueOn: copy.NextRoundDueOn ?? null, MissedSince: copy.MissedSince ?? null, EscalationStep: copy.EscalationStep }, overdue };
+  }
+
+  return next;
+}
+
+/** A copy of the watch timed from its baseline and then each round recorded on this device that is still waiting to be sent. */
+function retimed<T extends { Watch: FireWatch; Overdue: boolean }>(copy: T, baseline: FireWatchRoundBaseline, pendingRounds: readonly string[]): T {
+  const watch = pendingRounds.reduce<FireWatch>((current, performedOn) => watchAfterRound(current, performedOn), { ...copy.Watch, ...baseline.watch });
+
+  return { ...copy, Watch: watch, Overdue: pendingRounds.length > 0 ? false : baseline.overdue };
+}
+
 let runner: SliceRunner<FireProtectionSlice, FireProtectionState>;
 
 export const useFireProtectionStore = create<FireProtectionState>()(
@@ -145,11 +189,13 @@ export const useFireProtectionStore = create<FireProtectionState>()(
 
       const keepWatch = (view: FireWatchView | null): FireWatchView | null => {
         if (!view?.Watch?.Id) return view;
-        set((state) => ({
-          watchesById: retainById({ ...state.watchesById, [view.Watch.Id]: view }, watchIdsToKeep(state), [view.Watch.Id], FIRE_WATCH_VIEWS_MAX),
-          myWatches: withWatch(state.myWatches, view),
-          board: state.board ? { ...state.board, Watches: withWatch(state.board.Watches, view) } : state.board,
-        }));
+        set((state) => {
+          const recency = usedNow(state.watchRecency, view.Watch.Id);
+          const watchesById = retainById({ ...state.watchesById, [view.Watch.Id]: view }, watchIdsToKeep(state), recency, FIRE_WATCH_VIEWS_MAX);
+          const next = { watchesById, myWatches: withWatch(state.myWatches, view), board: state.board ? { ...state.board, Watches: withWatch(state.board.Watches, view) } : state.board };
+
+          return { ...next, watchRecency: recency.filter((id) => id in watchesById), roundBaselines: withBaselines({ ...next, roundBaselines: state.roundBaselines }, [view]) };
+        });
 
         return view;
       };
@@ -160,15 +206,23 @@ export const useFireProtectionStore = create<FireProtectionState>()(
       };
 
       const command = async (watchId: string, send: () => Promise<FireProtectionResult<FireWatchView>>): Promise<FireWatchView | null> => {
+        // An answer that lands after sign-out (a store reset) belongs to the session that sent it: it never reaches this one.
+        const generation = runner.generation();
+        const current = (): boolean => runner.generation() === generation;
+
         set({ actionFailure: null });
 
         try {
-          const view = keepWatch(unwrapItem(assertV4Success(await send())));
+          const result = await send();
+
+          if (!current()) return null;
+          const view = keepWatch(unwrapItem(assertV4Success(result)));
 
           void get().fetchMyWatches({ bypassCache: true });
 
           return view;
         } catch (cause) {
+          if (!current()) return null;
           set({ actionFailure: { error: toDataError(cause), message: problemTitleOf(toApiError(cause)) ?? null } });
           // A refusal can mean the watch moved on (closed elsewhere, handed over): read it again.
           void get().fetchWatch(watchId, { bypassCache: true });
@@ -183,28 +237,33 @@ export const useFireProtectionStore = create<FireProtectionState>()(
           const result = await runner.run(
             'board',
             async () => unwrapItem(await getFireProtectionBoard(ctx())),
-            (board) => (board ? { board, availability: 'available' as const } : { availability: 'available' as const }),
+            (board, state) => (board ? { board, availability: 'available' as const, roundBaselines: withBaselines({ ...state, board }, board.Watches) } : { availability: 'available' as const }),
             { trailing: options?.bypassCache === true }
           );
 
-          if (!result.ok) markUnavailable(result.error);
+          // A stale answer (an older request, or one from before a reset) decides nothing.
+          if (!result.ok && !result.stale) markUnavailable(result.error);
         },
         fetchMyWatches: async (options) => {
           const result = await runner.run(
             'mine',
             async () => unwrapList(await getMyFireWatches(ctx())),
-            (myWatches) => ({ myWatches, availability: 'available' as const }),
+            (myWatches, state) => ({ myWatches, availability: 'available' as const, roundBaselines: withBaselines({ ...state, myWatches }, myWatches) }),
             {
               trailing: options?.bypassCache === true,
             }
           );
 
-          if (!result.ok) markUnavailable(result.error);
+          if (!result.ok && !result.stale) markUnavailable(result.error);
         },
         fetchWatch: async (id, options) => {
           const cached = get().watchesById[id];
 
-          if (cached && !options?.bypassCache) return cached;
+          if (cached && !options?.bypassCache) {
+            set((state) => ({ watchRecency: usedNow(state.watchRecency, id).filter((other) => other in state.watchesById) }));
+
+            return cached;
+          }
 
           const result = await runner.run(
             'watch',
@@ -224,20 +283,27 @@ export const useFireProtectionStore = create<FireProtectionState>()(
             (impairments) => ({ impairments })
           );
 
-          if (!result.ok) markUnavailable(result.error);
+          if (!result.ok && !result.stale) markUnavailable(result.error);
         },
         fetchImpairment: async (id, options) => {
           const cached = get().impairmentsById[id];
 
-          if (cached && !options?.bypassCache) return cached;
+          if (cached && !options?.bypassCache) {
+            set((state) => ({ impairmentRecency: usedNow(state.impairmentRecency, id).filter((other) => other in state.impairmentsById) }));
+
+            return cached;
+          }
 
           const result = await runner.run(
             'impairment',
             async () => unwrapItem(await getFireImpairment(ctx(), { id })),
-            (view, state) =>
-              view?.Impairment?.Id
-                ? { impairmentsById: retainById({ ...state.impairmentsById, [view.Impairment.Id]: view }, new Set(state.impairments.map((row) => row.Impairment.Id)), [view.Impairment.Id], FIRE_IMPAIRMENT_VIEWS_MAX) }
-                : {},
+            (view, state) => {
+              if (!view?.Impairment?.Id) return {};
+              const recency = usedNow(state.impairmentRecency, view.Impairment.Id);
+              const impairmentsById = retainById({ ...state.impairmentsById, [view.Impairment.Id]: view }, new Set(state.impairments.map((row) => row.Impairment.Id)), recency, FIRE_IMPAIRMENT_VIEWS_MAX);
+
+              return { impairmentsById, impairmentRecency: recency.filter((other) => other in impairmentsById) };
+            },
             { flightKey: `impairment:${id}`, raceKey: `impairment:${id}` }
           );
 
@@ -276,6 +342,27 @@ export const useFireProtectionStore = create<FireProtectionState>()(
               board: state.board ? { ...state.board, Watches: state.board.Watches.map(moved) } : state.board,
             };
           }),
+        undoLocalRound: (watchId) =>
+          set((state) => {
+            const baseline = state.roundBaselines[watchId];
+
+            // Never read from the server on this device: nothing to go back to (the reads that follow the refusal correct it).
+            if (!baseline) return {};
+
+            const pending = Object.values(state.queuedRounds)
+              .filter((round) => round.watchId === watchId && round.state === 'queued')
+              .map((round) => round.recordedOn)
+              .sort();
+
+            const view = state.watchesById[watchId];
+            const timed = (summary: FireWatchSummary): FireWatchSummary => (summary.Watch.Id === watchId ? retimed(summary, baseline, pending) : summary);
+
+            return {
+              watchesById: view ? { ...state.watchesById, [watchId]: retimed(view, baseline, pending) } : state.watchesById,
+              myWatches: state.myWatches.map(timed),
+              board: state.board ? { ...state.board, Watches: state.board.Watches.map(timed) } : state.board,
+            };
+          }),
         setQueuedRound: (id, round) =>
           set((state) => {
             if (round) return { queuedRounds: { ...state.queuedRounds, [id]: round } };
@@ -284,7 +371,10 @@ export const useFireProtectionStore = create<FireProtectionState>()(
           }),
       };
     },
-    dataPersistOptions<FireProtectionState, Pick<FireProtectionData, 'availability' | 'board' | 'myWatches' | 'watchesById' | 'impairments' | 'impairmentsById' | 'queuedRounds' | 'fetchedAt'>>({
+    dataPersistOptions<
+      FireProtectionState,
+      Pick<FireProtectionData, 'availability' | 'board' | 'myWatches' | 'watchesById' | 'impairments' | 'impairmentsById' | 'queuedRounds' | 'roundBaselines' | 'watchRecency' | 'impairmentRecency' | 'fetchedAt'>
+    >({
       name: 'omni-fire-protection-storage',
       partialize: (state) => ({
         availability: state.availability,
@@ -294,6 +384,9 @@ export const useFireProtectionStore = create<FireProtectionState>()(
         impairments: state.impairments,
         impairmentsById: state.impairmentsById,
         queuedRounds: state.queuedRounds,
+        roundBaselines: state.roundBaselines,
+        watchRecency: state.watchRecency,
+        impairmentRecency: state.impairmentRecency,
         fetchedAt: state.fetchedAt,
       }),
     })
@@ -338,7 +431,9 @@ export const fireWatchRoundHandler = defineDataHandler<FireWatchRoundInput, Fire
     const queued = store.queuedRounds[event.id];
 
     store.setQueuedRound(event.id, reason === 'discarded' || !queued ? null : { ...queued, state: 'rejected' });
-    // The round never counted: read the watch's real next round again.
+    // The round never counted: its move of the next round is taken back at once (offline too, or when the reads below fail),
+    // then the watch's real next round is read again.
+    store.undoLocalRound(event.payload.WatchId);
     void store.fetchWatch(event.payload.WatchId, { bypassCache: true });
     void store.fetchMyWatches({ bypassCache: true });
   },
