@@ -3,6 +3,7 @@ import { createResetRegistry, createScopeWiper, type DurableKv, finishPendingWip
 
 import { getCurrentSession } from '../api/shared-session';
 import { getAuthApiContext } from '../runtime/api-context';
+import { setAuthLogger } from '../runtime/logger';
 import { setAuthServices } from '../runtime/services';
 import { ACCESS_TOKEN_EXPIRY_SKEW_MS, refreshEngine, useAuthStore } from '../session/auth-store';
 import { hydrateAuthSession } from '../session/hydrate-session';
@@ -368,6 +369,36 @@ describe('sign-out (clear state first, push unregister before any server switch,
     expect(seen).toEqual([{ pending: 'server-switch', legacyCopy: false }]);
     expect(h.wipeScope).toHaveBeenCalledWith('server-switch');
     expect(h.storage.main.contains(PENDING_WIPE_KEY)).toBe(false);
+  });
+
+  it('marks the wipe pending once the session copy is gone when storage refused the mark at first', async () => {
+    const seen: (string | null)[] = [];
+    registerSignOutHook(async () => {
+      seen.push(h.storage.main.getString(PENDING_WIPE_KEY) ?? null);
+    });
+    // The mark is the first write of a sign-out; a full storage refuses it until the stored session copy is gone.
+    jest.spyOn(h.storage.main, 'set').mockImplementationOnce(() => false);
+
+    await useAuthStore.getState().logout(undefined, 'logout');
+    expect(seen).toEqual(['logout']);
+    expect(h.wipeScope).toHaveBeenCalledWith('logout');
+  });
+
+  it('still signs out, and reports it, when storage keeps refusing the mark', async () => {
+    const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+    const set = h.storage.main.set.bind(h.storage.main);
+    jest.spyOn(h.storage.main, 'set').mockImplementation((key, value) => (key === PENDING_WIPE_KEY ? false : set(key, value)));
+    setAuthLogger(logger);
+
+    try {
+      await useAuthStore.getState().logout(undefined, 'auth-rejected');
+    } finally {
+      setAuthLogger(null);
+    }
+
+    expect(useAuthStore.getState().status).toBe('signedOut');
+    expect(h.wipeScope).toHaveBeenCalledWith('auth-rejected');
+    expect(logger.error).toHaveBeenCalledWith({ message: 'The sign-out wipe could not be marked pending', context: { cause: 'auth-rejected' } });
   });
 
   it('keeps the mark when the wipe fails, so the next launch runs it again', async () => {

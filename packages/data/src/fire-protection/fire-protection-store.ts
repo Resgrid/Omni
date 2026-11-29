@@ -113,6 +113,8 @@ export interface FireProtectionState extends FireProtectionData {
   applyLocalRound: (watchId: string, performedOn: string) => void;
   /** Outbox handler: a refused round no longer counts: the watch's timing is the server's last copy, moved by the rounds still queued. */
   undoLocalRound: (watchId: string) => void;
+  /** Outbox handler: the server holds the round, so the baseline moves with it until a read of the watch replaces the baseline. */
+  acknowledgeLocalRound: (watchId: string, performedOn: string) => void;
 }
 
 const initialData = (): FireProtectionData => ({
@@ -363,6 +365,29 @@ export const useFireProtectionStore = create<FireProtectionState>()(
               board: state.board ? { ...state.board, Watches: state.board.Watches.map(timed) } : state.board,
             };
           }),
+        acknowledgeLocalRound: (watchId, performedOn) =>
+          set((state) => {
+            const baseline = state.roundBaselines[watchId];
+            const watch = state.watchesById[watchId]?.Watch ?? state.myWatches.find((row) => row.Watch.Id === watchId)?.Watch ?? state.board?.Watches.find((row) => row.Watch.Id === watchId)?.Watch;
+
+            if (!baseline || !watch) return {};
+
+            const before: FireWatch = { ...watch, ...baseline.watch };
+            const after = watchAfterRound(before, performedOn);
+
+            // A round the baseline already holds (a read that came in after it was stored) moves nothing.
+            if (after === before) return {};
+
+            return {
+              roundBaselines: {
+                ...state.roundBaselines,
+                [watchId]: {
+                  watch: { LastRoundOn: after.LastRoundOn ?? null, NextRoundDueOn: after.NextRoundDueOn ?? null, MissedSince: after.MissedSince ?? null, EscalationStep: after.EscalationStep },
+                  overdue: false,
+                },
+              },
+            };
+          }),
         setQueuedRound: (id, round) =>
           set((state) => {
             if (round) return { queuedRounds: { ...state.queuedRounds, [id]: round } };
@@ -420,7 +445,13 @@ export const fireWatchRoundHandler = defineDataHandler<FireWatchRoundInput, Fire
     store.applyLocalRound(event.payload.WatchId, event.payload.DeviceRecordedOn);
   },
   send: async (event) => assertV4Success(await recordFireWatchRound(getDataApiContext(), roundInputForSend({ ...event.payload, RequestId: event.id }, dataNow()))),
-  afterAck: (event) => useFireProtectionStore.getState().setQueuedRound(event.id, null),
+  afterAck: (event) => {
+    const store = useFireProtectionStore.getState();
+
+    // Accepted: its timing stays when a later round is refused before a read of the watch succeeds.
+    store.acknowledgeLocalRound(event.payload.WatchId, event.payload.DeviceRecordedOn);
+    store.setQueuedRound(event.id, null);
+  },
   refresh: async (event) => {
     const store = useFireProtectionStore.getState();
 

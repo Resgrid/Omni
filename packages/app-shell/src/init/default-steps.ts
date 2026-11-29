@@ -21,8 +21,8 @@ import { analyticsService, getEnv, initSentry, logger, setSentryUser } from '@re
 import { configureData, refreshDataWorkingSet } from '@resgrid/data';
 import { getCurrentLanguage, initI18n, isSupportedLanguage, LEGACY_LANGUAGE_STORAGE_KEY, loadLanguage } from '@resgrid/i18n';
 import { configureLocation, type LocationSettings } from '@resgrid/location';
-import { configureNotifications, NATIVE_PUSH_PENDING_SIGN_OUTS_KEY, pushNotificationService, type WebPushFirebaseConfig } from '@resgrid/notifications';
-import { apiCacheTtlFromManifest, CONTRACT_KEYS, defaultResetRegistry, initOffline, type OfflineRuntime, readLegacyString, wipeScopeCompletely } from '@resgrid/offline';
+import { configureNotifications, ensureLocalNotificationsCancelled, NATIVE_PUSH_PENDING_SIGN_OUTS_KEY, pushNotificationService, type WebPushFirebaseConfig } from '@resgrid/notifications';
+import { apiCacheTtlFromManifest, CONTRACT_KEYS, defaultResetRegistry, initOffline, type OfflineRuntime, readLegacyString, WipeIncompleteError, wipeScopeCompletely } from '@resgrid/offline';
 import { configureRealtime, teardownRealtime, useRealtimeStore } from '@resgrid/realtime';
 import { configureVoice, initializeVoice, registerVoiceResets } from '@resgrid/voice';
 import * as WebBrowser from 'expo-web-browser';
@@ -164,6 +164,15 @@ const setTelemetryUser = (userId: string | null): void => {
 
 let registrationDisposers: (() => void)[] | null = null;
 
+/**
+ * The notifications teardown removes data: the ended session's scheduled local notifications. Each cancel only logs its
+ * failure, so the teardown checks what is still scheduled and fails when one is left: the wipe then stays pending.
+ */
+async function clearNotificationsForWipe(): Promise<void> {
+  await pushNotificationService.clearLocalState();
+  await ensureLocalNotificationsCancelled();
+}
+
 /** Wipe/teardown hooks: run on every sign-out, department switch and server switch (the offline wiper drives them). */
 function registerTeardowns(): void {
   if (registrationDisposers) {
@@ -177,7 +186,7 @@ function registerTeardowns(): void {
     // Takes this device's push token off the server AS the ending session, before any server switch writes the new URL
     // (switchServer signs out first, then changes the server).
     registerSignOutHook(({ accessToken }) => pushNotificationService.unregisterAtSignOut(accessToken)),
-    defaultResetRegistry.registerTeardown('notifications', () => pushNotificationService.clearLocalState()),
+    defaultResetRegistry.registerTeardown('notifications', clearNotificationsForWipe, { removesData: true }),
     defaultResetRegistry.registerStoreReset('app-shell.session', () => resetShellSessionState()),
     defaultResetRegistry.registerStoreReset('app-shell.active-session', () => resetActiveSession()),
   ];
@@ -219,21 +228,25 @@ export function createStartupSteps(config: AppShellConfig): InitStep[] {
     {
       id: 'startup.offline',
       run: async () => {
-        if (getShellRuntime().offline) {
-          return;
+        if (!getShellRuntime().offline) {
+          // Every native instance is encrypted with a device key from SecureStore; the manifest's storage.carryOver
+          // decides which legacy files survive the upgrade (plan D8).
+          const runtime = await initOffline({
+            manifest,
+            getScope: getSessionScope,
+            logger,
+            storageManager: { signOut: () => useAuthStore.getState().logout(undefined, 'logout') },
+          });
+
+          setShellRuntime({ offline: runtime });
+          wireOfflineStatus(runtime);
         }
 
-        // Every native instance is encrypted with a device key from SecureStore; the manifest's storage.carryOver decides
-        // which legacy files survive the upgrade (plan D8).
-        const runtime = await initOffline({
-          manifest,
-          getScope: getSessionScope,
-          logger,
-          storageManager: { signOut: () => useAuthStore.getState().logout(undefined, 'logout') },
-        });
-
-        setShellRuntime({ offline: runtime });
-        wireOfflineStatus(runtime);
+        // A wipe a killed sign-out left must have removed everything before preferences, the session or any persisted
+        // store is read. Until it has, startup stops here, and each retry of this step runs the wipe again.
+        if (!(await requireOfflineRuntime().completePendingWipe())) {
+          throw new WipeIncompleteError();
+        }
       },
     },
     {

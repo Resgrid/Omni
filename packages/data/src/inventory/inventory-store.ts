@@ -90,11 +90,22 @@ interface InventoryData extends SliceMeta<InventorySlice> {
   items: InventoryItem[];
   assets: InventoryAsset[];
   locations: InventoryLocation[];
+  /**
+   * The catalog lists a full read has loaded (kept with the offline copy). A row read by id lands in its list too, so a
+   * list that is not empty is not yet one the member can search.
+   */
+  catalogLoaded: Partial<Record<InventoryCatalogSlice, true>>;
   /** Stock positions by item id and by location id, as last read. */
   stocksByItem: Record<string, InventoryStock[]>;
   stocksByLocation: Record<string, InventoryStock[]>;
   /** What is issued to the signed-in member (outstanding first). */
   myIssuances: InventoryIssuance[];
+  /**
+   * Member writes that got no answer, or failed on the server, and so may have been recorded, by what they act on (the
+   * screen's key). Their retry sends the same entry under the same request id, so it posts once even after the sheet
+   * closed or the app restarted. Each goes once an answer settles it, and all of them at sign-out.
+   */
+  unresolvedWrites: Record<string, UnresolvedInventoryWrite>;
   actionError: DataError | null;
 }
 
@@ -111,6 +122,9 @@ export interface RecordUsageInput {
   assetId?: string | null;
   note?: string | null;
 }
+
+/** A member write as it was sent, kept until an answer settles it. */
+export type UnresolvedInventoryWrite = { kind: 'usage'; input: RecordUsageInput } | { kind: 'issue'; input: InventoryIssueInput } | { kind: 'return'; input: InventoryReturnInput };
 
 export interface InventoryCountSavePayload {
   countId: string;
@@ -139,7 +153,7 @@ export interface InventoryState extends InventoryData {
   fetchMemberAccess: (options?: FetchOptions) => Promise<InventoryFieldAccess | null>;
   /** The catalog, assets and locations for look-up (first pages, up to `INVENTORY_CATALOG_MAX_PAGES`). */
   fetchCatalog: (options?: FetchOptions) => Promise<void>;
-  /** Reads the catalog lists among `needed` that are empty or whose last read failed (each list loads on its own). */
+  /** Reads the catalog lists among `needed` that no full read has loaded yet or whose last read failed (each list loads on its own). */
   fetchMissingCatalog: (needed: readonly InventoryCatalogSlice[]) => Promise<void>;
   /** One item, asset or location by id (a scanned label can name one past the pages read), merged into the lists. */
   fetchItem: (id: string) => Promise<InventoryItem | null>;
@@ -153,6 +167,9 @@ export interface InventoryState extends InventoryData {
   issue: (input: InventoryIssueInput) => Promise<InventoryWriteOutcome>;
   /** Online: returns an issuance to a location. */
   returnIssuance: (input: InventoryReturnInput) => Promise<InventoryWriteOutcome>;
+  /** Keeps a write that may have been recorded under `key`, until `releaseUnresolvedWrite` (an answer settled it). */
+  holdUnresolvedWrite: (key: string, write: UnresolvedInventoryWrite) => void;
+  releaseUnresolvedWrite: (key: string) => void;
 }
 
 /**
@@ -193,9 +210,11 @@ const initialData = (): InventoryData => {
     items: [],
     assets: [],
     locations: [],
+    catalogLoaded: {},
     stocksByItem: {},
     stocksByLocation: {},
     myIssuances: [],
+    unresolvedWrites: {},
     actionError: null,
   };
 };
@@ -287,21 +306,21 @@ export const useInventoryStore = create<InventoryState>()(
           await runner.run(
             'items',
             () => readInventoryPages((page) => getInventoryItems(ctx(), { page })),
-            (items, state) => ({ items: applyCatalogRows(items, state.items, readById.items, listedItem) })
+            (items, state) => ({ items: applyCatalogRows(items, state.items, readById.items, listedItem), catalogLoaded: { ...state.catalogLoaded, items: true } })
           );
         },
         assets: async () => {
           await runner.run(
             'assets',
             () => readInventoryPages((page) => getInventoryAssets(ctx(), { page })),
-            (assets, state) => ({ assets: applyCatalogRows(assets, state.assets, readById.assets, listedRow) })
+            (assets, state) => ({ assets: applyCatalogRows(assets, state.assets, readById.assets, listedRow), catalogLoaded: { ...state.catalogLoaded, assets: true } })
           );
         },
         locations: async () => {
           await runner.run(
             'locations',
             () => readInventoryPages((page) => getInventoryLocations(ctx(), { page })),
-            (locations, state) => ({ locations: applyCatalogRows(locations, state.locations, readById.locations, listedRow) })
+            (locations, state) => ({ locations: applyCatalogRows(locations, state.locations, readById.locations, listedRow), catalogLoaded: { ...state.catalogLoaded, locations: true } })
           );
         },
       };
@@ -467,7 +486,8 @@ export const useInventoryStore = create<InventoryState>()(
         fetchMissingCatalog: async (needed) => {
           const state = get();
 
-          await readCatalog(needed.filter((slice) => state[slice].length === 0 || !!state.errors[slice]));
+          // A list holding only rows read by id (a scanned label) has not been read in full yet.
+          await readCatalog(needed.filter((slice) => state.catalogLoaded[slice] !== true || !!state.errors[slice]));
         },
         fetchItem: async (id) => {
           const result = await runner.run(
@@ -567,6 +587,8 @@ export const useInventoryStore = create<InventoryState>()(
           ),
         issue: (input) => write(() => issueInventory(ctx(), input)),
         returnIssuance: (input) => write(() => returnInventory(ctx(), input)),
+        holdUnresolvedWrite: (key, entry) => set((state) => ({ unresolvedWrites: { ...state.unresolvedWrites, [key]: entry } })),
+        releaseUnresolvedWrite: (key) => set((state) => (key in state.unresolvedWrites ? { unresolvedWrites: withoutKey(state.unresolvedWrites, key) } : state)),
       };
     },
     dataPersistOptions<
@@ -582,9 +604,11 @@ export const useInventoryStore = create<InventoryState>()(
         | 'items'
         | 'assets'
         | 'locations'
+        | 'catalogLoaded'
         | 'stocksByItem'
         | 'stocksByLocation'
         | 'myIssuances'
+        | 'unresolvedWrites'
         | 'fetchedAt'
       >
     >({
@@ -599,9 +623,11 @@ export const useInventoryStore = create<InventoryState>()(
         items: state.items,
         assets: state.assets,
         locations: state.locations,
+        catalogLoaded: state.catalogLoaded,
         stocksByItem: state.stocksByItem,
         stocksByLocation: state.stocksByLocation,
         myIssuances: state.myIssuances,
+        unresolvedWrites: state.unresolvedWrites,
         fetchedAt: state.fetchedAt,
       }),
     })

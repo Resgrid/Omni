@@ -1,5 +1,5 @@
 import { useAuthStore } from '@resgrid/auth';
-import { generateDataId, type InventoryWriteOutcome, useInventoryStore } from '@resgrid/data';
+import { generateDataId, type InventoryState, type InventoryWriteOutcome, useInventoryStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { InventoryAssetStatus, type InventoryIssuance, type InventoryLocation } from '@resgrid/models';
 import { Button, ButtonSpinner, ButtonText, CustomBottomSheet, HStack, Input, InputField, Pressable, ScrollView, showToast, Text, Textarea, TextareaInput, VStack } from '@resgrid/ui';
@@ -29,6 +29,42 @@ export const RETURN_LOCATIONS_SHOWN = 30;
  */
 const mayHaveBeenRecorded = (outcome: Extract<InventoryWriteOutcome, { ok: false }>): boolean => outcome.error.code === 'network' || outcome.error.code === 'timeout' || outcome.error.code === 'server';
 
+/** A member write as it was sent (kept by the store until an answer settles it). */
+type SentEntry = InventoryState['unresolvedWrites'][string];
+
+/** What an action writes to: an entry that may have been recorded is found again by it when a sheet for the same thing opens. */
+export const inventoryActionKey = (action: InventoryAction): string =>
+  action.kind === 'usage'
+    ? `usage:${action.itemId}:${action.locationId}:${action.lotId ?? ''}`
+    : action.kind === 'issue'
+      ? `issue:${action.itemId}:${action.locationId}:${action.assetId ?? ''}`
+      : `return:${action.issuance.Id}`;
+
+interface SentFields {
+  requestId: string;
+  quantity: number;
+  note: string;
+  condition: number | null;
+  targetLocation: string | null;
+}
+
+/** The entry's own fields, to show it as it was sent. */
+const sentFields = (entry: SentEntry): SentFields => {
+  if (entry.kind === 'usage') return { requestId: entry.input.requestId, quantity: entry.input.quantity, note: entry.input.note ?? '', condition: null, targetLocation: null };
+
+  if (entry.kind === 'issue') return { requestId: entry.input.RequestId, quantity: entry.input.Quantity, note: entry.input.Note ?? '', condition: null, targetLocation: null };
+
+  return { requestId: entry.input.RequestId, quantity: entry.input.Quantity, note: entry.input.Note ?? '', condition: entry.input.Condition, targetLocation: entry.input.ToLocationId };
+};
+
+const send = (entry: SentEntry): Promise<InventoryWriteOutcome> => {
+  const store = useInventoryStore.getState();
+
+  if (entry.kind === 'usage') return store.recordUsage(entry.input);
+
+  return entry.kind === 'issue' ? store.issue(entry.input) : store.returnIssuance(entry.input);
+};
+
 export interface InventoryActionSheetProps {
   action: InventoryAction | null;
   /** Where gear can go back to (returns). */
@@ -48,9 +84,10 @@ export function inventoryWriteMessage(t: (key: string, options?: Record<string, 
 /**
  * One member inventory write, online (Industrial ERT G5 M4): the quantity (whole for serialized items, at most what is
  * there or still out), an optional note, and for a return where it goes back and in what condition. The request id is made
- * once per opened sheet and kept across retries, so a resend after a lost answer posts once; after an attempt that may have
- * been recorded, the entry is held as sent until an answer comes. A controlled item says a second person witnesses it on
- * the web; the server answers 403 / 409 when the member may not, and the sheet says why.
+ * once per opened sheet and kept across retries, so a resend after a lost answer posts once. An attempt that may have been
+ * recorded is kept by the store as it was sent, by what it acts on: until an answer settles it, a sheet opened for the same
+ * thing (again, or after a restart) shows that entry and resends it under its request id. A controlled item says a second
+ * person witnesses it on the web; the server answers 403 / 409 when the member may not, and the sheet says why.
  */
 export const InventoryActionSheet: React.FC<InventoryActionSheetProps> = ({ action, locations = NO_LOCATIONS, onClose, onDone }) => {
   const { t } = useTranslation();
@@ -62,19 +99,25 @@ export const InventoryActionSheet: React.FC<InventoryActionSheetProps> = ({ acti
   const [targetLocation, setTargetLocation] = useState('');
   const [locationQuery, setLocationQuery] = useState('');
   const [busy, setBusy] = useState(false);
-  const [unresolved, setUnresolved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const actionKey = action ? inventoryActionKey(action) : null;
+  // An earlier attempt for the same thing that may have been recorded: the entry stays as it was sent until an answer comes.
+  const held = useInventoryStore((state) => (actionKey ? state.unresolvedWrites[actionKey] : undefined));
+  const unresolved = held !== undefined;
 
-  // A new entry per opened action only: the locations list refreshing while the sheet is open keeps the entry and its request id.
+  // A new entry per opened action only (the locations list refreshing while the sheet is open keeps the entry and its
+  // request id), or the held one as it was sent.
   useEffect(() => {
     if (!action) return;
-    setRequestId(generateDataId());
-    setQuantityText(action.kind === 'return' ? String(remainingQuantity(action.issuance)) : '1');
-    setNote('');
-    setCondition(InventoryAssetStatus.InService);
-    setTargetLocation(action.kind === 'return' ? (action.issuance.LocationId ?? '') : '');
+    const kept = useInventoryStore.getState().unresolvedWrites[inventoryActionKey(action)];
+    const sent = kept ? sentFields(kept) : null;
+
+    setRequestId(sent?.requestId ?? generateDataId());
+    setQuantityText(sent ? String(sent.quantity) : action.kind === 'return' ? String(remainingQuantity(action.issuance)) : '1');
+    setNote(sent?.note ?? '');
+    setCondition(sent?.condition ?? InventoryAssetStatus.InService);
+    setTargetLocation(sent?.targetLocation ?? (action.kind === 'return' ? (action.issuance.LocationId ?? '') : ''));
     setLocationQuery('');
-    setUnresolved(false);
     setError(null);
   }, [action]);
 
@@ -88,7 +131,8 @@ export const InventoryActionSheet: React.FC<InventoryActionSheetProps> = ({ acti
   const serialized = !!(action?.kind === 'return' ? action.issuance.AssetId : action?.kind === 'issue' ? action.assetId : false);
   const max = action?.kind === 'return' ? remainingQuantity(action.issuance) : (action?.available ?? null);
   const quantity = fixedQuantity ? 1 : parseQuantityText(quantityText);
-  const problem = action ? quantityProblem(quantity, { serialized, max }) : null;
+  // A held entry was checked when it was sent: what is on hand now may already count it (a consume that went through).
+  const problem = action && !unresolved ? quantityProblem(quantity, { serialized, max }) : null;
   const unnamedLocation = t('inventory.unnamedLocation');
   const matchingLocations = useMemo(() => searchLocations(locationQuery, locations, unnamedLocation), [locationQuery, locations, unnamedLocation]);
 
@@ -101,40 +145,47 @@ export const InventoryActionSheet: React.FC<InventoryActionSheetProps> = ({ acti
 
   if (!action) return null;
   const title = action.kind === 'usage' ? t('inventory.member.usage_title') : action.kind === 'issue' ? t('inventory.member.issue_title') : t('inventory.member.return_title');
-  const canSend = !busy && problem === null && (action.kind !== 'return' || targetLocation !== '') && (action.kind !== 'issue' || !!userId);
+  const canSend = !busy && (unresolved || (problem === null && (action.kind !== 'return' || targetLocation !== '') && (action.kind !== 'issue' || !!userId)));
   // While an attempt may have been recorded, the entry stays as it was sent (and while one is sending).
   const frozen = busy || unresolved;
   const hiddenLocations = Math.max(0, matchingLocations.length - RETURN_LOCATIONS_SHOWN);
 
+  /** The entry on screen; a held one is resent exactly as it went (its revision and request id included). */
+  const entryToSend = (sendQuantity: number): SentEntry => {
+    if (held) return held;
+    const trimmed = note.trim() || null;
+
+    if (action.kind === 'usage') return { kind: 'usage', input: { requestId, itemId: action.itemId, locationId: action.locationId, quantity: sendQuantity, lotId: action.lotId ?? null, note: trimmed } };
+
+    if (action.kind === 'issue')
+      return { kind: 'issue', input: { RequestId: requestId, ItemId: action.itemId, AssetId: action.assetId ?? null, FromLocationId: action.locationId, Quantity: sendQuantity, UserId: userId, Note: trimmed } };
+
+    return {
+      kind: 'return',
+      input: { RequestId: requestId, IssuanceId: action.issuance.Id, Revision: action.issuance.Revision, ToLocationId: targetLocation, Quantity: sendQuantity, Condition: condition, Note: trimmed },
+    };
+  };
+
   const submit = async () => {
-    if (!canSend || quantity === null) return;
+    if (!canSend || quantity === null || actionKey === null) return;
     setBusy(true);
     setError(null);
+    const entry = entryToSend(quantity);
+    const outcome = await send(entry);
     const store = useInventoryStore.getState();
-    const trimmed = note.trim() || null;
-    let outcome: InventoryWriteOutcome;
 
-    if (action.kind === 'usage') outcome = await store.recordUsage({ requestId, itemId: action.itemId, locationId: action.locationId, quantity, lotId: action.lotId ?? null, note: trimmed });
-    else if (action.kind === 'issue')
-      outcome = await store.issue({ RequestId: requestId, ItemId: action.itemId, AssetId: action.assetId ?? null, FromLocationId: action.locationId, Quantity: quantity, UserId: userId, Note: trimmed });
-    else
-      outcome = await store.returnIssuance({
-        RequestId: requestId,
-        IssuanceId: action.issuance.Id,
-        Revision: action.issuance.Revision,
-        ToLocationId: targetLocation,
-        Quantity: quantity,
-        Condition: condition,
-        Note: trimmed,
-      });
     setBusy(false);
 
     if (!outcome.ok) {
       setError(inventoryWriteMessage(t, outcome));
-      setUnresolved(mayHaveBeenRecorded(outcome));
+
+      if (mayHaveBeenRecorded(outcome)) store.holdUnresolvedWrite(actionKey, entry);
+      else store.releaseUnresolvedWrite(actionKey);
 
       return;
     }
+
+    store.releaseUnresolvedWrite(actionKey);
 
     showToast(
       outcome.awaitingWitness ? 'info' : 'success',

@@ -4668,7 +4668,6 @@
     "anti-slop/no-object-parameters": 1,
     "anti-slop/no-unknown-parameters": 1,
     "anti-slop/no-unsafe-dictionary-type": 1,
-    "anti-slop/require-readable-spacing": 9,
     "anti-slop/require-safety-comment-for-type-assertion": 9
   },
   "packages/notifications/src/__tests__/push-registration.test.ts": {
@@ -4676,7 +4675,6 @@
     "anti-slop/no-known-value-widening": 1,
     "anti-slop/no-unknown-parameters": 2,
     "anti-slop/no-unsafe-dictionary-type": 1,
-    "anti-slop/require-readable-spacing": 9,
     "anti-slop/require-safety-comment-for-type-assertion": 5
   },
   "packages/notifications/src/channels.ts": {
@@ -4739,7 +4737,6 @@
     "anti-slop/no-runtime-typeof": 2,
     "anti-slop/no-unknown-parameters": 2,
     "anti-slop/no-unsafe-dictionary-type": 1,
-    "anti-slop/require-readable-spacing": 63,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/notifications/src/push-notification.web.ts": {
@@ -4748,7 +4745,6 @@
     "anti-slop/no-runtime-typeof": 6,
     "anti-slop/no-unknown-parameters": 4,
     "anti-slop/no-unsafe-dictionary-type": 1,
-    "anti-slop/require-readable-spacing": 70,
     "anti-slop/require-safety-comment-for-type-assertion": 8
   },
   "packages/notifications/src/registration-storage.ts": {
@@ -4756,7 +4752,6 @@
     "anti-slop/no-unknown-parameters": 3,
     "anti-slop/no-unknown-returns": 1,
     "anti-slop/no-unsafe-dictionary-type": 1,
-    "anti-slop/require-readable-spacing": 9,
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/notifications/src/sounds.ts": {
@@ -4946,15 +4941,8 @@
   "packages/offline/src/outbox/types.ts": {
     "anti-slop/no-unknown-parameters": 1
   },
-  "packages/offline/src/reset/__tests__/wipe.test.ts": {
-    "anti-slop/require-readable-spacing": 3
-  },
-  "packages/offline/src/reset/wipe.ts": {
-    "anti-slop/require-readable-spacing": 7
-  },
   "packages/offline/src/runtime.ts": {
-    "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/require-readable-spacing": 4
+    "anti-slop/no-runtime-typeof": 1
   },
   "packages/offline/src/sync/__tests__/orchestrator.test.ts": {
     "anti-slop/require-readable-spacing": 2

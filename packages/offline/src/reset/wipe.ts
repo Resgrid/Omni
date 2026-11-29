@@ -7,7 +7,7 @@ import { ConfirmationRequiredError, type Outbox } from '../outbox/outbox';
 import { describeError, getOfflineLogger } from '../util/logger';
 import type { OfflineScope } from '../util/scope';
 import { PENDING_WIPE_KEY } from './pending-wipe-key';
-import { defaultResetRegistry, type ResetReason, type ResetRegistration, type ResetRegistry } from './registry';
+import { defaultResetRegistry, type ResetFunction, type ResetReason, type ResetRegistration, type ResetRegistry } from './registry';
 
 /** Unsent writes on a wipe: kept for their owner (encrypted, scoped, never replayed for anyone else) or discarded. */
 export type UnsentWritesPolicy = 'hold' | 'discard';
@@ -24,6 +24,8 @@ export interface WipeOptions {
 export interface WipeReport {
   reason: ResetReason;
   teardowns: { ok: string[]; failed: string[] };
+  /** Failed teardowns that remove data (`TeardownOptions.removesData`): what they remove may remain on the device. */
+  dataTeardownsFailed: string[];
   stores: { ok: string[]; failed: string[] };
   tablesCleared: string[];
   /** Wipe tables that may still hold the scope's rows (a failed delete, or tables that could not be listed). */
@@ -56,9 +58,10 @@ export interface ScopeWiper {
   /**
    * Applies a wipe that already ran to what registers after it: each teardown, store reset and wipe table registered
    * from now on runs for `reason` as it registers. The startup wipe a killed sign-out left runs before the app has
-   * registered its device teardowns (push, local notifications) and late caches (offline map packs). Returns the
-   * closer, which stops it and waits for the work it started. It rejects (WipeIncompleteError) when a late store reset or
-   * wipe table failed, so the wipe's pending mark stays.
+   * registered its device teardowns (push, local notifications) and late caches (offline map packs). Start it before the
+   * wipe: what registers while a wipe runs waits for that wipe and runs after it, unless the wipe ran it. Returns the
+   * closer, which stops it and waits for the work it started. It rejects (WipeIncompleteError) when a late store reset,
+   * wipe table or teardown that removes data failed, so the wipe's pending mark stays.
    */
   catchUp(reason: ResetReason): () => Promise<void>;
   /** Keys a wipe for `reason` keeps in `instanceId`. */
@@ -76,12 +79,19 @@ export class WipeIncompleteError extends Error {
 }
 
 /**
- * Whether a wipe removed everything it must: every store reset, wipe table and MMKV key, and the unsent writes it was
- * told to discard. Teardowns stop the session's runtime work (hubs, timers, listeners) and hold no data, so one that
- * fails is logged and the wipe still counts as complete.
+ * Whether a wipe removed everything it must: every store reset, wipe table and MMKV key, every teardown that removes
+ * data (scheduled local notifications), and the unsent writes it was told to discard. Other teardowns only stop the
+ * session's runtime work (hubs, timers, listeners), so one that fails is logged and the wipe still counts as complete.
  */
 export function isWipeComplete(report: WipeReport): boolean {
-  return report.stores.failed.length === 0 && report.tablesFailed.length === 0 && Object.values(report.kv).every((result) => result.failed === 0) && !report.discardFailed;
+  return report.stores.failed.length === 0 && report.tablesFailed.length === 0 && report.dataTeardownsFailed.length === 0 && Object.values(report.kv).every((result) => result.failed === 0) && !report.discardFailed;
+}
+
+/** A catch-up started with `catchUp()`, holding what registered while a wipe ran until that wipe ends. */
+interface CatchUpRun {
+  reason: ResetReason;
+  waiting: ResetRegistration[];
+  started: Promise<boolean>[];
 }
 
 /**
@@ -117,23 +127,63 @@ export function createScopeWiper(options: ScopeWiperOptions = {}): ScopeWiper {
       ...(options.preserveKeys ?? []),
       ...registry.getPreservedKeys(instanceId),
     ]);
+
     if (reason === 'department-switch') {
       SESSION_KEYS.forEach((key) => keys.add(key));
     }
+
     return keys;
   };
 
-  const wipeScope = async (reason: ResetReason, wipeOptions: WipeOptions = {}): Promise<WipeReport> => {
+  const catchUps = new Set<CatchUpRun>();
+  const runningWipes = new Set<Promise<unknown>>();
+  // What the running wipes ran (by function, and wipe tables by name): a catch-up never runs it a second time.
+  const ranFunctions = new Set<ResetFunction>();
+  const ranTables = new Set<string>();
+
+  /** Resolves false when a part that removes data failed (store reset, wipe table, data teardown); others are only logged. */
+  const applyLate = async (registration: ResetRegistration, reason: ResetReason): Promise<boolean> => {
     const logger = getOfflineLogger();
-    const policy: UnsentWritesPolicy = reason === 'clear-all-data' ? 'discard' : (wipeOptions.unsentWrites ?? 'hold');
-    if (policy === 'discard' && !wipeOptions.confirmedDiscard) {
-      throw new ConfirmationRequiredError('Discarding unsent changes');
+
+    try {
+      if (registration.kind !== 'wipe-table') {
+        await registration.run(reason);
+      } else if (options.db && (await options.db.listTables()).includes(registration.table)) {
+        await options.db.delete(registration.table);
+      }
+
+      return true;
+    } catch (error) {
+      const name = registration.kind === 'wipe-table' ? registration.table : registration.name;
+      logger.error({ message: 'A late part of a wipe failed', context: { kind: registration.kind, name, reason, error: describeError(error) } });
+
+      return registration.kind === 'teardown' && !registration.removesData;
     }
+  };
+
+  const ranByWipe = (registration: ResetRegistration): boolean => (registration.kind === 'wipe-table' ? ranTables.has(registration.table) : ranFunctions.has(registration.run));
+
+  /** The last running wipe has ended: what registered meanwhile and that wipe did not run catches up now. */
+  const releaseWaiting = (): void => {
+    for (const run of catchUps) {
+      for (const registration of run.waiting.splice(0)) {
+        if (!ranByWipe(registration)) run.started.push(applyLate(registration, run.reason));
+      }
+    }
+
+    ranFunctions.clear();
+    ranTables.clear();
+  };
+
+  const runWipe = async (reason: ResetReason, policy: UnsentWritesPolicy, wipeOptions: WipeOptions): Promise<WipeReport> => {
+    const logger = getOfflineLogger();
+
     logger.info({ message: 'Wiping local data for scope change', context: { reason, unsentWrites: policy } });
 
     const report: WipeReport = {
       reason,
       teardowns: { ok: [], failed: [] },
+      dataTeardownsFailed: [],
       stores: { ok: [], failed: [] },
       tablesCleared: [],
       tablesFailed: [],
@@ -143,16 +193,23 @@ export function createScopeWiper(options: ScopeWiperOptions = {}): ScopeWiper {
     };
 
     for (const [name, teardown] of registry.getTeardowns()) {
+      ranFunctions.add(teardown);
+
       try {
         await teardown(reason);
         report.teardowns.ok.push(name);
       } catch (error) {
         report.teardowns.failed.push(name);
+
+        if (registry.teardownRemovesData(name)) report.dataTeardownsFailed.push(name);
+
         logger.error({ message: 'Teardown failed during wipe', context: { name, reason, error: describeError(error) } });
       }
     }
 
     for (const [name, reset] of registry.getStoreResets()) {
+      ranFunctions.add(reset);
+
       try {
         await reset(reason);
         report.stores.ok.push(name);
@@ -187,8 +244,13 @@ export function createScopeWiper(options: ScopeWiperOptions = {}): ScopeWiper {
         logger.error({ message: 'Failed to list tables during wipe', context: { reason, error: describeError(error) } });
       }
 
-      for (const table of registry.getWipeTables()) {
+      const tables = registry.getWipeTables();
+
+      tables.forEach((table) => ranTables.add(table));
+
+      for (const table of tables) {
         if (!existing.has(table)) continue;
+
         try {
           await db.delete(table);
           report.tablesCleared.push(table);
@@ -204,6 +266,7 @@ export function createScopeWiper(options: ScopeWiperOptions = {}): ScopeWiper {
         report.kv[kv.id] = { removed: 0, preserved: kv.keys().length, failed: 0 };
         continue;
       }
+
       report.kv[kv.id] = kv.clear({ preserve: preservedKeysFor(reason, kv.id) });
     }
 
@@ -220,40 +283,51 @@ export function createScopeWiper(options: ScopeWiperOptions = {}): ScopeWiper {
         held: report.unsentWrites.held,
       },
     });
+
     return report;
   };
 
-  /** Resolves false when a part that removes data (a store reset, a wipe table) failed; a failed teardown is only logged. */
-  const applyLate = async (registration: ResetRegistration, reason: ResetReason): Promise<boolean> => {
-    const logger = getOfflineLogger();
+  const wipeScope = (reason: ResetReason, wipeOptions: WipeOptions = {}): Promise<WipeReport> => {
+    const policy: UnsentWritesPolicy = reason === 'clear-all-data' ? 'discard' : (wipeOptions.unsentWrites ?? 'hold');
 
-    try {
-      if (registration.kind !== 'wipe-table') {
-        await registration.run(reason);
-      } else if (options.db && (await options.db.listTables()).includes(registration.table)) {
-        await options.db.delete(registration.table);
-      }
-
-      return true;
-    } catch (error) {
-      const name = registration.kind === 'wipe-table' ? registration.table : registration.name;
-      logger.error({ message: 'A late part of a wipe failed', context: { kind: registration.kind, name, reason, error: describeError(error) } });
-
-      return registration.kind === 'teardown';
+    if (policy === 'discard' && !wipeOptions.confirmedDiscard) {
+      return Promise.reject(new ConfirmationRequiredError('Discarding unsent changes'));
     }
+
+    // Counted as running before its first teardown is called: what that teardown registers waits for the wipe too.
+    const running = Promise.resolve()
+      .then(() => runWipe(reason, policy, wipeOptions))
+      .finally(() => {
+        runningWipes.delete(running);
+
+        if (runningWipes.size === 0) releaseWaiting();
+      });
+
+    runningWipes.add(running);
+
+    return running;
   };
 
   const catchUp = (reason: ResetReason): (() => Promise<void>) => {
-    const started: Promise<boolean>[] = [];
+    const run: CatchUpRun = { reason, waiting: [], started: [] };
+
+    catchUps.add(run);
 
     const unsubscribe = registry.onRegister((registration) => {
-      started.push(applyLate(registration, reason));
+      if (runningWipes.size > 0) {
+        run.waiting.push(registration);
+      } else {
+        run.started.push(applyLate(registration, reason));
+      }
     });
 
     return async () => {
       unsubscribe();
+      // What registered while a wipe ran waits for it: let it end (and release them) before stopping.
+      await Promise.allSettled([...runningWipes]);
+      catchUps.delete(run);
 
-      if ((await Promise.all(started)).includes(false)) {
+      if ((await Promise.all(run.started)).includes(false)) {
         throw new WipeIncompleteError();
       }
     };

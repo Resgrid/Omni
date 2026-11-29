@@ -96,6 +96,7 @@ beforeEach(() => {
     stocksByItem: { i1: [{ Id: 's1', Revision: 1, ItemId: 'i1', LocationId: 'loc-2', Quantity: 40 }] },
     stocksByLocation: {},
     myIssuances: [issuance('iss-1'), issuance('iss-2', { Status: InventoryIssuanceStatus.Returned })],
+    unresolvedWrites: {},
     loading: {},
     errors: {},
     actionError: null,
@@ -230,6 +231,59 @@ describe('member inventory screens', () => {
     expect(second).toEqual(first);
     await waitFor(() => expect(screen.getByTestId('inventory-action-quantity', hidden).props.readOnly).toBe(false));
     expect(screen.queryByTestId('inventory-action-retry-unchanged', hidden)).toBeNull();
+  });
+
+  it('keeps an entry that may have been recorded when the sheet closes, and resends it as it went when the sheet opens again', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'i1' });
+    store.recordUsage.mockResolvedValueOnce({ ok: false, error: { code: 'network', messageKey: 'errors.data.network' } });
+    await render(<InventoryItemScreen />);
+    await fireEvent.press(screen.getByTestId('inventory-item-use-s1'));
+    await fireEvent.changeText(screen.getByTestId('inventory-action-quantity', hidden), '3');
+    await fireEvent.changeText(screen.getByTestId('inventory-action-note', hidden), 'Patient 2');
+    await fireEvent.press(screen.getByTestId('inventory-action-submit', hidden));
+    await waitFor(() => expect(screen.getByTestId('inventory-action-retry-unchanged', hidden)).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId('inventory-action-cancel', hidden));
+    expect(screen.queryByTestId('inventory-action-sheet', hidden)).toBeNull();
+
+    // What is on hand may already count the consume that went through: the held entry is still the one sent.
+    await act(async () => {
+      useInventoryStore.setState({ stocksByItem: { i1: [{ Id: 's1', Revision: 2, ItemId: 'i1', LocationId: 'loc-2', Quantity: 2 }] } });
+    });
+    await fireEvent.press(screen.getByTestId('inventory-item-use-s1'));
+    expect(screen.getByTestId('inventory-action-quantity', hidden).props.value).toBe('3');
+    expect(screen.getByTestId('inventory-action-quantity', hidden).props.readOnly).toBe(true);
+    expect(screen.getByTestId('inventory-action-note', hidden).props.value).toBe('Patient 2');
+    expect(screen.queryByTestId('inventory-action-quantity-problem', hidden)).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('inventory-action-submit', hidden));
+    await waitFor(() => expect(store.recordUsage).toHaveBeenCalledTimes(2));
+    const [first, second] = store.recordUsage.mock.calls.map(([input]) => input);
+    expect(second).toEqual(first);
+    await waitFor(() => expect(toasts()).toContain('success:inventory.member.usage_done'));
+    expect(useInventoryStore.getState().unresolvedWrites).toEqual({});
+  });
+
+  it('resends a held return with the revision it went with, after the gear list refreshed', async () => {
+    store.returnIssuance.mockResolvedValueOnce({ ok: false, error: { code: 'server', status: 500, messageKey: 'errors.data.server' } });
+    await render(<InventoryHomeScreen />);
+    await fireEvent.press(screen.getByTestId('inventory-gear-return-iss-1'));
+    await fireEvent.press(screen.getByTestId('inventory-return-location-loc-2', hidden));
+    await fireEvent.press(screen.getByTestId('inventory-action-submit', hidden));
+    await waitFor(() => expect(screen.getByTestId('inventory-action-retry-unchanged', hidden)).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('inventory-action-cancel', hidden));
+
+    await act(async () => {
+      useInventoryStore.setState({ myIssuances: [issuance('iss-1', { Revision: 5 })] });
+    });
+    await fireEvent.press(screen.getByTestId('inventory-gear-return-iss-1'));
+    expect(screen.getByTestId('inventory-return-location-loc-2', hidden).props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(screen.getByTestId('inventory-action-submit', hidden));
+
+    await waitFor(() => expect(store.returnIssuance).toHaveBeenCalledTimes(2));
+    const [first, second] = store.returnIssuance.mock.calls.map(([input]) => input);
+    expect(second).toEqual(first);
+    expect(second).toMatchObject({ Revision: 4, ToLocationId: 'loc-2' });
   });
 
   it('keeps an open return as entered when the locations list refreshes, and defaults to where the gear came from', async () => {

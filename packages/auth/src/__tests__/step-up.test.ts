@@ -220,6 +220,24 @@ describe('step-up for an area (in the app, every method)', () => {
     expect(h.server.requestsTo('POST', '/StepUp/Verify')).toHaveLength(0);
   });
 
+  it('never verifies an approval the sheet abandoned while its status read was in flight, and cancels it', async () => {
+    await openSheet();
+    const abandoned = new AbortController();
+    h.server.on('POST', '/MfaApproval/Request', { data: v4({ ApprovalRequestId: 'ap-3', MatchNumber: '8', ExpiresIn: 120 }) });
+    h.server.on('POST', '/MfaApproval/Cancel', { data: v4({}) });
+    // The member starts another approval on the same sheet (which aborts this one) just before Responder's answer arrives.
+    h.server.on('POST', '/MfaApproval/Status', () => {
+      abandoned.abort();
+
+      return { data: v4({ State: 'approved', ExpiresAt: null }) };
+    });
+
+    await expect(startStepUpApproval(() => undefined, abandoned.signal)).resolves.toBe(false);
+    expect(h.server.requestsTo('POST', '/StepUp/Verify')).toHaveLength(0);
+    expect(h.server.requestsTo('POST', '/MfaApproval/Cancel')[0].body).toEqual({ ApprovalRequestId: 'ap-3' });
+    expect(stepUpStore.getState()).toMatchObject({ pending: { requirement: { area: 'acknowledgments' } }, lastError: null });
+  });
+
   it("verifies with the organization's provider MFA through the system auth session (step_up purpose)", async () => {
     const { verified: pending } = await openSheet();
     ssoBroker(h.server, 'provider-code');

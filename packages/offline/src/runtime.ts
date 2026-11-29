@@ -57,8 +57,14 @@ export interface OfflineRuntime {
   sync: SyncOrchestrator;
   connectivity: ConnectivitySource | null;
   /**
-   * Startup has registered everything it registers: a wipe a killed sign-out left (run first thing in `initOffline`)
-   * stops applying itself to late registrations, and its mark goes. Idempotent; a no-op when there was none.
+   * Whether the wipe a killed sign-out left (run first thing in `initOffline`) has removed everything it must; true when
+   * none was pending. When its last pass left data behind it runs again first. Startup reads no preference, session or
+   * persisted store until this is true, so the leaving user's data never reaches whoever uses the app next.
+   */
+  completePendingWipe(): Promise<boolean>;
+  /**
+   * Startup has registered everything it registers: a wipe a killed sign-out left stops applying itself to late
+   * registrations, and its mark goes. Idempotent; a no-op when there was none.
    */
   settlePendingWipe(): Promise<void>;
   dispose(): void;
@@ -72,6 +78,7 @@ export function registerOutboxRetention(registry: RetentionRegistry, outbox: Out
     registry.registerHook({ id: 'outbox.dead', apply: () => outbox.pruneDead(RETENTION_DEFAULTS.outboxDead) }),
     registry.registerHook({ id: 'outbox.foreign', apply: () => outbox.pruneForeign(RETENTION_DEFAULTS.outboxForeignHoldMs) }),
   ];
+
   return () => disposers.forEach((dispose) => dispose());
 }
 
@@ -82,6 +89,7 @@ export function registerOutboxRetention(registry: RetentionRegistry, outbox: Out
 export async function initOffline(options: InitOfflineOptions): Promise<OfflineRuntime> {
   if (options.logger) setOfflineLogger(options.logger);
   const manifest = options.manifest ?? getActiveVariant();
+
   const registries = {
     outbox: options.registries?.outbox ?? defaultOutboxHandlerRegistry,
     reset: options.registries?.reset ?? defaultResetRegistry,
@@ -128,6 +136,7 @@ export async function initOffline(options: InitOfflineOptions): Promise<OfflineR
     getLastSyncAt: () => sync.getLastSyncAt(),
     getLastHydrationAt: () => sync.getLastHydrationAt(),
   });
+
   const disposeSyncListener = sync.onSyncCompleted(() => {
     void storageManager.scheduler.afterSync().catch(() => undefined);
   });
@@ -145,6 +154,7 @@ export async function initOffline(options: InitOfflineOptions): Promise<OfflineR
     storageManager,
     sync,
     connectivity,
+    completePendingWipe: () => pendingWipe?.ensureComplete() ?? Promise.resolve(true),
     settlePendingWipe: async () => {
       await pendingWipe?.settle();
     },
@@ -156,6 +166,7 @@ export async function initOffline(options: InitOfflineOptions): Promise<OfflineR
       disposeApiCacheReset();
       disposeApiCachePrune();
       storageManager.scheduler.dispose();
+
       if (ownsConnectivity && 'dispose' in connectivity && typeof connectivity.dispose === 'function') connectivity.dispose();
     },
   };

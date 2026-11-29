@@ -2,14 +2,37 @@
 # signed in, or the ShellGate (testID `shell-gate`: onboarding or sign-in) on a fresh install. Both show the
 # variant's identity.name. React Native testIDs are resource-ids on Android and accessibility identifiers on iOS,
 # so `id:` (a regex) works on both.
-# Variables: APP_ID, APP_NAME, APP_VARIANT.
+# Variables: APP_ID, APP_NAME, APP_VARIANT, DEV_CLIENT_URL, DEV_CLIENT_LINK.
 appId: ${APP_ID}
 ---
+# Up to five minutes for the first screen (a dev client builds the Metro bundle on first open, from a cold transform
+# cache). Its launcher can fail that first load: iOS gives up on a manifest Metro takes over 10 s to answer (a loaded
+# runner), and Android's launcher can drop a link that arrives while it starts and show its server list. Either way the
+# link goes in again, as the QA sign-in does (qa/sign-in.yaml).
+- repeat:
+    while:
+      notVisible:
+        id: 'home-placeholder|shell-gate'
+    times: 10
+    commands:
+      - runFlow:
+          when:
+            true: ${DEV_CLIENT_URL != 'none'}
+            visible: 'There was a problem loading the project.*|Fetch development servers'
+          commands:
+            - openLink: ${DEV_CLIENT_LINK}
+            - runFlow: ../qa/accept-open-prompt.yaml
+      - extendedWaitUntil:
+          visible:
+            id: 'home-placeholder|shell-gate'
+          timeout: 30000
+          optional: true
+- assertVisible:
+    id: 'home-placeholder|shell-gate'
+# The gate's first step is its loading screen ("Starting <app>…") while startup runs, so the name on its own appears
+# only once the app reaches home, onboarding (its first slide) or sign-in.
 - extendedWaitUntil:
     visible:
-      id: 'home-placeholder|shell-gate'
-    # A dev client builds the Metro bundle on first open; allow for a cold transform cache.
-    timeout: 300000
-- assertVisible:
-    text: ${APP_NAME}
+      text: ${APP_NAME}
+    timeout: 120000
 - takeScreenshot: home-${APP_VARIANT}

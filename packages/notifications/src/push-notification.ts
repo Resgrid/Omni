@@ -57,8 +57,10 @@ export const PUSH_PLATFORM_ANDROID = 2;
 
 /** Request identifiers remembered for the cold-start dedupe (one entry per tap). */
 export const HANDLED_RESPONSE_LIMIT = 200;
+
 /** A stalled sign-out call must not hold sign-out up. */
 const SIGN_OUT_TIMEOUT_MS = 10_000;
+
 /** Keeps pending sign-out ids unique within one run of the app (the time alone can repeat). */
 let pendingSignOutSequence = 0;
 
@@ -81,13 +83,18 @@ const identityKey = (identity: RegistrationIdentity): string => [identity.kind, 
 /** The variant's subject for the signed-in session, or null when it has none (signed out, no unit, `none`). */
 const currentIdentity = (deps: NotificationsDependencies): RegistrationIdentity | null => {
   const kind = getPushSubjectKind();
+
   if (kind === 'none' || !readSignedIn(deps)) return null;
   const session = readSession(deps);
+
   if (!session) return null;
+
   if (kind === 'unit') {
     const unitId = readActiveUnitId(deps);
+
     return unitId ? { kind, subject: { kind: 'unit', unitId }, userId: session.userId, departmentCode: session.departmentCode, unitId } : null;
   }
+
   const subject: PushSubject = kind === 'icUser' ? { kind: 'icUser' } : { kind: 'user', source: getPushSource() };
 
   return { kind, subject, userId: session.userId, departmentCode: session.departmentCode, source: pushSourceFor(subject) };
@@ -96,6 +103,7 @@ const currentIdentity = (deps: NotificationsDependencies): RegistrationIdentity 
 /** The subject a stored registration was made for (to take it off again). */
 const subjectOf = (registration: StoredNativePushRegistration): PushSubject => {
   if (registration.UnitId) return { kind: 'unit', unitId: registration.UnitId };
+
   if (registration.Source === IC_PUSH_SOURCE) return { kind: 'icUser' };
 
   // A user app's own Source (Dispatch's), taken off with the Source it was registered with.
@@ -129,6 +137,7 @@ const interpolate = (text: string, params?: Record<string, string | number>): st
 const channelTranslate: ChannelTranslate = (key, defaultValue, params) => {
   try {
     const value = translate(key, { defaultValue, ...(params ?? {}) });
+
     return value && value !== key ? value : interpolate(defaultValue, params);
   } catch {
     return interpolate(defaultValue, params);
@@ -137,6 +146,7 @@ const channelTranslate: ChannelTranslate = (key, defaultValue, params) => {
 
 const toNotifeeChannel = (spec: AndroidChannelSpec): AndroidChannel => {
   const name = channelTranslate(spec.nameKey, spec.defaultName, spec.nameParams);
+
   return {
     id: spec.id,
     name,
@@ -177,19 +187,23 @@ class NativePushNotificationService implements PushNotificationService {
 
   private getStore(): RegistrationStore {
     const kv = getOptionalNotificationsDependencies()?.storage ?? this.memoryKv;
+
     if (!this.store || this.storeKv !== kv) {
       this.store = new RegistrationStore(kv);
       this.storeKv = kv;
       this.registration = undefined;
     }
+
     return this.store;
   }
 
   private getRegistration(): StoredNativePushRegistration | null {
     const store = this.getStore();
+
     if (this.registration === undefined) {
       this.registration = store.getCurrent();
     }
+
     return this.registration;
   }
 
@@ -204,6 +218,7 @@ class NativePushNotificationService implements PushNotificationService {
     if (Platform.OS === 'web' || this.initialized) {
       return;
     }
+
     this.initialized = true;
 
     // Foreground presentation: expo-notifications owns the UNUserNotificationCenter delegate.
@@ -241,6 +256,7 @@ class NativePushNotificationService implements PushNotificationService {
   private async handleLaunchResponse(): Promise<void> {
     try {
       const response = await Notifications.getLastNotificationResponseAsync();
+
       if (response) {
         logger.info({ message: 'App opened from a notification (cold start)' });
         this.handleResponseOnce(response, 'launch');
@@ -256,6 +272,7 @@ class NativePushNotificationService implements PushNotificationService {
     if (Platform.OS !== 'android') {
       return;
     }
+
     try {
       // A channel's sound is fixed once created. Channels a legacy build created with a classic (or the default) sound
       // are deleted and created again with the modern one — best effort: some Android versions restore a re-created
@@ -279,6 +296,7 @@ class NativePushNotificationService implements PushNotificationService {
     if (Platform.OS !== 'ios') {
       return;
     }
+
     try {
       // Registers categories only; it never asks for permission.
       await notifee.setNotificationCategories(buildIosCategories({ checkInActions: hasCheckInActions(), statusTimer: hasStatusTimerNotifications(), translate: channelTranslate }));
@@ -300,9 +318,11 @@ class NativePushNotificationService implements PushNotificationService {
 
     const { eventCode, data } = extractPushNotificationData(request);
     logger.info({ message: 'Notification received', context: { eventCode } });
+
     if (!eventCode) {
       return;
     }
+
     // The OS already played the channel sound (shouldPlaySound), so the modal stays silent.
     void usePushNotificationModalStore.getState().showNotificationModal({
       eventCode,
@@ -320,15 +340,20 @@ class NativePushNotificationService implements PushNotificationService {
   private handleResponseOnce(response: Notifications.NotificationResponse, source: 'listener' | 'launch'): void {
     const request = response.notification.request;
     const identifier = request.identifier;
+
     if (identifier) {
       if (this.handledResponseIds.has(identifier)) {
         logger.debug({ message: 'Skipping an already handled notification response', context: { source } });
+
         return;
       }
+
       if (this.handledResponseIds.size >= HANDLED_RESPONSE_LIMIT) {
         const oldest = this.handledResponseIds.values().next().value;
+
         if (oldest !== undefined) this.handledResponseIds.delete(oldest);
       }
+
       this.handledResponseIds.add(identifier);
     }
 
@@ -343,14 +368,17 @@ class NativePushNotificationService implements PushNotificationService {
 
     if (response.actionIdentifier === CHECK_IN_ACTION_ID) {
       void this.runCheckInAction();
+
       return;
     }
 
     const { eventCode, data } = extractPushNotificationData(request);
     logger.info({ message: 'Notification response received (tap)', context: { eventCode, source } });
+
     if (!eventCode) {
       return;
     }
+
     void openNotification({
       eventCode,
       data,
@@ -364,11 +392,14 @@ class NativePushNotificationService implements PushNotificationService {
     try {
       if (type === EventType.ACTION_PRESS && detail.pressAction?.id === CHECK_IN_ACTION_ID) {
         await this.runCheckInAction();
+
         return;
       }
+
       if (type === EventType.PRESS && detail.notification) {
         const data = (detail.notification.data ?? {}) as Record<string, unknown>;
         const eventCode = data.eventCode;
+
         if (typeof eventCode === 'string' && eventCode) {
           await openNotification({
             eventCode,
@@ -392,9 +423,11 @@ class NativePushNotificationService implements PushNotificationService {
 
   private async runCheckInAction(): Promise<void> {
     const handler = getOptionalNotificationsDependencies()?.onCheckInAction;
+
     if (!hasCheckInActions() || !handler) {
       return;
     }
+
     try {
       logger.info({ message: 'Check-in action pressed from a notification' });
       await handler();
@@ -412,6 +445,7 @@ class NativePushNotificationService implements PushNotificationService {
   registerForPushNotifications(options: RegisterOptions = {}): Promise<string | null> {
     const run = this.registrationQueue.then(() => this.register(options.requestPermission ?? true));
     this.registrationQueue = run.catch(() => undefined);
+
     return run;
   }
 
@@ -425,42 +459,53 @@ class NativePushNotificationService implements PushNotificationService {
 
   private async register(requestPermission: boolean): Promise<string | null> {
     const deps = getOptionalNotificationsDependencies();
+
     if (!deps || Platform.OS === 'web') {
       return null;
     }
+
     if (!Device.isDevice) {
       logger.warn({ message: 'Push notifications are not available on a simulator/emulator' });
+
       return null;
     }
+
     // The previous session's registrations go first: a token this one registers must not still deliver theirs, and a
     // device token replaced for them is replaced before this registration reads it.
     await this.takeOffPendingSignOuts();
 
     const identity = currentIdentity(deps);
+
     if (!identity) {
       return null;
     }
+
     const session = this.session;
 
     try {
       const { status: existingStatus } = await Notifications.getPermissionsAsync();
       let finalStatus = existingStatus;
+
       if (existingStatus !== 'granted' && requestPermission) {
         const { status } = await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: true, allowSound: true, allowCriticalAlerts: true } });
         finalStatus = status;
       }
+
       if (finalStatus !== 'granted') {
         if (requestPermission) {
           logger.warn({ message: 'Push notification permission not granted', context: { status: finalStatus } });
         }
+
         return null;
       }
 
       if (requestPermission) {
         // Authorizes notifee-managed channels and critical alerts on both platforms.
         const settings = await notifee.requestPermission({ alert: true, badge: true, sound: true, criticalAlert: true });
+
         if (settings.authorizationStatus === AuthorizationStatus.DENIED) {
           logger.warn({ message: 'Notifee notification permission denied' });
+
           return null;
         }
       }
@@ -485,6 +530,7 @@ class NativePushNotificationService implements PushNotificationService {
       if (!token) {
         return null;
       }
+
       this.pushToken = token;
 
       // Signed out while permission and the token were sorted out: the session that asked for this has ended.
@@ -494,16 +540,19 @@ class NativePushNotificationService implements PushNotificationService {
 
       const apiUrl = deps.getBaseApiUrl();
       const key = [apiUrl, identityKey(identity), token].join('|');
+
       if (key === this.registeredKey) {
         // Already registered: the followers hear it again (as on the web), so one whose own registration failed (the
         // Dispatch desk subscriber) tries again on this check instead of waiting for a new token or a restart.
         notifyPushTokenRegistered({ token, platform: Platform.OS === 'ios' ? PUSH_PLATFORM_IOS : PUSH_PLATFORM_ANDROID });
+
         return token;
       }
 
       // The identity was captured when this call ran; if the session moved on (another unit, department or user),
       // the call queued behind this one registers the right subscriber.
       const latest = currentIdentity(deps);
+
       if (!latest || identityKey(latest) !== identityKey(identity)) {
         return null;
       }
@@ -527,11 +576,13 @@ class NativePushNotificationService implements PushNotificationService {
         // Signed out while the request was in flight: sign-out could not take this off, as it had not landed. Take it
         // off now as the session that signed out, and never keep it.
         await this.unregisterAfterSignOut(session, registration);
+
         return null;
       }
 
       if (!isPushRegistrationAccepted(result)) {
         logger.warn({ message: 'Push registration was not accepted by the server', context: { status: result?.Status, subject: identity.kind } });
+
         return null;
       }
 
@@ -545,16 +596,20 @@ class NativePushNotificationService implements PushNotificationService {
       // in (a failure never leaves the device on no subscriber). A removal that fails stays pending and is retried.
       const store = this.getStore();
       const stale = store.getStale().filter((entry) => !isSameSubscriber(entry, registration));
+
       if (previous && !isSameSubscriber(previous, registration) && previous.UserId === registration.UserId && !stale.some((entry) => isSameRegistration(entry, previous))) {
         stale.push(previous);
       }
+
       store.setStale(stale);
       await this.removeStaleRegistrations(session);
 
       logger.info({ message: 'Registered for push notifications', context: { subject: identity.kind, platform: Platform.OS } });
+
       return token;
     } catch (error) {
       logger.warn({ message: 'Error registering for push notifications', context: errorContext(error) });
+
       return null;
     }
   }
@@ -562,14 +617,18 @@ class NativePushNotificationService implements PushNotificationService {
   /** Takes the token off the subscribers the device left; each stays pending until the server confirms. */
   private async removeStaleRegistrations(session: PushSession): Promise<void> {
     const deps = getOptionalNotificationsDependencies();
+
     if (!deps) return;
     const store = this.getStore();
+
     for (const stale of store.getStale()) {
       if (session !== this.session) {
         return;
       }
+
       try {
         const result = await unregisterPushToken(deps.getApiContext(), subjectOf(stale), 'native', { token: stale.Token, prefix: stale.Prefix });
+
         if ((result?.Status ?? '').toLowerCase() === 'success') {
           store.setStale(store.getStale().filter((entry) => !isSameRegistration(entry, stale)));
         } else {
@@ -596,7 +655,8 @@ class NativePushNotificationService implements PushNotificationService {
     // Only the session that made a registration takes it off (IC): another user's token is not this one's to remove.
     const own = registrations.filter((entry) => !signingOutUserId || entry.UserId === signingOutUserId);
     // Recorded before the registrations leave their own slots, so an app killed between the two still finds them in one
-    // or the other. Storage that refuses the record keeps them where they are.
+    // or the other. Storage that refuses the record keeps them where they are, and the record is kept for this run: the
+    // next registration still waits for it, and storing it is tried again before then.
     const pending = this.recordPendingSignOut(accessToken, apiUrl, own);
 
     if (!pending || pending.stored) {
@@ -659,6 +719,8 @@ class NativePushNotificationService implements PushNotificationService {
             refused.push(registration);
           } else {
             this.getStore().settlePendingSignOut(record.id, registration, outcome);
+
+            if (outcome === 'removed') this.releaseSlots([registration]);
           }
         })
       );
@@ -670,6 +732,7 @@ class NativePushNotificationService implements PushNotificationService {
       // registering it, so its own pushes, call alerts included, never arrive.
       if (refused.length > 0 && (await this.rotateDeviceToken())) {
         refused.forEach((registration) => this.getStore().settlePendingSignOut(record.id, registration, 'refused'));
+        this.releaseSlots(refused);
       }
     })().finally(() => this.settling.delete(record.id));
 
@@ -678,15 +741,44 @@ class NativePushNotificationService implements PushNotificationService {
     return run;
   }
 
-  /** Every sign-out the server has not confirmed yet (a killed app, no network, a server error), one pass at a time. */
+  /**
+   * Every sign-out the server has not confirmed yet (a killed app, no network, a server error), one pass at a time. One
+   * storage refused to store is stored first: until it is, it is kept for this run (registration still sees it), and its
+   * registrations stay in their own slots for a restart to find.
+   */
   private takeOffPendingSignOuts(): Promise<void> {
     const headers = getOptionalNotificationsDependencies()?.getRequestHeaders?.() ?? {};
+    const store = this.getStore();
 
-    return Promise.all(
-      this.getStore()
-        .getPendingSignOuts()
-        .map((record) => this.settleRecord(record, headers))
-    ).then(() => undefined);
+    // Stored now, so its registrations can leave their own slots, as at sign-out.
+    this.releaseSlots(store.storeUnstoredSignOuts().flatMap((record) => record.registrations));
+
+    return Promise.all(store.getPendingSignOuts().map((record) => this.settleRecord(record, headers))).then(() => undefined);
+  }
+
+  /**
+   * Empties the slots (the registration, the stale list) that still hold one of `registrations` for the user who made
+   * it: once a sign-out is stored or settled, its registrations no longer need them. A newer registration there stays.
+   */
+  private releaseSlots(registrations: StoredNativePushRegistration[]): void {
+    if (registrations.length === 0) {
+      return;
+    }
+
+    const held = (entry: StoredNativePushRegistration): boolean => registrations.some((registration) => registration.UserId === entry.UserId && isSameRegistration(registration, entry));
+    const store = this.getStore();
+    const current = this.getRegistration();
+
+    if (current && held(current)) {
+      this.setRegistration(null);
+    }
+
+    const stale = store.getStale();
+    const kept = stale.filter((entry) => !held(entry));
+
+    if (kept.length < stale.length) {
+      store.setStale(kept);
+    }
   }
 
   /**
@@ -727,6 +819,7 @@ class NativePushNotificationService implements PushNotificationService {
   private async unregisterAsSignedOutSession(registration: StoredNativePushRegistration, accessToken: string, apiUrl: string, headers: Record<string, string>): Promise<SignOutUnregisterOutcome> {
     const controller = typeof AbortController === 'undefined' ? null : new AbortController();
     const timer = controller ? setTimeout(() => controller.abort(), SIGN_OUT_TIMEOUT_MS) : null;
+
     try {
       const response = await fetch(`${apiUrl.replace(/\/+$/, '')}/Devices/UnRegisterNativePush`, {
         method: 'POST',
@@ -739,6 +832,7 @@ class NativePushNotificationService implements PushNotificationService {
         }),
         ...(controller ? { signal: controller.signal } : {}),
       });
+
       if (response.ok) {
         if (await isRemovalConfirmed(response)) {
           return 'removed';
@@ -776,6 +870,7 @@ class NativePushNotificationService implements PushNotificationService {
     await Notifications.dismissAllNotificationsAsync().catch(() => undefined);
     // Nothing the app scheduled for the signed-out session may still fire.
     await cancelAllLocalNotifications();
+
     if (Platform.OS === 'android') {
       await notifee.cancelAllNotifications().catch(() => undefined);
     }
@@ -831,6 +926,7 @@ export const usePushNotifications = (trigger: PushRegistrationTrigger): UsePushN
   useEffect(() => {
     const cameToForeground = isActive && !wasActiveRef.current;
     wasActiveRef.current = isActive;
+
     if (Platform.OS !== 'web' && cameToForeground && key) {
       registerInBackground(false);
     }

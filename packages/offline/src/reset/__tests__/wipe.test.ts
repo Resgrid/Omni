@@ -10,8 +10,11 @@ import { createResetRegistry, defaultResetRegistry, getRegisteredStoreCount, get
 import { createScopeWiper, isWipeComplete, WipeIncompleteError, wipeScopeCompletely } from '../wipe';
 
 const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+
 beforeAll(() => setOfflineLogger(logger));
+
 afterAll(() => setOfflineLogger(null));
+
 beforeEach(() => jest.clearAllMocks());
 
 const legacyValues = () => ({
@@ -104,6 +107,32 @@ describe('wipeScope', () => {
     expect(report.teardowns).toEqual({ ok: ['signalr'], failed: ['livekit'] });
     expect(report.stores).toEqual({ ok: ['calls', 'units'], failed: ['broken'] });
     expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ message: 'Failed to reset store', context: expect.objectContaining({ storeName: 'broken' }) }));
+  });
+
+  it('counts a failed teardown that removes data (scheduled notifications) as incomplete, but not one that stops runtime work', async () => {
+    registry.registerTeardown('livekit', () => {
+      throw new Error('room gone');
+    });
+    const runtimeOnly = await wiper().wipeScope('logout');
+    expect(runtimeOnly.dataTeardownsFailed).toEqual([]);
+    expect(isWipeComplete(runtimeOnly)).toBe(true);
+
+    registry.registerTeardown(
+      'notifications',
+      () => {
+        throw new Error('2 local notifications are still scheduled');
+      },
+      { removesData: true }
+    );
+    const report = await wiper().wipeScope('logout');
+    expect(report.teardowns.failed).toEqual(['livekit', 'notifications']);
+    expect(report.dataTeardownsFailed).toEqual(['notifications']);
+    expect(isWipeComplete(report)).toBe(false);
+    await expect(wipeScopeCompletely(wiper(), 'logout')).rejects.toBeInstanceOf(WipeIncompleteError);
+
+    // Registered again without the option, it only stops runtime work.
+    registry.registerTeardown('notifications', () => undefined);
+    expect(registry.teardownRemovesData('notifications')).toBe(false);
   });
 
   it('reports a wipe table it could not clear, and every wipe table when it cannot list them, as incomplete', async () => {

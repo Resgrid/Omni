@@ -4,8 +4,17 @@ export type ResetReason = 'logout' | 'auth-rejected' | 'department-switch' | 'se
 
 export type ResetFunction = (reason: ResetReason) => void | Promise<void>;
 
+export interface TeardownOptions {
+  /**
+   * The teardown removes data the session left on the device outside storage (scheduled local notifications): a failure
+   * leaves that data behind, so the wipe is incomplete and its pending mark stays. Other teardowns only stop runtime work
+   * (hubs, timers, listeners); a failure is logged and the wipe still counts as complete.
+   */
+  removesData?: boolean;
+}
+
 /** Something a wipe reaches, as it is registered. */
-export type ResetRegistration = { kind: 'teardown' | 'store-reset'; name: string; run: ResetFunction } | { kind: 'wipe-table'; table: string };
+export type ResetRegistration = { kind: 'teardown'; name: string; run: ResetFunction; removesData: boolean } | { kind: 'store-reset'; name: string; run: ResetFunction } | { kind: 'wipe-table'; table: string };
 
 /**
  * What a wipe must reach (Responder `registerStoreReset` + Dispatch `teardownSignedInSession`):
@@ -17,12 +26,14 @@ export type ResetRegistration = { kind: 'teardown' | 'store-reset'; name: string
 export interface ResetRegistry {
   registerStoreReset(name: string, reset: ResetFunction): () => void;
   unregisterStoreReset(name: string): void;
-  registerTeardown(name: string, teardown: ResetFunction): () => void;
+  registerTeardown(name: string, teardown: ResetFunction, options?: TeardownOptions): () => void;
   /** Keys kept on every wipe, in every instance or only in `instanceId`. */
   registerPreservedKeys(keys: readonly string[], options?: { instanceId?: string }): void;
   registerWipeTable(table: string): () => void;
   getStoreResets(): ReadonlyMap<string, ResetFunction>;
   getTeardowns(): ReadonlyMap<string, ResetFunction>;
+  /** Whether the teardown registered under `name` removes data (`TeardownOptions.removesData`). */
+  teardownRemovesData(name: string): boolean;
   getPreservedKeys(instanceId: string): string[];
   getWipeTables(): string[];
   getRegisteredStoreNames(): string[];
@@ -35,6 +46,7 @@ export interface ResetRegistry {
 export function createResetRegistry(): ResetRegistry {
   const storeResets = new Map<string, ResetFunction>();
   const teardowns = new Map<string, ResetFunction>();
+  const dataTeardowns = new Set<string>();
   const preservedEverywhere = new Set<string>();
   const preservedPerInstance = new Map<string, Set<string>>();
   const wipeTables = new Set<string>();
@@ -57,12 +69,24 @@ export function createResetRegistry(): ResetRegistry {
     unregisterStoreReset(name) {
       storeResets.delete(name);
     },
-    registerTeardown(name, teardown) {
+    registerTeardown(name, teardown, options) {
+      const removesData = options?.removesData === true;
+
       teardowns.set(name, teardown);
-      announce({ kind: 'teardown', name, run: teardown });
+
+      if (removesData) {
+        dataTeardowns.add(name);
+      } else {
+        dataTeardowns.delete(name);
+      }
+
+      announce({ kind: 'teardown', name, run: teardown, removesData });
 
       return () => {
-        if (teardowns.get(name) === teardown) teardowns.delete(name);
+        if (teardowns.get(name) !== teardown) return;
+
+        teardowns.delete(name);
+        dataTeardowns.delete(name);
       };
     },
     registerPreservedKeys(keys, options) {
@@ -82,6 +106,7 @@ export function createResetRegistry(): ResetRegistry {
     },
     getStoreResets: () => storeResets,
     getTeardowns: () => teardowns,
+    teardownRemovesData: (name) => dataTeardowns.has(name),
     getPreservedKeys: (instanceId) => [...preservedEverywhere, ...(preservedPerInstance.get(instanceId) ?? [])],
     getWipeTables: () => Array.from(wipeTables),
     getRegisteredStoreNames: () => Array.from(storeResets.keys()),
@@ -97,6 +122,7 @@ export function createResetRegistry(): ResetRegistry {
       listeners.clear();
       storeResets.clear();
       teardowns.clear();
+      dataTeardowns.clear();
       preservedEverywhere.clear();
       preservedPerInstance.clear();
       wipeTables.clear();
@@ -109,7 +135,7 @@ export const defaultResetRegistry = createResetRegistry();
 
 export const registerStoreReset = (name: string, reset: ResetFunction): (() => void) => defaultResetRegistry.registerStoreReset(name, reset);
 export const unregisterStoreReset = (name: string): void => defaultResetRegistry.unregisterStoreReset(name);
-export const registerTeardown = (name: string, teardown: ResetFunction): (() => void) => defaultResetRegistry.registerTeardown(name, teardown);
+export const registerTeardown = (name: string, teardown: ResetFunction, options?: TeardownOptions): (() => void) => defaultResetRegistry.registerTeardown(name, teardown, options);
 export const registerPreservedKeys = (keys: readonly string[], options?: { instanceId?: string }): void => defaultResetRegistry.registerPreservedKeys(keys, options);
 export const registerWipeTable = (table: string): (() => void) => defaultResetRegistry.registerWipeTable(table);
 export const getRegisteredStoreNames = (): string[] => defaultResetRegistry.getRegisteredStoreNames();

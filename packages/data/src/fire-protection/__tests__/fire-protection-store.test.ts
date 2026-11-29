@@ -348,4 +348,39 @@ describe('fire protection store: a refused round', () => {
     expect(state.watchesById.w1).toMatchObject({ Overdue: true, Watch: { NextRoundDueOn: '2026-10-31T12:15:00', LastRoundOn: null } });
     expect(state.myWatches[0]).toMatchObject({ Overdue: true, Watch: { NextRoundDueOn: '2026-10-31T12:15:00' } });
   });
+
+  it('keeps an accepted round’s timing when a later round is refused before any read of the watch succeeds', async () => {
+    jest.mocked(api.getFireWatch).mockResolvedValueOnce(ok(view({ Overdue: true })));
+    jest.mocked(api.getMyFireWatches).mockResolvedValueOnce(ok([summary({ Overdue: true })]));
+    await useFireProtectionStore.getState().fetchWatch('w1', { bypassCache: true });
+    await useFireProtectionStore.getState().fetchMyWatches({ bypassCache: true });
+
+    runtime.connectivity.setOnline(false);
+    const roundAt = (requestId: string) => buildRoundInput('w1', emptyRoundDraft(FireWatchObservation.AllClear), view(), { requestId, recordedOn: new Date(runtime.clock.now()).toISOString(), offline: true });
+    const accepted = roundAt('88888888-8888-4888-8888-888888888888');
+
+    await useFireProtectionStore.getState().recordRound(accepted);
+    runtime.clock.advance(5 * 60_000);
+    const refused = roundAt('99999999-9999-4999-8999-999999999999');
+
+    await useFireProtectionStore.getState().recordRound(refused);
+
+    jest
+      .mocked(api.recordFireWatchRound)
+      .mockResolvedValueOnce(ok({ Id: accepted.RequestId, Sequence: 5, PerformedOn: accepted.DeviceRecordedOn, Method: 3, Observation: 1, CheckpointsScanned: 0, CheckpointsTotal: 3, RecordedOffline: true, Late: false }))
+      .mockRejectedValueOnce(httpError(409));
+    jest.mocked(api.getFireWatch).mockRejectedValue(networkError());
+    jest.mocked(api.getMyFireWatches).mockRejectedValue(networkError());
+    runtime.connectivity.setOnline(true);
+    await runtime.outbox.drain();
+    await flush();
+
+    const state = useFireProtectionStore.getState();
+    const next = new Date(Date.parse(accepted.DeviceRecordedOn) + 15 * 60_000).toISOString();
+    expect(api.recordFireWatchRound).toHaveBeenCalledTimes(2);
+    expect(state.queuedRounds[accepted.RequestId]).toBeUndefined();
+    expect(state.queuedRounds[refused.RequestId]?.state).toBe('rejected');
+    expect(state.watchesById.w1).toMatchObject({ Overdue: false, Watch: { LastRoundOn: new Date(Date.parse(accepted.DeviceRecordedOn)).toISOString(), NextRoundDueOn: next } });
+    expect(state.myWatches[0]).toMatchObject({ Overdue: false, Watch: { NextRoundDueOn: next } });
+  });
 });

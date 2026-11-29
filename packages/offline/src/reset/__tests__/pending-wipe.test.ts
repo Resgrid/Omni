@@ -71,9 +71,20 @@ describe('finishPendingWipe (startup)', () => {
     const wiper = createScopeWiper({ registry: createResetRegistry(), kvInstances: () => [kv] });
     jest.spyOn(wiper, 'wipeScope').mockRejectedValue(new Error('io'));
 
-    await expect(finishPendingWipe(kv, wiper)).resolves.toBeNull();
+    // A wipe that throws is an incomplete one: startup must not go on as if nothing were pending.
+    await expect(finishPendingWipe(kv, wiper)).rejects.toBeInstanceOf(WipeIncompleteError);
     expect(readPendingWipe(kv)).toBe('logout');
     expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ message: 'Failed to finish the pending wipe' }));
+  });
+
+  it('reports a mark storage refused', () => {
+    const backend = createMemoryKvBackend('ResgridUnit');
+    jest.spyOn(backend, 'set').mockImplementation(() => {
+      throw new Error('quota exceeded');
+    });
+
+    expect(markWipePending(new DurableKv(backend), 'logout')).toBe(false);
+    expect(markWipePending(kvWith(), 'logout')).toBe(true);
   });
 
   it('keeps the mark when the wipe could not clear a table (it resolves all the same), so the next launch tries again', async () => {
@@ -211,6 +222,86 @@ describe('beginPendingWipe (what startup registers after the wipe catches up)', 
     await expect(run?.settle()).rejects.toBeInstanceOf(WipeIncompleteError);
     expect(readPendingWipe(kv)).toBe('logout');
     expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ message: 'A late part of a wipe failed', context: expect.objectContaining({ kind: 'store-reset', name: 'maps.offline-packs' }) }));
+  });
+
+  it('catches up what registers while its first pass runs, and runs what that pass ran only once', async () => {
+    const kv = kvWith({ [PENDING_WIPE_KEY]: 'logout' });
+    const registry = createResetRegistry();
+    const db = await createMemoryDb();
+    await db.createTable({ name: 'offline_map_packs', columns: [{ name: 'id', type: 'TEXT', primaryKey: true }] });
+    await db.insert('offline_map_packs', { id: 'pack:cell-1' });
+    const lateTeardown = jest.fn();
+    const midWipeReset = jest.fn();
+
+    // A teardown the first teardown registers runs in the same pass; a store reset and a wipe table registered while the
+    // pass lists tables (after its store resets) would be missed by a catch-up that starts only once the pass is over.
+    registry.registerTeardown('realtime', () => {
+      registry.registerTeardown('notifications', lateTeardown);
+    });
+    const listTables = db.listTables.bind(db);
+    jest.spyOn(db, 'listTables').mockImplementationOnce(async () => {
+      registry.registerStoreReset('maps.offline-packs', midWipeReset);
+      registry.registerWipeTable('offline_map_packs');
+
+      return listTables();
+    });
+
+    const run = await beginPendingWipe(kv, createScopeWiper({ registry, kvInstances: () => [kv], db }));
+    await run?.settle();
+
+    expect(lateTeardown).toHaveBeenCalledTimes(1);
+    expect(midWipeReset).toHaveBeenCalledTimes(1);
+    expect(midWipeReset).toHaveBeenCalledWith('logout');
+    expect(await db.count('offline_map_packs')).toBe(0);
+    expect(readPendingWipe(kv)).toBeNull();
+  });
+
+  it('keeps the mark when a late teardown that removes data fails', async () => {
+    const kv = kvWith({ [PENDING_WIPE_KEY]: 'logout' });
+    const registry = createResetRegistry();
+    const run = await beginPendingWipe(kv, createScopeWiper({ registry, kvInstances: () => [kv] }));
+    registry.registerTeardown(
+      'notifications',
+      async () => {
+        throw new Error('2 local notifications are still scheduled');
+      },
+      { removesData: true }
+    );
+
+    await expect(run?.settle()).rejects.toBeInstanceOf(WipeIncompleteError);
+    expect(readPendingWipe(kv)).toBe('logout');
+  });
+
+  it('is complete only once a pass removed everything: an incomplete pass runs again on ensureComplete()', async () => {
+    const kv = kvWith({ [PENDING_WIPE_KEY]: 'logout', 'calls-storage': '{}' });
+    const registry = createResetRegistry();
+    const reset = jest.fn().mockRejectedValueOnce(new Error('EBUSY')).mockResolvedValue(undefined);
+    registry.registerStoreReset('calls', reset);
+
+    const run = await beginPendingWipe(kv, createScopeWiper({ registry, kvInstances: () => [kv] }));
+    expect(reset).toHaveBeenCalledTimes(1);
+
+    await expect(run?.ensureComplete()).resolves.toBe(true);
+    expect(reset).toHaveBeenCalledTimes(2);
+    // Complete now: asking again runs nothing.
+    await expect(run?.ensureComplete()).resolves.toBe(true);
+    expect(reset).toHaveBeenCalledTimes(2);
+
+    await run?.settle();
+    expect(readPendingWipe(kv)).toBeNull();
+  });
+
+  it('stays incomplete, keeping the mark, while every pass leaves data behind', async () => {
+    const kv = kvWith({ [PENDING_WIPE_KEY]: 'logout' });
+    const registry = createResetRegistry();
+    registry.registerStoreReset('calls', () => {
+      throw new Error('EBUSY');
+    });
+
+    const run = await beginPendingWipe(kv, createScopeWiper({ registry, kvInstances: () => [kv] }));
+    await expect(run?.ensureComplete()).resolves.toBe(false);
+    await expect(run?.settle()).rejects.toBeInstanceOf(WipeIncompleteError);
+    expect(readPendingWipe(kv)).toBe('logout');
   });
 
   it('keeps the mark when a late wipe table cannot be cleared', async () => {

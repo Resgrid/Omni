@@ -1,7 +1,7 @@
 import { getBaseApiUrl, switchServer, useAuthStore } from '@resgrid/auth';
 import { initI18n, loadLanguage } from '@resgrid/i18n';
 import { configureLocation } from '@resgrid/location';
-import { configureNotifications, type NotificationsDependencies, pushNotificationService } from '@resgrid/notifications';
+import { configureNotifications, ensureLocalNotificationsCancelled, type NotificationsDependencies, pushNotificationService } from '@resgrid/notifications';
 import { defaultResetRegistry, PENDING_WIPE_KEY, secureKeyName } from '@resgrid/offline';
 import { __resetSecureStoreFake, setItemAsync } from '@resgrid/offline/__tests__/fakes/expo-secure-store';
 import { __getMmkvFile, __resetMmkvFake, __seedMmkvFile } from '@resgrid/offline/__tests__/fakes/mmkv';
@@ -145,6 +145,31 @@ describe('startup steps', () => {
     expect(pushNotificationService.clearLocalState).toHaveBeenCalledTimes(1);
   });
 
+  // A wipe that left data behind must not let this launch read the leaving user's session or stores: the step runs it
+  // again at once, and while it still leaves data behind startup stops before preferences and the session are read.
+  it('stops before preferences or the session are read while the wipe a killed sign-out left is incomplete', async () => {
+    await setItemAsync(secureKeyName('ResgridUnit'), DEVICE_KEY);
+    __seedMmkvFile('ResgridUnit', DEVICE_KEY, { [PENDING_WIPE_KEY]: 'logout', 'calls-storage': '{}' });
+    const reset = jest.fn().mockRejectedValueOnce(new Error('EBUSY')).mockRejectedValueOnce(new Error('EBUSY')).mockResolvedValue(undefined);
+    defaultResetRegistry.registerStoreReset('data.calls', reset);
+    const { init } = startup();
+
+    const stopped = await init.run();
+    expect(reset).toHaveBeenCalledTimes(2);
+    expect(stopped).toMatchObject({ state: 'failed', failedStep: 'startup.offline' });
+    expect(stopped.completedSteps).not.toContain('startup.preferences');
+    expect(getShellRuntime().auth).toBeNull();
+    expect(__getMmkvFile('ResgridUnit')?.data.has(PENDING_WIPE_KEY)).toBe(true);
+
+    const ready = await init.retryNow();
+    expect(ready.state).toBe('ready');
+    expect(reset).toHaveBeenCalledTimes(3);
+    expect(getShellRuntime().auth).not.toBeNull();
+
+    await getShellRuntime().offline?.settlePendingWipe();
+    expect(__getMmkvFile('ResgridUnit')?.data.has(PENDING_WIPE_KEY)).toBe(false);
+  });
+
   it('runs no teardown at startup when no wipe was left pending', async () => {
     await setItemAsync(secureKeyName('ResgridUnit'), DEVICE_KEY);
     __seedMmkvFile('ResgridUnit', DEVICE_KEY, { 'calls-storage': '{}' });
@@ -192,6 +217,18 @@ describe('startup steps', () => {
 
     expect([...defaultResetRegistry.getTeardowns().keys()]).toEqual(expect.arrayContaining(['realtime', 'notifications']));
     expect(registerVoiceResets).toHaveBeenCalledWith(defaultResetRegistry);
+  });
+
+  // Each local-notification cancel only logs its failure: the teardown checks what is left, so the wipe stays pending.
+  it('registers the notifications teardown as removing data, failing while a local notification is still scheduled', async () => {
+    const { init } = startup();
+    await init.run();
+
+    expect(defaultResetRegistry.teardownRemovesData('notifications')).toBe(true);
+    expect(defaultResetRegistry.teardownRemovesData('realtime')).toBe(false);
+    jest.mocked(ensureLocalNotificationsCancelled).mockRejectedValueOnce(new Error('still scheduled'));
+    await expect(defaultResetRegistry.getTeardowns().get('notifications')?.('logout')).rejects.toThrow('still scheduled');
+    expect(pushNotificationService.clearLocalState).toHaveBeenCalledTimes(1);
   });
 
   it('sign-out unregisters push as the ending session BEFORE a server switch changes the URL, then tears down', async () => {

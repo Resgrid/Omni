@@ -4,7 +4,7 @@ import { addScanToDraft, checkpointsByCode, lookUpLabel, type ScanOutcome, selec
 import { useTranslation } from '@resgrid/i18n';
 import { FireWatchObservation } from '@resgrid/models';
 import { Button, ButtonSpinner, ButtonText, HStack, Input, InputField, KeyboardAwareScrollView, ScreenHeader, showToast, Text, VStack } from '@resgrid/ui';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { LabelCamera } from '../components/label-camera';
@@ -51,16 +51,18 @@ export default function ScanScreen() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ScanResult | null>(null);
   const working = useRef(false);
-  // A lookup can outlive the screen (Back during it): it must not then open a screen over whatever is in front.
-  const mounted = useRef(false);
+  // A lookup can outlive the scanner being in front (Back during it, or a screen opened over it from a notification): it must
+  // not then replace whatever is in front. True only while the scanner is mounted and focused.
+  const focused = useIsFocused();
+  const inFront = useRef(false);
 
   useEffect(() => {
-    mounted.current = true;
+    inFront.current = focused;
 
     return () => {
-      mounted.current = false;
+      inFront.current = false;
     };
-  }, []);
+  }, [focused]);
 
   const activeRound = useMemo(
     (): ActiveRound | null => (activeRoundWatchId && activeView ? { watchId: activeRoundWatchId, codes: new Set(checkpointsByCode(activeView).keys()) } : null),
@@ -123,7 +125,7 @@ export default function ScanScreen() {
       try {
         const lookup = await lookUpLabel(code);
 
-        if (!mounted.current) return;
+        if (!inFront.current) return;
 
         if (lookup.kind !== 'found') {
           setResult({ kind: lookup.kind });

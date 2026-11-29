@@ -19,7 +19,16 @@ import {
   REMINDER_TARGET_KINDS,
   type ReminderTargetKind,
 } from './local-notification-data';
-import { cancelAllLocalNotifications, type ExactAlarmAccess, type ExactAlarmAccessView, getExactAlarmAccess, requestExactAlarmAccess, syncLocalNotifications, useExactAlarmAccess } from './local-notifications';
+import {
+  cancelAllLocalNotifications,
+  ensureLocalNotificationsCancelled,
+  type ExactAlarmAccess,
+  type ExactAlarmAccessView,
+  getExactAlarmAccess,
+  requestExactAlarmAccess,
+  syncLocalNotifications,
+  useExactAlarmAccess,
+} from './local-notifications';
 import { LOCAL_REMINDERS_MAX, type LocalReminder, type LocalReminderData, planReminderSync, reminderIdentifier, type ReminderSyncPlan, type ScheduledReminderLike, wantedReminders } from './local-reminder-plan';
 import { cancelLocalReminder, cancelLocalRemindersByPrefix, reconcileLocalReminders, scheduleLocalReminder } from './local-reminders';
 
@@ -154,6 +163,7 @@ export {
   cancelAllLocalNotifications,
   cancelLocalReminder,
   cancelLocalRemindersByPrefix,
+  ensureLocalNotificationsCancelled,
   type ExactAlarmAccess,
   type ExactAlarmAccessView,
   getExactAlarmAccess,

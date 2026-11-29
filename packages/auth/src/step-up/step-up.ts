@@ -397,7 +397,8 @@ export async function startStepUpApproval(onNumber: (number: string) => void, si
 
     const decided: ApprovalWaitResult = await waitForApproval(() => authData<ApprovalStatusData>(ctx, mfaApprovalEndpoints.status, { body: { ApprovalRequestId: started.ApprovalRequestId } }), signal);
 
-    if (decided === 'aborted') {
+    // A stop that came while the last status read was in flight wins over its answer: an abandoned approval is never verified.
+    if (decided === 'aborted' || signal?.aborted) {
       await authData(ctx, mfaApprovalEndpoints.cancel, { body: { ApprovalRequestId: started.ApprovalRequestId } }).catch(() => undefined);
 
       return false;

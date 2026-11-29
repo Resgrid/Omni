@@ -15,6 +15,7 @@ const mockFirebaseGetToken = jest.fn(async (..._args: unknown[]) => 'browser-tok
 const mockFirebaseDeleteToken = jest.fn(async (..._args: unknown[]) => true);
 
 jest.mock('firebase/app', () => ({ getApps: () => [], initializeApp: (_config: unknown, name: string) => ({ name }) }));
+
 jest.mock('firebase/messaging', () => ({
   isSupported: async () => true,
   getMessaging: () => 'messaging',
@@ -57,8 +58,10 @@ const webUnregisterAnswer = (status: 'Success' | 'Failure') => ({ ok: true, stat
 function holdNextMint(): () => Promise<(token: string) => void> {
   const held: { release?: (token: string) => void } = {};
   mockFirebaseGetToken.mockImplementationOnce(() => new Promise<string>((resolve) => (held.release = resolve)));
+
   return async () => {
     while (!held.release) await flush();
+
     return held.release;
   };
 }
@@ -74,6 +77,7 @@ function installBrowser(): void {
   globals.window = globalThis;
   globals.isSecureContext = true;
   globals.PushManager = function PushManager() {};
+
   globals.Notification = {
     get permission() {
       return permission;
@@ -442,6 +446,67 @@ describe('browser', () => {
     expect(registrations()).toHaveLength(2);
   });
 
+  it('never registers the next session with a token the ended session still holds when storage refused to record the sign-out', async () => {
+    permission = 'granted';
+    await web.syncWebPush();
+    const workingStorage = globals.localStorage;
+    globals.localStorage = {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (key === web.WEB_PUSH_PENDING_SIGN_OUT_KEY) throw new Error('QuotaExceededError');
+
+        storage.set(key, value);
+      },
+      removeItem: (key: string) => storage.delete(key),
+    };
+    getWorkerRegistrations.mockRejectedValue(new Error('worker unavailable'));
+    fetchMock.mockRejectedValue(new Error('offline'));
+    await web.pushNotificationService.unregisterAtSignOut('access-token');
+    expect(pendingSignOuts()).toBeNull();
+
+    ctx.state.session = { ...defaultSession(), userId: 'user-2' };
+    await web.syncWebPush();
+    expect(registrations()).toHaveLength(1);
+
+    // Storage takes it again and the cleanup works: recorded, finished, and the next session registers.
+    globals.localStorage = workingStorage;
+    getWorkerRegistrations.mockImplementation(async () => []);
+    fetchMock.mockImplementation(async () => webUnregisterAnswer('Success'));
+    await web.syncWebPush();
+    // At sign-out, before the next session's first sync and before its second: each time as the ended session.
+    expect(fetchMock.mock.calls.filter(([url]: [string]) => url === `${BASE_API_URL}/Devices/UnRegisterWebPush`)).toHaveLength(3);
+    expect(fetchMock).toHaveBeenLastCalledWith(`${BASE_API_URL}/Devices/UnRegisterWebPush`, expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer access-token' }) }));
+    expect(pendingSignOuts()).toBeNull();
+    expect(registrations()).toHaveLength(2);
+  });
+
+  it('keeps the sign-outs already recorded when their list cannot be read as another is added', async () => {
+    permission = 'granted';
+    await web.syncWebPush();
+    const earlier = { id: 'earlier', accessToken: 'earlier-token', apiUrl: BASE_API_URL, signedOutAt: Date.now(), registration: { key: 'unit:9:DEPT', token: 'old-token', prefix: 'DEPT', registeredAt: 0, unitId: '9' } };
+    storage.set(web.WEB_PUSH_PENDING_SIGN_OUT_KEY, JSON.stringify([earlier]));
+    let unreadable = true;
+    const workingStorage = globals.localStorage;
+    globals.localStorage = {
+      getItem: (key: string) => {
+        if (key === web.WEB_PUSH_PENDING_SIGN_OUT_KEY && unreadable) {
+          unreadable = false;
+          throw new Error('SecurityError');
+        }
+
+        return storage.get(key) ?? null;
+      },
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    };
+    fetchMock.mockImplementation(async () => webUnregisterAnswer('Success'));
+
+    await web.pushNotificationService.unregisterAtSignOut('access-token');
+    globals.localStorage = workingStorage;
+
+    expect(pendingSignOuts()).toEqual([expect.objectContaining({ id: 'earlier', accessToken: 'earlier-token' })]);
+  });
+
   describe('a tab closed during sign-out', () => {
     const leftByClosedTab = async (signedOutAt: number): Promise<void> => {
       permission = 'granted';
@@ -506,6 +571,7 @@ describe('browser', () => {
     permission = 'granted';
     ctx.api.respond.mockImplementationOnce(async () => {
       ctx.state.unitId = '15';
+
       return { Status: 'Queued' };
     });
     await web.syncWebPush();
@@ -592,6 +658,7 @@ describe('browser', () => {
       ctx.api.respond.mockImplementationOnce(() => new Promise(() => undefined));
       const sync = web.syncWebPush();
       const failedSync = expect(sync).rejects.toThrow('register device timed out');
+
       while (registrations().length === 0) await flush();
       const signal = registrations()[0].signal;
       const signOut = web.pushNotificationService.unregisterAtSignOut('access-token');
@@ -609,6 +676,7 @@ describe('browser', () => {
       let signal: AbortSignal | undefined;
       fetchMock.mockImplementationOnce((_url: string, init: { signal: AbortSignal }) => {
         signal = init.signal;
+
         return new Promise(() => undefined);
       });
       const signOut = web.pushNotificationService.unregisterAtSignOut('access-token');
@@ -642,10 +710,12 @@ describe('desktop (Electron bridge)', () => {
       pushTakePendingClick: jest.fn(async () => null),
       onPushReceived: jest.fn((callback: (payload: web.WebPushPayload) => void) => {
         bridge.received = callback;
+
         return () => undefined;
       }),
       onPushNotificationClick: jest.fn((callback: (payload: web.WebPushPayload) => void) => {
         bridge.clicked = callback;
+
         return () => undefined;
       }),
     };

@@ -3,11 +3,11 @@
 // — never outside its prefix, never in the past, and nothing while the member has not allowed notifications. A tap opens the
 // reminder's target.
 import { LOCAL_NOTIFICATION_KINDS, openLocalNotification, readLocalNotificationData } from '../local-notification-data';
-import { cancelAllLocalNotifications } from '../local-notifications';
+import { cancelAllLocalNotifications, ensureLocalNotificationsCancelled, LocalNotificationsRemainError } from '../local-notifications';
 import { LOCAL_REMINDERS_MAX, type LocalReminder, planReminderSync, reminderData, reminderIdentifier, reminderSignature, wantedReminders } from '../local-reminder-plan';
 import { cancelLocalReminder, cancelLocalRemindersByPrefix, reconcileLocalReminders, scheduleLocalReminder } from '../local-reminders';
 import { logger } from './mocks/core';
-import { getAllScheduledNotificationsAsync, getPermissionsAsync, mockFireScheduled, mockNotificationState, mockResetNotifications } from './mocks/expo-notifications';
+import { cancelScheduledNotificationAsync, getAllScheduledNotificationsAsync, getPermissionsAsync, mockFireScheduled, mockNotificationState, mockResetNotifications } from './mocks/expo-notifications';
 
 const T0 = Date.parse('2026-11-28T12:00:00Z');
 
@@ -150,6 +150,20 @@ describe('local reminder service (expo-notifications)', () => {
     await signingOut;
     await running;
     expect(scheduledIds()).toEqual([]);
+  });
+
+  it('tells the sign-out wipe when a reminder is still scheduled after a cancel failed, and nothing once all are gone', async () => {
+    await reconcileLocalReminders('fw:', [reminder('fw:w1:a', 15)]);
+    // Both sign-out cancels of it fail (its kind's sync, then the reminder queue); each only logs.
+    cancelScheduledNotificationAsync.mockRejectedValueOnce(new TypeError('native module gone')).mockRejectedValueOnce(new TypeError('native module gone'));
+
+    await expect(cancelAllLocalNotifications()).resolves.toBeUndefined();
+    expect(scheduledIds()).toEqual(['reminder:fw:w1:a']);
+    await expect(ensureLocalNotificationsCancelled()).rejects.toEqual(expect.objectContaining({ name: 'LocalNotificationsRemainError', remaining: 1 }));
+
+    await cancelAllLocalNotifications();
+    await expect(ensureLocalNotificationsCancelled()).resolves.toBeUndefined();
+    expect(new LocalNotificationsRemainError(2).message).not.toContain('fw:');
   });
 
   it('logs which reminder operation failed, without its content, and keeps the queue going', async () => {

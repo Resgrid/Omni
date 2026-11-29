@@ -202,9 +202,9 @@ describe('inventory store: member catalog', () => {
     expect(useInventoryStore.getState().items.map((row) => row.Id)).toEqual(['a']);
   });
 
-  it('reads again only the catalog lists that are empty or failed', async () => {
+  it('reads again only the catalog lists that no full read loaded, or whose last read failed', async () => {
     jest.mocked(getInventoryItems).mockResolvedValue(page([catalogItem('a')]));
-    useInventoryStore.setState({ items: [catalogItem('a')], locations: [] });
+    useInventoryStore.setState({ items: [catalogItem('a')], locations: [], catalogLoaded: { items: true } });
     await useInventoryStore.getState().fetchMissingCatalog(['items', 'locations']);
     expect(getInventoryItems).not.toHaveBeenCalled();
     expect(getInventoryLocations).toHaveBeenCalledTimes(1);
@@ -214,6 +214,44 @@ describe('inventory store: member catalog', () => {
     await useInventoryStore.getState().fetchMissingCatalog(['items', 'locations']);
     expect(getInventoryItems).toHaveBeenCalledTimes(1);
     expect(getInventoryLocations).toHaveBeenCalledTimes(1);
+  });
+
+  it('still reads a list whose only rows were read by id (a scanned label), and keeps what a full read loaded', async () => {
+    jest.mocked(getInventoryItem).mockResolvedValue(ok(catalogItem('scanned')));
+    jest.mocked(getInventoryItems).mockResolvedValue(page([catalogItem('a'), catalogItem('scanned')]));
+    await useInventoryStore.getState().fetchItem('scanned');
+    expect(useInventoryStore.getState().items.map((row) => row.Id)).toEqual(['scanned']);
+
+    await useInventoryStore.getState().fetchMissingCatalog(['items']);
+    expect(getInventoryItems).toHaveBeenCalledTimes(1);
+    expect(useInventoryStore.getState().items.map((row) => row.Id)).toEqual(['a', 'scanned']);
+    expect(persisted(runtime.kv, 'omni-inventory-storage')?.state.catalogLoaded).toEqual({ items: true });
+
+    // A failed full read leaves the list unloaded; one read by id meanwhile does not count as loading it.
+    await defaultResetRegistry.getStoreResets().get('data.inventory')?.('logout');
+    expect(useInventoryStore.getState().catalogLoaded).toEqual({});
+    jest.mocked(getInventoryItems).mockRejectedValueOnce(networkError());
+    await useInventoryStore.getState().fetchMissingCatalog(['items']);
+    await useInventoryStore.getState().fetchItem('scanned');
+    await useInventoryStore.getState().fetchMissingCatalog(['items']);
+    expect(getInventoryItems).toHaveBeenCalledTimes(3);
+    expect(useInventoryStore.getState().catalogLoaded).toEqual({ items: true });
+  });
+});
+
+describe('inventory store: member writes that may have been recorded', () => {
+  it('keeps them across an app restart, drops one once an answer settles it, and drops all of them at sign-out', async () => {
+    const usage = { kind: 'usage' as const, input: { requestId: 'req-1', itemId: 'i1', locationId: 'loc-1', quantity: 2, note: null } };
+    useInventoryStore.getState().holdUnresolvedWrite('usage:i1:loc-1:', usage);
+    useInventoryStore.getState().holdUnresolvedWrite('return:iss-1', { kind: 'return', input: { RequestId: 'req-2', IssuanceId: 'iss-1', Revision: 4, ToLocationId: 'loc-1', Quantity: 1, Condition: 0, Note: null } });
+    expect(persisted(runtime.kv, 'omni-inventory-storage')?.state.unresolvedWrites).toMatchObject({ 'usage:i1:loc-1:': usage });
+
+    useInventoryStore.getState().releaseUnresolvedWrite('return:iss-1');
+    useInventoryStore.getState().releaseUnresolvedWrite('missing');
+    expect(Object.keys(useInventoryStore.getState().unresolvedWrites)).toEqual(['usage:i1:loc-1:']);
+
+    await defaultResetRegistry.getStoreResets().get('data.inventory')?.('logout');
+    expect(useInventoryStore.getState().unresolvedWrites).toEqual({});
   });
 });
 

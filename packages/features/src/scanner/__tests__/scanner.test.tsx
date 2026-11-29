@@ -5,7 +5,7 @@ import { lookUpLabel, useFireProtectionStore } from '@resgrid/data';
 import { FireWatchObservation, type FireWatchView, type LabelResolution, LabelTargetType } from '@resgrid/models';
 import { useToastStore } from '@resgrid/ui';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 
 import { labelAction, type LabelTargetRoutes, registerLabelTargetRoutes } from '../lib/label-targets';
@@ -129,6 +129,29 @@ describe('ScanScreen', () => {
     await new Promise((resolve) => setImmediate(resolve));
 
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('opens nothing when the lookup answers while another screen is open over the scanner, and stays usable', async () => {
+    let answer: (value: Awaited<ReturnType<typeof lookUpLabel>>) => void = () => undefined;
+    jest.mocked(lookUpLabel).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    jest.mocked(router.replace).mockClear();
+    const { rerender } = await render(<ScanScreen />);
+    await typeCode('7K3M9QXA2B');
+    await waitFor(() => expect(lookUpLabel).toHaveBeenCalledWith('7K3M9QXA2B'));
+
+    // A notification tap pushes a screen over the scanner while the lookup is out.
+    jest.mocked(useIsFocused).mockReturnValue(false);
+    await rerender(<ScanScreen />);
+    answer({ kind: 'found', label: label() });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(router.replace).not.toHaveBeenCalled();
+
+    // Back on the scanner, the next scan opens its label.
+    jest.mocked(useIsFocused).mockReturnValue(true);
+    await rerender(<ScanScreen />);
+    jest.mocked(lookUpLabel).mockResolvedValueOnce({ kind: 'found', label: label() });
+    await typeCode('7K3M9QXA2B');
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/inventory/asset/asset-1'));
   });
 
   it('says so for text that is not a Resgrid label, without asking the server', async () => {

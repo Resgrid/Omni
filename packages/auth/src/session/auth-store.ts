@@ -617,6 +617,20 @@ const withMainKv = (action: (kv: DurableKv) => void, failure: string): void => {
   }
 };
 
+/** Marks the sign-out wipe pending in the main instance; false when storage refused the mark. */
+const markSignOutWipePending = (reason: PendingWipeReason): boolean => {
+  try {
+    const kv = mainKv();
+
+    // No storage bound: nothing is stored for the wipe to remove.
+    return kv ? markWipePending(kv, reason) : true;
+  } catch (error) {
+    authLogger.warn({ message: 'Failed to mark the sign-out wipe as pending', context: describeError(error) });
+
+    return false;
+  }
+};
+
 /**
  * Dispatch's clear-state-first order: the wipe is marked pending, the session ends synchronously (so requests and routing
  * cannot keep using its credentials while cleanup runs) and the legacy session copy and the lock verifier go, then
@@ -633,9 +647,7 @@ const performLogout = async (reason: string | null, cause: SignOutReason): Promi
   const wipe = authServices().wipeScope;
   const wipeReason = wipeReasonFor(cause);
 
-  if (wipe) {
-    withMainKv((kv) => markWipePending(kv, wipeReason), 'Failed to mark the sign-out wipe as pending');
-  }
+  let marked = !wipe || markSignOutWipePending(wipeReason);
 
   refreshEngine.endSession();
   forgetLoginSecrets();
@@ -654,6 +666,16 @@ const performLogout = async (reason: string | null, cause: SignOutReason): Promi
     clearPasswordVerification();
   } catch (error) {
     authLogger.warn({ message: 'Failed to remove the stored session copy', context: describeError(error) });
+  }
+
+  // Storage that refused the mark (a full localStorage) may take it now that the session copy is gone. Still refused,
+  // nothing durable records the wipe: an app that dies before it has run keeps the leaving user's data, so it is reported.
+  if (!marked) {
+    marked = markSignOutWipePending(wipeReason);
+
+    if (!marked) {
+      authLogger.error({ message: 'The sign-out wipe could not be marked pending', context: { cause } });
+    }
   }
 
   try {

@@ -105,6 +105,7 @@ export {
   type ResetReason,
   type ResetRegistration,
   type ResetRegistry,
+  type TeardownOptions,
   unregisterStoreReset,
 } from './reset/registry';
 export { createScopeWiper, isWipeComplete, type ScopeWiper, type ScopeWiperOptions, type UnsentWritesPolicy, WipeIncompleteError, type WipeOptions, type WipeReport, wipeScopeCompletely } from './reset/wipe';

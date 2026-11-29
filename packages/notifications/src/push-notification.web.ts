@@ -87,6 +87,7 @@ interface StoredRegistration {
 /** Platforms.Web on the server. */
 export const WEB_PUSH_PLATFORM = 3;
 export const SERVICE_WORKER_URL = '/service-worker.js';
+
 /** Unit's keys (kept, so an upgraded browser's registration is still found and taken off at sign-out). */
 export const WEB_PUSH_REGISTRATION_KEY = 'rg.webPush.registration';
 
@@ -95,12 +96,16 @@ export const WEB_PUSH_REGISTRATION_KEY = 'rg.webPush.registration';
  * and removed once it ran, so a tab closed during sign-out still kills the token and takes it off on the next load.
  */
 export const WEB_PUSH_PENDING_SIGN_OUT_KEY = 'rg.webPush.pendingSignOut';
+
 /** When the permission prompt was last dismissed without an answer. */
 export const WEB_PUSH_ASKED_KEY = 'rg.webPush.asked';
+
 /** A dismissed prompt waits a week: browsers stop a site's prompts for a while after a few dismissals. */
 export const ASK_AGAIN_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+
 /** FCM rotates web tokens; re-registering daily keeps the server's copy current. */
 export const REREGISTER_AFTER_MS = 24 * 60 * 60 * 1000;
+
 /** A stalled SDK or IPC operation must release the queue so sign-out can remove the previous token. */
 export const PUSH_OPERATION_TIMEOUT_MS = 10_000;
 
@@ -109,12 +114,14 @@ const FIREBASE_APP_NAME = 'rg-web-push';
 async function withPushTimeout<T>(operation: string, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
+
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
       reject(new Error(`Web push: ${operation} timed out`));
       controller.abort();
     }, PUSH_OPERATION_TIMEOUT_MS);
   });
+
   try {
     return await Promise.race([work(controller.signal), timeout]);
   } finally {
@@ -131,6 +138,7 @@ function notifyStatus(): void {
 /** Calls back whenever this device's push status may have changed. Returns the unsubscribe. */
 export function subscribeWebPush(listener: () => void): () => void {
   statusListeners.add(listener);
+
   return () => {
     statusListeners.delete(listener);
   };
@@ -139,6 +147,7 @@ export function subscribeWebPush(listener: () => void): () => void {
 function readJson<T>(key: string): T | null {
   try {
     const raw = window.localStorage.getItem(key);
+
     return raw ? (JSON.parse(raw) as T) : null;
   } catch {
     return null;
@@ -160,8 +169,10 @@ function writeJson(key: string, value: unknown): boolean {
 
 const readRegistration = (): StoredRegistration | null => {
   const stored = readJson<StoredRegistration>(WEB_PUSH_REGISTRATION_KEY);
+
   return stored && typeof stored.token === 'string' && typeof stored.prefix === 'string' ? stored : null;
 };
+
 const writeRegistration = (registration: StoredRegistration | null): boolean => writeJson(WEB_PUSH_REGISTRATION_KEY, registration);
 
 /** The Electron push bridge, when this page runs in the desktop shell and the variant has desktop push. */
@@ -169,19 +180,23 @@ export function getDesktopPushBridge(): DesktopPushBridge | null {
   if (typeof window === 'undefined' || !isElectron() || !isDesktopPushEnabled()) {
     return null;
   }
+
   const api = (window as unknown as { electronAPI?: Partial<DesktopPushBridge> }).electronAPI;
+
   return api && typeof api.pushStart === 'function' && typeof api.pushStop === 'function' ? (api as DesktopPushBridge) : null;
 }
 
 function isWebPushConfig(value: unknown): value is WebPushFirebaseConfig {
   if (!value || typeof value !== 'object') return false;
   const config = value as Record<string, unknown>;
+
   return ['apiKey', 'projectId', 'messagingSenderId', 'appId', 'vapidKey'].every((field) => typeof config[field] === 'string' && (config[field] as string).length > 0);
 }
 
 export function getWebPushConfig(deps: NotificationsDependencies | null = getOptionalNotificationsDependencies()): WebPushFirebaseConfig | null {
   try {
     const config = deps?.getWebPushConfig?.() ?? null;
+
     return isWebPushConfig(config) ? config : null;
   } catch {
     return null;
@@ -195,13 +210,18 @@ function browserCanPush(): boolean {
 function currentIdentity(deps: NotificationsDependencies | null): WebIdentity | null {
   if (!deps || !readSignedIn(deps)) return null;
   const kind = getPushSubjectKind();
+
   if (kind === 'none') return null;
   const session = readSession(deps);
+
   if (!session) return null;
+
   if (kind === 'unit') {
     const unitId = readActiveUnitId(deps);
+
     return unitId ? { kind, subject: { kind: 'unit', unitId }, userId: session.userId, prefix: session.departmentCode, unitId } : null;
   }
+
   return { kind, subject: kind === 'icUser' ? { kind: 'icUser' } : { kind: 'user', source: getPushSource() }, userId: session.userId, prefix: session.departmentCode };
 }
 
@@ -210,7 +230,9 @@ const keyOf = (identity: WebIdentity): string => (identity.kind === 'unit' ? `un
 
 const subjectOfStored = (stored: StoredRegistration): PushSubject => {
   const kind = stored.kind ?? (stored.unitId ? 'unit' : 'user');
+
   if (kind === 'unit' && stored.unitId) return { kind: 'unit', unitId: stored.unitId };
+
   if (kind === 'icUser') return { kind: 'icUser' };
 
   return stored.source ? { kind: 'user', source: stored.source } : { kind: 'user' };
@@ -225,17 +247,21 @@ async function loadMessaging(config: WebPushFirebaseConfig): Promise<Messaging |
   if (!(await withPushTimeout('messaging support', () => isSupported()))) {
     return null;
   }
+
   const app =
     getApps().find((candidate) => candidate.name === FIREBASE_APP_NAME) ??
     initializeApp({ apiKey: config.apiKey, authDomain: config.authDomain, projectId: config.projectId, messagingSenderId: config.messagingSenderId, appId: config.appId }, FIREBASE_APP_NAME);
+
   return getMessaging(app);
 }
 
 async function findServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   const registrations = await withPushTimeout('find service worker', () => navigator.serviceWorker.getRegistrations());
+
   return (
     registrations.find((registration) => {
       const worker = registration.active ?? registration.waiting ?? registration.installing;
+
       return !!worker && new URL(worker.scriptURL).pathname === SERVICE_WORKER_URL;
     }) ?? null
   );
@@ -243,13 +269,17 @@ async function findServiceWorker(): Promise<ServiceWorkerRegistration | null> {
 
 async function mintBrowserToken(config: WebPushFirebaseConfig): Promise<string | null> {
   const messaging = await loadMessaging(config);
+
   if (!messaging) {
     return null;
   }
+
   const serviceWorkerRegistration = await withPushTimeout('register service worker', () => navigator.serviceWorker.register(SERVICE_WORKER_URL, { scope: '/' }));
+
   if (!serviceWorkerRegistration.active) {
     await withPushTimeout('service worker readiness', () => navigator.serviceWorker.ready);
   }
+
   // Each wait is bounded on its own: a late worker must not start getToken after this operation timed out.
   return (await withPushTimeout('mint browser token', () => getToken(messaging, { vapidKey: config.vapidKey, serviceWorkerRegistration }))) || null;
 }
@@ -263,21 +293,26 @@ async function deleteBrowserToken(config: WebPushFirebaseConfig | null): Promise
   } catch {
     return false;
   }
+
   if (!registration) {
     // No push worker: nothing in this browser receives with a token.
     return true;
   }
+
   try {
     const messaging = config ? await loadMessaging(config) : null;
+
     if (messaging && config && Notification.permission === 'granted') {
       // deleteToken acts on the worker getToken last named; with a token stored this getToken is a local read.
       await withPushTimeout('read browser token', () => getToken(messaging, { vapidKey: config.vapidKey, serviceWorkerRegistration: registration }));
       await withPushTimeout('delete browser token', () => deleteToken(messaging));
+
       return true;
     }
   } catch (error) {
     logger.warn({ message: 'Web push: the FCM token could not be deleted', context: { error } });
   }
+
   // Without Firebase, dropping the push subscription still leaves FCM nowhere to deliver.
   try {
     const subscription = await registration.pushManager.getSubscription();
@@ -292,16 +327,20 @@ async function deleteBrowserToken(config: WebPushFirebaseConfig | null): Promise
 
 async function startDesktop(bridge: DesktopPushBridge, config: WebPushFirebaseConfig): Promise<string | null> {
   const result = await withPushTimeout('start desktop receiver', () => bridge.pushStart(config));
+
   if (!result?.token) {
     logger.warn({ message: 'Desktop push could not start', context: { error: result?.error } });
+
     return null;
   }
+
   return result.token;
 }
 
 /** Kills this device's token (browser or desktop receiver). Resolves whether nothing here can receive with it any more. */
 async function deleteLocalToken(config: WebPushFirebaseConfig | null): Promise<boolean> {
   const desktop = getDesktopPushBridge();
+
   if (desktop) {
     // Forgetting the credentials leaves nothing on this device able to receive with the old token.
     try {
@@ -332,6 +371,7 @@ function readSessionAccess(deps: NotificationsDependencies): { accessToken: stri
   try {
     const accessToken = deps.getAccessToken?.() ?? null;
     const apiUrl = deps.getBaseApiUrl();
+
     return accessToken && apiUrl ? { accessToken, apiUrl, headers: deps.getRequestHeaders?.() ?? {} } : null;
   } catch {
     return null;
@@ -342,10 +382,13 @@ async function runSync(): Promise<void> {
   const deps = getOptionalNotificationsDependencies();
   const identity = currentIdentity(deps);
   const config = getWebPushConfig(deps);
+
   if (!deps || !identity || !config) {
     return;
   }
+
   const desktop = getDesktopPushBridge();
+
   if (!desktop && !browserCanPush()) {
     return;
   }
@@ -357,6 +400,7 @@ async function runSync(): Promise<void> {
   }
 
   const stored = readRegistration();
+
   if (stored && stored.key !== keyOf(identity)) {
     // Another subject or department on this device: take the device off the old one, then rotate the token so the old
     // channel holds a dead one even if that call failed.
@@ -367,18 +411,22 @@ async function runSync(): Promise<void> {
 
   if (!desktop && Notification.permission !== 'granted') {
     notifyStatus();
+
     return;
   }
 
   const token = desktop ? await startDesktop(desktop, config) : await mintBrowserToken(config);
+
   if (!token) {
     notifyStatus();
+
     return;
   }
 
   // Signed out or moved on while the token was minted: the sign-out cleanup or the sync queued behind this one owns
   // the device now, and registering here would put the token on a session that has ended.
   const latest = currentIdentity(deps);
+
   if (!latest || keyOf(latest) !== keyOf(identity)) {
     return;
   }
@@ -394,11 +442,13 @@ async function runSync(): Promise<void> {
 
   const current = readRegistration();
   const source = sourceOf(identity);
+
   if (current && current.key === keyOf(identity) && current.token === token && current.source === source && Date.now() - current.registeredAt < REREGISTER_AFTER_MS) {
     notifyPushTokenRegistered({ token, platform: WEB_PUSH_PLATFORM });
 
     return;
   }
+
   // A new token, or the same token under another Source (a record from before the app had one): take the old
   // registration off as it was made, so it does not outlive the one that replaces it.
   if (current && (current.token !== token || current.source !== source)) {
@@ -407,6 +457,7 @@ async function runSync(): Promise<void> {
 
   // This session's credentials, read before anything can end it, for taking the registration back off if it does.
   const sessionAccess = readSessionAccess(deps);
+
   const registration: StoredRegistration = {
     key: keyOf(identity),
     kind: identity.kind,
@@ -434,6 +485,7 @@ async function runSync(): Promise<void> {
   }
 
   const registeredIdentity = currentIdentity(deps);
+
   if (!registeredIdentity || keyOf(registeredIdentity) !== keyOf(identity)) {
     // The session ended (or moved to another subject) while Core accepted it: take it off as that session and kill the
     // token here. The record is kept unmarked first, so when neither works (or there is no session token to do it with)
@@ -451,6 +503,7 @@ async function runSync(): Promise<void> {
 
       notifyStatus();
     }
+
     return;
   }
 
@@ -477,6 +530,7 @@ let askArmed = false;
 function enqueue(work: () => Promise<void>): Promise<void> {
   const run = syncQueue.then(work, work);
   syncQueue = run.catch(() => undefined);
+
   return run;
 }
 
@@ -493,12 +547,15 @@ export function askForPermissionOnce(): void {
   if (getDesktopPushBridge() || !getWebPushConfig() || !browserCanPush() || Notification.permission !== 'default' || askArmed) {
     return;
   }
+
   const lastAsked = readJson<number>(WEB_PUSH_ASKED_KEY);
+
   if (lastAsked && Date.now() - lastAsked < ASK_AGAIN_AFTER_MS) {
     return;
   }
 
   askArmed = true;
+
   const ask = (): void => {
     document.removeEventListener('click', ask, true);
     // Asked inside the click, while the browser still counts it as the person's.
@@ -507,6 +564,7 @@ export function askForPermissionOnce(): void {
         // Denied is remembered by the browser; a dismissed prompt waits a week before asking again.
         writeJson(WEB_PUSH_ASKED_KEY, permission === 'default' ? Date.now() : null);
         notifyStatus();
+
         return permission === 'granted' ? syncWebPush() : undefined;
       })
       .catch((error: unknown) => logger.warn({ message: 'Web push: the permission request failed', context: { error } }))
@@ -514,6 +572,7 @@ export function askForPermissionOnce(): void {
         askArmed = false;
       });
   };
+
   document.addEventListener('click', ask, true);
 }
 
@@ -580,19 +639,75 @@ type PendingWebSignOut = z.infer<typeof pendingSignOutSchema>;
 
 let pendingSignOutSequence = 0;
 
-const readPendingSignOuts = (): PendingWebSignOut[] => {
-  const parsed = z.array(z.unknown()).safeParse(readJson<unknown>(WEB_PUSH_PENDING_SIGN_OUT_KEY));
+/**
+ * Sign-outs storage refused to record this load (or whose registration it refused to add), by id. Kept until a write
+ * takes them or their cleanup worked: the next sync still waits for them, and each cleanup tries to record them again.
+ */
+const unrecordedSignOuts = new Map<string, PendingWebSignOut>();
 
-  return parsed.success
-    ? parsed.data.flatMap((entry) => {
-        const record = pendingSignOutSchema.safeParse(entry);
+/** The sign-outs a stored list holds; a corrupt list holds none to take off (the next write replaces it). */
+const parsePendingJournal = (raw: string): PendingWebSignOut[] => {
+  try {
+    const parsed = z.array(z.unknown()).safeParse(JSON.parse(raw));
 
-        return record.success ? [record.data] : [];
-      })
-    : [];
+    return parsed.success
+      ? parsed.data.flatMap((entry) => {
+          const record = pendingSignOutSchema.safeParse(entry);
+
+          return record.success ? [record.data] : [];
+        })
+      : [];
+  } catch {
+    return [];
+  }
 };
 
-const writePendingSignOuts = (records: PendingWebSignOut[]): boolean => writeJson(WEB_PUSH_PENDING_SIGN_OUT_KEY, records.length > 0 ? records : null);
+/** The stored sign-outs; null when storage could not be read, which is never taken for none. */
+const readPendingJournal = (): PendingWebSignOut[] | null => {
+  let raw: string | null;
+
+  try {
+    raw = window.localStorage.getItem(WEB_PUSH_PENDING_SIGN_OUT_KEY);
+  } catch {
+    return null;
+  }
+
+  return raw ? parsePendingJournal(raw) : [];
+};
+
+/** `journal` with what this load knows and could not record: sign-outs it holds alone, registrations it read for them. */
+const withUnrecorded = (journal: PendingWebSignOut[]): PendingWebSignOut[] => [
+  ...journal.map((entry) => {
+    const known = unrecordedSignOuts.get(entry.id);
+
+    return entry.registration === undefined && known?.registration !== undefined ? { ...entry, registration: known.registration } : entry;
+  }),
+  ...[...unrecordedSignOuts.values()].filter((known) => !journal.some((entry) => entry.id === known.id)),
+];
+
+/** Every sign-out whose cleanup has not worked yet, the stored ones and those only this load holds. */
+const readPendingSignOuts = (): PendingWebSignOut[] => withUnrecorded(readPendingJournal() ?? []);
+
+/**
+ * Writes the stored sign-outs as `change` leaves them, with everything this load could not record before. Writes nothing
+ * when the stored ones cannot be read, so none is lost. Answers whether storage took it.
+ */
+const writePendingSignOuts = (change: (records: PendingWebSignOut[]) => PendingWebSignOut[]): boolean => {
+  const journal = readPendingJournal();
+
+  if (journal === null) {
+    return false;
+  }
+
+  const records = change(withUnrecorded(journal));
+  const stored = writeJson(WEB_PUSH_PENDING_SIGN_OUT_KEY, records.length > 0 ? records : null);
+
+  if (stored) {
+    unrecordedSignOuts.clear();
+  }
+
+  return stored;
+};
 
 /**
  * Empties the registration slot when it still holds `registration` (same token, key and registration time), so a newer
@@ -613,13 +728,20 @@ function freeSlotIfHolds(registration: StoredRegistration | PendingWebSignOut['r
  * worked, or when nothing was registered; otherwise it stays, for the next load and the next sync (`runSync`).
  */
 async function signOutCleanup(queued: PendingWebSignOut, config: WebPushFirebaseConfig | null, headers: Record<string, string>): Promise<void> {
-  const records = readPendingSignOuts();
-  const pending = records.find((entry) => entry.id === queued.id) ?? queued;
+  const journal = readPendingJournal();
+  const pending = withUnrecorded(journal ?? []).find((entry) => entry.id === queued.id) ?? queued;
   // The ended session's registration is read once, when its cleanup first runs, and kept with the record: its slot is
   // freed then, and a later try must not take off whatever registers there after this.
   const registration = pending.registration === undefined ? readRegistration() : pending.registration;
-  // Only once the record holds it: a write storage refused leaves it in its slot, for the next try to read again.
-  const recorded = pending.registration !== undefined || (records.some((entry) => entry.id === pending.id) && writePendingSignOuts(records.map((entry) => (entry.id === pending.id ? { ...entry, registration } : entry))));
+  // Only once storage holds it with the record: until then it stays in its slot too, for a later load to find. A sign-out
+  // storage has not recorded (or could not be read for) is kept for this load with the registration, so the next sync
+  // still waits for it, and recording it is tried again now. One no longer pending (finished already) is not brought back.
+  let recorded = journal?.find((entry) => entry.id === pending.id)?.registration !== undefined;
+
+  if (!recorded && (journal === null || journal.some((entry) => entry.id === pending.id) || unrecordedSignOuts.has(pending.id))) {
+    unrecordedSignOuts.set(pending.id, { ...pending, registration });
+    recorded = writePendingSignOuts((records) => records);
+  }
 
   // Also on a later try: a run stopped between recording it and freeing the slot left it in both.
   if (recorded && registration) {
@@ -634,7 +756,8 @@ async function signOutCleanup(queued: PendingWebSignOut, config: WebPushFirebase
   notifyStatus();
 
   if (!registration || tokenKilled || removed) {
-    writePendingSignOuts(readPendingSignOuts().filter((entry) => entry.id !== pending.id));
+    unrecordedSignOuts.delete(pending.id);
+    writePendingSignOuts((records) => records.filter((entry) => entry.id !== pending.id));
 
     // A registration the record could not hold stayed in its slot: it is dealt with now.
     if (registration) freeSlotIfHolds(registration);
@@ -663,8 +786,13 @@ function unregisterWebPushAtSignOut(accessToken: string | null): Promise<void> {
   const pending: PendingWebSignOut = { id: `${Date.now()}-${pendingSignOutSequence}`, accessToken, apiUrl, signedOutAt: Date.now() };
 
   // Before anything is awaited: a tab or window closed during sign-out finishes this cleanup on its next load. One record
-  // per sign-out, so a cleanup that finishes never takes another sign-out's record with it.
-  writePendingSignOuts([...readPendingSignOuts(), pending]);
+  // per sign-out, so a cleanup that finishes never takes another sign-out's record with it. One storage refuses is kept
+  // for this load (the next sync waits for it), and each try of its cleanup records it again.
+  unrecordedSignOuts.set(pending.id, pending);
+
+  if (!writePendingSignOuts((records) => records)) {
+    logger.warn({ message: 'Web push: the sign-out could not be recorded; it is kept for this page and recorded on its next try' });
+  }
 
   // Queued behind any sync in flight, so the registration that sync is still writing is the one taken off. The next
   // sign-in's sync queues behind this in turn.
@@ -693,6 +821,7 @@ function showInApp(payload: WebPushPayload | null | undefined): void {
   if (!payload?.eventCode) {
     return;
   }
+
   // The browser/desktop played nothing for a push to a focused page, so the in-app alert brings its own sound.
   void usePushNotificationModalStore.getState().showNotificationModal(toNotificationData(payload), { playSound: true });
 }
@@ -702,6 +831,7 @@ export async function openWebPush(payload: WebPushPayload | null | undefined): P
   if (!payload?.eventCode) {
     return false;
   }
+
   return openNotification(toNotificationData(payload));
 }
 
@@ -721,6 +851,7 @@ export function attachWebPushListeners(): void {
   }
 
   const desktop = getDesktopPushBridge();
+
   if (desktop) {
     const offReceived = desktop.onPushReceived(showInApp);
     const offClick = desktop.onPushNotificationClick((payload) => void openWebPush(payload));
@@ -728,24 +859,29 @@ export function attachWebPushListeners(): void {
       offReceived();
       offClick();
     };
+
     // A click that started (or re-opened) the window arrived before this page could listen.
     void withPushTimeout('take pending click', () => desktop.pushTakePendingClick())
       .then((payload) => (payload ? openWebPush(payload) : undefined))
       .catch(() => undefined);
+
     return;
   }
 
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
     return;
   }
+
   const onMessage = (event: MessageEvent): void => {
     const message = event.data as { type?: string; data?: WebPushPayload } | undefined;
+
     if (message?.type === 'NOTIFICATION_CLICK' && message.data) {
       void openWebPush(message.data);
     } else if (message?.type === 'PUSH_RECEIVED' && message.data) {
       onServiceWorkerPush(message.data);
     }
   };
+
   navigator.serviceWorker.addEventListener('message', onMessage);
   detachListeners = () => navigator.serviceWorker.removeEventListener('message', onMessage);
 
@@ -771,6 +907,7 @@ export function resetWebPushForTests(): void {
   syncQueue = Promise.resolve();
   askArmed = false;
   statusListeners.clear();
+  unrecordedSignOuts.clear();
 }
 
 // --- The app's push API, as the native module offers it ---
@@ -782,6 +919,7 @@ export const pushNotificationService: PushNotificationService & { resetForTests(
   },
   registerForPushNotifications: async (_options?: RegisterOptions): Promise<string | null> => {
     await syncWebPush();
+
     return readRegistration()?.token ?? null;
   },
   unregisterAtSignOut: (accessToken: string | null): Promise<void> => unregisterWebPushAtSignOut(accessToken),
@@ -809,6 +947,7 @@ export const usePushNotifications = (trigger: PushRegistrationTrigger): UsePushN
 
   useEffect(() => {
     attachWebPushListeners();
+
     return subscribeWebPush(() => setPushToken(readRegistration()?.token ?? null));
   }, []);
 
@@ -817,6 +956,7 @@ export const usePushNotifications = (trigger: PushRegistrationTrigger): UsePushN
     if (!key) {
       return;
     }
+
     syncWebPush().catch((error: unknown) => logger.error({ message: 'Web push registration failed', context: { error } }));
     askForPermissionOnce();
   }, [key]);
