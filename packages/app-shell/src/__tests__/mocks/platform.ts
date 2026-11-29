@@ -26,6 +26,8 @@ export const notifications = {
   configureNotifications: jest.fn(),
   ensureLocalNotificationsCancelled: jest.fn(async () => undefined),
   NATIVE_PUSH_PENDING_SIGN_OUTS_KEY: 'nativePushPendingSignOuts',
+  NATIVE_PUSH_REGISTRATION_KEY: 'nativePushRegistration',
+  NATIVE_PUSH_STALE_REGISTRATIONS_KEY: 'nativePushStaleRegistrations',
   pushNotificationService: {
     initialize: jest.fn(async () => undefined),
     unregisterAtSignOut: jest.fn(async () => undefined),

@@ -15,6 +15,7 @@ import {
   type InventoryReturnInput,
   InventoryTrackingMode,
 } from '@resgrid/models';
+import { defaultResetRegistry } from '@resgrid/offline';
 import { useToastStore } from '@resgrid/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -262,6 +263,52 @@ describe('member inventory screens', () => {
     expect(second).toEqual(first);
     await waitFor(() => expect(toasts()).toContain('success:inventory.member.usage_done'));
     expect(useInventoryStore.getState().unresolvedWrites).toEqual({});
+  });
+
+  it('holds the entry while it is in flight (the app may stop before the answer), without asking to resend it, and frees it once posted', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'i1' });
+    let answer: (outcome: InventoryWriteOutcome) => void = () => undefined;
+    store.recordUsage.mockReturnValueOnce(
+      new Promise<InventoryWriteOutcome>((settle) => {
+        answer = settle;
+      })
+    );
+    await render(<InventoryItemScreen />);
+    await fireEvent.press(screen.getByTestId('inventory-item-use-s1'));
+    await fireEvent.changeText(screen.getByTestId('inventory-action-quantity', hidden), '3');
+    await fireEvent.press(screen.getByTestId('inventory-action-submit', hidden));
+
+    await waitFor(() => expect(store.recordUsage).toHaveBeenCalledTimes(1));
+    const sent = store.recordUsage.mock.calls[0][0];
+    expect(useInventoryStore.getState().unresolvedWrites).toEqual({ 'usage:i1:loc-2:': { kind: 'usage', input: sent } });
+    expect(screen.queryByTestId('inventory-action-retry-unchanged', hidden)).toBeNull();
+
+    await act(async () => answer(posted));
+    await waitFor(() => expect(toasts()).toContain('success:inventory.member.usage_done'));
+    expect(useInventoryStore.getState().unresolvedWrites).toEqual({});
+  });
+
+  it('closes without a word when the session changes while the entry is in flight, leaving nothing held for the next one', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'i1' });
+    let answer: (outcome: InventoryWriteOutcome) => void = () => undefined;
+    store.recordUsage.mockReturnValueOnce(
+      new Promise<InventoryWriteOutcome>((settle) => {
+        answer = settle;
+      })
+    );
+    await render(<InventoryItemScreen />);
+    await fireEvent.press(screen.getByTestId('inventory-item-use-s1'));
+    await fireEvent.press(screen.getByTestId('inventory-action-submit', hidden));
+    await waitFor(() => expect(store.recordUsage).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await defaultResetRegistry.getStoreResets().get('data.inventory')?.('department-switch');
+    });
+    await act(async () => answer({ ok: false, error: { code: 'network', messageKey: 'errors.data.network' } }));
+
+    await waitFor(() => expect(screen.queryByTestId('inventory-action-sheet', hidden)).toBeNull());
+    expect(useInventoryStore.getState().unresolvedWrites).toEqual({});
+    expect(toasts()).toEqual([]);
   });
 
   it('resends a held return with the revision it went with, after the gear list refreshed', async () => {

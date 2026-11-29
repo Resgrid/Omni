@@ -127,7 +127,14 @@ describe('startup steps', () => {
   // token) for the push service to take off. The launch's first act is that wipe: it must keep the push record.
   it('keeps the push sign-out it has not confirmed through the wipe a killed sign-out left', async () => {
     await setItemAsync(secureKeyName('ResgridUnit'), DEVICE_KEY);
-    __seedMmkvFile('ResgridUnit', DEVICE_KEY, { [PENDING_WIPE_KEY]: 'logout', nativePushPendingSignOuts: '[{"id":"1"}]', 'calls-storage': '{}', local: 'de' });
+    __seedMmkvFile('ResgridUnit', DEVICE_KEY, {
+      [PENDING_WIPE_KEY]: 'logout',
+      nativePushPendingSignOuts: '[{"id":"1"}]',
+      nativePushRegistration: '{"Token":"device-token"}',
+      nativePushStaleRegistrations: '[]',
+      'calls-storage': '{}',
+      local: 'de',
+    });
     const variant = activateVariant('unit');
     const init = createAppInit({ name: 'startup-test', retry: false });
     registerDefaultInitSteps(init, createAppInit({ name: 'session-test', retry: false }), { variant, i18nResources: undefined });
@@ -139,6 +146,9 @@ describe('startup steps', () => {
     expect(main?.has(PENDING_WIPE_KEY)).toBe(false);
     expect(main?.has('calls-storage')).toBe(false);
     expect(main?.get('nativePushPendingSignOuts')).toBe('[{"id":"1"}]');
+    // The registration slots are the notifications teardown's to empty (it keeps what an unstored sign-out still needs).
+    expect(main?.get('nativePushRegistration')).toBe('{"Token":"device-token"}');
+    expect(main?.get('nativePushStaleRegistrations')).toBe('[]');
     expect(main?.get('local')).toBe('de');
     // The notifications teardown registers after storage opened (startup.packages): it caught up with the wipe, so the
     // ended session's scheduled local notifications, delivered pushes and badge are gone too.

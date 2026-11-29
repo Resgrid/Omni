@@ -4,29 +4,12 @@
 # Variables: APP_ID, QA_USERNAME, QA_PASSWORD, QA_TOTP ('none' when the persona has no authenticator).
 appId: ${APP_ID}
 ---
-# Up to five minutes for the first screen (a cold transform cache). A development client's launcher can fail its first
-# load: iOS gives up on a manifest Metro takes over 10 s to answer (a loaded machine), and Android's launcher can drop a
-# link that arrives while it starts and show its server list. Either way the link goes in again.
-- repeat:
-    while:
-      notVisible:
-        id: 'login-screen|onboarding-screen|shell-gate-onboarding'
-    times: 10
-    commands:
-      - runFlow:
-          when:
-            true: ${DEV_CLIENT_URL != 'none'}
-            visible: 'There was a problem loading the project.*|Fetch development servers'
-          commands:
-            - openLink: ${DEV_CLIENT_LINK}
-            - runFlow: accept-open-prompt.yaml
-      - extendedWaitUntil:
-          visible:
-            id: 'login-screen|onboarding-screen|shell-gate-onboarding'
-          timeout: 30000
-          optional: true
-- assertVisible:
-    id: 'login-screen|onboarding-screen|shell-gate-onboarding'
+# The first screen (a development client loads its bundle first): await-screen.yaml waits for it and clears what can get
+# in the way (system "isn't responding" dialogs, the dev launcher's load error and server list).
+- runFlow:
+    file: ../shared/await-screen.yaml
+    env:
+      SCREEN_ID: 'login-screen|onboarding-screen|shell-gate-onboarding'
 # Page through with the bottom button (Next, then Get started): on a landscape iPad the dev client's floating button
 # covers Skip. A tap that lands while the first render is still settling can be dropped, so repeat until it is gone.
 - repeat:

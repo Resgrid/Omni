@@ -15,7 +15,8 @@ timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2> /dev/nul
 # notice over the app until someone taps Got it. Confirmed up front, as the local QA run does (e2e/qa-regression.ts).
 adb shell settings put secure immersive_mode_confirmations confirmed
 # A loaded runner makes the emulator's own processes miss deadlines, and their "isn't responding" dialog then covers
-# whatever the flow checks. Hidden as test harnesses do: an app that crashes still fails the flow (it is gone).
+# whatever the flow checks. Hidden as test harnesses do: an app that crashes still fails the flow (it is gone). Android
+# still shows some (the Pixel Launcher's), so the flows also tap Wait on any left (maestro/shared/await-screen.yaml).
 adb shell settings put global hide_error_dialogs 1
 
 # -g grants runtime permissions (notifications, location) so system dialogs do not cover the app.

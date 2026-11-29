@@ -1,0 +1,51 @@
+# Waits up to six minutes for the app's first screen, SCREEN_ID (an id regex), and asserts it. A development client
+# loads its bundle from Metro first, and a loaded CI machine can put one of three screens in the way:
+# - Android's "<app> isn't responding" dialog for one of the emulator's own apps (the Pixel Launcher) covers everything
+#   and hides the app's elements from Maestro: Wait.
+# - The dev client's "There was a problem loading the project." screen after a manifest or bundle request timed out:
+#   Reload, which asks Metro again (the iOS launcher gives up after 10 s).
+# - Android's dev launcher dropped a link that arrived while it started and shows its server list: the link again.
+# Maestro measures an element wait from the last interaction (a tap, a link), not from the start of the wait: once that
+# much time has passed, a further wait looks once and returns. So each round waits 30 s longer than the one before
+# (output.awaitScreenRounds), and an interaction here starts the count again. A later wait in the calling flow can build
+# on the count: the screen showed within output.awaitScreenRounds × 30 s of the last interaction.
+# Variables: APP_ID, SCREEN_ID, DEV_CLIENT_URL, DEV_CLIENT_LINK.
+appId: ${APP_ID}
+---
+- evalScript: ${output.awaitScreenRounds = 0}
+- repeat:
+    while:
+      notVisible:
+        id: ${SCREEN_ID}
+    times: 12
+    commands:
+      - runFlow:
+          when:
+            visible: '.*isn.t responding.*'
+          commands:
+            - tapOn: 'Wait'
+            - evalScript: ${output.awaitScreenRounds = 0}
+      - runFlow:
+          when:
+            true: ${DEV_CLIENT_URL != 'none'}
+            visible: 'There was a problem loading the project.*'
+          commands:
+            - tapOn: 'Reload|RELOAD'
+            - evalScript: ${output.awaitScreenRounds = 0}
+      - runFlow:
+          when:
+            true: ${DEV_CLIENT_URL != 'none'}
+            visible: 'Fetch development servers'
+          commands:
+            - openLink: ${DEV_CLIENT_LINK}
+            # iOS asks "Open in “<app>”?" before following a link to the app's own scheme.
+            - runFlow: ../qa/accept-open-prompt.yaml
+            - evalScript: ${output.awaitScreenRounds = 0}
+      - evalScript: ${output.awaitScreenRounds = output.awaitScreenRounds + 1}
+      - extendedWaitUntil:
+          visible:
+            id: ${SCREEN_ID}
+          timeout: ${output.awaitScreenRounds * 30000}
+          optional: true
+- assertVisible:
+    id: ${SCREEN_ID}

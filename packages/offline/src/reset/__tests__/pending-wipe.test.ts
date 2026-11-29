@@ -186,6 +186,44 @@ describe('beginPendingWipe (what startup registers after the wipe catches up)', 
     expect(readPendingWipe(kv)).toBeNull();
   });
 
+  it('keeps the mark of a sign-out that marked its own wipe while the run was settling', async () => {
+    const kv = kvWith({ [PENDING_WIPE_KEY]: 'logout' });
+    const registry = createResetRegistry();
+    const run = await beginPendingWipe(kv, createScopeWiper({ registry, kvInstances: () => [kv] }));
+    let finish: () => void = () => undefined;
+    registry.registerTeardown('notifications', () => new Promise<void>((resolve) => (finish = resolve)));
+
+    const settling = run?.settle();
+    // Startup is ready, the late teardown still runs: someone signs in and out, with the same reason as the mark read.
+    expect(markWipePending(kv, 'logout')).toBe(true);
+    finish();
+    await settling;
+
+    expect(readPendingWipe(kv)).toBe('logout');
+    expect(logger.info).toHaveBeenCalledWith({ message: 'A newer wipe is marked pending; its mark stays', context: { reason: 'logout' } });
+  });
+
+  it('keeps a mark that changed under the run (another window of the app marked a different wipe)', async () => {
+    const kv = kvWith({ [PENDING_WIPE_KEY]: 'logout' });
+    const run = await beginPendingWipe(kv, createScopeWiper({ registry: createResetRegistry(), kvInstances: () => [kv] }));
+
+    kv.set(PENDING_WIPE_KEY, 'server-switch');
+    await run?.settle();
+
+    expect(readPendingWipe(kv)).toBe('server-switch');
+  });
+
+  it('settles without error when a newer sign-out has already run its wipe and removed the mark', async () => {
+    const kv = kvWith({ [PENDING_WIPE_KEY]: 'logout' });
+    const run = await beginPendingWipe(kv, createScopeWiper({ registry: createResetRegistry(), kvInstances: () => [kv] }));
+
+    markWipePending(kv, 'auth-rejected');
+    clearPendingWipe(kv);
+
+    await expect(run?.settle()).resolves.toBeUndefined();
+    expect(readPendingWipe(kv)).toBeNull();
+  });
+
   it('keeps the mark when startup ends without settling, so the next launch runs it all again', async () => {
     const kv = kvWith({ [PENDING_WIPE_KEY]: 'server-switch' });
     const registry = createResetRegistry();

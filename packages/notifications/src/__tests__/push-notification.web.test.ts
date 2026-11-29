@@ -507,6 +507,76 @@ describe('browser', () => {
     expect(pendingSignOuts()).toEqual([expect.objectContaining({ id: 'earlier', accessToken: 'earlier-token' })]);
   });
 
+  it('waits to register while the stored sign-outs cannot be read, and registers once they can', async () => {
+    permission = 'granted';
+    await web.syncWebPush();
+    getWorkerRegistrations.mockRejectedValue(new Error('worker unavailable'));
+    fetchMock.mockRejectedValue(new Error('offline'));
+    await web.pushNotificationService.unregisterAtSignOut('access-token');
+    expect(pendingSignOuts()).toHaveLength(1);
+
+    // The next session, on a new load (nothing held in memory), while the stored list cannot be read.
+    web.resetWebPushForTests();
+    const workingStorage = globals.localStorage;
+    globals.localStorage = {
+      getItem: (key: string) => {
+        if (key === web.WEB_PUSH_PENDING_SIGN_OUT_KEY) throw new Error('SecurityError');
+
+        return storage.get(key) ?? null;
+      },
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    };
+    ctx.state.session = { ...defaultSession(), userId: 'user-2' };
+    await web.syncWebPush();
+    expect(registrations()).toHaveLength(1);
+    expect(pendingSignOuts()).toHaveLength(1);
+
+    // Readable again: the ended session's cleanup runs first, then this session registers.
+    globals.localStorage = workingStorage;
+    getWorkerRegistrations.mockImplementation(async () => []);
+    fetchMock.mockImplementation(async () => webUnregisterAnswer('Success'));
+    await web.syncWebPush();
+    expect(pendingSignOuts()).toBeNull();
+    expect(registrations()).toHaveLength(2);
+  });
+
+  it('gives each window its own sign-out record, even two signing out in the same millisecond', async () => {
+    const loadWindow = (): typeof web => {
+      let copy: typeof web | undefined;
+      jest.isolateModules(() => {
+        copy = jest.requireActual<typeof web>('../push-notification.web');
+      });
+
+      if (!copy) throw new Error('push-notification.web did not load');
+
+      return copy;
+    };
+
+    // A fresh load of the module reads the page's address (axios' browser detection).
+    const previousLocation = globals.location;
+    globals.location = { href: 'https://app.test/', origin: 'https://app.test', protocol: 'https:', host: 'app.test', hostname: 'app.test' };
+    const sameMillisecond = jest.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+
+    try {
+      const first = loadWindow();
+      const second = loadWindow();
+      getWorkerRegistrations.mockRejectedValue(new Error('worker unavailable'));
+
+      // Each records its sign-out before anything is awaited; neither may replace the other's record.
+      const cleanups = [first.pushNotificationService.unregisterAtSignOut('first-token'), second.pushNotificationService.unregisterAtSignOut('second-token')];
+      const recorded = pendingSignOuts() ?? [];
+
+      expect(recorded.map((record) => record.accessToken)).toEqual(['first-token', 'second-token']);
+      expect(new Set(recorded.map((record) => record.id)).size).toBe(2);
+
+      await Promise.all(cleanups);
+    } finally {
+      sameMillisecond.mockRestore();
+      globals.location = previousLocation;
+    }
+  });
+
   describe('a tab closed during sign-out', () => {
     const leftByClosedTab = async (signedOutAt: number): Promise<void> => {
       permission = 'granted';

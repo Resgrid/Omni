@@ -101,9 +101,10 @@ interface InventoryData extends SliceMeta<InventorySlice> {
   /** What is issued to the signed-in member (outstanding first). */
   myIssuances: InventoryIssuance[];
   /**
-   * Member writes that got no answer, or failed on the server, and so may have been recorded, by what they act on (the
-   * screen's key). Their retry sends the same entry under the same request id, so it posts once even after the sheet
-   * closed or the app restarted. Each goes once an answer settles it, and all of them at sign-out.
+   * Member writes that are in flight, got no answer, or failed on the server, and so may have been recorded, by what they
+   * act on (the screen's key). Their retry sends the same entry under the same request id, so it posts once even after the
+   * sheet closed or the app stopped mid-request. Each goes once an answer settles it, and all of them at sign-out or a
+   * department or server switch.
    */
   unresolvedWrites: Record<string, UnresolvedInventoryWrite>;
   actionError: DataError | null;
@@ -170,7 +171,17 @@ export interface InventoryState extends InventoryData {
   /** Keeps a write that may have been recorded under `key`, until `releaseUnresolvedWrite` (an answer settled it). */
   holdUnresolvedWrite: (key: string, write: UnresolvedInventoryWrite) => void;
   releaseUnresolvedWrite: (key: string) => void;
+  /**
+   * Sends a member write, held under `key` from before it goes: the app can stop before the answer comes, and the entry
+   * must then go again unchanged. An answer settles it (posted, or refused for good); no answer or a server failure keeps
+   * it. Resolves null when the session changed while it was in flight (sign-out, department or server switch): that answer
+   * belongs to the session before, and holds, frees or shows nothing in this one.
+   */
+  sendMemberWrite: (key: string, write: UnresolvedInventoryWrite) => Promise<InventoryWriteOutcome | null>;
 }
+
+/** A write that got no answer, or failed on the server, may have been recorded: only the same entry may go again. */
+const mayHaveBeenRecorded = (error: DataError): boolean => error.code === 'network' || error.code === 'timeout' || error.code === 'server';
 
 /**
  * Rows read by id this session (a scanned label can name one past the catalog pages read): a catalog read that does not
@@ -281,6 +292,7 @@ export const useInventoryStore = create<InventoryState>()(
 
       /** A member write (online): the screen keeps the RequestId across retries, so a resend after a lost answer posts once. */
       const write = async (send: () => Promise<InventoryApiResult<InventoryResult>>): Promise<InventoryWriteOutcome> => {
+        const generation = runner.generation();
         set({ actionError: null });
 
         try {
@@ -289,7 +301,9 @@ export const useInventoryStore = create<InventoryState>()(
           return { ok: true, awaitingWitness: result?.AwaitingWitness === true, result };
         } catch (error) {
           const failure = toDataError(error);
-          set({ actionError: failure });
+
+          // A failure that lands after sign-out (or a department switch) is not this session's.
+          if (generation === runner.generation()) set({ actionError: failure });
 
           return { ok: false, error: failure };
         }
@@ -589,6 +603,20 @@ export const useInventoryStore = create<InventoryState>()(
         returnIssuance: (input) => write(() => returnInventory(ctx(), input)),
         holdUnresolvedWrite: (key, entry) => set((state) => ({ unresolvedWrites: { ...state.unresolvedWrites, [key]: entry } })),
         releaseUnresolvedWrite: (key) => set((state) => (key in state.unresolvedWrites ? { unresolvedWrites: withoutKey(state.unresolvedWrites, key) } : state)),
+        sendMemberWrite: async (key, entry) => {
+          const generation = runner.generation();
+
+          get().holdUnresolvedWrite(key, entry);
+          const store = get();
+          const outcome = await (entry.kind === 'usage' ? store.recordUsage(entry.input) : entry.kind === 'issue' ? store.issue(entry.input) : store.returnIssuance(entry.input));
+
+          // A reset in between dropped the held entry with the rest of the session; nothing of this answer goes into the next.
+          if (generation !== runner.generation()) return null;
+
+          if (outcome.ok || !mayHaveBeenRecorded(outcome.error)) get().releaseUnresolvedWrite(key);
+
+          return outcome;
+        },
       };
     },
     dataPersistOptions<

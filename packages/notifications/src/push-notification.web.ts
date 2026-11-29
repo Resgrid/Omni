@@ -394,9 +394,18 @@ async function runSync(): Promise<void> {
   }
 
   // A sign-out whose cleanup has not worked yet goes first: until it has, the ended session's registration may still
-  // deliver to the token this sync is about to register.
-  for (const pending of readPendingSignOuts()) {
+  // deliver to the token this sync is about to register. While the stored ones cannot be read, those this load holds.
+  for (const pending of readPendingSignOuts() ?? withUnrecorded([])) {
     await signOutCleanup(pending, config, deps.getRequestHeaders?.() ?? {});
+  }
+
+  // A stored list that cannot be read may hold a sign-out still registered on this device's token, so it is never taken
+  // for an empty one: registration waits for a read that works (the next sync).
+  if (readPendingJournal() === null) {
+    logger.warn({ message: 'Web push: registration waits until the stored sign-outs can be read' });
+    notifyStatus();
+
+    return;
   }
 
   const stored = readRegistration();
@@ -432,9 +441,13 @@ async function runSync(): Promise<void> {
   }
 
   // Still registered for an ended session whose cleanup failed: registering it here would deliver both sessions' pushes
-  // to this device. The next sync tries that cleanup again first.
-  if (readPendingSignOuts().some((pending) => pending.registration?.token === token)) {
-    logger.warn({ message: 'Web push: registration waits until the previous session has taken this token off' });
+  // to this device. The next sync tries that cleanup again first. A list that cannot be read now waits the same way.
+  const pendingSignOuts = readPendingSignOuts();
+
+  if (pendingSignOuts === null || pendingSignOuts.some((pending) => pending.registration?.token === token)) {
+    logger.warn({
+      message: pendingSignOuts === null ? 'Web push: registration waits until the stored sign-outs can be read' : 'Web push: registration waits until the previous session has taken this token off',
+    });
     notifyStatus();
 
     return;
@@ -640,6 +653,16 @@ type PendingWebSignOut = z.infer<typeof pendingSignOutSchema>;
 let pendingSignOutSequence = 0;
 
 /**
+ * A sign-out record's id. Every window of this origin shares the stored list, and a cleanup removes its record by id, so
+ * two windows signing out in the same millisecond (each with its own sequence) must not get the same one.
+ */
+const newPendingSignOutId = (): string => {
+  pendingSignOutSequence += 1;
+
+  return `${Date.now()}-${pendingSignOutSequence}-${Math.random().toString(36).slice(2, 10)}`;
+};
+
+/**
  * Sign-outs storage refused to record this load (or whose registration it refused to add), by id. Kept until a write
  * takes them or their cleanup worked: the next sync still waits for them, and each cleanup tries to record them again.
  */
@@ -685,8 +708,15 @@ const withUnrecorded = (journal: PendingWebSignOut[]): PendingWebSignOut[] => [
   ...[...unrecordedSignOuts.values()].filter((known) => !journal.some((entry) => entry.id === known.id)),
 ];
 
-/** Every sign-out whose cleanup has not worked yet, the stored ones and those only this load holds. */
-const readPendingSignOuts = (): PendingWebSignOut[] => withUnrecorded(readPendingJournal() ?? []);
+/**
+ * Every sign-out whose cleanup has not worked yet, the stored ones and those only this load holds. Null while the stored
+ * ones cannot be read: never taken for none (`withUnrecorded([])` is what this load knows).
+ */
+const readPendingSignOuts = (): PendingWebSignOut[] | null => {
+  const journal = readPendingJournal();
+
+  return journal === null ? null : withUnrecorded(journal);
+};
 
 /**
  * Writes the stored sign-outs as `change` leaves them, with everything this load could not record before. Writes nothing
@@ -782,8 +812,7 @@ function unregisterWebPushAtSignOut(accessToken: string | null): Promise<void> {
   const apiUrl = deps?.getBaseApiUrl() ?? '';
   const headers = deps?.getRequestHeaders?.() ?? {};
 
-  pendingSignOutSequence += 1;
-  const pending: PendingWebSignOut = { id: `${Date.now()}-${pendingSignOutSequence}`, accessToken, apiUrl, signedOutAt: Date.now() };
+  const pending: PendingWebSignOut = { id: newPendingSignOutId(), accessToken, apiUrl, signedOutAt: Date.now() };
 
   // Before anything is awaited: a tab or window closed during sign-out finishes this cleanup on its next load. One record
   // per sign-out, so a cleanup that finishes never takes another sign-out's record with it. One storage refuses is kept
@@ -803,7 +832,7 @@ function unregisterWebPushAtSignOut(accessToken: string | null): Promise<void> {
 function resumePendingSignOuts(): void {
   const deps = getOptionalNotificationsDependencies();
 
-  readPendingSignOuts().forEach((pending) => {
+  (readPendingSignOuts() ?? withUnrecorded([])).forEach((pending) => {
     void runSignOutCleanup(pending, getWebPushConfig(deps), deps?.getRequestHeaders?.() ?? {});
   });
 }

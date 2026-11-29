@@ -625,7 +625,7 @@ const markSignOutWipePending = (reason: PendingWipeReason): boolean => {
     // No storage bound: nothing is stored for the wipe to remove.
     return kv ? markWipePending(kv, reason) : true;
   } catch (error) {
-    authLogger.warn({ message: 'Failed to mark the sign-out wipe as pending', context: describeError(error) });
+    authLogger.warn({ message: 'Failed to mark the sign-out wipe as pending', context: { reason, error: describeError(error) } });
 
     return false;
   }

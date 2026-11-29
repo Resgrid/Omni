@@ -23,13 +23,7 @@ const RETURN_CONDITIONS = [InventoryAssetStatus.InService, InventoryAssetStatus.
 /** Return destinations listed at once; a search reaches the rest. */
 export const RETURN_LOCATIONS_SHOWN = 30;
 
-/**
- * An attempt that got no answer, or failed on the server, may have been recorded. Its retry must send the same entry under
- * the same request id: the server answers that with the first result, and refuses a different entry under it.
- */
-const mayHaveBeenRecorded = (outcome: Extract<InventoryWriteOutcome, { ok: false }>): boolean => outcome.error.code === 'network' || outcome.error.code === 'timeout' || outcome.error.code === 'server';
-
-/** A member write as it was sent (kept by the store until an answer settles it). */
+/** A member write as it was sent (kept by the store from before it goes until an answer settles it). */
 type SentEntry = InventoryState['unresolvedWrites'][string];
 
 /** What an action writes to: an entry that may have been recorded is found again by it when a sheet for the same thing opens. */
@@ -57,14 +51,6 @@ const sentFields = (entry: SentEntry): SentFields => {
   return { requestId: entry.input.RequestId, quantity: entry.input.Quantity, note: entry.input.Note ?? '', condition: entry.input.Condition, targetLocation: entry.input.ToLocationId };
 };
 
-const send = (entry: SentEntry): Promise<InventoryWriteOutcome> => {
-  const store = useInventoryStore.getState();
-
-  if (entry.kind === 'usage') return store.recordUsage(entry.input);
-
-  return entry.kind === 'issue' ? store.issue(entry.input) : store.returnIssuance(entry.input);
-};
-
 export interface InventoryActionSheetProps {
   action: InventoryAction | null;
   /** Where gear can go back to (returns). */
@@ -84,9 +70,9 @@ export function inventoryWriteMessage(t: (key: string, options?: Record<string, 
 /**
  * One member inventory write, online (Industrial ERT G5 M4): the quantity (whole for serialized items, at most what is
  * there or still out), an optional note, and for a return where it goes back and in what condition. The request id is made
- * once per opened sheet and kept across retries, so a resend after a lost answer posts once. An attempt that may have been
- * recorded is kept by the store as it was sent, by what it acts on: until an answer settles it, a sheet opened for the same
- * thing (again, or after a restart) shows that entry and resends it under its request id. A controlled item says a second
+ * once per opened sheet and kept across retries, so a resend after a lost answer posts once. The store keeps each attempt as
+ * it was sent, by what it acts on, from before it goes: until an answer settles it, a sheet opened for the same thing (again,
+ * or after the app stopped mid-request) shows that entry and resends it under its request id. A controlled item says a second
  * person witnesses it on the web; the server answers 403 / 409 when the member may not, and the sheet says why.
  */
 export const InventoryActionSheet: React.FC<InventoryActionSheetProps> = ({ action, locations = NO_LOCATIONS, onClose, onDone }) => {
@@ -170,22 +156,23 @@ export const InventoryActionSheet: React.FC<InventoryActionSheetProps> = ({ acti
     if (!canSend || quantity === null || actionKey === null) return;
     setBusy(true);
     setError(null);
-    const entry = entryToSend(quantity);
-    const outcome = await send(entry);
-    const store = useInventoryStore.getState();
+    // The store holds the entry from before it goes, and settles it by the answer.
+    const outcome = await useInventoryStore.getState().sendMemberWrite(actionKey, entryToSend(quantity));
 
     setBusy(false);
 
-    if (!outcome.ok) {
-      setError(inventoryWriteMessage(t, outcome));
-
-      if (mayHaveBeenRecorded(outcome)) store.holdUnresolvedWrite(actionKey, entry);
-      else store.releaseUnresolvedWrite(actionKey);
+    // The session changed while it was in flight: the entry was the session before's, so the sheet only closes.
+    if (outcome === null) {
+      onClose();
 
       return;
     }
 
-    store.releaseUnresolvedWrite(actionKey);
+    if (!outcome.ok) {
+      setError(inventoryWriteMessage(t, outcome));
+
+      return;
+    }
 
     showToast(
       outcome.awaitingWitness ? 'info' : 'success',
@@ -301,7 +288,7 @@ export const InventoryActionSheet: React.FC<InventoryActionSheetProps> = ({ acti
               {error}
             </Text>
           ) : null}
-          {unresolved ? (
+          {unresolved && !busy ? (
             <Text className="text-sm text-typography-600" testID="inventory-action-retry-unchanged">
               {t('inventory.member.retry_unchanged')}
             </Text>

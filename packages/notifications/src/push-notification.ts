@@ -512,6 +512,14 @@ class NativePushNotificationService implements PushNotificationService {
 
       let token = await this.readDeviceToken();
 
+      // A sign-out list that cannot be read may hold an ended session's registration of this token: never taken for an
+      // empty one, so registration waits for a read that works (the next registration).
+      if (!this.getStore().canReadPendingSignOuts()) {
+        logger.warn({ message: 'Push: registration waits until the stored sign-outs can be read' });
+
+        return null;
+      }
+
       // A previous session's registration of this token is still on the server (its removal failed and is retried):
       // registered for this session too, the token would deliver both sessions' pushes here, and the retried removal
       // would later take it off this session as well. A new device token first; when the device hands the same one back
@@ -782,6 +790,27 @@ class NativePushNotificationService implements PushNotificationService {
   }
 
   /**
+   * Empties the registration slots for a wipe. A sign-out storage refused to record keeps its registrations in them
+   * (`unregisterAtSignOut`): storing its record is tried once more first, and whatever is still unstored stays in its
+   * slot until the record is stored or the server confirms the removal. Everything else goes.
+   */
+  private clearRegistrationSlots(): void {
+    const store = this.getStore();
+
+    this.releaseSlots(store.storeUnstoredSignOuts().flatMap((record) => record.registrations));
+
+    const unstored = store.getUnstoredRegistrations();
+    const held = (entry: StoredNativePushRegistration): boolean => unstored.some((registration) => registration.UserId === entry.UserId && isSameRegistration(registration, entry));
+    const current = this.getRegistration();
+
+    if (!current || !held(current)) {
+      this.setRegistration(null);
+    }
+
+    store.setStale(store.getStale().filter(held));
+  }
+
+  /**
    * The ended session can no longer take its registration off (its token is refused or past its lifetime). A new device
    * token leaves the old registration pointing at a dead one: Android deletes the FCM token; iOS stops delivery until
    * the next registration (APNs may hand the same token back, so the server call above is what counts there).
@@ -861,8 +890,7 @@ class NativePushNotificationService implements PushNotificationService {
   async clearLocalState(): Promise<void> {
     this.pushToken = null;
     clearRegisteredPushToken();
-    this.setRegistration(null);
-    this.getStore().setStale([]);
+    this.clearRegistrationSlots();
     this.registeredKey = null;
     this.handledResponseIds.clear();
     usePushNotificationModalStore.getState().hideNotificationModal();

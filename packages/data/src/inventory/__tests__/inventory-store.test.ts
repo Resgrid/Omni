@@ -8,12 +8,14 @@ import {
   getInventoryItems,
   getInventoryLocations,
   getInventoryStocks,
+  postInventoryTransaction,
+  returnInventory,
   saveInventoryCount,
 } from '@resgrid/api';
-import { type InventoryCount, type InventoryCountDetail, InventoryCountStatus, type InventoryItem, type InventoryStock, InventoryTrackingMode } from '@resgrid/models';
+import { type InventoryApiResult, type InventoryCount, type InventoryCountDetail, InventoryCountStatus, type InventoryItem, type InventoryResult, type InventoryStock, InventoryTrackingMode } from '@resgrid/models';
 import { defaultResetRegistry } from '@resgrid/offline';
 
-import { createDataTestRuntime, type DataTestRuntime, networkError, ok, persisted } from '../../__tests__/helpers';
+import { createDataTestRuntime, type DataTestRuntime, httpError, networkError, ok, persisted } from '../../__tests__/helpers';
 import { INVENTORY_RECENT_COUNTS_MAX, settleObserved, useInventoryStore } from '../inventory-store';
 
 jest.mock('@resgrid/api', () => ({
@@ -28,6 +30,8 @@ jest.mock('@resgrid/api', () => ({
   getInventoryAssets: jest.fn(),
   getInventoryLocations: jest.fn(),
   getInventoryStocks: jest.fn(),
+  postInventoryTransaction: jest.fn(),
+  returnInventory: jest.fn(),
 }));
 
 const catalogItem = (Id: string, overrides: Partial<InventoryItem> = {}): InventoryItem => ({ Id, Revision: 1, TrackingMode: InventoryTrackingMode.Bulk, Content: null, ...overrides });
@@ -37,17 +41,20 @@ const stock = (Id: string, LocationId: string, Quantity: number): InventoryStock
 interface Deferred<T> {
   promise: Promise<T>;
   resolve: (value: T) => void;
+  reject: (reason: Error) => void;
 }
 
 /** A promise the test settles, to land answers in a chosen order. */
 function deferred<T>(): Deferred<T> {
   let resolve: (value: T) => void = () => undefined;
+  let reject: (reason: Error) => void = () => undefined;
 
-  const promise = new Promise<T>((settle) => {
+  const promise = new Promise<T>((settle, fail) => {
     resolve = settle;
+    reject = fail;
   });
 
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 const count = (Id: string, SnapshotOn: string | null, Status: number = InventoryCountStatus.Draft): InventoryCount => ({ Id, Revision: 1, Status, SnapshotOn, LocationId: 'loc', Content: null });
@@ -252,6 +259,65 @@ describe('inventory store: member writes that may have been recorded', () => {
 
     await defaultResetRegistry.getStoreResets().get('data.inventory')?.('logout');
     expect(useInventoryStore.getState().unresolvedWrites).toEqual({});
+  });
+
+  const usage = { kind: 'usage' as const, input: { requestId: 'req-1', itemId: 'i1', locationId: 'loc-1', quantity: 2, note: null } };
+  const posted: InventoryApiResult<InventoryResult> = ok({ AwaitingWitness: false });
+
+  beforeEach(() => {
+    jest.mocked(postInventoryTransaction).mockReset();
+    jest.mocked(returnInventory).mockReset();
+  });
+
+  it('holds an entry from before it goes, so the app stopping mid-request leaves it to resend, and frees it once posted', async () => {
+    const answer = deferred<InventoryApiResult<InventoryResult>>();
+    jest.mocked(postInventoryTransaction).mockReturnValue(answer.promise);
+
+    const sending = useInventoryStore.getState().sendMemberWrite('usage:i1:loc-1:', usage);
+    expect(persisted(runtime.kv, 'omni-inventory-storage')?.state.unresolvedWrites).toEqual({ 'usage:i1:loc-1:': usage });
+
+    answer.resolve(posted);
+    await expect(sending).resolves.toMatchObject({ ok: true, awaitingWitness: false });
+    expect(jest.mocked(postInventoryTransaction).mock.calls[0][1]).toMatchObject({ RequestId: 'req-1' });
+    expect(useInventoryStore.getState().unresolvedWrites).toEqual({});
+  });
+
+  it('keeps an entry that got no answer or failed on the server, and frees it once the server refuses it', async () => {
+    const entry = { kind: 'return' as const, input: { RequestId: 'req-2', IssuanceId: 'iss-1', Revision: 4, ToLocationId: 'loc-1', Quantity: 1, Condition: 0, Note: null } };
+    jest.mocked(returnInventory).mockRejectedValueOnce(networkError()).mockRejectedValueOnce(httpError(500)).mockRejectedValueOnce(httpError(403));
+
+    await expect(useInventoryStore.getState().sendMemberWrite('return:iss-1', entry)).resolves.toMatchObject({ ok: false, error: { code: 'network' } });
+    expect(useInventoryStore.getState().unresolvedWrites).toEqual({ 'return:iss-1': entry });
+    await expect(useInventoryStore.getState().sendMemberWrite('return:iss-1', entry)).resolves.toMatchObject({ ok: false, error: { code: 'server' } });
+    expect(useInventoryStore.getState().unresolvedWrites).toEqual({ 'return:iss-1': entry });
+
+    await expect(useInventoryStore.getState().sendMemberWrite('return:iss-1', entry)).resolves.toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    expect(useInventoryStore.getState().unresolvedWrites).toEqual({});
+  });
+
+  it.each(['logout', 'department-switch', 'server-switch'] as const)('lets an answer that lands after a %s hold, free or show nothing in the next session', async (reason) => {
+    const lost = deferred<InventoryApiResult<InventoryResult>>();
+    jest.mocked(postInventoryTransaction).mockReturnValueOnce(lost.promise);
+    const sending = useInventoryStore.getState().sendMemberWrite('usage:i1:loc-1:', usage);
+
+    await defaultResetRegistry.getStoreResets().get('data.inventory')?.(reason);
+    expect(useInventoryStore.getState().unresolvedWrites).toEqual({});
+
+    // The next session's own entry for the same thing, held while the late answer comes in.
+    const next = { kind: 'usage' as const, input: { ...usage.input, requestId: 'req-next' } };
+    useInventoryStore.getState().holdUnresolvedWrite('usage:i1:loc-1:', next);
+    lost.resolve(posted);
+    await expect(sending).resolves.toBeNull();
+    expect(useInventoryStore.getState().unresolvedWrites).toEqual({ 'usage:i1:loc-1:': next });
+
+    const refused = deferred<InventoryApiResult<InventoryResult>>();
+    jest.mocked(postInventoryTransaction).mockReturnValueOnce(refused.promise);
+    const failing = useInventoryStore.getState().sendMemberWrite('usage:i1:loc-2:', usage);
+    await defaultResetRegistry.getStoreResets().get('data.inventory')?.(reason);
+    refused.reject(networkError());
+    await expect(failing).resolves.toBeNull();
+    expect(useInventoryStore.getState().unresolvedWrites).toEqual({});
+    expect(useInventoryStore.getState().actionError).toBeNull();
   });
 });
 

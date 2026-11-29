@@ -205,6 +205,22 @@ export class RegistrationStore {
     this.writeJournal();
   }
 
+  /**
+   * Whether the stored sign-outs can be read now. A journal that cannot be read may hold a registration of this device's
+   * token for an ended session, so registration waits for a read that works rather than taking it for an empty one.
+   */
+  canReadPendingSignOuts(): boolean {
+    return this.readJournal() !== null;
+  }
+
+  /**
+   * The registrations of the sign-outs storage has not stored yet. Only this run knows them, so their own slots stay a
+   * place a later pass finds them until the record is stored or the server took them off.
+   */
+  getUnstoredRegistrations(): StoredNativePushRegistration[] {
+    return [...this.unstored.values()].flatMap((record) => record.registrations);
+  }
+
   /** Tries again to store the sign-outs storage refused this run; answers those it stored now. */
   storeUnstoredSignOuts(): PendingPushSignOut[] {
     const waiting = [...this.unstored.values()].filter((record) => record.registrations.length > 0);

@@ -12,10 +12,19 @@ export type PendingWipeReason = Exclude<ResetReason, 'clear-all-data'>;
 const PENDING_WIPE_REASONS: readonly PendingWipeReason[] = ['logout', 'auth-rejected', 'server-switch', 'department-switch'];
 
 /**
+ * Counts the marks this process has written (or tried to). A pending wipe a launch runs removes the mark only when the
+ * count has not moved since it read the mark: a sign-out after that marked a wipe of its own, and that mark is the sign-out's.
+ */
+let markGeneration = 0;
+
+/**
  * Marks a wipe as started. Synchronous and durable (MMKV, localStorage), so it holds even if the app dies right after.
  * Returns false when storage refused the mark: a launch would then not know the wipe never finished.
  */
 export function markWipePending(kv: DurableKv, reason: PendingWipeReason): boolean {
+  // Counted before the write: a mark that storage refused still means a newer wipe may stand on the one already stored.
+  markGeneration += 1;
+
   return kv.set(PENDING_WIPE_KEY, reason) && kv.getString(PENDING_WIPE_KEY) === reason;
 }
 
@@ -56,7 +65,8 @@ export interface PendingWipeRun {
   /**
    * Startup has registered everything: stop catching up, wait for that work, and remove the mark. Rejects and keeps the
    * mark when a part that removes data failed, in the wipe or as it caught up (WipeIncompleteError), or when storage
-   * refused to remove the mark (PendingWipeMarkError). Idempotent.
+   * refused to remove the mark (PendingWipeMarkError). A mark a newer sign-out wrote meanwhile stays: it is that
+   * sign-out's to remove once its own wipe has run. Idempotent.
    */
   settle(): Promise<void>;
   /** Stops catching up and keeps the mark, so the next launch runs it all again (teardown without settling). */
@@ -83,6 +93,10 @@ export async function beginPendingWipe(kv: DurableKv, wiper: Pick<ScopeWiper, 'w
 
   const logger = getOfflineLogger();
   logger.warn({ message: 'Finishing a wipe the app exited during', context: { reason } });
+
+  // The mark this run protects: settling removes it only while it is still this one (see `ownsMark`).
+  const markRead = { generation: markGeneration, value: kv.getString(PENDING_WIPE_KEY) };
+  const ownsMark = (): boolean => markGeneration === markRead.generation && kv.getString(PENDING_WIPE_KEY) === markRead.value;
 
   // Before the first pass: what registers while it runs waits for it, and runs after it unless the pass ran it.
   const close = wiper.catchUp(reason);
@@ -141,6 +155,19 @@ export async function beginPendingWipe(kv: DurableKv, wiper: Pick<ScopeWiper, 'w
       settling ??= close().then(() => {
         if (!complete) {
           throw new WipeIncompleteError();
+        }
+
+        // A newer sign-out has already run its wipe and removed the mark: nothing is left to remove.
+        if (!kv.contains(PENDING_WIPE_KEY)) {
+          return;
+        }
+
+        // A sign-out since this launch began marked a wipe of its own, or the stored mark changed under this run: removing
+        // it would lose that wipe if the app exits before it has run.
+        if (!ownsMark()) {
+          logger.info({ message: 'A newer wipe is marked pending; its mark stays', context: { reason } });
+
+          return;
         }
 
         clearPendingWipe(kv);

@@ -437,6 +437,45 @@ describe('sign-out', () => {
       expect(ctx.storage.getJSON(NATIVE_PUSH_REGISTRATION_KEY)).toEqual({ UserId: 'user-1', Token: 'device-token', Prefix: 'DEPT', UnitId: '12' });
     });
 
+    it('keeps that registration in its slot through the sign-out wipe until storage takes the record, then frees it', async () => {
+      await register();
+      const setJSON = ctx.storage.setJSON.bind(ctx.storage);
+      const refusing = jest.spyOn(ctx.storage, 'setJSON').mockImplementation((key, value) => (key === NATIVE_PUSH_PENDING_SIGN_OUTS_KEY ? false : setJSON(key, value)));
+      fetchMock.mockRejectedValue(new Error('Network Error'));
+      await pushNotificationService.unregisterAtSignOut('ended-token');
+
+      // The wipe's teardown: the record is still only in memory, so the registration stays where a later pass finds it.
+      await pushNotificationService.clearLocalState();
+      expect(pending()).toBeNull();
+      expect(ctx.storage.getJSON(NATIVE_PUSH_REGISTRATION_KEY)).toEqual({ UserId: 'user-1', Token: 'device-token', Prefix: 'DEPT', UnitId: '12' });
+
+      // Storing it is tried again at the next wipe; once it is stored, the slot goes.
+      refusing.mockRestore();
+      await pushNotificationService.clearLocalState();
+      expect(pending()).toEqual([expect.objectContaining({ accessToken: 'ended-token', registrations: [{ UserId: 'user-1', Token: 'device-token', Prefix: 'DEPT', UnitId: '12' }] })]);
+      expect(ctx.storage.getJSON(NATIVE_PUSH_REGISTRATION_KEY)).toBeNull();
+    });
+
+    it('waits to register while the stored sign-outs cannot be read, and registers once they can', async () => {
+      await register();
+      fetchMock.mockRejectedValueOnce(new Error('Network Error'));
+      await pushNotificationService.unregisterAtSignOut('ended-token');
+      expect(pending()).toHaveLength(1);
+
+      // The key is there but reads as nothing: a failed read, not an empty list.
+      const getJSON = ctx.storage.getJSON.bind(ctx.storage);
+      const unreadable = jest.spyOn(ctx.storage, 'getJSON').mockImplementation((key) => (key === NATIVE_PUSH_PENDING_SIGN_OUTS_KEY ? null : getJSON(key)));
+      ctx.state.session = { ...defaultSession(), userId: 'user-2' };
+      await expect(register()).resolves.toBeNull();
+      expect(registrations()).toHaveLength(1);
+
+      unreadable.mockRestore();
+      fetchMock.mockImplementation(async () => removedAnswer());
+      await register();
+      expect(pending()).toBeNull();
+      expect(registrations()).toHaveLength(2);
+    });
+
     it('never registers the next session with a token a sign-out storage refused to record still holds on the server', async () => {
       await register();
       const setJSON = ctx.storage.setJSON.bind(ctx.storage);
