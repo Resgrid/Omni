@@ -1,7 +1,7 @@
 // @resgrid/notifications (layer L3) — push (native / web / Electron), notifee channels and iOS categories, the event
 // code parser and deep-link resolver, the foreground push modal store, desktop toasts, the Novu inbox configuration,
 // badge handling, in-app notification sounds and notifications scheduled on the device itself (the unit's status
-// timer) (omni-plan §7.6, D17, §10.2a; resgrid-realtime-push skill).
+// timer, reminders for known due times) (omni-plan §7.6, D17, §10.2a; resgrid-realtime-push skill).
 // Imports only config, models, core, i18n, api and offline among Omni packages; the session, routes and check-in
 // action are injected with configureNotifications().
 //
@@ -16,8 +16,12 @@ import {
   type LocalNotificationSet,
   openLocalNotification,
   readLocalNotificationData,
+  REMINDER_TARGET_KINDS,
+  type ReminderTargetKind,
 } from './local-notification-data';
 import { cancelAllLocalNotifications, type ExactAlarmAccess, type ExactAlarmAccessView, getExactAlarmAccess, requestExactAlarmAccess, syncLocalNotifications, useExactAlarmAccess } from './local-notifications';
+import { LOCAL_REMINDERS_MAX, type LocalReminder, type LocalReminderData, planReminderSync, reminderIdentifier, type ReminderSyncPlan, type ScheduledReminderLike, wantedReminders } from './local-reminder-plan';
+import { cancelLocalReminder, cancelLocalRemindersByPrefix, reconcileLocalReminders, scheduleLocalReminder } from './local-reminders';
 
 export { type AlertChannel, type AlertDescriptor, type AlertSuppressor, clearAlertSuppressorsForTests, isAlertSuppressed, registerAlertSuppressor } from './alert-suppression';
 
@@ -145,21 +149,35 @@ export {
   soundSetSounds,
 } from './sounds';
 
-// Notifications scheduled on the device itself (the unit's status timer)
+// Notifications scheduled on the device itself (the unit's status timer, reminders for known due times)
 export {
   cancelAllLocalNotifications,
+  cancelLocalReminder,
+  cancelLocalRemindersByPrefix,
   type ExactAlarmAccess,
   type ExactAlarmAccessView,
   getExactAlarmAccess,
   LOCAL_NOTIFICATION_KINDS,
+  LOCAL_REMINDERS_MAX,
   type LocalNotification,
   type LocalNotificationData,
   localNotificationId,
   type LocalNotificationKind,
   type LocalNotificationSet,
+  type LocalReminder,
+  type LocalReminderData,
   openLocalNotification,
+  planReminderSync,
   readLocalNotificationData,
+  reconcileLocalReminders,
+  REMINDER_TARGET_KINDS,
+  reminderIdentifier,
+  type ReminderSyncPlan,
+  type ReminderTargetKind,
   requestExactAlarmAccess,
+  type ScheduledReminderLike,
+  scheduleLocalReminder,
   syncLocalNotifications,
   useExactAlarmAccess,
+  wantedReminders,
 };

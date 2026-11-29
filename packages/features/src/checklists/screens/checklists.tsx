@@ -23,11 +23,17 @@ import { previewChecklistOccurrence } from '../lib/checklists-api';
 export interface ChecklistsScreenProps {
   /** Defaults to the `occurrenceId` route param: opens that scheduled check (calendar entry, reminder). */
   occurrenceId?: string;
+  /** Defaults to the `definitionId` route param: starts that on-demand checklist (a scanned label). */
+  definitionId?: string;
 }
+
+/** Pages of on-demand checklists read to find a scanned one before saying it cannot be started here. */
+const DEFINITION_SEARCH_PAGES = 5;
 
 const firstParam = (value: string | string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : value);
 
 type ChecklistTab = 'due' | 'start' | 'history' | 'calendar';
+
 const TABS: readonly ChecklistTab[] = ['due', 'start', 'history', 'calendar'];
 const TAB_KEYS = TABS.map((key) => ({ key }));
 
@@ -53,11 +59,13 @@ const HISTORY_FILTER_LABEL: Record<HistoryFilter, string> = {
  * name. The run sheet opens over them. Nothing is cached on the device — runs can carry protected answers; a protected
  * department shows the reveal bar. Wide screens centre the tabs in a readable column.
  */
-export default function ChecklistsScreen({ occurrenceId: occurrenceProp }: ChecklistsScreenProps) {
+export default function ChecklistsScreen({ occurrenceId: occurrenceProp, definitionId: definitionProp }: ChecklistsScreenProps) {
   const { t } = useTranslation();
-  const params = useLocalSearchParams<{ occurrenceId?: string | string[] }>();
+  const params = useLocalSearchParams<{ occurrenceId?: string | string[]; definitionId?: string | string[] }>();
   const routeOccurrence = firstParam(params.occurrenceId);
   const occurrenceId = occurrenceProp ?? (routeOccurrence && isSafeRouteId(routeOccurrence) ? routeOccurrence : undefined);
+  const routeDefinition = firstParam(params.definitionId);
+  const definitionId = definitionProp ?? (routeDefinition && isSafeRouteId(routeDefinition) ? routeDefinition : undefined);
   const { isPhone } = useFormFactor();
   const flagStatus = useChecklistsFlagStatus();
   const unitId = useChecklistUnitId();
@@ -85,8 +93,10 @@ export default function ChecklistsScreen({ occurrenceId: occurrenceProp }: Check
 
   const open = useCallback(async (load: () => Promise<ChecklistRun | null>) => {
     setOpenErrorKey(null);
+
     try {
       const run = await load();
+
       if (run) setActive(run);
       else setOpenErrorKey('denied');
     } catch (error) {
@@ -96,6 +106,7 @@ export default function ChecklistsScreen({ occurrenceId: occurrenceProp }: Check
 
   const openOccurrence = useCallback((id: string) => void open(() => previewChecklistOccurrence(id)), [open]);
   const openHistoryRun = useCallback((id: string) => void open(() => fetchRun(id, undefined, { bypassCache: true })), [open, fetchRun]);
+
   const startDefinition = useCallback(
     ({ definition }: StartableChecklist, target: ChecklistTarget) => {
       if (!userId) return;
@@ -111,9 +122,45 @@ export default function ChecklistsScreen({ occurrenceId: occurrenceProp }: Check
     openOccurrence(occurrenceId);
   }, [enabled, occurrenceId, openOccurrence]);
 
+  // A scanned checklist label: start it once its definition is among the startable ones (a single target starts at once;
+  // several leave the member on Start, narrowed to it). Not startable by this person or device here: say so.
+  const started = React.useRef<string | null>(null);
+  const searchedPages = React.useRef(0);
+  const selectRouteTab = routeTab.selectIndex;
+  useEffect(() => {
+    if (!enabled || !definitionId || !due || isLoading || isLoadingMore || started.current === definitionId) return;
+    const definition = due.Definitions.find((candidate) => candidate.Id === definitionId);
+
+    if (!definition) {
+      if (due.HasMoreDefinitions && searchedPages.current < DEFINITION_SEARCH_PAGES) {
+        searchedPages.current += 1;
+        void loadMore();
+
+        return;
+      }
+
+      started.current = definitionId;
+      setOpenErrorKey('scan_not_available');
+
+      return;
+    }
+
+    started.current = definitionId;
+
+    if (definition.Targets.length === 1) {
+      startDefinition({ definition, targets: definition.Targets }, definition.Targets[0]);
+
+      return;
+    }
+
+    setQuery(definition.PublishedForm.Name ?? '');
+    selectRouteTab(TABS.indexOf('start'));
+  }, [definitionId, due, enabled, isLoading, isLoadingMore, loadMore, selectRouteTab, startDefinition]);
+
   const selectTab = useCallback(
     (index: number) => {
       routeTab.selectIndex(index);
+
       if (TABS[index] === 'history' && !history.loaded && !history.isLoading) void history.reload();
     },
     [history, routeTab]
@@ -127,6 +174,7 @@ export default function ChecklistsScreen({ occurrenceId: occurrenceProp }: Check
   const refreshAll = useCallback(async () => {
     await reload();
     setCalendarRevision((revision) => revision + 1);
+
     if (history.loaded) await history.reload();
   }, [reload, history]);
 
@@ -139,6 +187,7 @@ export default function ChecklistsScreen({ occurrenceId: occurrenceProp }: Check
   const isFiltered = query.trim() !== '';
 
   if (flagStatus === 'disabled' || access?.Enabled === false) return <ZeroState icon={ClipboardCheck} heading={t('checklists.unavailable')} testID="checklists-disabled" />;
+
   if (flagStatus === 'unknown') return <Loading />;
 
   const shownError = openErrorKey ?? errorKey;

@@ -22,6 +22,7 @@
     "@resgrid/realtime": "workspace:*",
     "@resgrid/ui": "workspace:*",
     "@resgrid/voice": "workspace:*",
+    "expo-camera": "catalog:",
     "expo-clipboard": "catalog:",
     "expo-document-picker": "catalog:",
     "expo-image-manipulator": "catalog:",

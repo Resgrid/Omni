@@ -1,13 +1,43 @@
-import { cancelInventoryCount, completeInventoryCount, getInventoryAccess, getInventoryCount, getInventoryCounts, getUnitEquipment, saveInventoryCount, startInventoryCount } from '@resgrid/api';
+import {
+  cancelInventoryCount,
+  completeInventoryCount,
+  getInventoryAccess,
+  getInventoryAsset,
+  getInventoryAssets,
+  getInventoryCount,
+  getInventoryCounts,
+  getInventoryIssuances,
+  getInventoryItem,
+  getInventoryItems,
+  getInventoryLocation,
+  getInventoryLocations,
+  getInventoryStocks,
+  getUnitEquipment,
+  issueInventory,
+  postInventoryTransaction,
+  returnInventory,
+  saveInventoryCount,
+  startInventoryCount,
+} from '@resgrid/api';
 import {
   type InventoryApiResult,
+  type InventoryAsset,
   type InventoryCount,
   type InventoryCountDetail,
   type InventoryCountResult,
   InventoryCountStatus,
   type InventoryEquipment,
   type InventoryFieldAccess,
+  type InventoryIssuance,
+  InventoryIssuanceStatus,
+  type InventoryIssueInput,
+  type InventoryItem,
+  type InventoryLocation,
   type InventoryPage,
+  type InventoryResult,
+  type InventoryReturnInput,
+  type InventoryStock,
+  InventoryTransactionType,
 } from '@resgrid/models';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -25,7 +55,13 @@ export const INVENTORY_COUNT_SAVE_EVENT = 'inventory.count.save';
 /** Saves of one count coalesce: the newest line set replaces queued older ones. */
 export const inventoryCountCoalesceKey = (countId: string): string => `inventory-count:${countId}`;
 
-type InventorySlice = 'access' | 'equipment' | 'count' | 'counts';
+type InventorySlice = 'access' | 'equipment' | 'count' | 'counts' | 'memberAccess' | 'items' | 'assets' | 'locations' | 'stocks' | 'issuances';
+
+/** Catalog pages read for a member's look-up (the server pages up to 500 rows; a larger catalog is searched in what loaded). */
+export const INVENTORY_CATALOG_MAX_PAGES = 4;
+
+/** Key of the department-wide access in `accessByUnit` (GetAccess without a unit). */
+export const MEMBER_ACCESS_KEY = 'member';
 
 /** Recent counts kept per unit (newest first). */
 export const INVENTORY_RECENT_COUNTS_MAX = 25;
@@ -45,7 +81,30 @@ interface InventoryData extends SliceMeta<InventorySlice> {
   observedByCount: Record<string, Record<string, number>>;
   /** Completion request ids (idempotency keys), kept across retries of the same count until it completes. */
   completionIdByCount: Record<string, string>;
+  /** Member inventory (Industrial ERT G5 M4): the catalog, serialized assets and locations the member may see, for look-up offline. */
+  items: InventoryItem[];
+  assets: InventoryAsset[];
+  locations: InventoryLocation[];
+  /** Stock positions by item id and by location id, as last read. */
+  stocksByItem: Record<string, InventoryStock[]>;
+  stocksByLocation: Record<string, InventoryStock[]>;
+  /** What is issued to the signed-in member (outstanding first). */
+  myIssuances: InventoryIssuance[];
   actionError: DataError | null;
+}
+
+/** A member write's answer: posted, posted but held for a witness (controlled items), or refused / not reached. */
+export type InventoryWriteOutcome = { ok: true; awaitingWitness: boolean; result: InventoryResult | null } | { ok: false; error: DataError };
+
+export interface RecordUsageInput {
+  /** A GUID the screen keeps across retries of the same entry, so a resend posts once. */
+  requestId: string;
+  itemId: string;
+  locationId: string;
+  quantity: number;
+  lotId?: string | null;
+  assetId?: string | null;
+  note?: string | null;
 }
 
 export interface InventoryCountSavePayload {
@@ -71,6 +130,22 @@ export interface InventoryState extends InventoryData {
   clearObserved: (countId: string, lineIds?: readonly string[]) => void;
   /** The count's completion request id, created once and reused by every retry. */
   completionIdFor: (countId: string) => string;
+  /** Department-wide access for the member (kept under `MEMBER_ACCESS_KEY`). */
+  fetchMemberAccess: (options?: FetchOptions) => Promise<InventoryFieldAccess | null>;
+  /** The catalog, assets and locations for look-up (first pages, up to `INVENTORY_CATALOG_MAX_PAGES`). */
+  fetchCatalog: (options?: FetchOptions) => Promise<void>;
+  /** One item, asset or location by id (a scanned label can name one past the pages read), merged into the lists. */
+  fetchItem: (id: string) => Promise<InventoryItem | null>;
+  fetchAsset: (id: string) => Promise<InventoryAsset | null>;
+  fetchLocation: (id: string) => Promise<InventoryLocation | null>;
+  fetchStocks: (filter: { itemId?: string; locationId?: string }, options?: FetchOptions) => Promise<InventoryStock[]>;
+  fetchMyIssuances: (userId: string, options?: FetchOptions) => Promise<void>;
+  /** Online: a Consume line from a location (Record inventory usage, or Adjust inventory). */
+  recordUsage: (input: RecordUsageInput) => Promise<InventoryWriteOutcome>;
+  /** Online: issues gear from a location (Issue inventory). */
+  issue: (input: InventoryIssueInput) => Promise<InventoryWriteOutcome>;
+  /** Online: returns an issuance to a location. */
+  returnIssuance: (input: InventoryReturnInput) => Promise<InventoryWriteOutcome>;
 }
 
 const initialData = (): InventoryData => ({
@@ -81,8 +156,39 @@ const initialData = (): InventoryData => ({
   countsByUnit: {},
   observedByCount: {},
   completionIdByCount: {},
+  items: [],
+  assets: [],
+  locations: [],
+  stocksByItem: {},
+  stocksByLocation: {},
+  myIssuances: [],
   actionError: null,
 });
+
+/** Reads up to `maxPages` pages of a paged inventory list (stops at the first page without more). */
+export async function readInventoryPages<T>(readPage: (page: number) => Promise<InventoryApiResult<InventoryPage<T>>>, maxPages: number = INVENTORY_CATALOG_MAX_PAGES): Promise<T[]> {
+  const rows: T[] = [];
+
+  for (let page = 0; page < maxPages; page += 1) {
+    const data = unwrapItem(await readPage(page));
+
+    rows.push(...(Array.isArray(data?.Items) ? data.Items : []));
+
+    if (!data?.HasMore) break;
+  }
+
+  return rows;
+}
+
+/** `rows` with `row` in place of the one with its id (or added). */
+const upsertById = <T extends { Id: string }>(rows: readonly T[], row: T): T[] => (rows.some((existing) => existing.Id === row.Id) ? rows.map((existing) => (existing.Id === row.Id ? row : existing)) : [...rows, row]);
+
+/** Outstanding (and partly returned) issuances first, newest first within each. */
+const byOutstandingFirst = (a: InventoryIssuance, b: InventoryIssuance): number => {
+  const open = (row: InventoryIssuance): number => (row.Status === InventoryIssuanceStatus.Outstanding || row.Status === InventoryIssuanceStatus.PartiallyReturned ? 0 : 1);
+
+  return open(a) - open(b) || String(b.IssuedOn ?? '').localeCompare(String(a.IssuedOn ?? ''));
+};
 
 const bodyCountId = (body: Record<string, unknown>): string | null => (typeof body.CountId === 'string' && body.CountId !== '' ? body.CountId : null);
 
@@ -90,15 +196,19 @@ const withoutKey = <T>(record: Record<string, T>, key: string): Record<string, T
   if (!(key in record)) return record;
   const copy = { ...record };
   delete copy[key];
+
   return copy;
 };
 
 /** Drops entered values the server now holds (after a save is accepted); values changed since stay pending. */
 export const settleObserved = (observedByCount: Record<string, Record<string, number>>, countId: string, detail: InventoryCountDetail): Record<string, Record<string, number>> => {
   const observed = observedByCount[countId];
+
   if (!observed) return observedByCount;
   const remaining = Object.fromEntries(Object.entries(observed).filter(([lineId, quantity]) => detail.Lines.find((line) => line.Id === lineId)?.CountedQuantity !== quantity));
+
   if (Object.keys(remaining).length === 0) return withoutKey(observedByCount, countId);
+
   return { ...observedByCount, [countId]: remaining };
 };
 
@@ -114,10 +224,29 @@ export const useInventoryStore = create<InventoryState>()(
     (set, get) => {
       runner = createSliceRunner<InventorySlice, InventoryState>('inventory', set);
       const ctx = () => getDataApiContext();
+
+      /** A member write (online): the screen keeps the RequestId across retries, so a resend after a lost answer posts once. */
+      const write = async (send: () => Promise<InventoryApiResult<InventoryResult>>): Promise<InventoryWriteOutcome> => {
+        set({ actionError: null });
+
+        try {
+          const result = dataOf(assertV4Success(await send()));
+
+          return { ok: true, awaitingWitness: result?.AwaitingWitness === true, result };
+        } catch (error) {
+          const failure = toDataError(error);
+          set({ actionError: failure });
+
+          return { ok: false, error: failure };
+        }
+      };
+
       const keepCount = (detail: InventoryCountDetail | null) => {
         if (detail?.Count?.Id) set((state) => ({ countsById: { ...state.countsById, [detail.Count.Id]: detail } }));
+
         return detail;
       };
+
       return {
         ...initialData(),
         fetchAccess: async (unitId) => {
@@ -142,7 +271,9 @@ export const useInventoryStore = create<InventoryState>()(
         },
         fetchCount: async (countId, options) => {
           const cached = get().countsById[countId];
+
           if (cached && !options?.bypassCache) return cached;
+
           const result = await runner.run(
             'count',
             async () => dataOf(await getInventoryCount(ctx(), { id: countId })),
@@ -158,40 +289,50 @@ export const useInventoryStore = create<InventoryState>()(
               flightKey: `count:${countId}`,
             }
           );
+
           return result.ok ? result.value : (cached ?? null);
         },
         startCount: async (body) => {
           set({ actionError: null });
+
           try {
             return keepCount(dataOf(assertV4Success(await startInventoryCount(ctx(), body))));
           } catch (error) {
             set({ actionError: toDataError(error) });
+
             return null;
           }
         },
         saveCount: (countId, body) => submitWrite<InventoryCountSavePayload>({ type: INVENTORY_COUNT_SAVE_EVENT, payload: { countId, body }, coalesceKey: inventoryCountCoalesceKey(countId) }),
         completeCount: async (body) => {
           set({ actionError: null });
+
           try {
             const result = dataOf(assertV4Success(await completeInventoryCount(ctx(), body)));
             const countId = bodyCountId(body);
+
             // Done on the server (posted, or held for a witness): nothing entered here is pending any more.
             if (countId) set((state) => ({ observedByCount: withoutKey(state.observedByCount, countId), completionIdByCount: withoutKey(state.completionIdByCount, countId) }));
+
             return result;
           } catch (error) {
             set({ actionError: toDataError(error) });
+
             return null;
           }
         },
         cancelCount: async (body) => {
           set({ actionError: null });
+
           try {
             assertV4Success(await cancelInventoryCount(ctx(), body));
             const countId = bodyCountId(body);
+
             if (countId) {
               const cancelled = (count: InventoryCount): InventoryCount => (count.Id === countId ? { ...count, Status: InventoryCountStatus.Cancelled } : count);
               set((state) => {
                 const detail = state.countsById[countId];
+
                 return {
                   countsById: detail ? { ...state.countsById, [countId]: { ...detail, Count: cancelled(detail.Count) } } : state.countsById,
                   countsByUnit: Object.fromEntries(Object.entries(state.countsByUnit).map(([unitId, counts]) => [unitId, counts.map(cancelled)])),
@@ -200,9 +341,11 @@ export const useInventoryStore = create<InventoryState>()(
                 };
               });
             }
+
             return true;
           } catch (error) {
             set({ actionError: toDataError(error) });
+
             return false;
           }
         },
@@ -214,11 +357,14 @@ export const useInventoryStore = create<InventoryState>()(
               // The API types GetCounts loosely (UnknownV4Result); its Data is one page of counts.
               const pageOf = async (locationId: string): Promise<InventoryCount[]> => {
                 const page = unwrapItem(await getInventoryCounts(ctx(), { page: 0, locationId })) as InventoryPage<InventoryCount> | null;
+
                 return Array.isArray(page?.Items) ? page.Items : [];
               };
+
               const pages = await Promise.all(ids.map(pageOf));
               const unique = new Map<string, InventoryCount>();
               pages.flat().forEach((count) => unique.set(count.Id, count));
+
               return [...unique.values()].sort(byNewestSnapshot).slice(0, INVENTORY_RECENT_COUNTS_MAX);
             },
             (counts, state) => ({ countsByUnit: { ...state.countsByUnit, [String(unitId)]: counts } }),
@@ -231,18 +377,157 @@ export const useInventoryStore = create<InventoryState>()(
             if (!lineIds) return { observedByCount: withoutKey(state.observedByCount, countId) };
             const remaining = { ...(state.observedByCount[countId] ?? {}) };
             lineIds.forEach((lineId) => delete remaining[lineId]);
+
             return { observedByCount: Object.keys(remaining).length > 0 ? { ...state.observedByCount, [countId]: remaining } : withoutKey(state.observedByCount, countId) };
           }),
         completionIdFor: (countId) => {
           const existing = get().completionIdByCount[countId];
+
           if (existing) return existing;
           const id = generateDataId();
           set((state) => ({ completionIdByCount: { ...state.completionIdByCount, [countId]: id } }));
+
           return id;
         },
+        fetchMemberAccess: async () => {
+          const result = await runner.run(
+            'memberAccess',
+            async () => dataOf(await getInventoryAccess(ctx(), {})),
+            (access, state) => (access ? { accessByUnit: { ...state.accessByUnit, [MEMBER_ACCESS_KEY]: access } } : {})
+          );
+
+          return result.ok ? result.value : (get().accessByUnit[MEMBER_ACCESS_KEY] ?? null);
+        },
+        fetchCatalog: async () => {
+          await Promise.all([
+            runner.run(
+              'items',
+              () => readInventoryPages((page) => getInventoryItems(ctx(), { page })),
+              (items) => ({ items: items.filter((item) => !item.IsDeleted && item.IsActive !== false) })
+            ),
+            runner.run(
+              'assets',
+              () => readInventoryPages((page) => getInventoryAssets(ctx(), { page })),
+              (assets) => ({ assets: assets.filter((asset) => !asset.IsDeleted) })
+            ),
+            runner.run(
+              'locations',
+              () => readInventoryPages((page) => getInventoryLocations(ctx(), { page })),
+              (locations) => ({ locations: locations.filter((location) => !location.IsDeleted) })
+            ),
+          ]);
+        },
+        fetchItem: async (id) => {
+          const result = await runner.run(
+            'items',
+            async () => dataOf(await getInventoryItem(ctx(), { itemId: id })),
+            (item, state) => (item?.Id ? { items: upsertById(state.items, item) } : {}),
+            {
+              flightKey: `item:${id}`,
+              raceKey: `item:${id}`,
+            }
+          );
+
+          return result.ok ? result.value : (get().items.find((item) => item.Id === id) ?? null);
+        },
+        fetchAsset: async (id) => {
+          const result = await runner.run(
+            'assets',
+            async () => dataOf(await getInventoryAsset(ctx(), { id })),
+            (asset, state) => (asset?.Id ? { assets: upsertById(state.assets, asset) } : {}),
+            {
+              flightKey: `asset:${id}`,
+              raceKey: `asset:${id}`,
+            }
+          );
+
+          return result.ok ? result.value : (get().assets.find((asset) => asset.Id === id) ?? null);
+        },
+        fetchLocation: async (id) => {
+          const result = await runner.run(
+            'locations',
+            async () => dataOf(await getInventoryLocation(ctx(), { id })),
+            (location, state) => (location?.Id ? { locations: upsertById(state.locations, location) } : {}),
+            {
+              flightKey: `location:${id}`,
+              raceKey: `location:${id}`,
+            }
+          );
+
+          return result.ok ? result.value : (get().locations.find((location) => location.Id === id) ?? null);
+        },
+        fetchStocks: async (filter) => {
+          const key = `stocks:${filter.itemId ?? ''}:${filter.locationId ?? ''}`;
+
+          const result = await runner.run(
+            'stocks',
+            () => readInventoryPages((page) => getInventoryStocks(ctx(), { page, ...filter }), 2),
+            (stocks, state) => {
+              const patch: Partial<InventoryData> = {};
+
+              if (filter.itemId) patch.stocksByItem = { ...state.stocksByItem, [filter.itemId]: stocks };
+
+              if (filter.locationId) patch.stocksByLocation = { ...state.stocksByLocation, [filter.locationId]: stocks };
+
+              return patch;
+            },
+            { flightKey: key, raceKey: key }
+          );
+
+          if (result.ok) return result.value;
+          const cached = filter.itemId ? get().stocksByItem[filter.itemId] : filter.locationId ? get().stocksByLocation[filter.locationId] : undefined;
+
+          return cached ?? [];
+        },
+        fetchMyIssuances: async (userId) => {
+          await runner.run(
+            'issuances',
+            () => readInventoryPages((page) => getInventoryIssuances(ctx(), { page, userId }), 2),
+            (rows) => ({ myIssuances: rows.filter((row) => !row.IssuedToUserId || row.IssuedToUserId.toLowerCase() === userId.toLowerCase()).sort(byOutstandingFirst) }),
+            { flightKey: `issuances:${userId}` }
+          );
+        },
+        recordUsage: (input) =>
+          write(() =>
+            postInventoryTransaction(ctx(), {
+              RequestId: input.requestId,
+              Lines: [
+                {
+                  ItemId: input.itemId,
+                  AssetId: input.assetId ?? null,
+                  LotId: input.lotId ?? null,
+                  FromLocationId: input.locationId,
+                  ToLocationId: null,
+                  Quantity: input.quantity,
+                  Type: InventoryTransactionType.Consume,
+                  Note: input.note?.trim() ? input.note.trim() : null,
+                },
+              ],
+            })
+          ),
+        issue: (input) => write(() => issueInventory(ctx(), input)),
+        returnIssuance: (input) => write(() => returnInventory(ctx(), input)),
       };
     },
-    dataPersistOptions<InventoryState, Pick<InventoryData, 'accessByUnit' | 'equipmentByUnit' | 'countsById' | 'countsByUnit' | 'observedByCount' | 'completionIdByCount' | 'fetchedAt'>>({
+    dataPersistOptions<
+      InventoryState,
+      Pick<
+        InventoryData,
+        | 'accessByUnit'
+        | 'equipmentByUnit'
+        | 'countsById'
+        | 'countsByUnit'
+        | 'observedByCount'
+        | 'completionIdByCount'
+        | 'items'
+        | 'assets'
+        | 'locations'
+        | 'stocksByItem'
+        | 'stocksByLocation'
+        | 'myIssuances'
+        | 'fetchedAt'
+      >
+    >({
       name: 'omni-inventory-storage',
       partialize: (state) => ({
         accessByUnit: state.accessByUnit,
@@ -251,6 +536,12 @@ export const useInventoryStore = create<InventoryState>()(
         countsByUnit: state.countsByUnit,
         observedByCount: state.observedByCount,
         completionIdByCount: state.completionIdByCount,
+        items: state.items,
+        assets: state.assets,
+        locations: state.locations,
+        stocksByItem: state.stocksByItem,
+        stocksByLocation: state.stocksByLocation,
+        myIssuances: state.myIssuances,
         fetchedAt: state.fetchedAt,
       }),
     })
@@ -258,6 +549,7 @@ export const useInventoryStore = create<InventoryState>()(
 );
 
 registerPersistedStore('omni-inventory-storage', useInventoryStore);
+
 registerDataStoreReset<InventoryState>('inventory', useInventoryStore, initialData, () => runner.invalidate());
 
 export const inventoryCountSaveHandler = defineDataHandler<InventoryCountSavePayload, InventoryApiResult<InventoryCountDetail>>({
@@ -265,6 +557,7 @@ export const inventoryCountSaveHandler = defineDataHandler<InventoryCountSavePay
   send: async (event) => assertV4Success(await saveInventoryCount(getDataApiContext(), event.payload.body)),
   afterAck: async (event, result) => {
     const detail = result?.Data ?? null;
+
     if (detail) useInventoryStore.setState((state) => ({ countsById: { ...state.countsById, [event.payload.countId]: detail }, observedByCount: settleObserved(state.observedByCount, event.payload.countId, detail) }));
   },
 });

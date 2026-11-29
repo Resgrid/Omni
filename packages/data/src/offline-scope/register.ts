@@ -11,6 +11,7 @@ import { checklistRunSaveHandler, checklistRunStartHandler } from '../checklists
 import { useContactsStore } from '../contacts/contacts-store';
 import { dataNow, getDataSessionScope } from '../core/runtime';
 import { type SliceMeta } from '../core/slices';
+import { fireWatchRoundHandler, useFireProtectionStore } from '../fire-protection/fire-protection-store';
 import { incidentCommandHandlers } from '../incident-command/command-handlers';
 import { useCommandStore } from '../incident-command/command-store';
 import { inventoryCountSaveHandler, useInventoryStore } from '../inventory/inventory-store';
@@ -58,6 +59,8 @@ const HANDLERS: Record<DataOutboxType, OutboxHandler[]> = {
   'protocols.step.record': [protocolStepRecordHandler as OutboxHandler],
   // SAFETY: as above.
   'protocols.acknowledge': [protocolAcknowledgeHandler as OutboxHandler],
+  // SAFETY: as above.
+  'fireWatch.round.record': [fireWatchRoundHandler as OutboxHandler],
   ic: incidentCommandHandlers as unknown as OutboxHandler[],
 };
 
@@ -175,6 +178,17 @@ const STEPS: Record<DataHydrationStepId, StepDefinition> = {
       await Promise.all([useInventoryStore.getState().fetchAccess(id, bypass), useInventoryStore.getState().fetchEquipment(id, bypass)]);
     },
     isCurrent: () => unitId() === null || fresh(useInventoryStore.getState(), ['equipment']),
+  },
+  // The member's fire watches (Readiness Pro + Readiness.FireWatch): the board says whether the module is on at all; the
+  // watches feed the round reminders and the watch screens offline. An unavailable module ends the step quietly.
+  'data.fire-watch': {
+    run: async () => {
+      const store = useFireProtectionStore.getState();
+      await store.fetchBoard(bypass);
+
+      if (useFireProtectionStore.getState().availability === 'available') await store.fetchMyWatches(bypass);
+    },
+    isCurrent: () => useFireProtectionStore.getState().availability === 'unavailable' || fresh(useFireProtectionStore.getState(), ['board', 'mine']),
   },
   'data.incident-command': {
     run: () => useCommandStore.getState().syncFromServer(),

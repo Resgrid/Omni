@@ -1,9 +1,9 @@
 {
   "rules": "see header of packages/i18n/scripts/merge-legacy-translations.mjs",
   "namespaces": {
-    "common": 5126,
+    "common": 5451,
     "responder": 756,
-    "unit": 151,
+    "unit": 84,
     "ic": 698,
     "dispatch": 477,
     "bigboard": 91

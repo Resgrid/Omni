@@ -32,6 +32,9 @@ export type {
 export * from './updates/use-app-updates';
 export * from './utils/dates';
 export * from './utils/keep-alive';
+
+// Scan label codes (Industrial ERT G5 M3); the utilities stay alphabetical across this break.
+export * from './utils/label-codes';
 export * from './utils/request-errors';
 export * from './utils/route-ids';
 export * from './utils/single-flight';

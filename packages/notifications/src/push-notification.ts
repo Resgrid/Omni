@@ -33,7 +33,7 @@ import {
 } from './configure';
 import { openNotification } from './deep-links';
 import { extractPushNotificationData } from './event-codes';
-import { openLocalNotification, readLocalNotificationData } from './local-notification-data';
+import { LOCAL_NOTIFICATION_KINDS, openLocalNotification, readLocalNotificationData } from './local-notification-data';
 import { cancelAllLocalNotifications } from './local-notifications';
 import { type PushNotificationData, usePushNotificationModalStore } from './push-modal-store';
 import { clearRegisteredPushToken, notifyPushTokenRegistered } from './push-token-listeners';
@@ -105,14 +105,16 @@ const subjectOf = (registration: StoredNativePushRegistration): PushSubject => {
 /** How a notification arriving in the foreground is shown: pushes as usual. */
 const FOREGROUND_PRESENTATION: Notifications.NotificationBehavior = { shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true };
 
-/** The app's own local notifications (the status timer) stay quiet in the foreground: the app shows them on screen. */
+/** The app's own status timer stays quiet in the foreground (the app shows it on screen); reminders show like a push. */
 const LOCAL_FOREGROUND_PRESENTATION: Notifications.NotificationBehavior = { shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false };
 
 /** A push while alerts are held back (a dispatcher on break, `alert-suppression.ts`): into the list, no banner, no sound. */
 const QUIET_FOREGROUND_PRESENTATION: Notifications.NotificationBehavior = { shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: true };
 
 const foregroundPresentation = (request: Notifications.NotificationRequest): Notifications.NotificationBehavior => {
-  if (readLocalNotificationData(request.content.data)) return LOCAL_FOREGROUND_PRESENTATION;
+  const local = readLocalNotificationData(request.content.data);
+
+  if (local) return LOCAL_NOTIFICATION_KINDS[local.localKind].foreground === 'banner' ? FOREGROUND_PRESENTATION : LOCAL_FOREGROUND_PRESENTATION;
 
   return isAlertSuppressed({ channel: 'presentation', eventCode: extractPushNotificationData(request).eventCode ?? null }) ? QUIET_FOREGROUND_PRESENTATION : FOREGROUND_PRESENTATION;
 };

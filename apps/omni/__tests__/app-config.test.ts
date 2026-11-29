@@ -95,6 +95,11 @@ describe('app.config per variant', () => {
     expect(pluginNames(build('unit'))).not.toContain('expo-calendar');
     expect(pluginNames(build('ic'))).toContain('withoutBackgroundLocation.js');
     expect(pluginNames(build('unit'))).not.toContain('withoutBackgroundLocation.js');
+    // The label scanner (native module `camera`): the field apps only.
+    expect(pluginNames(build('responder'))).toContain('expo-camera');
+    expect(pluginNames(build('unit'))).toContain('expo-camera');
+    expect(pluginNames(build('dispatch'))).not.toContain('expo-camera');
+    expect(pluginNames(build('bigboard'))).not.toContain('expo-camera');
   });
 
   // docs/build/app-icons-and-splash.md: every path the config names exists, and the splash fits Android 12+'s mask.

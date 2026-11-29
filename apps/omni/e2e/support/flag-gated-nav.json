@@ -19,6 +19,10 @@
     {
       "id": "work-orders",
       "flags": ["Maintenance.WorkOrders"]
+    },
+    {
+      "id": "fire-watches",
+      "flags": ["Readiness.FireWatch"]
     }
   ],
   "unit": [

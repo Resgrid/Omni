@@ -34,6 +34,8 @@ export const NATIVE_MODULES = [
   'maplibre',
   'sqlite',
   'notifee',
+  // expo-camera (QR label scanning: the shared scanner, inventory lookup, fire watch checkpoints).
+  'camera',
 ] as const;
 
 export const nativeModuleSchema = z.enum(NATIVE_MODULES);
@@ -49,6 +51,8 @@ export const FEATURE_MODULES = [
   'work-orders',
   'certifications',
   'training',
+  // Fire watches and impairments (Industrial ERT G3 FW3, Readiness Pro + Readiness.FireWatch).
+  'fire-watch',
   'approve-sign-in',
   'unit-status',
   'unit-routes',

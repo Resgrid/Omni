@@ -29,6 +29,7 @@ export const mockNotificationState = {
 
 export const SchedulableTriggerInputTypes = { DATE: 'date', TIME_INTERVAL: 'timeInterval', DAILY: 'daily', WEEKLY: 'weekly', MONTHLY: 'monthly', YEARLY: 'yearly', CALENDAR: 'calendar' };
 export const AndroidNotificationPriority = { MIN: 'min', LOW: 'low', DEFAULT: 'default', HIGH: 'high', MAX: 'max' };
+export const IosAuthorizationStatus = { NOT_DETERMINED: 0, DENIED: 1, AUTHORIZED: 2, PROVISIONAL: 3, EPHEMERAL: 4 };
 
 export const scheduleNotificationAsync = jest.fn(async (request: MockScheduledRequest) => {
   mockNotificationState.scheduling.push(`schedule:${request.identifier}`);

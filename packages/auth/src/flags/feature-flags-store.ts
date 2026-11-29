@@ -49,6 +49,11 @@ export const FeatureFlagKeys = {
    * and a licensed seat, and says so per course (`CanRun`). The free baseline and the Resgrid Academy never need it.
    */
   TrainingLms: 'Training.Lms',
+  /**
+   * Fire watches and impairments (Core `Readiness.FireWatch`, Industrial ERT G3). Necessary, not sufficient: Core also needs the
+   * Readiness Pro add-on and answers the FireProtection board 402 without it, which hides the module too.
+   */
+  FireWatch: 'Readiness.FireWatch',
 } as const;
 
 export type FeatureFlagKey = (typeof FeatureFlagKeys)[keyof typeof FeatureFlagKeys];

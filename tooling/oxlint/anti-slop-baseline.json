@@ -1077,8 +1077,7 @@
     "anti-slop/require-readable-spacing": 4
   },
   "packages/config-plugins/src/app-config.js": {
-    "anti-slop/no-conditional-empty-object-spread": 11,
-    "anti-slop/require-readable-spacing": 15
+    "anti-slop/no-conditional-empty-object-spread": 11
   },
   "packages/config-plugins/src/client-env.js": {
     "anti-slop/require-readable-spacing": 5
@@ -1264,9 +1263,6 @@
     "anti-slop/no-runtime-typeof": 4,
     "anti-slop/no-unknown-parameters": 4,
     "anti-slop/require-readable-spacing": 36
-  },
-  "packages/core/src/utils/keep-alive.ts": {
-    "anti-slop/require-readable-spacing": 7
   },
   "packages/core/src/utils/request-errors.ts": {
     "anti-slop/no-runtime-typeof": 7,
@@ -1487,7 +1483,6 @@
     "anti-slop/no-known-value-widening": 2,
     "anti-slop/no-runtime-typeof": 1,
     "anti-slop/no-unsafe-dictionary-type": 6,
-    "anti-slop/require-readable-spacing": 29,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/data/src/map-markers/__tests__/map-markers-store.test.ts": {
@@ -2167,9 +2162,6 @@
   "packages/features/src/checklists/runtime.ts": {
     "anti-slop/require-readable-spacing": 5
   },
-  "packages/features/src/checklists/screens/checklists.tsx": {
-    "anti-slop/require-readable-spacing": 7
-  },
   "packages/features/src/contacts/__tests__/contacts.test.tsx": {
     "anti-slop/require-safety-comment-for-type-assertion": 6
   },
@@ -2648,9 +2640,6 @@
   },
   "packages/features/src/inventory/components/count-line-row.tsx": {
     "anti-slop/require-readable-spacing": 1
-  },
-  "packages/features/src/inventory/index.ts": {
-    "anti-slop/require-readable-spacing": 2
   },
   "packages/features/src/inventory/lib/count.ts": {
     "anti-slop/no-array-filter-map": 1,

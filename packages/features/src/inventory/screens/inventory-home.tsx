@@ -1,4 +1,5 @@
 import { TermKeys, useTerm } from '@resgrid/auth';
+import { useCapability } from '@resgrid/config';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { generateDataId, selectUnitById, useInventoryStore, useUnitsStore } from '@resgrid/data';
@@ -11,8 +12,10 @@ import { router } from 'expo-router';
 import { Package } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { InventoryMemberActions } from '../components/inventory-member-actions';
 import { contentOf, groupEquipment, inventoryErrorKey, locationNames, orderLocations, todayKey } from '../lib/count';
 import { inventoryRoutes } from '../routes';
+import MemberInventoryHome from './member-inventory-home';
 
 const NO_EQUIPMENT: InventoryEquipment[] = [];
 const NO_COUNTS: InventoryCount[] = [];
@@ -23,11 +26,11 @@ const RECENT_COUNTS_SHOWN = 10;
 const isNeedsAttention = (status: number | null): boolean => status !== null && status !== InventoryAssetStatus.InService && status !== InventoryAssetStatus.Issued;
 
 /**
- * The active unit's inventory (`/inventory`): what it carries, compartment by compartment, the recent counts and Start
- * count for crews with Adjust Inventory at the unit. Reads the persisted store first, so it works offline; starting a
- * count needs the server (it snapshots the expected quantities).
+ * The active unit's inventory (Unit `/inventory`): what it carries, compartment by compartment, the recent counts and Start
+ * count for crews with Adjust Inventory at the unit, with Look up and Scan above. Reads the persisted store first, so it
+ * works offline; starting a count needs the server (it snapshots the expected quantities).
  */
-export default function InventoryHomeScreen() {
+function UnitInventoryHome() {
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const toast = useToast();
@@ -135,6 +138,7 @@ export default function InventoryHomeScreen() {
             </Text>
           ) : null}
           {access && !writable ? <Text className="text-typography-500">{access.Enabled ? t('inventory.notMigrated') : t('inventory.disabled')}</Text> : null}
+          {access && writable ? <InventoryMemberActions /> : null}
           {access && writable && locations.length === 0 ? <Text className="text-typography-500">{t('inventory.noLocations')}</Text> : null}
 
           {access?.CanCount && writable && locations.length > 0 ? (
@@ -223,4 +227,14 @@ export default function InventoryHomeScreen() {
       </ScrollView>
     </View>
   );
+}
+
+/**
+ * `/inventory`: the unit's inventory where the app checks in a unit (Unit), the member's inventory everywhere else (Responder):
+ * look-up, usage, gear (Industrial ERT G5 M4). One screen for both; the variant's status subject picks the view.
+ */
+export default function InventoryHomeScreen() {
+  const status = useCapability('status');
+
+  return status.subject === 'unit' ? <UnitInventoryHome /> : <MemberInventoryHome />;
 }

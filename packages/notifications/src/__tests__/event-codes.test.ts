@@ -53,6 +53,18 @@ describe('parseEventCode', () => {
     expect(parseEventCode('NC:1').target?.closed).toBe(true);
   });
 
+  it('routes fire watch and impairment alerts (Industrial ERT G3) as ordinary notifications, never calls', () => {
+    expect(parseEventCode('FW:0b6c7e1a-6f0c-4a54-9f1e-2c3a4b5c6d7e')).toMatchObject({
+      kind: 'fireWatch',
+      target: { kind: 'fireWatch', id: '0b6c7e1a-6f0c-4a54-9f1e-2c3a4b5c6d7e' },
+      critical: false,
+      category: 'notifications',
+    });
+    expect(parseEventCode('fim:imp-1')).toMatchObject({ kind: 'fireImpairment', target: { kind: 'fireImpairment', id: 'imp-1' }, critical: false });
+    expect(parseEventCode('FW:../etc').target).toBeNull();
+    expect(parseEventCode('F:1').kind).toBe('unknown');
+  });
+
   it('falls back to the first character for unknown multi-letter prefixes', () => {
     expect(parseEventCode('NX:5').kind).toBe('notification');
     expect(parseEventCode('MSG:5').kind).toBe('message');

@@ -300,7 +300,51 @@ export { useWorkOrdersStore, WORK_ORDER_REPORT_EVENT, workOrderReportHandler, ty
 
 // Field modules
 export { type CalOesMarsState, selectMarsItemsForDeployment, useCalOesMarsStore } from './cal-oes-mars/cal-oes-mars-store';
-export { INVENTORY_COUNT_SAVE_EVENT, inventoryCountCoalesceKey, inventoryCountSaveHandler, type InventoryCountSavePayload, type InventoryState, useInventoryStore } from './inventory/inventory-store';
+
+// Fire watches and impairments (Industrial ERT G3 FW3); the field modules stay alphabetical across this break.
+export {
+  addScanToDraft,
+  buildRoundInput,
+  checkpointsByCode,
+  coveredCheckpointIds,
+  emptyRoundDraft,
+  FIRE_IMPAIRMENT_VIEWS_MAX,
+  FIRE_WATCH_ROUND_EVENT,
+  FIRE_WATCH_VIEWS_MAX,
+  type FireProtectionActionFailure,
+  type FireProtectionAvailability,
+  type FireProtectionState,
+  type FireWatchRoundDraft,
+  fireWatchRoundHandler,
+  fireWatchRoundOrderKey,
+  isFireProtectionUnavailable,
+  OFFLINE_ROUND_DELAY_MS,
+  type QueuedFireWatchRound,
+  retainById,
+  roundInputForSend,
+  type RoundInputOptions,
+  type ScanOutcome,
+  selectRoundDraft,
+  unscannedLabelledCheckpoints,
+  useFireProtectionStore,
+  watchAfterRound,
+} from './fire-protection';
+export {
+  INVENTORY_CATALOG_MAX_PAGES,
+  INVENTORY_COUNT_SAVE_EVENT,
+  inventoryCountCoalesceKey,
+  inventoryCountSaveHandler,
+  type InventoryCountSavePayload,
+  type InventoryState,
+  type InventoryWriteOutcome,
+  MEMBER_ACCESS_KEY,
+  readInventoryPages,
+  type RecordUsageInput,
+  useInventoryStore,
+} from './inventory/inventory-store';
+
+// Scan labels (Industrial ERT G5 M3); the field modules stay alphabetical across this break.
+export { type LabelLookup, lookUpLabel } from './labels/labels';
 export {
   EXPENSE_SAVE_EVENT,
   expenseSaveHandler,

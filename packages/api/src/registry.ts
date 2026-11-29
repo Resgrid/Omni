@@ -19,6 +19,7 @@ import { devicesEndpoints } from './endpoints/devices/devices';
 import { dispatchEndpoints } from './endpoints/dispatch/dispatch';
 import { dispatcherDeskEndpoints } from './endpoints/dispatcher-desk/dispatcher-desk';
 import { featureFlagsEndpoints } from './endpoints/feature-flags/feature-flags';
+import { fireProtectionEndpoints } from './endpoints/fire-protection/fire-protection';
 import { formsEndpoints } from './endpoints/forms/forms';
 import { geocodingEndpoints } from './endpoints/geocoding/geocoding';
 import { groupsEndpoints } from './endpoints/groups/groups';
@@ -27,6 +28,7 @@ import { inboxEndpoints } from './endpoints/inbox/inbox';
 import { incidentCommandEndpoints } from './endpoints/incident-command/incident-command';
 import { intakeScreeningEndpoints } from './endpoints/intake-screening/intake-screening';
 import { inventoryEndpoints } from './endpoints/inventory/inventory';
+import { labelsEndpoints } from './endpoints/labels/labels';
 import { mappingEndpoints } from './endpoints/mapping/mapping';
 import { messagesEndpoints } from './endpoints/messages/messages';
 import { notesEndpoints } from './endpoints/notes/notes';
@@ -72,6 +74,7 @@ export const endpointDomains = {
   dispatch: dispatchEndpoints,
   'dispatcher-desk': dispatcherDeskEndpoints,
   'feature-flags': featureFlagsEndpoints,
+  'fire-protection': fireProtectionEndpoints,
   forms: formsEndpoints,
   geocoding: geocodingEndpoints,
   groups: groupsEndpoints,
@@ -80,6 +83,7 @@ export const endpointDomains = {
   'incident-command': incidentCommandEndpoints,
   'intake-screening': intakeScreeningEndpoints,
   inventory: inventoryEndpoints,
+  labels: labelsEndpoints,
   mapping: mappingEndpoints,
   messages: messagesEndpoints,
   notes: notesEndpoints,

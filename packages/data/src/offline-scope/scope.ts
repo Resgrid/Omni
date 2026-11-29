@@ -21,6 +21,7 @@ export type DataHydrationStepId =
   | 'data.messages'
   | 'data.routes'
   | 'data.inventory'
+  | 'data.fire-watch'
   | 'data.incident-command'
   | 'data.custom-maps';
 
@@ -44,6 +45,7 @@ export type DataOutboxType =
   | 'checklists.run.save'
   | 'protocols.step.record'
   | 'protocols.acknowledge'
+  | 'fireWatch.round.record'
   | 'ic';
 
 interface ScopeDefinition {
@@ -55,7 +57,21 @@ interface ScopeDefinition {
 
 const SCOPES: Record<VariantId, ScopeDefinition> = {
   responder: {
-    hydration: ['data.calls', 'data.units', 'data.personnel', 'data.own-status', 'data.contacts', 'data.protocols', 'data.notes', 'data.weather-alerts', 'data.pois', 'data.shifts', 'data.calendar', 'data.messages'],
+    hydration: [
+      'data.calls',
+      'data.units',
+      'data.personnel',
+      'data.own-status',
+      'data.contacts',
+      'data.protocols',
+      'data.notes',
+      'data.weather-alerts',
+      'data.pois',
+      'data.shifts',
+      'data.calendar',
+      'data.messages',
+      'data.fire-watch',
+    ],
     required: ['data.calls', 'data.own-status', 'data.personnel'],
     handlers: [
       'calls.create',
@@ -74,6 +90,7 @@ const SCOPES: Record<VariantId, ScopeDefinition> = {
       'checklists.run.save',
       'protocols.step.record',
       'protocols.acknowledge',
+      'fireWatch.round.record',
     ],
   },
   unit: {
@@ -162,6 +179,8 @@ const stepAllowed = (manifest: VariantManifest, step: DataHydrationStepId): bool
       return modules.includes('unit-routes');
     case 'data.inventory':
       return modules.includes('inventory');
+    case 'data.fire-watch':
+      return modules.includes('fire-watch');
     case 'data.incident-command':
       return caps.incidentCommand === 'command';
     case 'data.custom-maps':
@@ -195,6 +214,8 @@ const handlerAllowed = (manifest: VariantManifest, type: DataOutboxType): boolea
       return modules.includes('inventory');
     case 'workOrders.report':
       return modules.includes('work-orders');
+    case 'fireWatch.round.record':
+      return modules.includes('fire-watch');
     case 'protocols.step.record':
       return caps.protocols.stepThrough;
     case 'protocols.acknowledge':

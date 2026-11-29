@@ -144,32 +144,51 @@ function createAppConfig({ variant, appEnv, runNumber, projectRoot, env = proces
   ];
 
   if (has('secure-store')) plugins.push(['expo-secure-store', { faceIDPermission: usage.faceId(name) }]);
+
   if (has('task-manager') && backgroundLocation) plugins.push(['expo-task-manager', { taskManager: { taskName: 'location-updates' } }]);
+
   if (has('calendar')) plugins.push(['expo-calendar', { calendarPermission: usage.calendars(name) }]);
+
+  // QR label scanning. The microphone string is the one expo-audio writes (never a default or a deletion); no Android
+  // RECORD_AUDIO from here (the scanner records no video).
+  if (has('camera')) plugins.push(['expo-camera', { cameraPermission: usage.cameraWithScanning(name), microphonePermission: usage.microphone(name), recordAudioAndroid: false, barcodeScannerEnabled: true }]);
+
   if (has('video')) plugins.push('expo-video');
+
   if (caps.voice.ptt) plugins.push(['expo-audio', { microphonePermission: usage.microphone(name) }]);
+
   if (has('ble-manager')) plugins.push('react-native-ble-manager');
   // Every app, not only the livekit ones: autolinking adds the LiveKitWebRTC pod to each iOS build, and its current versions
   // are published only to the livekit/podspecs spec repo. Without options this plugin only adds that Podfile source.
   plugins.push('@livekit/react-native-expo-plugin');
+
   if (has('livekit')) plugins.push(['@config-plugins/react-native-webrtc', { cameraPermission: usage.camera(name) }]);
+
   if (has('callkeep')) plugins.push('@config-plugins/react-native-callkeep');
 
   plugins.push(plugin('custom-gradle.js'));
   plugins.push([plugin('custom-manifest.js'), { allowCleartextTraffic: appEnv === 'development' }]);
+
   // MapLibre replaces @rnmapbox/maps everywhere (MapLibre plan D1, omni-plan D10).
   if (has('maplibre')) plugins.push('@maplibre/maplibre-react-native');
 
   plugins.push(plugin('withRestrictedBootReceivers.js'));
+
   if (!backgroundLocation) plugins.push(plugin('withoutBackgroundLocation.js'));
+
   // The app's notification sound set (manifest `push.soundSet`): Dispatch ships its own files under the shared names. The
   // shared set passes no options, so the other apps' config (and fingerprint runtime version) stays exactly as it was.
   if (has('notifee')) plugins.push(caps.push.soundSet === 'shared' ? plugin('withNotificationSounds.js') : [plugin('withNotificationSounds.js'), { soundSet: caps.push.soundSet }]);
+
   if (has('media-button')) plugins.push(plugin('withMediaButtonModule.js'));
+
   if (has('in-call-audio')) plugins.push(plugin('withInCallAudioModule.js'));
+
   if (has('live-activity')) plugins.push([plugin('with-live-activities.js'), { appGroupId: liveActivityAppGroup }]);
+
   if (native.iosUseStaticFrameworks && has('livekit')) plugins.push(plugin('withWebRTCFrameworkFix.js'));
   plugins.push(plugin('withResourceBundleDeploymentTarget.js'));
+
   if (!isStoreEnv(appEnv)) {
     plugins.push([
       plugin('with-icon-badge.js'),

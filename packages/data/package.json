@@ -8,6 +8,7 @@
   "dependencies": {
     "@resgrid/api": "workspace:*",
     "@resgrid/config": "workspace:*",
+    "@resgrid/core": "workspace:*",
     "@resgrid/models": "workspace:*",
     "@resgrid/offline": "workspace:*",
     "zod": "catalog:",

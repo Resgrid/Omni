@@ -25,6 +25,9 @@ export * from './dispatch';
 // The dispatcher desk (Core M0324); the domains stay alphabetical across this break.
 export * from './dispatcher-desk';
 export * from './feature-flags';
+
+// Fire watches and impairments (Industrial ERT G3 FW3); the domains stay alphabetical across this break.
+export * from './fire-protection';
 export * from './forms';
 export * from './geocoding';
 export * from './groups';
@@ -35,6 +38,9 @@ export * from './incident-command';
 // Enhanced AI intake screening and spam dismissal (Core M0326); the domains stay alphabetical across this break.
 export * from './intake-screening';
 export * from './inventory';
+
+// Scan labels (Industrial ERT G5 M3); the domains stay alphabetical across this break.
+export * from './labels';
 export * from './mapping';
 export * from './messages';
 export * from './notes';

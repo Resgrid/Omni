@@ -16,9 +16,12 @@
  * | `RCA:{alertId}`       | recurring call alert (Dispatch)          | recurringCallAlert  |
  * | `DQ:{itemId}`         | dispatcher desk work (Dispatch)          | deskItem            |
  * | `DB:{breakId}`        | dispatcher break reminder / over         | deskBreak           |
+ * | `FW:{watchId}`        | fire watch (assigned, handover, missed,  | fireWatch           |
+ * |                       | escalation, issue found)                 |                     |
+ * | `FIM:{impairmentId}`  | fire impairment over its threshold       | fireImpairment      |
  *
  * Parsing (Responder baseline): split on the FIRST ':' so an id containing one survives; whole multi-letter
- * prefixes (`nc`, `ct`, `nwo`, `na`, `rca`, `dq`, `db`) win over the first character; otherwise the first character decides. The
+ * prefixes (`nc`, `ct`, `nwo`, `na`, `rca`, `dq`, `db`, `fw`, `fim`) win over the first character; otherwise the first character decides. The
  * colon-less legacy form is one type letter followed by digits only (`C1234`), so a multi-letter code that lost its
  * colon (`CT123`) is never read as a call. Every id must pass `isSafeRouteId` before it can become a target.
  */
@@ -26,7 +29,21 @@ import { isSafeRouteId } from '@resgrid/core';
 
 /** `unitStatusTimer` (the unit's status console) comes only from notifications the app schedules itself, never a code. */
 export type NotificationKind =
-  'call' | 'message' | 'notification' | 'chat' | 'chatbot' | 'weatherAlert' | 'workOrder' | 'signInApproval' | 'communicationTest' | 'unitStatusTimer' | 'recurringCallAlert' | 'deskItem' | 'deskBreak';
+  | 'call'
+  | 'message'
+  | 'notification'
+  | 'chat'
+  | 'chatbot'
+  | 'weatherAlert'
+  | 'workOrder'
+  | 'signInApproval'
+  | 'communicationTest'
+  | 'unitStatusTimer'
+  | 'recurringCallAlert'
+  | 'deskItem'
+  | 'deskBreak'
+  | 'fireWatch'
+  | 'fireImpairment';
 
 /** Where a notification points. The variant maps it to a route (`resolveRoute`) — or to nothing when it lacks the screen. */
 export interface NotificationTarget {
@@ -72,6 +89,9 @@ export const WHOLE_PREFIX_KINDS: Readonly<Record<string, NotificationKind>> = {
   // Core M0324 dispatcher desk, sent only to the Dispatch app's desk subscriber: work routed to you / your break.
   dq: 'deskItem',
   db: 'deskBreak',
+  // Industrial ERT G3 (Readiness Pro): fire watch alerts and an impairment over its threshold (F is an ordinary notification).
+  fw: 'fireWatch',
+  fim: 'fireImpairment',
 };
 
 /** First character of the code. */
