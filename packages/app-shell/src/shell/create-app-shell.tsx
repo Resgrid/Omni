@@ -17,7 +17,7 @@ import { getShellNav } from '../runtime/shell-config';
 import { ShellUpdateNotice } from '../updates/update-notice';
 import { ShellBadgeCounts } from './badge-counts';
 import { ShellHeader, useHeaderLeading } from './header';
-import { RegisteredBanners, RegisteredOverlays, SessionInitFailedBanner, ShellRealtimeBanner, ShellSyncAttentionToast } from './overlays';
+import { PushAlertsOffBanner, RegisteredBanners, RegisteredOverlays, SessionInitFailedBanner, ShellRealtimeBanner, ShellSyncAttentionToast } from './overlays';
 import { RegisteredProviders } from './registered-providers';
 import { ShellProvider, useShell } from './shell-context';
 import { DrawerSidebar, InlineSidebar } from './sidebar';
@@ -159,6 +159,7 @@ function ShellFrame({ variant, nav }: { variant: VariantManifest; nav: NavRegist
       <ShellHeader nav={nav} />
       <View style={sides.banners} testID="shell-banners">
         <SessionInitFailedBanner />
+        <PushAlertsOffBanner />
         <ShellRealtimeBanner />
         <RegisteredBanners />
       </View>

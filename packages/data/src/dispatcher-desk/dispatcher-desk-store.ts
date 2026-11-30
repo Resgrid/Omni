@@ -199,6 +199,19 @@ const writes = createKeyedFlight();
 /** The token the desk subscriber took, kept apart from the store so the sign-out hook can still take it off after a reset. */
 let registeredDeskDevice: DispatcherDeviceInput | null = null;
 
+/**
+ * How long the desk subscriber's copy of this device's token is trusted before it is sent again. Core's native write
+ * replaces the subscriber's token (another of the dispatcher's devices takes it over) and FCM/APNs rotate tokens, so a
+ * desk left signed in for days re-sends it. The same period as the device's own registration
+ * (`@resgrid/notifications` `PUSH_REGISTRATION_REFRESH_MS`), whose checks are what call `registerDevice` again.
+ */
+export const DESK_DEVICE_REFRESH_MS = 6 * 60 * 60 * 1000;
+
+/** When the desk subscriber last took `deskDevice` (epoch ms; 0 for none). */
+let deskDeviceRegisteredAt = 0;
+
+const isDeskDeviceFresh = (now: number): boolean => deskDeviceRegisteredAt > 0 && now >= deskDeviceRegisteredAt && now - deskDeviceRegisteredAt < DESK_DEVICE_REFRESH_MS;
+
 interface DeskSession {
   /** Set at sign-out: how that session reached the server, for a desk registration that lands after it. */
   signOut?: EndedSessionRequest;
@@ -401,6 +414,7 @@ export const useDispatcherDeskStore = create<DispatcherDeskState>()(
           registeredDeskDevice = taken;
 
           if (generation !== runner.generation()) return false;
+          deskDeviceRegisteredAt = Date.now();
           set({ deskDevice: taken });
 
           return true;
@@ -544,8 +558,8 @@ export const useDispatcherDeskStore = create<DispatcherDeskState>()(
             if (session !== deskSession || get().unsupported || !device.Token) return false;
             const current = get().deskDevice;
 
-            // Already on the desk subscriber this session.
-            if (current && current.Token === device.Token && current.Platform === device.Platform) return true;
+            // Already on the desk subscriber this session, recently enough (`DESK_DEVICE_REFRESH_MS`).
+            if (current && current.Token === device.Token && current.Platform === device.Platform && isDeskDeviceFresh(Date.now())) return true;
 
             return registerDeskDevice(device, session);
           });
@@ -604,6 +618,7 @@ export const unregisterDispatcherDeskDeviceAtSignOut = async (session: { accessT
   if (request) ended.signOut = request;
   const device = registeredDeskDevice;
   registeredDeskDevice = null;
+  deskDeviceRegisteredAt = 0;
 
   if (!device || !request) return;
   await queueDeviceWork(() => takeOffAsEndedSession(request, device, 'signOut'));
@@ -627,6 +642,7 @@ useBadgeCountsStore.getState().setDeskQueue(deskQueueCount(useDispatcherDeskStor
 /** Test hook: forgets the device the desk subscriber took and starts a new session. */
 export const resetDispatcherDeskDeviceForTests = (): void => {
   registeredDeskDevice = null;
+  deskDeviceRegisteredAt = 0;
   deskSession = {};
   deviceQueue = Promise.resolve();
 };

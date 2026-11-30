@@ -7,6 +7,8 @@ export { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 
 export const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 
+export const setSentryContext = jest.fn();
+
 export const routerPushWithRetry = jest.fn(async (_href: unknown, _options?: { maxAttempts?: number; retryDelayMs?: number; waitUntil?: () => boolean }) => undefined);
 
 let active = true;

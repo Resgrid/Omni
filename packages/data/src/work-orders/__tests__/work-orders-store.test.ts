@@ -2,11 +2,15 @@ import * as api from '@resgrid/api';
 import type { WorkOrderDetail, WorkOrderSummary } from '@resgrid/models';
 import { defaultResetRegistry } from '@resgrid/offline';
 
-import { createDataTestRuntime, httpError, ok } from '../../__tests__/helpers';
+import { createDataTestRuntime, deferred, httpError, ok } from '../../__tests__/helpers';
+import { multipartWithFile } from '../../core/multipart';
 import { useWorkOrdersStore } from '../work-orders-store';
+
+jest.mock('../../core/multipart', () => ({ multipartWithFile: jest.fn(jest.requireActual('../../core/multipart').multipartWithFile) }));
 
 jest.mock('@resgrid/api', () => {
   const actual = jest.requireActual('@resgrid/api');
+
   return { ...actual, getWorkOrders: jest.fn(), uploadWorkOrderFile: jest.fn(), getWorkOrderImage: jest.fn(), setWorkOrderStatus: jest.fn() };
 });
 
@@ -85,5 +89,29 @@ describe('work orders store: files', () => {
     await defaultResetRegistry.getStoreResets().get('data.work-orders')?.('logout');
     expect(useWorkOrdersStore.getState().list.items).toEqual([]);
     expect(useWorkOrdersStore.getState().imagesById).toEqual({});
+  });
+});
+
+describe('work orders store: a photo prepared across a session change', () => {
+  const photo = { uri: 'blob:https://app.resgrid.com/1', name: 'wo-1.jpg', type: 'image/jpeg' };
+
+  it('a file that fails to read after the session ended reports nothing to the next one and sends nothing', async () => {
+    const reading = deferred<FormData>();
+    jest.mocked(multipartWithFile).mockReturnValueOnce(reading.promise);
+
+    const attaching = useWorkOrdersStore.getState().attachFile('1', 3, photo);
+    await defaultResetRegistry.getStoreResets().get('data.work-orders')?.('logout');
+    reading.fail(new Error('The file could not be read'));
+
+    expect(await attaching).toBe(false);
+    expect(useWorkOrdersStore.getState().actionError).toBeNull();
+    expect(api.uploadWorkOrderFile).not.toHaveBeenCalled();
+  });
+
+  it('a file that fails to read in the same session says so', async () => {
+    jest.mocked(multipartWithFile).mockRejectedValueOnce(new Error('The file could not be read'));
+
+    expect(await useWorkOrdersStore.getState().attachFile('1', 3, photo)).toBe(false);
+    expect(useWorkOrdersStore.getState().actionError).toMatchObject({ code: 'unknown' });
   });
 });

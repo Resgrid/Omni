@@ -1,15 +1,18 @@
 /**
  * Novu inbox configuration (omni-plan §7.6; `@novu/react-native` 3.11 for every variant). The subscriber id and its
- * HMAC hash follow the variant's push subject:
+ * HMAC hash follow the variant's push subject (and, for a `user` subject, its push `Source`):
  *
- * | subject  | subscriber id             | hash                                         | apps                      |
- * |----------|---------------------------|----------------------------------------------|---------------------------|
- * | `user`   | `{code}_User_{userId}`    | rights `NovuSubscriberHash`                  | Responder, Dispatch, BigBoard |
- * | `unit`   | `{code}_Unit_{unitId}`    | `Inbox/GetUnitSubscriberHash`                | Unit                      |
- * | `icUser` | `{code}_IC_User_{userId}` | rights `NovuICSubscriberHash`                | IC                        |
+ * | subscriber     | subscriber id                      | hash                                  | apps                |
+ * |----------------|------------------------------------|---------------------------------------|---------------------|
+ * | `user`         | `{code}_User_{userId}`             | rights `NovuSubscriberHash`           | Responder, BigBoard |
+ * | `dispatchUser` | `{code}_Dispatch_User_{userId}`    | rights `NovuDispatchSubscriberHash`   | Dispatch            |
+ * | `unit`         | `{code}_Unit_{unitId}`             | `Inbox/GetUnitSubscriberHash`         | Unit                |
+ * | `icUser`       | `{code}_IC_User_{userId}`          | rights `NovuICSubscriberHash`         | IC                  |
  *
  * Novu refuses an inbox session without the hash once HMAC is enforced (BigBoard passed none — fixed here).
  */
+import { DISPATCH_PUSH_SOURCE } from '@resgrid/api';
+
 import type { NotificationsSession, PushSubjectKind } from './configure';
 import { type NotificationTarget, type ParseEventCodeOptions, resolveNotificationTarget } from './event-codes';
 
@@ -39,24 +42,55 @@ export interface NovuSubscriberInput {
   unitId?: string | null;
 }
 
-/** The Novu subscriber id for the variant's subject, or null when the parts are missing (or the variant has none). */
-export const buildNovuSubscriberId = (subject: PushSubjectKind, input: NovuSubscriberInput): string | null => {
+/**
+ * Whose Novu inbox the app opens: its push subject, except that the Dispatch app (a `user` subject registering with
+ * Source `Dispatch`) has its own `dispatchUser` subscriber, apart from the Responder app's `user` one.
+ */
+export type NovuSubscriberKind = PushSubjectKind | 'dispatchUser';
+
+/**
+ * The inbox subscriber for the variant's push subject and `Source`. The Dispatch app reads its own subscriber once the
+ * server has one: Core sends `NovuDispatchSubscriberHash` (null when it has no Novu secret) from the release that moves
+ * Dispatch devices onto `{code}_Dispatch_User_{userId}`. A server that leaves the field out still files them, and every
+ * Dispatch inbox item, on `{code}_User_{userId}`, so the inbox stays there until the field arrives.
+ */
+export const resolveNovuSubscriberKind = (subject: PushSubjectKind, source: string | null | undefined, rights: NotificationsSession['rights']): NovuSubscriberKind => {
+  if (subject !== 'user' || source !== DISPATCH_PUSH_SOURCE) return subject;
+
+  return rights?.NovuDispatchSubscriberHash === undefined ? 'user' : 'dispatchUser';
+};
+
+/** The Novu subscriber id for the subscriber kind, or null when the parts are missing (or the variant has none). */
+export const buildNovuSubscriberId = (kind: NovuSubscriberKind, input: NovuSubscriberInput): string | null => {
   const code = input.departmentCode?.trim();
+
   if (!code) return null;
-  if (subject === 'unit') {
+
+  if (kind === 'unit') {
     const unitId = input.unitId?.trim();
+
     return unitId ? `${code}_Unit_${unitId}` : null;
   }
+
   const userId = input.userId?.trim();
+
   if (!userId) return null;
-  if (subject === 'user') return `${code}_User_${userId}`;
-  if (subject === 'icUser') return `${code}_IC_User_${userId}`;
+
+  if (kind === 'user') return `${code}_User_${userId}`;
+
+  if (kind === 'dispatchUser') return `${code}_Dispatch_User_${userId}`;
+
+  if (kind === 'icUser') return `${code}_IC_User_${userId}`;
+
   return null;
 };
 
-/** The HMAC hash matching `buildNovuSubscriberId` for the subject. */
-export const selectNovuSubscriberHash = (subject: PushSubjectKind, input: { rights?: NotificationsSession['rights']; unitSubscriberHash?: string | null }): string | undefined => {
-  const value = subject === 'user' ? input.rights?.NovuSubscriberHash : subject === 'icUser' ? input.rights?.NovuICSubscriberHash : subject === 'unit' ? input.unitSubscriberHash : undefined;
+const SUBSCRIBER_HASH_FIELDS = { user: 'NovuSubscriberHash', dispatchUser: 'NovuDispatchSubscriberHash', icUser: 'NovuICSubscriberHash' } as const;
+
+/** The HMAC hash matching `buildNovuSubscriberId` for the subscriber kind. */
+export const selectNovuSubscriberHash = (kind: NovuSubscriberKind, input: { rights?: NotificationsSession['rights']; unitSubscriberHash?: string | null }): string | undefined => {
+  const value = kind === 'unit' ? input.unitSubscriberHash : kind === 'none' ? undefined : input.rights?.[SUBSCRIBER_HASH_FIELDS[kind]];
+
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 };
 
@@ -68,6 +102,8 @@ export const isNovuInboxEnabled = (options: { isWeb: boolean; enableOnWeb?: bool
 
 export interface ResolveNovuInboxConfigInput {
   subject: PushSubjectKind;
+  /** The push `Source` a `user`-subject app registers with (manifest `capabilities.push.source`); Dispatch's picks its own inbox. */
+  source?: string | null;
   session: NotificationsSession | null;
   unitId?: string | null;
   unitSubscriberHash?: string | null;
@@ -83,20 +119,28 @@ export const resolveNovuInboxConfig = (input: ResolveNovuInboxConfigInput): Novu
   if (!isNovuInboxEnabled({ isWeb: input.isWeb === true, ...(input.enableOnWeb === undefined ? {} : { enableOnWeb: input.enableOnWeb }) })) {
     return NOVU_PLACEHOLDER_CONFIG;
   }
+
   const applicationIdentifier = input.config?.NovuApplicationId?.trim() ?? '';
   const apiUrl = input.config?.NovuBackendApiUrl?.trim() ?? '';
   const socketUrl = input.config?.NovuSocketUrl?.trim() ?? '';
+
   if (!applicationIdentifier || !apiUrl || !socketUrl || !input.session) {
     return NOVU_PLACEHOLDER_CONFIG;
   }
-  const subscriberId = buildNovuSubscriberId(input.subject, { departmentCode: input.session.departmentCode, userId: input.session.userId, unitId: input.unitId ?? null });
+
+  const kind = resolveNovuSubscriberKind(input.subject, input.source, input.session.rights);
+  const subscriberId = buildNovuSubscriberId(kind, { departmentCode: input.session.departmentCode, userId: input.session.userId, unitId: input.unitId ?? null });
+
   if (!subscriberId) {
     return NOVU_PLACEHOLDER_CONFIG;
   }
-  if (input.subject === 'unit' && input.unitHashSettled !== true) {
+
+  if (kind === 'unit' && input.unitHashSettled !== true) {
     return NOVU_PLACEHOLDER_CONFIG;
   }
-  const subscriberHash = selectNovuSubscriberHash(input.subject, { rights: input.session.rights ?? null, unitSubscriberHash: input.unitSubscriberHash ?? null });
+
+  const subscriberHash = selectNovuSubscriberHash(kind, { rights: input.session.rights ?? null, unitSubscriberHash: input.unitSubscriberHash ?? null });
+
   return { ready: true, subscriberId, ...(subscriberHash ? { subscriberHash } : {}), applicationIdentifier, apiUrl, socketUrl };
 };
 
@@ -108,6 +152,8 @@ export interface NovuInboxItemLike {
 /** Where an inbox item points (Unit's inbox reference, generalized to every code), or null. */
 export const inboxItemTarget = (item: NovuInboxItemLike | null | undefined, options: ParseEventCodeOptions = {}): NotificationTarget | null => {
   const data = item?.data;
+
   if (!data || typeof data !== 'object') return null;
+
   return resolveNotificationTarget(data.eventCode ?? data.eventId, options);
 };

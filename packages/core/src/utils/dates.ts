@@ -25,22 +25,47 @@ const normalizeIso = (value: string): string =>
  */
 export function parseApiUtcDate(input: unknown): Date | null {
   if (input === null || input === undefined || input === '') return null;
+
   if (input instanceof Date) return Number.isNaN(input.getTime()) ? null : input;
+
   if (typeof input === 'number') return Number.isFinite(input) ? new Date(input) : null;
+
   if (typeof input !== 'string') return null;
 
   let value = normalizeIso(input);
+
   if (!value) return null;
+
   if (DATE_ONLY.test(value)) value = `${value}T00:00:00Z`;
   else if (!ZONE_DESIGNATOR.test(value)) value = `${value}Z`;
 
   const date = new Date(value);
+
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
 /** Epoch milliseconds of a server UTC timestamp (IC's parseUtcMs), or null. */
 export function parseUtcMs(value: unknown): number | null {
   return parseApiUtcDate(value)?.getTime() ?? null;
+}
+
+/**
+ * Rows in the order of a server UTC timestamp, oldest first ('asc') or newest first ('desc'). The instants are compared, not the
+ * strings: `10:00:00.500Z` is after `10:00:00Z`, and a value without "Z" is still UTC. Rows without a readable time go last;
+ * equal times keep their order.
+ */
+export function sortByUtcTime<T>(rows: readonly T[], timeOf: (row: T) => string | null | undefined, order: 'asc' | 'desc' = 'asc'): T[] {
+  const keyed = rows.map((row, index) => ({ row, index, at: parseUtcMs(timeOf(row)) }));
+
+  keyed.sort((a, b) => {
+    if (a.at === null || b.at === null) return a.at === b.at ? a.index - b.index : a.at === null ? 1 : -1;
+
+    if (a.at === b.at) return a.index - b.index;
+
+    return order === 'asc' ? a.at - b.at : b.at - a.at;
+  });
+
+  return keyed.map((entry) => entry.row);
 }
 
 /** ISO 8601 UTC with "Z", for the wire. */
@@ -57,13 +82,18 @@ export function toApiUtcString(date: Date): string {
 export function parseDateISOString(input: string | null | undefined): Date | null {
   if (!input) return null;
   const s = input.trim();
+
   if (hasTimeZoneDesignator(s)) {
     const native = new Date(normalizeIso(s));
+
     if (!Number.isNaN(native.getTime())) return native;
   }
+
   const [year, month, day, hour = '0', minute = '0', second = '0'] = s.split(/\D/);
+
   if (!year || !month || !day) return null;
   const date = new Date(Number(year), Number(month) - 1, Number(day), Number(hour) || 0, Number(minute) || 0, Number(second) || 0);
+
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
@@ -74,7 +104,9 @@ export function parseDateISOString(input: string | null | undefined): Date | nul
  */
 export function safeFormatDate(input: unknown, formatStr: string, fallback = '--', options: { utc?: boolean } = {}): string {
   const date = options.utc ? parseApiUtcDate(input) : input instanceof Date ? input : typeof input === 'number' ? new Date(input) : typeof input === 'string' ? parseDateISOString(input) : null;
+
   if (!date || Number.isNaN(date.getTime())) return fallback;
+
   try {
     return formatWithDateFns(date, formatStr);
   } catch {
@@ -95,6 +127,7 @@ const monthName = (date: Date, style: 'long' | 'short', locale?: string): string
 const shortZoneName = (date: Date, locale?: string): string | undefined => {
   try {
     const part = new Intl.DateTimeFormat(locale ?? 'en-US', { timeZoneName: 'short' }).formatToParts(date).find((p) => p.type === 'timeZoneName');
+
     return part?.value;
   } catch {
     return undefined;
@@ -111,12 +144,14 @@ export function formatDateForDisplay(date: Date | null | undefined, formatStr = 
   let out = formatStr;
   const hours = date.getHours();
   const meridiem = hours > 11 ? 'pm' : 'am';
+
   if (out.includes('tt')) out = out.replace('tt', meridiem);
   else if (out.includes('t')) out = out.replace('t', meridiem);
 
   if (out.includes('HH')) out = out.replace('HH', pad2(hours));
   else if (out.includes('H')) out = out.replace('H', String(hours));
   const hours12 = hours % 12 === 0 ? 12 : hours % 12;
+
   if (out.includes('hh')) out = out.replace('hh', pad2(hours12));
   else if (out.includes('h')) out = out.replace('h', String(hours12));
 
@@ -128,18 +163,24 @@ export function formatDateForDisplay(date: Date | null | undefined, formatStr = 
   else if (out.includes('yy')) out = out.replace('yy', String(date.getFullYear()).slice(2));
 
   out = out.replace('dd', pad2(date.getDate()));
+
   if (out.includes('mm')) out = out.replace('mm', pad2(date.getMinutes()));
+
   if (out.includes('ss')) out = out.replace('ss', pad2(date.getSeconds()));
+
   if (out.includes('Z')) {
     const zone = shortZoneName(date, locale);
+
     if (zone) out = out.replace('Z', zone);
   }
+
   return out;
 }
 
 /** Formats a local wall-clock timestamp string; '' when it cannot be parsed (Responder's safeFormatTimestamp). */
 export function safeFormatTimestamp(timestamp: string | null | undefined, formatStr: string, locale?: string): string {
   const parsed = parseDateISOString(timestamp);
+
   return parsed ? formatDateForDisplay(parsed, formatStr, locale) : '';
 }
 
@@ -185,6 +226,7 @@ const WINDOWS_TO_IANA: Record<string, string> = {
 const isValidTimeZone = (zone: string): boolean => {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: zone }).format(0);
+
     return true;
   } catch {
     return false;
@@ -203,9 +245,12 @@ export function getDeviceTimeZone(): string {
 /** An IANA zone for a department zone id (IANA or a common Windows id); the device zone when unknown. */
 export function resolveTimeZone(zoneId: string | null | undefined): string {
   const id = zoneId?.trim();
+
   if (!id) return getDeviceTimeZone();
+
   if (isValidTimeZone(id)) return id;
   const mapped = WINDOWS_TO_IANA[id];
+
   return mapped && isValidTimeZone(mapped) ? mapped : getDeviceTimeZone();
 }
 
@@ -231,7 +276,9 @@ export function toZonedWallClock(date: Date, zoneId: string | null | undefined):
     minute: '2-digit',
     second: '2-digit',
   }).formatToParts(date);
+
   const get = (type: Intl.DateTimeFormatPartTypes): number => Number(parts.find((p) => p.type === type)?.value ?? 0);
+
   return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour') % 24, minute: get('minute'), second: get('second') };
 }
 
@@ -239,6 +286,7 @@ export function toZonedWallClock(date: Date, zoneId: string | null | undefined):
 export function getTimeZoneOffsetMinutes(date: Date, zoneId: string | null | undefined): number {
   const w = toZonedWallClock(date, zoneId);
   const asUtc = Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second);
+
   return Math.round((asUtc - Math.floor(date.getTime() / 1000) * 1000) / 60_000);
 }
 
@@ -253,23 +301,29 @@ export function zonedWallClockToUtc(wall: WallClock, zoneId: string | null | und
   const firstOffset = getTimeZoneOffsetMinutes(new Date(naive), zoneId);
   let candidate = naive - firstOffset * 60_000;
   const secondOffset = getTimeZoneOffsetMinutes(new Date(candidate), zoneId);
+
   if (secondOffset !== firstOffset) {
     const alternative = naive - secondOffset * 60_000;
+
     // In a gap neither guess reads back as the requested clock; prefer the later instant (forward resolution).
     const readsBack = (ms: number): boolean => {
       const w = toZonedWallClock(new Date(ms), zoneId);
+
       return w.hour === wall.hour && w.minute === wall.minute && w.day === wall.day;
     };
+
     if (readsBack(alternative) && !readsBack(candidate)) candidate = alternative;
     else if (!readsBack(alternative) && !readsBack(candidate)) candidate = Math.max(candidate, alternative);
     else if (readsBack(alternative) && readsBack(candidate)) candidate = Math.min(candidate, alternative);
   }
+
   return new Date(candidate);
 }
 
 /** Formats an instant in the department's zone with Intl options (display only). */
 export function formatInTimeZone(date: Date | null | undefined, zoneId: string | null | undefined, options: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' }, locale?: string): string {
   if (!date || Number.isNaN(date.getTime())) return '';
+
   try {
     return new Intl.DateTimeFormat(locale, { ...options, timeZone: resolveTimeZone(zoneId) }).format(date);
   } catch {
@@ -280,5 +334,6 @@ export function formatInTimeZone(date: Date | null | undefined, zoneId: string |
 /** Parses a server UTC timestamp and formats it in the department's zone; `fallback` when unparseable. */
 export function formatUtcInDepartmentTime(input: unknown, zoneId: string | null | undefined, options?: Intl.DateTimeFormatOptions, locale?: string, fallback = ''): string {
   const date = parseApiUtcDate(input);
+
   return date ? formatInTimeZone(date, zoneId, options, locale) || fallback : fallback;
 }

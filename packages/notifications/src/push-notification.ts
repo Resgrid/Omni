@@ -36,8 +36,10 @@ import { extractPushNotificationData } from './event-codes';
 import { LOCAL_NOTIFICATION_KINDS, openLocalNotification, readLocalNotificationData } from './local-notification-data';
 import { cancelAllLocalNotifications } from './local-notifications';
 import { type PushNotificationData, usePushNotificationModalStore } from './push-modal-store';
+import { type PushPermissionState, recordPushBlocked, recordPushPermission, recordPushRegistered, resetPushRegistrationStatus } from './push-status';
 import { clearRegisteredPushToken, notifyPushTokenRegistered } from './push-token-listeners';
-import type { PushNotificationService, PushRegistrationTrigger, RegisterOptions, UsePushNotificationsResult } from './push-types';
+import type { PushNotificationService, PushRegistrationTrigger, RegisterOptions, SignedOutNoticeContent, UsePushNotificationsResult } from './push-types';
+import { isRegistrationRefreshDue, PUSH_REGISTRATION_CHECK_INTERVAL_MS } from './registration-refresh';
 import {
   createMemoryNotificationsKv,
   isRemovalConfirmed,
@@ -60,6 +62,50 @@ export const HANDLED_RESPONSE_LIMIT = 200;
 
 /** A stalled sign-out call must not hold sign-out up. */
 const SIGN_OUT_TIMEOUT_MS = 10_000;
+
+/**
+ * iOS waits for APNs to hand over the device token with no limit of its own (a new phone without an APNs connection
+ * yet). Registrations run one at a time, so one that waits longer gives the queue back to the next check; a token that
+ * arrives later still registers through the push token listener.
+ */
+export const PUSH_TOKEN_TIMEOUT_MS = 30_000;
+
+/** The notification a forced sign-out leaves on the device (`showSignedOutNotice`): one at a time. */
+export const SIGNED_OUT_NOTICE_ID = 'rg-signed-out-notice';
+
+/** The general notification channel every app creates (Core's `notif`). */
+const SIGNED_OUT_NOTICE_CHANNEL_ID = 'notif';
+
+class PushTokenTimeoutError extends Error {
+  constructor() {
+    super('The device push token did not arrive in time');
+    this.name = 'PushTokenTimeoutError';
+  }
+}
+
+/**
+ * The OS answer as the push status shows it. iOS reports provisional (quiet) delivery as "undetermined" in `status`;
+ * its own `ios.status` tells them apart.
+ */
+const permissionOf = (response: Notifications.NotificationPermissionsStatus): PushPermissionState => {
+  if (response.status === 'granted') return 'granted';
+
+  if (response.status === 'denied') return 'denied';
+  const iosStatus = response.ios?.status;
+
+  return iosStatus === Notifications.IosAuthorizationStatus.PROVISIONAL || iosStatus === Notifications.IosAuthorizationStatus.EPHEMERAL ? 'provisional' : 'undetermined';
+};
+
+/**
+ * iOS keeps its APNs token when the server refuses to take it off at sign-out (owner decision 2026-11-30). Unregistering
+ * it made APNs answer `Unregistered` for every subscriber still holding it, so a forced sign-out silently stopped the
+ * member's own call alerts until they signed in again. The ended session's pushes may now still arrive on this device.
+ */
+const keepApnsTokenAfterRefusal = (): boolean => {
+  logger.warn({ message: 'Push: the server refused to take this device token off at sign-out; iOS keeps the token' });
+
+  return true;
+};
 
 /** Keeps pending sign-out ids unique within one run of the app (the time alone can repeat). */
 let pendingSignOutSequence = 0;
@@ -127,6 +173,9 @@ const foregroundPresentation = (request: Notifications.NotificationRequest): Not
   return isAlertSuppressed({ channel: 'presentation', eventCode: extractPushNotificationData(request).eventCode ?? null }) ? QUIET_FOREGROUND_PRESENTATION : FOREGROUND_PRESENTATION;
 };
 
+/** The native token (APNs hex on iOS, FCM on Android) as a string; empty when the OS handed over none. */
+const deviceTokenOf = (devicePushToken: Notifications.DevicePushToken): string => (typeof devicePushToken.data === 'string' ? devicePushToken.data : '');
+
 const errorContext = (error: unknown): { errorName: string; errorMessage: string } => ({
   errorName: error instanceof Error ? error.name : 'UnknownError',
   errorMessage: error instanceof Error ? error.message : String(error),
@@ -163,13 +212,18 @@ const toNotifeeChannel = (spec: AndroidChannelSpec): AndroidChannel => {
 
 class NativePushNotificationService implements PushNotificationService {
   private pushToken: string | null = null;
+  /**
+   * The device token last seen, from a token-change event or the app's own read. Reading the token fires the change event (SDK
+   * 58): a registration that stops before taking the token (an unreadable sign-out list) must not be queued again by its own read.
+   */
+  private observedToken: string | null = null;
   private store: RegistrationStore | null = null;
   private storeKv: NotificationsKv | null = null;
   private memoryKv = createMemoryNotificationsKv();
   /** What the server has registered (token, subscriber); persisted. Undefined until read from storage. */
   private registration: StoredNativePushRegistration | null | undefined = undefined;
-  /** Server, subject and token of the last registration the server took. */
-  private registeredKey: string | null = null;
+  /** Server, subject and token of the last registration the server took, and when (`registration-refresh.ts`). */
+  private registered: { key: string; at: number } | null = null;
   /** Replaced at sign-out, so a registration in flight can tell its session has ended. */
   private session: PushSession = {};
   /** Pending sign-outs being taken off now, by record id. */
@@ -178,6 +232,7 @@ class NativePushNotificationService implements PushNotificationService {
   private initialized = false;
   private notificationListener: { remove: () => void } | null = null;
   private responseListener: { remove: () => void } | null = null;
+  private pushTokenListener: { remove: () => void } | null = null;
   private notifeeForegroundUnsubscribe: (() => void) | null = null;
   /**
    * Request identifiers of taps already routed. On a cold start the same launch tap can arrive through both the
@@ -229,6 +284,7 @@ class NativePushNotificationService implements PushNotificationService {
     // Listeners first, synchronously, so receipts and taps during startup are not missed.
     this.notificationListener = Notifications.addNotificationReceivedListener(this.handleNotificationReceived);
     this.responseListener = Notifications.addNotificationResponseReceivedListener(this.handleNotificationResponse);
+    this.pushTokenListener = Notifications.addPushTokenListener(this.handlePushTokenChanged);
     this.setupNotifeeEvents();
 
     // A sign-out the previous run could not finish (killed, offline) takes its token off now; never holds up startup.
@@ -248,6 +304,8 @@ class NativePushNotificationService implements PushNotificationService {
     this.notificationListener = null;
     this.responseListener?.remove();
     this.responseListener = null;
+    this.pushTokenListener?.remove();
+    this.pushTokenListener = null;
     this.notifeeForegroundUnsubscribe?.();
     this.notifeeForegroundUnsubscribe = null;
     this.initialized = false;
@@ -442,6 +500,23 @@ class NativePushNotificationService implements PushNotificationService {
 
   // --- Registration ---
 
+  /**
+   * FCM or APNs handed the app a new device token while it runs (Android rotates FCM tokens; iOS after a restore): the
+   * server still holds the old, dead one, so register the new one now rather than at the next foreground. A token the
+   * app already holds is ignored, so the event iOS sends for the app's own token reads causes no extra registration.
+   */
+  private handlePushTokenChanged = (devicePushToken: Notifications.DevicePushToken): void => {
+    const token = deviceTokenOf(devicePushToken);
+
+    if (!token || token === this.pushToken || token === this.observedToken || !readSignedIn(getOptionalNotificationsDependencies())) {
+      return;
+    }
+
+    this.observedToken = token;
+    logger.info({ message: 'Push: the device token changed; registering it again' });
+    this.registerForPushNotifications({ requestPermission: false }).catch((error) => logger.warn({ message: 'Push registration after a token change failed', context: errorContext(error) }));
+  };
+
   registerForPushNotifications(options: RegisterOptions = {}): Promise<string | null> {
     const run = this.registrationQueue.then(() => this.register(options.requestPermission ?? true));
     this.registrationQueue = run.catch(() => undefined);
@@ -450,7 +525,7 @@ class NativePushNotificationService implements PushNotificationService {
   }
 
   resetRegistration(): void {
-    this.registeredKey = null;
+    this.registered = null;
   }
 
   getPushToken(): string | null {
@@ -465,7 +540,8 @@ class NativePushNotificationService implements PushNotificationService {
     }
 
     if (!Device.isDevice) {
-      logger.warn({ message: 'Push notifications are not available on a simulator/emulator' });
+      recordPushPermission('unsupported');
+      recordPushBlocked('unsupported');
 
       return null;
     }
@@ -483,18 +559,17 @@ class NativePushNotificationService implements PushNotificationService {
     const session = this.session;
 
     try {
-      const { status: existingStatus } = await Notifications.getPermissionsAsync();
-      let finalStatus = existingStatus;
+      let permission = await Notifications.getPermissionsAsync();
 
-      if (existingStatus !== 'granted' && requestPermission) {
-        const { status } = await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: true, allowSound: true, allowCriticalAlerts: true } });
-        finalStatus = status;
+      if (permission.status !== 'granted' && requestPermission) {
+        permission = await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: true, allowSound: true, allowCriticalAlerts: true } });
       }
 
-      if (finalStatus !== 'granted') {
-        if (requestPermission) {
-          logger.warn({ message: 'Push notification permission not granted', context: { status: finalStatus } });
-        }
+      recordPushPermission(permissionOf(permission));
+
+      // Checks that do not prompt (foreground, hourly, reconnect) stop here too, and the status says why (once in the log).
+      if (permission.status !== 'granted') {
+        recordPushBlocked('permission');
 
         return null;
       }
@@ -504,7 +579,8 @@ class NativePushNotificationService implements PushNotificationService {
         const settings = await notifee.requestPermission({ alert: true, badge: true, sound: true, criticalAlert: true });
 
         if (settings.authorizationStatus === AuthorizationStatus.DENIED) {
-          logger.warn({ message: 'Notifee notification permission denied' });
+          recordPushPermission('denied');
+          recordPushBlocked('permission');
 
           return null;
         }
@@ -515,27 +591,32 @@ class NativePushNotificationService implements PushNotificationService {
       // A sign-out list that cannot be read may hold an ended session's registration of this token: never taken for an
       // empty one, so registration waits for a read that works (the next registration).
       if (!this.getStore().canReadPendingSignOuts()) {
-        logger.warn({ message: 'Push: registration waits until the stored sign-outs can be read' });
+        recordPushBlocked('pendingSignOut');
 
         return null;
       }
 
       // A previous session's registration of this token is still on the server (its removal failed and is retried):
       // registered for this session too, the token would deliver both sessions' pushes here, and the retried removal
-      // would later take it off this session as well. A new device token first; when the device hands the same one back
-      // (iOS may), this registration waits for the removal, which runs again before every registration and at launch.
+      // would later take it off this session as well. Android gets a new device token first; iOS keeps its token, so the
+      // registration waits for the removal, which runs again before every registration and at launch (and settles once
+      // the ended session's access token is past its lifetime).
       if (token && this.isPendingSignOutToken(token)) {
-        await this.rotateDeviceToken();
-        token = await this.readDeviceToken();
+        if (Platform.OS !== 'ios') {
+          await this.rotateDeviceToken();
+          token = await this.readDeviceToken();
+        }
 
         if (token && this.isPendingSignOutToken(token)) {
-          logger.warn({ message: 'Push: registration waits until the previous session has taken this device token off' });
+          recordPushBlocked('pendingSignOut');
 
           return null;
         }
       }
 
       if (!token) {
+        recordPushBlocked('noToken');
+
         return null;
       }
 
@@ -549,10 +630,12 @@ class NativePushNotificationService implements PushNotificationService {
       const apiUrl = deps.getBaseApiUrl();
       const key = [apiUrl, identityKey(identity), token].join('|');
 
-      if (key === this.registeredKey) {
-        // Already registered: the followers hear it again (as on the web), so one whose own registration failed (the
-        // Dispatch desk subscriber) tries again on this check instead of waiting for a new token or a restart.
+      if (this.registered && key === this.registered.key && !isRegistrationRefreshDue(this.registered.at)) {
+        // Registered recently: the followers hear it again (as on the web), so one whose own registration failed (the
+        // Dispatch desk subscriber) tries again on this check instead of waiting for a new token or a restart. Once the
+        // registration is due, it is sent again: the server may have lost it or handed it to another device.
         notifyPushTokenRegistered({ token, platform: Platform.OS === 'ios' ? PUSH_PLATFORM_IOS : PUSH_PLATFORM_ANDROID });
+        recordPushRegistered(token, this.registered.at);
 
         return token;
       }
@@ -589,14 +672,15 @@ class NativePushNotificationService implements PushNotificationService {
       }
 
       if (!isPushRegistrationAccepted(result)) {
-        logger.warn({ message: 'Push registration was not accepted by the server', context: { status: result?.Status, subject: identity.kind } });
+        recordPushBlocked('notAccepted', { serverStatus: result?.Status ?? null });
 
         return null;
       }
 
       const previous = this.getRegistration();
       this.setRegistration(registration);
-      this.registeredKey = key;
+      this.registered = { key, at: Date.now() };
+      recordPushRegistered(token, this.registered.at);
       // Subscribers that follow this registration (the Dispatch desk's own subscriber) take the same token.
       notifyPushTokenRegistered({ token, platform: Platform.OS === 'ios' ? PUSH_PLATFORM_IOS : PUSH_PLATFORM_ANDROID });
 
@@ -616,7 +700,12 @@ class NativePushNotificationService implements PushNotificationService {
 
       return token;
     } catch (error) {
-      logger.warn({ message: 'Error registering for push notifications', context: errorContext(error) });
+      if (error instanceof PushTokenTimeoutError) {
+        recordPushBlocked('tokenTimeout');
+      } else {
+        logger.warn({ message: 'Error registering for push notifications', context: errorContext(error) });
+        recordPushBlocked('error');
+      }
 
       return null;
     }
@@ -672,7 +761,7 @@ class NativePushNotificationService implements PushNotificationService {
       store.setStale([]);
     }
 
-    this.registeredKey = null;
+    this.registered = null;
     // A registration still in flight belongs to this session and takes itself off the same way once it lands.
     this.session.signOut = { accessToken, apiUrl, headers };
     this.session = {};
@@ -733,12 +822,11 @@ class NativePushNotificationService implements PushNotificationService {
         })
       );
 
-      // A refused registration stays recorded until the device token has been replaced: an app killed before that, or a
-      // replacement that fails, tries again at the next launch or registration. A refusal is final, so the record goes
-      // once the replacement ran, even when iOS hands the same token back: that token then still delivers the ended
-      // session's pushes whether or not anything registers it, and keeping the record would only stop the next session
-      // registering it, so its own pushes, call alerts included, never arrive.
-      if (refused.length > 0 && (await this.rotateDeviceToken())) {
+      // A refusal is final. Android replaces its device token, and the record stays until that ran (an app killed before
+      // it, or a replacement that fails, tries again at the next launch or registration). iOS keeps its token
+      // (`keepApnsTokenAfterRefusal`), so the record goes at once: keeping it would only stop the next session
+      // registering the same token, and its own pushes, call alerts included, would never arrive.
+      if (refused.length > 0 && (Platform.OS === 'ios' ? keepApnsTokenAfterRefusal() : await this.rotateDeviceToken())) {
         refused.forEach((registration) => this.getStore().settlePendingSignOut(record.id, registration, 'refused'));
         this.releaseSlots(refused);
       }
@@ -811,14 +899,14 @@ class NativePushNotificationService implements PushNotificationService {
   }
 
   /**
-   * The ended session can no longer take its registration off (its token is refused or past its lifetime). A new device
-   * token leaves the old registration pointing at a dead one: Android deletes the FCM token; iOS stops delivery until
-   * the next registration (APNs may hand the same token back, so the server call above is what counts there).
+   * Android only: the ended session can no longer take its registration off (its token is refused or past its
+   * lifetime), or still holds the token the next session would register. Deleting the FCM token leaves the old
+   * registration pointing at a dead one. iOS never unregisters its APNs token (`keepApnsTokenAfterRefusal`).
    */
   private async rotateDeviceToken(): Promise<boolean> {
     logger.warn({ message: 'Push: a signed-out registration could not be taken off; replacing the device token' });
     this.pushToken = null;
-    this.registeredKey = null;
+    this.registered = null;
 
     try {
       await Notifications.unregisterForNotificationsAsync();
@@ -838,10 +926,24 @@ class NativePushNotificationService implements PushNotificationService {
       .some((record) => record.registrations.some((registration) => registration.Token === token));
   }
 
+  /** The device token, or `PushTokenTimeoutError` once `PUSH_TOKEN_TIMEOUT_MS` passed without one. */
   private async readDeviceToken(): Promise<string> {
-    const devicePushToken = await Notifications.getDevicePushTokenAsync();
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
-    return typeof devicePushToken.data === 'string' ? devicePushToken.data : '';
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new PushTokenTimeoutError()), PUSH_TOKEN_TIMEOUT_MS);
+    });
+
+    try {
+      const token = deviceTokenOf(await Promise.race([Notifications.getDevicePushTokenAsync(), timeout]));
+
+      // The change event this read fires carries the same token: it is not a new one to register.
+      this.observedToken = token || this.observedToken;
+
+      return token;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /** Straight to the server, not through the api client: its 401 handling would re-enter logout. Quiet by design. */
@@ -889,9 +991,11 @@ class NativePushNotificationService implements PushNotificationService {
 
   async clearLocalState(): Promise<void> {
     this.pushToken = null;
+    this.observedToken = null;
     clearRegisteredPushToken();
+    resetPushRegistrationStatus();
     this.clearRegistrationSlots();
-    this.registeredKey = null;
+    this.registered = null;
     this.handledResponseIds.clear();
     usePushNotificationModalStore.getState().hideNotificationModal();
     await Notifications.setBadgeCountAsync(0).catch(() => undefined);
@@ -909,15 +1013,38 @@ class NativePushNotificationService implements PushNotificationService {
     await Notifications.setBadgeCountAsync(0).catch(() => undefined);
   }
 
+  /**
+   * Tells the member, on the device itself, that the server ended their session: a forced sign-out can happen while the
+   * phone is in a pocket, and nothing else says the app is signed out (iOS still delivers pushes to its kept token, but a
+   * tap opens the sign-in screen). Shown at once on the general notification channel; a tap opens the app. Never throws.
+   */
+  async showSignedOutNotice({ title, body }: SignedOutNoticeContent): Promise<void> {
+    if (Platform.OS === 'web') return;
+
+    const content: Notifications.NotificationContentInput = { title, body };
+
+    // iOS plays the bundled file; Android plays the channel's sound.
+    if (Platform.OS === 'ios') {
+      content.sound = 'modernnotification.wav';
+    }
+
+    try {
+      await Notifications.scheduleNotificationAsync({ identifier: SIGNED_OUT_NOTICE_ID, content, trigger: Platform.OS === 'android' ? { channelId: SIGNED_OUT_NOTICE_CHANNEL_ID } : null });
+    } catch (error) {
+      logger.warn({ message: 'Push: the signed-out notice could not be shown', context: errorContext(error) });
+    }
+  }
+
   /** Test hook. */
   resetForTests(): void {
     this.cleanup();
     this.pushToken = null;
+    this.observedToken = null;
     this.store = null;
     this.storeKv = null;
     this.memoryKv = createMemoryNotificationsKv();
     this.registration = undefined;
-    this.registeredKey = null;
+    this.registered = null;
     this.session = {};
     this.settling = new Map();
     this.registrationQueue = Promise.resolve();
@@ -935,11 +1062,13 @@ const registerInBackground = (requestPermission: boolean): void => {
 
 /**
  * Keeps this device registered while signed in: registers when the session's identity changes (prompting for
- * permission), and checks again WITHOUT prompting whenever the app returns to the foreground — that retries a failed
- * registration and picks up a permission granted in system settings or a rotated token. The app shell also checks again
- * when the network comes back (`default-steps.ts`), so a registration that waited on the network, or on a previous
- * session's sign-out, does not wait for the app to leave the foreground. A server that recovers while the network stayed
- * up is picked up at the next of those.
+ * permission), and checks again WITHOUT prompting whenever the app returns to the foreground and every
+ * `PUSH_REGISTRATION_CHECK_INTERVAL_MS` while it stays open (a unit's mounted tablet or a wall never leaves it) — that
+ * retries a failed registration, picks up a permission granted in system settings or a rotated token, and sends a
+ * registration again once it is `PUSH_REGISTRATION_REFRESH_MS` old (`registration-refresh.ts`). The app shell also
+ * checks again when the network comes back (`default-steps.ts`), so a registration that waited on the network, or on a
+ * previous session's sign-out, does not wait for the app to leave the foreground. A token the OS replaces while the app
+ * runs registers at once (the service's push token listener).
  */
 export const usePushNotifications = (trigger: PushRegistrationTrigger): UsePushNotificationsResult => {
   const { isActive } = useAppLifecycle();
@@ -958,6 +1087,13 @@ export const usePushNotifications = (trigger: PushRegistrationTrigger): UsePushN
     if (Platform.OS !== 'web' && cameToForeground && key) {
       registerInBackground(false);
     }
+  }, [isActive, key]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || !isActive || !key) return undefined;
+    const timer = setInterval(() => registerInBackground(false), PUSH_REGISTRATION_CHECK_INTERVAL_MS);
+
+    return () => clearInterval(timer);
   }, [isActive, key]);
 
   return { pushToken: pushNotificationService.getPushToken() };

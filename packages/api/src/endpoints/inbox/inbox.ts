@@ -10,7 +10,7 @@ export const inboxEndpoints = defineEndpoints('inbox', {
 
 const E = inboxEndpoints;
 
-/** Deletes a message from the caller's own inbox by its ID. Without a unit the message must be in the caller's own inbox (Responder/Dispatch, or the IC app's); with one, in that unit's inbox (Unit app), and the unit must be in the caller's department. A message anywhere else is reported as not found. `DELETE /Inbox/DeleteMessage` — legacy: BDIRU. */
+/** Deletes a message from the caller's own inbox by its ID. Without a unit the message must be in the caller's own inbox (the Responder, IC or Dispatch app's); with one, in that unit's inbox (Unit app), and the unit must be in the caller's department. A message anywhere else is reported as not found. `DELETE /Inbox/DeleteMessage` — legacy: BDIRU. */
 export const deleteInboxMessage = (ctx: ApiContext, params: { messageId: string; unitId?: number | string }, options?: RequestOptions): Promise<UnknownV4Result> =>
   request<UnknownV4Result>(ctx, E.deleteInboxMessage, { params }, options);
 

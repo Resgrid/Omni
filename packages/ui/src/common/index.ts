@@ -6,4 +6,4 @@ export { REALTIME_OUTAGE_GRACE_MS, type RealtimeHubOutage, RealtimeStatusBanner,
 export { type AppBarExit, AppBarExitContext, type AppBarScreenTitle, type AppBarTitleSlot, AppBarTitleSlotContext, ScreenHeader, type ScreenHeaderProps, useAppBarExit, useAppBarTitle } from './screen-header';
 export { SYNC_NOTICE_DELAY_MS, SyncAttentionToast, type SyncAttentionToastProps } from './sync-attention-toast';
 export { getTypeIconUrl, getTypeMapIcon, normalizeMapIconKey, TypeIcon, type TypeIconProps, type TypeMapIconEntry, TypeMapIconProvider, type TypeMapIconRegistry } from './type-icon';
-export { ZeroState, type ZeroStateProps } from './zero-state';
+export { RefreshFailedNotice, type RefreshFailedNoticeProps, ZeroState, type ZeroStateProps } from './zero-state';

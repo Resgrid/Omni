@@ -2,7 +2,7 @@ import { securityStore, useAuthStore } from '@resgrid/auth';
 import { DepartmentRightsResultData } from '@resgrid/models';
 
 import { resetShellRuntimeForTests } from '../runtime-holder';
-import { getSessionScope, getSessionUserId, isSessionSignedIn, setActiveUnitProvider } from '../session';
+import { getNotificationsSession, getSessionScope, getSessionUserId, isSessionSignedIn, setActiveUnitProvider } from '../session';
 
 const rights = (DepartmentId: number): DepartmentRightsResultData => Object.assign(new DepartmentRightsResultData(), { DepartmentId, DepartmentCode: 'ABCD' });
 
@@ -45,5 +45,35 @@ describe('session getters (offline scope)', () => {
     useAuthStore.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh', userId: 'user-1' });
     securityStore.setState({ rights: null });
     expect(getSessionScope()).toBeNull();
+  });
+});
+
+describe('notifications session (Novu inbox hashes)', () => {
+  beforeEach(() => {
+    useAuthStore.setState({ status: 'signedIn', accessToken: 'access', refreshToken: 'refresh', userId: 'user-1' });
+  });
+
+  afterEach(() => {
+    securityStore.setState({ rights: null });
+    useAuthStore.setState({ status: 'signedOut', accessToken: null, refreshToken: null, userId: null });
+  });
+
+  // The Dispatch inbox opens its own subscriber only once the server sends NovuDispatchSubscriberHash (null without a
+  // Novu secret); a server that leaves it out keeps the Dispatch inbox on the user subscriber, so absent must stay absent.
+  it('passes the Dispatch hash through, null included, and leaves it out when the server sent none', () => {
+    securityStore.setState({ rights: Object.assign(rights(7), { NovuSubscriberHash: 'u', NovuICSubscriberHash: 'ic', NovuDispatchSubscriberHash: 'd' }) });
+    expect(getNotificationsSession()).toEqual({
+      userId: 'user-1',
+      departmentId: 7,
+      departmentCode: 'ABCD',
+      rights: { NovuSubscriberHash: 'u', NovuICSubscriberHash: 'ic', NovuDispatchSubscriberHash: 'd' },
+    });
+
+    securityStore.setState({ rights: Object.assign(rights(7), { NovuDispatchSubscriberHash: null }) });
+    expect(getNotificationsSession()?.rights).toEqual({ NovuSubscriberHash: null, NovuICSubscriberHash: null, NovuDispatchSubscriberHash: null });
+
+    securityStore.setState({ rights: rights(7) });
+    expect(getNotificationsSession()?.rights).toEqual({ NovuSubscriberHash: null, NovuICSubscriberHash: null });
+    expect(getNotificationsSession()?.rights).not.toHaveProperty('NovuDispatchSubscriberHash');
   });
 });

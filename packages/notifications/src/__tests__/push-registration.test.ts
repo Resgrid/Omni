@@ -5,14 +5,18 @@
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { pushNotificationService, usePushNotifications } from '../push-notification';
+import { getPushSource } from '../configure';
+import { PUSH_TOKEN_TIMEOUT_MS, pushNotificationService, SIGNED_OUT_NOTICE_ID, usePushNotifications } from '../push-notification';
+import { getPushRegistrationStatus, resetPushRegistrationStatus } from '../push-status';
+import { onPushTokenRegistered, resetPushTokenListenersForTests } from '../push-token-listeners';
 import type { PushRegistrationTrigger } from '../push-types';
+import { PUSH_REGISTRATION_CHECK_INTERVAL_MS, PUSH_REGISTRATION_REFRESH_MS } from '../registration-refresh';
 import { NATIVE_PUSH_PENDING_SIGN_OUTS_KEY, NATIVE_PUSH_REGISTRATION_KEY, NATIVE_PUSH_STALE_REGISTRATIONS_KEY, PENDING_SIGN_OUT_MAX_AGE_MS } from '../registration-storage';
 import { BASE_API_URL, configureForTest, defaultSession, flushAll, selectVariant, type TestContext } from './helpers';
 import { mockSetAppActive } from './mocks/core';
 import { mockSetIsDevice } from './mocks/expo-device';
 import * as notifications from './mocks/expo-notifications';
-import { mockNotificationState, mockResetNotifications } from './mocks/expo-notifications';
+import { mockNotificationState, mockResetNotifications, mockRotatePushToken } from './mocks/expo-notifications';
 import { AuthorizationStatus, mockNotifeeState, mockResetNotifee } from './mocks/notifee';
 
 const rn = jest.requireMock('react-native') as { Platform: { OS: string } };
@@ -56,6 +60,8 @@ beforeEach(() => {
   mockSetIsDevice(true);
   mockSetAppActive(true);
   pushNotificationService.resetForTests();
+  resetPushTokenListenersForTests();
+  resetPushRegistrationStatus();
   ctx = configureForTest();
   fetchMock = jest.fn(async () => removedAnswer());
   (globalThis as unknown as { fetch: unknown }).fetch = fetchMock;
@@ -67,14 +73,31 @@ describe('registration per subject', () => {
     expect(registrations()).toEqual([{ method: 'POST', url: '/Devices/RegisterUnitDevice', data: { Platform: 1, Token: 'device-token', DeviceUuid: 'device-uuid', Prefix: 'DEPT', UnitId: '12' } }]);
   });
 
-  it('registers the person with no unit and no Source (Responder, BigBoard)', async () => {
-    for (const variant of ['responder', 'bigboard'] as const) {
+  it('registers the Responder person with no unit and no Source', async () => {
+    selectVariant('responder');
+    await register();
+    expect(registrations()).toEqual([{ method: 'POST', url: '/Devices/RegisterDevice', data: { Platform: 1, Token: 'device-token', DeviceUuid: 'device-uuid', Prefix: 'DEPT' } }]);
+  });
+
+  // BigBoard's own Source keeps its tokens off Responder's push integrations: on the shared subscriber a BigBoard token
+  // would replace the member's Responder phone token.
+  it("registers the BigBoard user with Source 'BigBoard' and takes it off with the same Source", async () => {
+    selectVariant('bigboard');
+    await register();
+    expect(registrations()).toEqual([{ method: 'POST', url: '/Devices/RegisterDevice', data: { Platform: 1, Token: 'device-token', DeviceUuid: 'device-uuid', Prefix: 'DEPT', Source: 'BigBoard' } }]);
+
+    await pushNotificationService.unregisterAtSignOut('access-token');
+    expect(signOutCalls().map((call) => call.body)).toEqual([{ Token: 'device-token', Prefix: 'DEPT', Source: 'BigBoard' }]);
+  });
+
+  it('gives every user-subject app its own Source, none of them Responder', () => {
+    const sources = (['responder', 'dispatch', 'bigboard'] as const).map((variant) => {
       selectVariant(variant);
-      pushNotificationService.resetForTests();
-      ctx = configureForTest();
-      await register();
-      expect(registrations()).toEqual([{ method: 'POST', url: '/Devices/RegisterDevice', data: { Platform: 1, Token: 'device-token', DeviceUuid: 'device-uuid', Prefix: 'DEPT' } }]);
-    }
+
+      return getPushSource() ?? null;
+    });
+
+    expect(sources).toEqual([null, 'Dispatch', 'BigBoard']);
   });
 
   // Dispatch's own Source (manifest capabilities.push.source) lets Core keep its tokens on Dispatch's push integrations.
@@ -117,7 +140,8 @@ describe('registration per subject', () => {
   });
 
   it('registers nothing for a variant whose push subject is none', async () => {
-    selectVariant('bigboard', { subject: 'none' });
+    // A Source goes only with the user subject.
+    selectVariant('bigboard', { subject: 'none', source: undefined });
     await expect(register()).resolves.toBeNull();
     expect(ctx.api.requests).toEqual([]);
   });
@@ -205,6 +229,63 @@ describe('re-registration', () => {
     expect(registrations()).toHaveLength(1);
   });
 
+  // Core answers Queued before its Novu write, and that write replaces the subscriber's token: a device that stays
+  // running must send its registration again, or a lost or taken-over one never comes back until a restart.
+  it.each(['responder', 'unit'] as const)('sends an unchanged registration again once it is due, and not before (%s)', async (variant) => {
+    selectVariant(variant);
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+
+    try {
+      await register();
+      clock.mockReturnValue(1_000_000 + PUSH_REGISTRATION_REFRESH_MS - 1);
+      await register(false);
+      expect(registrations()).toHaveLength(1);
+
+      clock.mockReturnValue(1_000_000 + PUSH_REGISTRATION_REFRESH_MS);
+      await register(false);
+      expect(registrations()).toHaveLength(2);
+      expect(registrations()[1].data).toEqual(registrations()[0].data);
+      // The same subscriber again: nothing is taken off.
+      expect(unregistrations()).toEqual([]);
+
+      // The refreshed registration starts a new period.
+      clock.mockReturnValue(1_000_000 + PUSH_REGISTRATION_REFRESH_MS + 60_000);
+      await register(false);
+      expect(registrations()).toHaveLength(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('sends the registration again when the clock went back past it', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(5_000_000);
+
+    try {
+      await register();
+      clock.mockReturnValue(4_000_000);
+      await register(false);
+      expect(registrations()).toHaveLength(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('tells the followers (the Dispatch desk) about a refreshed registration', async () => {
+    const heard: string[] = [];
+    const stop = onPushTokenRegistered((registered) => heard.push(registered.token));
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+
+    try {
+      await register();
+      clock.mockReturnValue(1_000_000 + PUSH_REGISTRATION_REFRESH_MS);
+      await register(false);
+      expect(heard).toEqual(['device-token', 'device-token']);
+    } finally {
+      clock.mockRestore();
+      stop();
+    }
+  });
+
   it('does not register a session that moved on while its token was sorted out', async () => {
     notifications.getDevicePushTokenAsync.mockImplementationOnce(async () => {
       if (ctx.state.session) ctx.state.session = { ...ctx.state.session, departmentCode: 'MOVED' };
@@ -212,6 +293,40 @@ describe('re-registration', () => {
       return { type: 'ios', data: 'device-token' };
     });
     await expect(register()).resolves.toBeNull();
+    expect(registrations()).toEqual([]);
+  });
+});
+
+describe('device token changes', () => {
+  beforeEach(async () => {
+    selectVariant('responder');
+    await pushNotificationService.initialize();
+  });
+
+  it('registers a token the OS replaced while the app runs, without waiting for the foreground', async () => {
+    await register();
+    notifee().requestPermission.mockClear();
+    mockRotatePushToken('fcm-rotated');
+    await flushAll(20);
+    expect(registrations().map((request) => request.data?.Token)).toEqual(['device-token', 'fcm-rotated']);
+    // Never prompts: the permission was already sorted out.
+    expect(notifee().requestPermission).not.toHaveBeenCalled();
+  });
+
+  it('ignores the token the app already holds (iOS reports its own reads too)', async () => {
+    await register();
+    mockRotatePushToken('device-token');
+    await flushAll(20);
+    expect(registrations()).toHaveLength(1);
+  });
+
+  it.each([
+    ['signed out', () => (ctx.state.signedIn = false)],
+    ['listeners removed', () => pushNotificationService.cleanup()],
+  ])('registers nothing when %s', async (_label, arrange) => {
+    arrange();
+    mockRotatePushToken('fcm-rotated');
+    await flushAll(20);
     expect(registrations()).toEqual([]);
   });
 });
@@ -476,7 +591,34 @@ describe('sign-out', () => {
       expect(registrations()).toHaveLength(2);
     });
 
-    it('never registers the next session with a token a sign-out storage refused to record still holds on the server', async () => {
+    it('never loops on its own token reads while it waits for a sign-out list that cannot be read', async () => {
+      await pushNotificationService.initialize();
+      await register();
+      fetchMock.mockRejectedValueOnce(new Error('Network Error'));
+      await pushNotificationService.unregisterAtSignOut('ended-token');
+      const getJSON = ctx.storage.getJSON.bind(ctx.storage);
+      jest.spyOn(ctx.storage, 'getJSON').mockImplementation((key) => (key === NATIVE_PUSH_PENDING_SIGN_OUTS_KEY ? null : getJSON(key)));
+      ctx.state.session = { ...defaultSession(), userId: 'user-2' };
+      // SDK 58: reading the device token fires the token-change listener with the token read.
+      notifications.getDevicePushTokenAsync.mockImplementation(async () => {
+        const token = { type: 'ios', data: mockNotificationState.token };
+
+        mockNotificationState.pushTokens.forEach((listener) => listener(token));
+
+        return token;
+      });
+      notifications.getDevicePushTokenAsync.mockClear();
+
+      mockRotatePushToken('device-token-new');
+      await flushAll(60);
+
+      // The change is registered once (blocked by the unreadable list); its own reads queue nothing more.
+      expect(notifications.getDevicePushTokenAsync.mock.calls.length).toBeLessThanOrEqual(2);
+      expect(getPushRegistrationStatus().blocked).toBe('pendingSignOut');
+    });
+
+    it('never registers the next session with a token a sign-out storage refused to record still holds on the server (Android)', async () => {
+      rn.Platform.OS = 'android';
       await register();
       const setJSON = ctx.storage.setJSON.bind(ctx.storage);
       jest.spyOn(ctx.storage, 'setJSON').mockImplementation((key, value) => (key === NATIVE_PUSH_PENDING_SIGN_OUTS_KEY ? false : setJSON(key, value)));
@@ -491,7 +633,8 @@ describe('sign-out', () => {
       expect(registrations().map((request) => request.data?.Token)).toEqual(['device-token', 'device-token-rotated']);
     });
 
-    it('stores a sign-out storage refused once storage takes it, before the next registration', async () => {
+    it('stores a sign-out storage refused once storage takes it, before the next registration (Android)', async () => {
+      rn.Platform.OS = 'android';
       await register();
       const setJSON = ctx.storage.setJSON.bind(ctx.storage);
       const refusing = jest.spyOn(ctx.storage, 'setJSON').mockImplementation((key, value) => (key === NATIVE_PUSH_PENDING_SIGN_OUTS_KEY ? false : setJSON(key, value)));
@@ -552,7 +695,8 @@ describe('sign-out', () => {
       expect(pending()).toBeNull();
     });
 
-    it('replaces the device token when the ended session can no longer take it off, and registers the new one next', async () => {
+    it('replaces the device token when the ended session can no longer take it off, and registers the new one next (Android)', async () => {
+      rn.Platform.OS = 'android';
       await register();
       fetchMock.mockResolvedValueOnce({ ok: false, status: 401 });
       await pushNotificationService.unregisterAtSignOut('expired-token');
@@ -563,7 +707,40 @@ describe('sign-out', () => {
       expect(registrations().map((request) => request.data?.Token)).toEqual(['device-token', 'device-token-rotated']);
     });
 
-    it('stops using the ended token after its lifetime and replaces the device token instead', async () => {
+    // Owner decision 2026-11-30: unregistering the APNs token made APNs answer `Unregistered` for the member's own
+    // subscriber after a forced sign-out, so their call alerts stopped until they signed in again.
+    it('keeps the APNs token when the server refuses to take it off, drops the record and registers the same token next (iOS)', async () => {
+      await register();
+      fetchMock.mockResolvedValueOnce({ ok: false, status: 401 });
+      await pushNotificationService.unregisterAtSignOut('expired-token');
+      expect(notifications.unregisterForNotificationsAsync).not.toHaveBeenCalled();
+      expect(pending()).toBeNull();
+
+      await register();
+      expect(notifications.unregisterForNotificationsAsync).not.toHaveBeenCalled();
+      expect(registrations().map((request) => request.data?.Token)).toEqual(['device-token', 'device-token']);
+    });
+
+    it('keeps the APNs token once the ended token is past its lifetime, and drops the record (iOS)', async () => {
+      await register();
+      fetchMock.mockRejectedValueOnce(new Error('Network Error'));
+      await pushNotificationService.unregisterAtSignOut('ended-token');
+      const now = Date.now();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(now + PENDING_SIGN_OUT_MAX_AGE_MS + 1);
+
+      try {
+        await expect(register()).resolves.toBe('device-token');
+      } finally {
+        clock.mockRestore();
+      }
+
+      expect(unregisterCalls()).toHaveLength(1);
+      expect(notifications.unregisterForNotificationsAsync).not.toHaveBeenCalled();
+      expect(pending()).toBeNull();
+    });
+
+    it('stops using the ended token after its lifetime and replaces the device token instead (Android)', async () => {
+      rn.Platform.OS = 'android';
       await register();
       fetchMock.mockRejectedValueOnce(new Error('Network Error'));
       await pushNotificationService.unregisterAtSignOut('ended-token');
@@ -593,7 +770,8 @@ describe('sign-out', () => {
       expect(pending()).toBeNull();
     });
 
-    it('keeps a refused sign-out recorded until the device token has been replaced', async () => {
+    it('keeps a refused sign-out recorded until the device token has been replaced (Android)', async () => {
+      rn.Platform.OS = 'android';
       await register();
       fetchMock.mockResolvedValueOnce({ ok: false, status: 401 });
       notifications.unregisterForNotificationsAsync.mockRejectedValueOnce(new Error('unavailable'));
@@ -607,7 +785,8 @@ describe('sign-out', () => {
       expect(registrations().map((request) => request.data?.Token)).toEqual(['device-token', 'device-token-rotated']);
     });
 
-    it('never registers the next session with a token the previous session still holds on the server', async () => {
+    it('never registers the next session with a token the previous session still holds on the server (Android)', async () => {
+      rn.Platform.OS = 'android';
       await register();
       fetchMock.mockRejectedValue(new Error('Network Error'));
       await pushNotificationService.unregisterAtSignOut('ended-token');
@@ -618,14 +797,15 @@ describe('sign-out', () => {
       expect(pending()).toEqual([expect.objectContaining({ registrations: [expect.objectContaining({ Token: 'device-token' })] })]);
     });
 
-    it('waits to register while the device hands back the token the previous session still holds (iOS)', async () => {
+    it('waits, without unregistering its APNs token, while the previous session still holds that token (iOS)', async () => {
       await register();
       fetchMock.mockRejectedValue(new Error('Network Error'));
       await pushNotificationService.unregisterAtSignOut('ended-token');
 
-      notifications.unregisterForNotificationsAsync.mockImplementationOnce(async () => undefined);
       await expect(register()).resolves.toBeNull();
+      expect(notifications.unregisterForNotificationsAsync).not.toHaveBeenCalled();
       expect(registrations()).toHaveLength(1);
+      expect(getPushRegistrationStatus().blocked).toBe('pendingSignOut');
 
       // Once the server takes it off the ended session, the same token registers for this one.
       fetchMock.mockImplementation(async () => removedAnswer());
@@ -665,6 +845,106 @@ describe('sign-out', () => {
       await expect(register()).resolves.toBeNull();
       expect(registrations()).toEqual([]);
     });
+  });
+});
+
+// What Settings → Notifications, the alerts-off banner and the Sentry `push` context show (support's view of a device).
+describe('push status', () => {
+  const coreMock = jest.requireMock<{ logger: { warn: jest.Mock }; setSentryContext: jest.Mock }>('@resgrid/core');
+  const notRegisteredWarnings = () => coreMock.logger.warn.mock.calls.filter(([entry]: [{ message: string }]) => entry.message === 'Push: this device is not registered for push notifications');
+
+  beforeEach(() => {
+    selectVariant('responder');
+    coreMock.logger.warn.mockClear();
+    coreMock.setSentryContext.mockClear();
+  });
+
+  it('records the permission, the time and the last characters of the token the server took', async () => {
+    const before = Date.now();
+    await register();
+
+    expect(getPushRegistrationStatus()).toEqual(expect.objectContaining({ permission: 'granted', tokenSuffix: 'device-token'.slice(-6), blocked: null, serverStatus: null }));
+    expect(getPushRegistrationStatus().registeredAt).toBeGreaterThanOrEqual(before);
+    expect(coreMock.setSentryContext).toHaveBeenLastCalledWith('push', expect.objectContaining({ permission: 'granted', pushIdSuffix: 'device-token'.slice(-6), blocked: null }));
+  });
+
+  it('says notifications are off on a check that does not prompt, and logs it once', async () => {
+    mockNotificationState.permission = 'denied';
+    await register(false);
+    await register(false);
+
+    expect(registrations()).toEqual([]);
+    expect(getPushRegistrationStatus()).toEqual(expect.objectContaining({ permission: 'denied', blocked: 'permission', registeredAt: null }));
+    expect(notRegisteredWarnings()).toHaveLength(1);
+  });
+
+  it('tells provisional (quiet) iOS delivery apart from a permission never asked for', async () => {
+    // SAFETY: expo answers `ios` beside `status` on iOS; the mock's declared answer lists only `status`.
+    notifications.getPermissionsAsync.mockResolvedValueOnce({ status: 'undetermined', ios: { status: notifications.IosAuthorizationStatus.PROVISIONAL } } as never);
+    await register(false);
+
+    expect(getPushRegistrationStatus()).toEqual(expect.objectContaining({ permission: 'provisional', blocked: 'permission' }));
+  });
+
+  it("keeps the server's answer to a registration it did not accept, and clears it once one is", async () => {
+    ctx.api.respond.mockResolvedValueOnce({ Status: 'Failure' });
+    await register();
+    expect(getPushRegistrationStatus()).toEqual(expect.objectContaining({ blocked: 'notAccepted', serverStatus: 'Failure', registeredAt: null }));
+
+    await register();
+    expect(getPushRegistrationStatus()).toEqual(expect.objectContaining({ blocked: null, serverStatus: null, tokenSuffix: 'device-token'.slice(-6) }));
+  });
+
+  it('gives the queue back when the device token never arrives, and registers on the next check', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+
+    try {
+      notifications.getDevicePushTokenAsync.mockImplementationOnce(() => new Promise(() => undefined));
+      const waiting = register();
+      await flushAll();
+      expect(notifications.getDevicePushTokenAsync).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(PUSH_TOKEN_TIMEOUT_MS);
+      await expect(waiting).resolves.toBeNull();
+      expect(getPushRegistrationStatus().blocked).toBe('tokenTimeout');
+
+      await expect(register(false)).resolves.toBe('device-token');
+      expect(registrations()).toHaveLength(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('forgets the status at sign-out', async () => {
+    await register();
+    await pushNotificationService.unregisterAtSignOut('access-token');
+    await pushNotificationService.clearLocalState();
+
+    expect(getPushRegistrationStatus()).toEqual({ permission: null, registeredAt: null, tokenSuffix: null, blocked: null, serverStatus: null, checkedAt: null });
+    expect(coreMock.setSentryContext).toHaveBeenLastCalledWith('push', null);
+  });
+});
+
+describe('signed-out notice', () => {
+  const content = { title: 'Signed out of Resgrid Responder', body: 'Sign in again.' };
+
+  it('shows the notice at once with the notification sound on iOS', async () => {
+    await pushNotificationService.showSignedOutNotice(content);
+
+    expect(notifications.scheduleNotificationAsync).toHaveBeenCalledWith({ identifier: SIGNED_OUT_NOTICE_ID, content: { ...content, sound: 'modernnotification.wav' }, trigger: null });
+  });
+
+  it("shows it on Android's general notification channel", async () => {
+    rn.Platform.OS = 'android';
+    await pushNotificationService.showSignedOutNotice(content);
+
+    expect(notifications.scheduleNotificationAsync).toHaveBeenCalledWith({ identifier: SIGNED_OUT_NOTICE_ID, content, trigger: { channelId: 'notif' } });
+  });
+
+  it('never throws when the notice cannot be shown', async () => {
+    notifications.scheduleNotificationAsync.mockRejectedValueOnce(new Error('not allowed'));
+
+    await expect(pushNotificationService.showSignedOutNotice(content)).resolves.toBeUndefined();
   });
 });
 
@@ -717,6 +997,58 @@ describe('usePushNotifications', () => {
     expect(registrations()).toHaveLength(2);
     expect(notifee().requestPermission).not.toHaveBeenCalled();
     expect(notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  // A unit's mounted tablet or a wall stays in the foreground for days, so no foreground return ever checks it.
+  describe('while the app stays open', () => {
+    beforeEach(() => {
+      jest.useFakeTimers({ now: 1_000_000, doNotFake: ['setImmediate', 'nextTick'] });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const advance = async (ms: number) => {
+      await act(async () => {
+        jest.advanceTimersByTime(ms);
+      });
+      await flushAll(20);
+    };
+
+    it('checks every interval and sends the registration again once it is due', async () => {
+      await render({ signedIn: true, userId: 'user-1', departmentCode: 'DEPT' });
+      expect(registrations()).toHaveLength(1);
+      notifee().requestPermission.mockClear();
+
+      await advance(PUSH_REGISTRATION_CHECK_INTERVAL_MS);
+      expect(registrations()).toHaveLength(1);
+
+      await advance(PUSH_REGISTRATION_REFRESH_MS - PUSH_REGISTRATION_CHECK_INTERVAL_MS);
+      expect(registrations()).toHaveLength(2);
+      expect(notifee().requestPermission).not.toHaveBeenCalled();
+    });
+
+    it('picks up a registration that failed, at the next check', async () => {
+      ctx.api.respond.mockRejectedValueOnce(new Error('Network Error'));
+      await render({ signedIn: true, userId: 'user-1', departmentCode: 'DEPT' });
+      expect(registrations()).toHaveLength(1);
+
+      await advance(PUSH_REGISTRATION_CHECK_INTERVAL_MS);
+      expect(registrations()).toHaveLength(2);
+    });
+
+    it('stops checking in the background and while signed out', async () => {
+      await render({ signedIn: true, userId: 'user-1', departmentCode: 'DEPT' });
+      await act(async () => mockSetAppActive(false));
+      await advance(PUSH_REGISTRATION_REFRESH_MS * 2);
+      expect(registrations()).toHaveLength(1);
+
+      await render({ signedIn: false, userId: 'user-1', departmentCode: 'DEPT' });
+      await act(async () => mockSetAppActive(true));
+      await advance(PUSH_REGISTRATION_REFRESH_MS * 2);
+      expect(registrations()).toHaveLength(1);
+    });
   });
 
   it('registers again when the department changes for the same user', async () => {

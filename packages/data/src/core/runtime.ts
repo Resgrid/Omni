@@ -1,6 +1,6 @@
 import type { ApiContext } from '@resgrid/api';
 import { getActiveVariant, type VariantManifest } from '@resgrid/config';
-import type { DrainOptions, DrainResult, EnqueueInput, EnqueueResult, OfflineScope } from '@resgrid/offline';
+import { type DrainOptions, type DrainResult, type EnqueueInput, type EnqueueResult, isSameSession, type OfflineScope } from '@resgrid/offline';
 
 /**
  * Composition points for @resgrid/data (layer L4). The data layer never imports auth, realtime or
@@ -175,6 +175,16 @@ export function getDataSessionScope(): DataSessionScope | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether a queued write belongs to the signed-in session. A send already out when the session changed (sign-out, another
+ * department) still settles: its answer must not touch the stores the next session now holds.
+ */
+export function isDataSessionScope(scope: OfflineScope): boolean {
+  const current = getDataSessionScope();
+
+  return current !== null && isSameSession(current, scope);
 }
 
 /** The durable outbox from `initOffline()` (or a test outbox). Writes in a variant's offline scope go through it. */

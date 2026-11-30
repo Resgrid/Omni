@@ -2,13 +2,19 @@ export class DepartmentRightsResultData {
   public DepartmentName: string = '';
   public DepartmentCode: string = '';
   /**
-   * Novu subscriberHash for this user's own inbox ({DepartmentCode}_User_{userId}, Responder and Dispatch).
+   * Novu subscriberHash for this user's Responder app inbox ({DepartmentCode}_User_{userId}; BigBoard reads it too).
    * Passed to NovuProvider with the subscriber id; required once the Novu environment enforces HMAC.
    * Null when the server has no Novu configured or predates the field.
    */
   public NovuSubscriberHash?: string | null = null;
   /** Novu subscriberHash for this user's IC app inbox ({DepartmentCode}_IC_User_{userId}). */
   public NovuICSubscriberHash?: string | null = null;
+  /**
+   * Novu subscriberHash for this user's Dispatch app inbox ({DepartmentCode}_Dispatch_User_{userId}). Null when the
+   * server has no Novu secret; left out (no default here, so undefined) by a server that predates the Dispatch app's own
+   * subscriber, which still files Dispatch devices on {DepartmentCode}_User_{userId} — the Dispatch inbox stays there then.
+   */
+  public NovuDispatchSubscriberHash?: string | null;
   public FullName: string = '';
   public EmailAddress: string = '';
   public DepartmentId: string = '';
@@ -42,6 +48,18 @@ export class DepartmentRightsResultData {
    * the boards of incidents they are on. Undefined from servers that predate the field, where CanLoginToCommandApp decided.
    */
   public CanViewCommandBoards?: boolean;
+  /**
+   * Workforce Pro Tasks is offered to the department (Workforce.Pro and Workforce.Tasks on): the Tasks module is shown. Each
+   * task's actions still come from its own `Can` flags (Tasks/GetTask). Undefined from servers that predate the field.
+   */
+  public TasksOffered?: boolean;
+  /** The member holds a Workforce Pro seat (shifts plan §12.4 rule 7). Undefined from servers that predate the field. */
+  public HoldsWorkforceProSeat?: boolean;
+  /**
+   * Licensed (not read-only), seated and the Manage tasks permission: the board, assigning to others, verifying. Navigation
+   * only; the server checks every action. Undefined from servers that predate the field.
+   */
+  public CanManageTasks?: boolean;
   public Groups: GroupRightResultData[] = []; // Group Rights
 }
 

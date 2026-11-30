@@ -11,6 +11,24 @@ export interface MockParsedNotification {
   target: { kind: string; id: string } | null;
 }
 
+export interface MockPushStatus {
+  permission: 'granted' | 'denied' | 'undetermined' | 'provisional' | 'unsupported' | null;
+  registeredAt: number | null;
+  tokenSuffix: string | null;
+  blocked: string | null;
+  serverStatus: string | null;
+  checkedAt: number | null;
+}
+
+export const MOCK_PUSH_STATUS_EMPTY: MockPushStatus = { permission: null, registeredAt: null, tokenSuffix: null, blocked: null, serverStatus: null, checkedAt: null };
+
+export interface MockPushStatusHolder {
+  current: MockPushStatus;
+}
+
+/** What the mocked push status answers; reset it in `beforeEach` when a test changes it. */
+export const mockPushStatus: MockPushStatusHolder = { current: MOCK_PUSH_STATUS_EMPTY };
+
 export const notifications = {
   usePushNotificationModalStore: create<{ isOpen: boolean; notification: MockParsedNotification | null; hideNotificationModal: () => void }>((set) => ({
     isOpen: false,
@@ -25,6 +43,9 @@ export const notifications = {
   useClearBadgeOnForeground: jest.fn(),
   configureNotifications: jest.fn(),
   ensureLocalNotificationsCancelled: jest.fn(async () => undefined),
+  // The push status the alerts-off banner and the forced sign-out notice read; tests set it with `mockPushStatus`.
+  getPushRegistrationStatus: jest.fn(() => mockPushStatus.current),
+  usePushRegistrationStatus: jest.fn(() => mockPushStatus.current),
   NATIVE_PUSH_PENDING_SIGN_OUTS_KEY: 'nativePushPendingSignOuts',
   NATIVE_PUSH_REGISTRATION_KEY: 'nativePushRegistration',
   NATIVE_PUSH_STALE_REGISTRATIONS_KEY: 'nativePushStaleRegistrations',
@@ -33,6 +54,7 @@ export const notifications = {
     unregisterAtSignOut: jest.fn(async () => undefined),
     clearLocalState: jest.fn(async () => undefined),
     registerForPushNotifications: jest.fn(async () => null),
+    showSignedOutNotice: jest.fn(async (_content: { title: string; body: string }) => undefined),
   },
 };
 

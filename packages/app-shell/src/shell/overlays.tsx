@@ -1,14 +1,17 @@
 import { useAuthStore } from '@resgrid/auth';
+import { usePushRegistrationStatus } from '@resgrid/notifications';
 import { type RealtimeHubOutage, useRealtimeStore } from '@resgrid/realtime';
 import { Button, ButtonText, HStack, RealtimeStatusBanner, SyncAttentionToast, Text, VStack } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
+import { Linking, Platform } from 'react-native';
 
 import { useShellTranslation } from '../i18n';
 import { useAppInit } from '../init/app-init';
 import { useHref } from '../routes/href';
 import { useShellStore } from '../runtime/shell-state';
 import { useShellBanners, useShellOverlays } from '../runtime/slots';
+import { useShell } from './shell-context';
 
 /** RealtimeStatusBanner fed from the realtime store's outages (hubs that were live and dropped). */
 export function ShellRealtimeBanner() {
@@ -71,6 +74,40 @@ export function SessionInitFailedBanner() {
       </Button>
       <Button size="sm" variant="outline" onPress={() => void useAuthStore.getState().logout()} testID="shell-init-sign-out">
         <ButtonText>{t('shell.sign_out')}</ButtonText>
+      </Button>
+    </HStack>
+  );
+}
+
+/**
+ * Under the app bar on a phone whose notifications for this app are turned off in system settings: push registration
+ * stops there, so calls and messages would not alert the member, and nothing else on screen says so. It reads the push
+ * status the registration checks record (sign-in, every return to the foreground, hourly), so it goes once the member
+ * turns notifications back on and returns to the app. Browsers and desktop apps only show it in Settings.
+ */
+export function PushAlertsOffBanner() {
+  const status = usePushRegistrationStatus();
+  const shell = useShell();
+  const { t } = useShellTranslation();
+
+  if ((Platform.OS !== 'ios' && Platform.OS !== 'android') || status.permission !== 'denied') {
+    return null;
+  }
+
+  const appName = shell.variant.identity.name;
+
+  return (
+    <HStack space="sm" className="w-full items-center border-b border-outline-200 bg-background-warning px-4 py-2" accessibilityRole="alert" testID="shell-push-alerts-off">
+      <VStack className="flex-1">
+        <Text size="sm" className="font-semibold text-typography-900">
+          {t('shell.push_alerts_off_title')}
+        </Text>
+        <Text size="xs" className="text-typography-600" numberOfLines={3}>
+          {t('shell.push_alerts_off_message', { appName })}
+        </Text>
+      </VStack>
+      <Button size="sm" onPress={() => void Linking.openSettings()} testID="shell-push-alerts-off-open">
+        <ButtonText>{t('shell.push_alerts_off_open')}</ButtonText>
       </Button>
     </HStack>
   );

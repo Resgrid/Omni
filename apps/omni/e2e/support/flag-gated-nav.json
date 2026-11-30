@@ -5,6 +5,18 @@
       "flags": ["Chat.System"]
     },
     {
+      "id": "tasks",
+      "flags": ["Workforce.Pro", "Workforce.Tasks"]
+    },
+    {
+      "id": "reviews",
+      "flags": ["Workforce.Pro", "Workforce.Reviews"]
+    },
+    {
+      "id": "shift-logs",
+      "flags": ["Workforce.Pro", "Workforce.ShiftLog"]
+    },
+    {
       "id": "checklists",
       "flags": ["Checklists.System"]
     },

@@ -54,6 +54,17 @@ export const FeatureFlagKeys = {
    * Readiness Pro add-on and answers the FireProtection board 402 without it, which hides the module too.
    */
   FireWatch: 'Readiness.FireWatch',
+  /** The Workforce Pro add-on is offered to the department (Core `Workforce.Pro`, the parent of the Workforce child flags). */
+  WorkforcePro: 'Workforce.Pro',
+  /**
+   * Workforce Pro Tasks (Core `Workforce.Tasks`, child of `Workforce.Pro`). Both on is the rights' `TasksOffered`; after a lapse the
+   * module stays visible read only (Tasks writes answer 402).
+   */
+  WorkforceTasks: 'Workforce.Tasks',
+  /** Workforce Pro supervisor review (Core `Workforce.Reviews`, child of `Workforce.Pro`): My reviews and the review panel of a checklist run. */
+  WorkforceReviews: 'Workforce.Reviews',
+  /** Workforce Pro shift log and handover (Core `Workforce.ShiftLog`, child of `Workforce.Pro`): My crew's log. */
+  WorkforceShiftLog: 'Workforce.ShiftLog',
 } as const;
 
 export type FeatureFlagKey = (typeof FeatureFlagKeys)[keyof typeof FeatureFlagKeys];

@@ -8,14 +8,17 @@ Browser notifications for the web edition of all five apps (Responder, Unit, IC,
 2. After sign-in, the first click anywhere on the page opens the browser's permission prompt (browsers only allow it from a click). Dismissed, it asks again after 7 days. Denied, the person must re-allow notifications in the browser's site settings.
 3. With permission, the page (`packages/notifications/src/push-notification.web.ts`) registers `/service-worker.js` at scope `/`, gets an FCM token from the Firebase JS SDK with the VAPID key, and registers it with Core as Platform 3:
 
-   | App                 | Novu subscriber           | Endpoint                                             |
-   | ------------------- | ------------------------- | ---------------------------------------------------- |
-   | Responder, BigBoard | `{code}_User_{userId}`    | `Devices/RegisterDevice`                             |
-   | Dispatch            | `{code}_User_{userId}`    | `Devices/RegisterDevice` (with `Source: 'Dispatch'`) |
-   | Unit                | `{code}_Unit_{unitId}`    | `Devices/RegisterUnitDevice` (with `UnitId`)         |
-   | IC                  | `{code}_IC_User_{userId}` | `Devices/RegisterDevice` (with `Source: 'IC'`)       |
+   | App       | Novu subscriber                 | Endpoint                                             |
+   | --------- | ------------------------------- | ---------------------------------------------------- |
+   | Responder | `{code}_User_{userId}`          | `Devices/RegisterDevice`                             |
+   | Dispatch  | `{code}_Dispatch_User_{userId}` | `Devices/RegisterDevice` (with `Source: 'Dispatch'`) |
+   | BigBoard  | `{code}_User_{userId}`          | `Devices/RegisterDevice` (with `Source: 'BigBoard'`) |
+   | Unit      | `{code}_Unit_{unitId}`          | `Devices/RegisterUnitDevice` (with `UnitId`)         |
+   | IC        | `{code}_IC_User_{userId}`       | `Devices/RegisterDevice` (with `Source: 'IC'`)       |
 
-   Core adds the token to the subscriber's channel on the Novu web FCM integration (`resgrid-web-fcm`), next to that subscriber's other browsers (at most `WebPushConfig.MaxTokensPerSubscriber`, default 10). The token is re-registered daily, and moves when the person signs in to another department or Unit switches units.
+   `{code}_Dispatch_User_{userId}` belongs to the Dispatch app alone, apart from the Responder app's `{code}_User_{userId}`: it gets dispatcher desk pushes, messages and chat; no call dispatches; general notifications only for dispatcher notices (`RCA:`, `PQ:`, AI destination `NC:`). Core before that subscriber (its rights carry no `NovuDispatchSubscriberHash`) still files Dispatch tokens on `{code}_User_{userId}`, and the Dispatch inbox stays there until the field arrives (`packages/notifications/src/novu.ts`). BigBoard sends its own `Source: 'BigBoard'` so its tokens can never replace a member's Responder token; until Core routes that Source, Core files them on `{code}_User_{userId}`.
+
+   Core adds the token to the subscriber's channel on the Novu web FCM integration (`resgrid-web-fcm`), next to that subscriber's other browsers (at most `WebPushConfig.MaxTokensPerSubscriber`, default 10). The token is sent again once its registration is 6 hours old (`PUSH_REGISTRATION_REFRESH_MS`, `registration-refresh.ts`, shared with the phones), checked hourly while the page is open and whenever a hidden tab is shown again, and moves when the person signs in to another department or Unit switches units.
 
 4. Core sends every push with an FCM `webpush` block. The service worker (`apps/omni/public/service-worker.js`) shows it: calls stay on screen until handled, everything else can be dismissed. It also tells every open window (`PUSH_RECEIVED`), and a window the person is looking at shows the in-app alert with its sound.
 5. A click focuses an open window, or opens one, and hands it the push (`NOTIFICATION_CLICK`). The app routes it the way a tap on a phone notification is routed (call, chat, message, …).
@@ -45,7 +48,7 @@ Use the Firebase project whose service account the Novu integration in step 2 wi
 
 In the Novu environment Core uses (`ChatConfig.NovuEnvironmentId`): Integrations → Add a provider → Push → Firebase Cloud Messaging.
 
-- **Identifier:** `resgrid-web-fcm`. Core looks it up by this name (`ChatConfig.NovuResponderWebFcmProviderId`, `NovuUnitWebFcmProviderId`, `NovuICWebFcmProviderId`). Change those settings too if you use another identifier.
+- **Identifier:** `resgrid-web-fcm`. Core looks it up by this name (`ChatConfig.NovuResponderWebFcmProviderId`, `NovuUnitWebFcmProviderId`, `NovuICWebFcmProviderId`, `NovuDispatchWebFcmProviderId`). Change those settings too if you use another identifier.
 - **Service account:** the JSON from step 1.5. It must belong to the same Firebase project as the web app, or FCM rejects every token.
 - Keep it **active**. It stays separate from the native FCM integrations: a native registration replaces its channel's whole token list, while web tokens are added beside the subscriber's other browsers.
 
@@ -82,7 +85,7 @@ curl -s "https://<api-host>/api/v4/Config/GetConfig?key=" | grep -o '"WebPush[A-
 1. Open the app over HTTPS, sign in, click anywhere and allow notifications.
 2. DevTools → Application → Service workers: `/service-worker.js` is activated and running.
 3. DevTools → Network: `Devices/RegisterDevice` (Unit: `RegisterUnitDevice`) went out with `Platform: 3` and succeeded.
-4. In Novu, the subscriber (`{code}_User_{userId}` and so on) has an FCM credential on `resgrid-web-fcm` holding the token.
+4. In Novu, the subscriber (`{code}_User_{userId}`, Dispatch's `{code}_Dispatch_User_{userId}` and so on) has an FCM credential on `resgrid-web-fcm` holding the token.
 5. Put the tab in the background and dispatch a call to that person (Unit: that unit). The notification appears and stays until clicked. Clicking it brings the tab forward and opens the call. With the tab in front, the in-app alert also shows and plays its sound.
 6. Sign out: `Devices/UnRegisterWebPush` goes out.
 

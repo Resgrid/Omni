@@ -16,10 +16,15 @@ export interface NotificationsSession {
   departmentId?: string | null;
   departmentCode: string;
   rights?: {
-    /** Novu subscriberHash for `{code}_User_{userId}` (Security/GetCurrentUsersRights). */
+    /** Novu subscriberHash for `{code}_User_{userId}`, the Responder app's (Security/GetCurrentUsersRights). */
     NovuSubscriberHash?: string | null;
     /** Novu subscriberHash for `{code}_IC_User_{userId}`. */
     NovuICSubscriberHash?: string | null;
+    /**
+     * Novu subscriberHash for `{code}_Dispatch_User_{userId}`, the Dispatch app's. Left out (undefined) by a server that
+     * predates that subscriber; null from one without a Novu secret. Keep the difference: it picks the Dispatch inbox.
+     */
+    NovuDispatchSubscriberHash?: string | null;
   } | null;
 }
 

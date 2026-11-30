@@ -75,10 +75,12 @@ export function getNotificationsSession(): NotificationsSession | null {
   if (!userId || !rights?.DepartmentCode) {
     return null;
   }
-  return {
-    userId,
-    departmentId: rights.DepartmentId || null,
-    departmentCode: rights.DepartmentCode,
-    rights: { NovuSubscriberHash: rights.NovuSubscriberHash ?? null, NovuICSubscriberHash: rights.NovuICSubscriberHash ?? null },
-  };
+  const novuRights: NonNullable<NotificationsSession['rights']> = { NovuSubscriberHash: rights.NovuSubscriberHash ?? null, NovuICSubscriberHash: rights.NovuICSubscriberHash ?? null };
+
+  // Left out when the server sent none: an absent field (older server) keeps the Dispatch inbox on the user subscriber.
+  if (rights.NovuDispatchSubscriberHash !== undefined) {
+    novuRights.NovuDispatchSubscriberHash = rights.NovuDispatchSubscriberHash;
+  }
+
+  return { userId, departmentId: rights.DepartmentId || null, departmentCode: rights.DepartmentCode, rights: novuRights };
 }

@@ -30,6 +30,7 @@ export interface TestClock {
 
 export const createClock = (start = Date.UTC(2026, 9, 31, 12, 0, 0)): TestClock => {
   let value = start;
+
   return {
     now: () => value,
     advance: (ms) => {
@@ -64,11 +65,13 @@ export async function createDataTestRuntime(options: { variant?: VariantId; hand
   setDataSessionScopeProvider(() => scope);
 
   const registry = createOutboxHandlerRegistry();
+
   if (options.handlers) options.handlers.forEach((handler) => registry.register(handler));
   else registerDataOutboxHandlers(variant, registry);
 
   const db = await createMemoryDb();
   const connectivity = createManualConnectivitySource(options.online !== false);
+
   const outbox = createOutbox({
     db,
     registry,
@@ -78,6 +81,7 @@ export async function createDataTestRuntime(options: { variant?: VariantId; hand
     generateId: () => `evt-${++idCounter}`,
     cipher: options.cipher ?? null,
   });
+
   await outbox.init();
   setDataOutbox(outbox);
 
@@ -96,6 +100,25 @@ export async function createDataTestRuntime(options: { variant?: VariantId; hand
   };
 }
 
+/** A request held open by the test: answered (`settle`) or refused (`fail`) when the test says, to order it against other events. */
+export interface Deferred<T> {
+  promise: Promise<T>;
+  settle: (value: T) => void;
+  fail: (error: Error) => void;
+}
+
+export function deferred<T>(): Deferred<T> {
+  let settle: (value: T) => void = () => undefined;
+  let fail: (error: Error) => void = () => undefined;
+
+  const promise = new Promise<T>((resolve, reject) => {
+    settle = resolve;
+    fail = reject;
+  });
+
+  return { promise, settle, fail };
+}
+
 /** Lets pending promise chains (afterAck refreshes) settle. */
 export const flush = async (times = 5): Promise<void> => {
   for (let i = 0; i < times; i++) await new Promise((resolve) => setImmediate(resolve));
@@ -104,5 +127,6 @@ export const flush = async (times = 5): Promise<void> => {
 /** Reads a persisted store blob from the test KV. */
 export const persisted = (kv: DurableKv, name: string): { state: Record<string, unknown>; version?: number } | null => {
   const raw = kv.getString(name);
+
   return raw ? (JSON.parse(raw) as { state: Record<string, unknown>; version?: number }) : null;
 };

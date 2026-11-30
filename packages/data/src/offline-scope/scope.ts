@@ -22,6 +22,7 @@ export type DataHydrationStepId =
   | 'data.routes'
   | 'data.inventory'
   | 'data.fire-watch'
+  | 'data.tasks'
   | 'data.incident-command'
   | 'data.custom-maps';
 
@@ -46,6 +47,8 @@ export type DataOutboxType =
   | 'protocols.step.record'
   | 'protocols.acknowledge'
   | 'fireWatch.round.record'
+  | 'tasks.write'
+  | 'shiftLogs.entry.add'
   | 'ic';
 
 interface ScopeDefinition {
@@ -71,6 +74,7 @@ const SCOPES: Record<VariantId, ScopeDefinition> = {
       'data.calendar',
       'data.messages',
       'data.fire-watch',
+      'data.tasks',
     ],
     required: ['data.calls', 'data.own-status', 'data.personnel'],
     handlers: [
@@ -91,6 +95,8 @@ const SCOPES: Record<VariantId, ScopeDefinition> = {
       'protocols.step.record',
       'protocols.acknowledge',
       'fireWatch.round.record',
+      'tasks.write',
+      'shiftLogs.entry.add',
     ],
   },
   unit: {
@@ -181,6 +187,8 @@ const stepAllowed = (manifest: VariantManifest, step: DataHydrationStepId): bool
       return modules.includes('inventory');
     case 'data.fire-watch':
       return modules.includes('fire-watch');
+    case 'data.tasks':
+      return modules.includes('tasks');
     case 'data.incident-command':
       return caps.incidentCommand === 'command';
     case 'data.custom-maps':
@@ -216,6 +224,10 @@ const handlerAllowed = (manifest: VariantManifest, type: DataOutboxType): boolea
       return modules.includes('work-orders');
     case 'fireWatch.round.record':
       return modules.includes('fire-watch');
+    case 'tasks.write':
+      return modules.includes('tasks');
+    case 'shiftLogs.entry.add':
+      return modules.includes('shift-logs');
     case 'protocols.step.record':
       return caps.protocols.stepThrough;
     case 'protocols.acknowledge':

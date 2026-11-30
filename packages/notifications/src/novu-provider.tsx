@@ -12,7 +12,7 @@ import { type ApiContext, ApiError, getUnitSubscriberHash } from '@resgrid/api';
 import { logger } from '@resgrid/core';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
-import { getNotificationsDependencies, getPushSubjectKind, type NotificationsSession, type PushSubjectKind } from './configure';
+import { getNotificationsDependencies, getPushSource, getPushSubjectKind, type NotificationsSession, type PushSubjectKind } from './configure';
 import { openNotification } from './deep-links';
 import { type NovuInboxConfig, type NovuInboxItemLike, type NovuServerConfig, resolveNovuInboxConfig } from './novu';
 
@@ -94,6 +94,8 @@ export interface UseNovuInboxConfigInput {
   enableOnWeb?: boolean;
   /** Defaults to the variant manifest's push subject. */
   subject?: PushSubjectKind;
+  /** Defaults to the variant manifest's push `Source` (Dispatch's opens the Dispatch app's own inbox). */
+  source?: string | null;
 }
 
 /**
@@ -105,6 +107,7 @@ export const useNovuInboxConfig = (input: UseNovuInboxConfigInput): NovuInboxCon
   const unitHash = useUnitSubscriberHash(subject === 'unit' ? input.unitId : null);
   const resolved = resolveNovuInboxConfig({
     subject,
+    source: input.source === undefined ? getPushSource() : input.source,
     session: input.session,
     unitId: input.unitId ?? null,
     unitSubscriberHash: unitHash.subscriberHash ?? null,

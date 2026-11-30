@@ -1,4 +1,5 @@
 import { useTerm } from '@resgrid/auth';
+import { sortByUtcTime } from '@resgrid/core/utils/dates';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 import { useWorkOrdersStore } from '@resgrid/data';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
@@ -45,7 +46,7 @@ function WorkOrderDetailContent({ id }: { id: string }) {
     }, [load])
   );
 
-  const activities = useMemo(() => [...(detail?.Activities ?? [])].sort((a, b) => String(b.CreatedOn).localeCompare(String(a.CreatedOn))), [detail?.Activities]);
+  const activities = useMemo(() => sortByUtcTime(detail?.Activities ?? [], (activity) => activity.CreatedOn, 'desc'), [detail?.Activities]);
 
   /** Runs a command at the order's current revision; a stale revision reloads the order and says so (Responder). */
   const command = async (key: string, run: (revision: number) => Promise<boolean>, success?: string): Promise<boolean> => {
@@ -54,14 +55,20 @@ function WorkOrderDetailContent({ id }: { id: string }) {
     setNotice(null);
     const ok = await run(detail.Order.Revision);
     setBusy(null);
+
     if (!ok) {
       const code = workOrderErrorCode(useWorkOrdersStore.getState().actionError);
       setErrorCode(code);
+
       if (isConflictCode(code)) void useWorkOrdersStore.getState().fetchWorkOrder(id, { bypassCache: true });
+
       return false;
     }
+
     setErrorCode(null);
+
     if (success) setNotice(success);
+
     return true;
   };
 
@@ -88,13 +95,17 @@ function WorkOrderDetailContent({ id }: { id: string }) {
 
   const saveHours = async () => {
     const value = parseHours(hours);
+
     if (value === null) {
       setNotice(t('workOrders.hoursInvalid'));
+
       return;
     }
+
     const ok = await command('hours', (revision) =>
       store.logHours(id, { Revision: revision, UserId: null, WorkDate: todayKey(), Content: { Hours: value, Note: hoursNote.trim() || null, Currency: choices?.Currency ?? null } })
     );
+
     if (ok) {
       setHours('');
       setHoursNote('');
@@ -103,15 +114,20 @@ function WorkOrderDetailContent({ id }: { id: string }) {
 
   const attach = async (source: 'camera' | 'library') => {
     setNotice(null);
+
     try {
       const permission = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+
       if (!permission.granted) {
         setErrorCode('photo_denied');
+
         return;
       }
+
       const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7 };
       const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
       const asset = result.canceled ? null : result.assets[0];
+
       if (!asset) return;
       await command('photo', (revision) => store.attachFile(id, revision, { uri: asset.uri, name: photoFileName(order.Number), type: asset.mimeType ?? 'image/jpeg' }), t('workOrders.photoAdded'));
     } catch {
@@ -253,6 +269,7 @@ export default function WorkOrderDetailScreen({ workOrderId }: WorkOrderDetailSc
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const routeId = Array.isArray(params.id) ? params.id[0] : params.id;
   const id = workOrderId ?? (routeId && isSafeRouteId(routeId) ? routeId : '');
+
   return (
     <WorkOrdersGate>
       {id ? (

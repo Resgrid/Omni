@@ -16,7 +16,7 @@ import {
   stepUpRequirementOf,
   useAuthStore,
 } from '@resgrid/auth';
-import type { VariantManifest } from '@resgrid/config';
+import { getActiveVariant, type VariantManifest } from '@resgrid/config';
 import { analyticsService, getEnv, initSentry, logger, setSentryUser } from '@resgrid/core';
 import { configureData, refreshDataWorkingSet } from '@resgrid/data';
 import { getCurrentLanguage, initI18n, isSupportedLanguage, LEGACY_LANGUAGE_STORAGE_KEY, loadLanguage } from '@resgrid/i18n';
@@ -24,18 +24,20 @@ import { configureLocation, type LocationSettings } from '@resgrid/location';
 import {
   configureNotifications,
   ensureLocalNotificationsCancelled,
+  getPushRegistrationStatus,
   NATIVE_PUSH_PENDING_SIGN_OUTS_KEY,
   NATIVE_PUSH_REGISTRATION_KEY,
   NATIVE_PUSH_STALE_REGISTRATIONS_KEY,
   pushNotificationService,
   type WebPushFirebaseConfig,
 } from '@resgrid/notifications';
-import { apiCacheTtlFromManifest, CONTRACT_KEYS, defaultResetRegistry, initOffline, type OfflineRuntime, readLegacyString, WipeIncompleteError, wipeScopeCompletely } from '@resgrid/offline';
+import { apiCacheTtlFromManifest, CONTRACT_KEYS, defaultResetRegistry, initOffline, type OfflineRuntime, readLegacyString, type ResetReason, WipeIncompleteError, wipeScopeCompletely } from '@resgrid/offline';
 import { configureRealtime, teardownRealtime, useRealtimeStore } from '@resgrid/realtime';
 import { configureVoice, initializeVoice, registerVoiceResets } from '@resgrid/voice';
 import * as WebBrowser from 'expo-web-browser';
 
 import { registerNavigationWithSentry } from '../deep-links/navigation';
+import { translateShell } from '../i18n';
 import { resolveNotificationRoute } from '../routes/notification-routes';
 import { loadActiveSession, resetActiveSession } from '../runtime/active-session';
 import { createApiCacheBridge } from '../runtime/api-cache-bridge';
@@ -175,9 +177,23 @@ let registrationDisposers: (() => void)[] | null = null;
 /**
  * The notifications teardown removes data: the ended session's scheduled local notifications. Each cancel only logs its
  * failure, so the teardown checks what is still scheduled and fails when one is left: the wipe then stays pending.
+ *
+ * A forced sign-out (the server refused to refresh the session) of a device this run had registered leaves a
+ * notification saying so, after the teardown dismissed the delivered ones: it can happen with the phone in a pocket,
+ * and the member would otherwise not know the app is signed out. A wipe a killed sign-out left, run at the next launch,
+ * finds nothing registered and shows none.
  */
-async function clearNotificationsForWipe(): Promise<void> {
+async function clearNotificationsForWipe(reason: ResetReason): Promise<void> {
+  const signedOutNotice = reason === 'auth-rejected' && getPushRegistrationStatus().registeredAt !== null;
+
   await pushNotificationService.clearLocalState();
+
+  if (signedOutNotice) {
+    const appName = getActiveVariant().identity.name;
+
+    await pushNotificationService.showSignedOutNotice({ title: translateShell('shell.signed_out_notice_title', { appName }), body: translateShell('shell.signed_out_notice_body', { appName }) });
+  }
+
   await ensureLocalNotificationsCancelled();
 }
 
