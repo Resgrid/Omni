@@ -212,6 +212,11 @@ const toNotifeeChannel = (spec: AndroidChannelSpec): AndroidChannel => {
 
 class NativePushNotificationService implements PushNotificationService {
   private pushToken: string | null = null;
+  /**
+   * The device token last seen, from a token-change event or the app's own read. Reading the token fires the change event (SDK
+   * 58): a registration that stops before taking the token (an unreadable sign-out list) must not be queued again by its own read.
+   */
+  private observedToken: string | null = null;
   private store: RegistrationStore | null = null;
   private storeKv: NotificationsKv | null = null;
   private memoryKv = createMemoryNotificationsKv();
@@ -503,12 +508,13 @@ class NativePushNotificationService implements PushNotificationService {
   private handlePushTokenChanged = (devicePushToken: Notifications.DevicePushToken): void => {
     const token = deviceTokenOf(devicePushToken);
 
-    if (!token || token === this.pushToken || !readSignedIn(getOptionalNotificationsDependencies())) {
+    if (!token || token === this.pushToken || token === this.observedToken || !readSignedIn(getOptionalNotificationsDependencies())) {
       return;
     }
 
+    this.observedToken = token;
     logger.info({ message: 'Push: the device token changed; registering it again' });
-    this.registerForPushNotifications({ requestPermission: false }).catch((error) => logger.warn({ message: 'Push registration after a token change failed', context: { error } }));
+    this.registerForPushNotifications({ requestPermission: false }).catch((error) => logger.warn({ message: 'Push registration after a token change failed', context: errorContext(error) }));
   };
 
   registerForPushNotifications(options: RegisterOptions = {}): Promise<string | null> {
@@ -929,7 +935,12 @@ class NativePushNotificationService implements PushNotificationService {
     });
 
     try {
-      return deviceTokenOf(await Promise.race([Notifications.getDevicePushTokenAsync(), timeout]));
+      const token = deviceTokenOf(await Promise.race([Notifications.getDevicePushTokenAsync(), timeout]));
+
+      // The change event this read fires carries the same token: it is not a new one to register.
+      this.observedToken = token || this.observedToken;
+
+      return token;
     } finally {
       clearTimeout(timer);
     }
@@ -980,6 +991,7 @@ class NativePushNotificationService implements PushNotificationService {
 
   async clearLocalState(): Promise<void> {
     this.pushToken = null;
+    this.observedToken = null;
     clearRegisteredPushToken();
     resetPushRegistrationStatus();
     this.clearRegistrationSlots();
@@ -1027,6 +1039,7 @@ class NativePushNotificationService implements PushNotificationService {
   resetForTests(): void {
     this.cleanup();
     this.pushToken = null;
+    this.observedToken = null;
     this.store = null;
     this.storeKv = null;
     this.memoryKv = createMemoryNotificationsKv();

@@ -1219,7 +1219,6 @@
   "packages/core/src/sentry/__tests__/sentry.test.ts": {
     "anti-slop/no-unknown-parameters": 2,
     "anti-slop/no-unsafe-dictionary-type": 2,
-    "anti-slop/require-readable-spacing": 6,
     "anti-slop/require-safety-comment-for-type-assertion": 3
   },
   "packages/core/src/sentry/filters.ts": {
@@ -1623,7 +1622,6 @@
   },
   "packages/data/src/work-orders/__tests__/work-orders-store.test.ts": {
     "anti-slop/no-chained-type-assertions": 1,
-    "anti-slop/require-readable-spacing": 1,
     "anti-slop/require-safety-comment-for-type-assertion": 9
   },
   "packages/data/src/work-orders/work-orders-store.ts": {

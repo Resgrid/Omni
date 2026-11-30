@@ -15,6 +15,7 @@ import {
   Loading,
   Pressable,
   RefreshControl,
+  RefreshFailedNotice,
   ScrollView,
   SharedTabs,
   type TabItem,
@@ -86,6 +87,7 @@ function MyTasksContent() {
   const access = useTasksStore((state) => state.access);
   const lists = useTasksStore((state) => state.lists);
   const loading = useTasksStore((state) => state.loading);
+  const errors = useTasksStore((state) => state.errors);
   const queued = useTasksStore((state) => state.queued);
   const recordWork = useTasksStore((state) => state.recordWork);
   const canManageRight = securityStore((state) => state.rights?.CanManageTasks === true);
@@ -127,6 +129,7 @@ function MyTasksContent() {
   const openRecord = useCallback((recordId: string) => pushRoutePath(router, recordRoutes.recordDetail(recordId)), [router]);
   const loadRecords = useCallback(() => loadTab('records'), [loadTab]);
   const recordsPull = usePullToRefresh(loadRecords);
+  const recordsFailed = (errors.recordWork ?? null) !== null;
 
   const lanePanel = (key: TaskLaneKey) => (
     <TaskList
@@ -134,6 +137,7 @@ function MyTasksContent() {
       queued={queued}
       hasMore={lists[key].hasMore}
       isLoading={loading[key] === true}
+      loadFailed={(errors[key] ?? null) !== null}
       emptyText={t(EMPTY_KEYS[key])}
       onOpen={open}
       onRefresh={() => loadTab(key)}
@@ -169,7 +173,9 @@ function MyTasksContent() {
         {t('tasks.record_work_help')}
       </Text>
       {recordWork.length === 0 && loading.recordWork === true && !recordsPull.refreshing ? <Loading testID="tasks-records-loading" /> : null}
-      {recordWork.length === 0 && loading.recordWork !== true ? <ZeroState icon={ClipboardList} heading={t('tasks.none_records')} onRetry={loadRecords} testID="tasks-records-empty" /> : null}
+      {recordWork.length > 0 && recordsFailed && loading.recordWork !== true ? <RefreshFailedNotice message={t('tasks.load_failed')} onRetry={loadRecords} testID="tasks-records-refresh-failed" /> : null}
+      {recordWork.length === 0 && loading.recordWork !== true && recordsFailed ? <ZeroState isError icon={ClipboardList} heading={t('tasks.load_failed')} onRetry={loadRecords} testID="tasks-records-failed" /> : null}
+      {recordWork.length === 0 && loading.recordWork !== true && !recordsFailed ? <ZeroState icon={ClipboardList} heading={t('tasks.none_records')} onRetry={loadRecords} testID="tasks-records-empty" /> : null}
       {recordWork.map((item) => (
         <RecordWorkRow key={item.AssignmentId} item={item} timeZone={timeZone} onOpen={openRecord} />
       ))}

@@ -43,6 +43,7 @@ import {
   type TasksApiResult,
 } from '@resgrid/models';
 import { type OutboxEvent, ProtectedPayloadError } from '@resgrid/offline';
+import { z } from 'zod';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -149,6 +150,8 @@ export interface QueuedTaskWrite {
    * never held, so a refusal of this one puts back this row and these flags (the last server copy) instead.
    */
   restoreTo?: DepartmentTaskSummary;
+  /** The waiting step whose optimistic row this step was taken on; none when it was taken on a server copy. */
+  parentId?: string;
   restoreCan?: DepartmentTaskPermissions;
   createdAt: number;
   state: 'queued' | 'rejected';
@@ -323,17 +326,27 @@ const withRow = (lists: Record<TaskListKey, TaskListState>, row: DepartmentTaskS
  * The newest copy of a task's row this device holds: the highest revision among the detail and the lists (a lane read after the
  * detail can be newer), the detail on a tie. An optimistic row carries its predicted revision, so it wins over the copy it replaced.
  */
-const rowOf = (state: Pick<TasksData, 'detailsById' | 'lists'>, taskId: string): DepartmentTaskSummary | null => {
-  let newest: DepartmentTaskSummary | null = state.detailsById[taskId]?.Task ?? null;
+const rowOf = (state: Pick<TasksData, 'detailsById' | 'lists'>, taskId: string): DepartmentTaskSummary | null => newestCopyOf(state, taskId)?.row ?? null;
 
-  for (const list of Object.values(state.lists)) {
-    const row = list.items.find((item) => item.Id === taskId);
+/** A cached row and the copy it is in. */
+interface TaskRowCopy {
+  row: DepartmentTaskSummary;
+  copy: TaskCopy;
+}
 
-    if (row && (!newest || row.Revision > newest.Revision)) newest = row;
+/** `rowOf` with the copy the row was found in (what an optimistic step was taken on). */
+function newestCopyOf(state: Pick<TasksData, 'detailsById' | 'lists'>, taskId: string): TaskRowCopy | null {
+  const detail = state.detailsById[taskId]?.Task;
+  let newest: TaskRowCopy | null = detail ? { row: detail, copy: 'detail' } : null;
+
+  for (const key of TASK_LIST_KEYS) {
+    const row = state.lists[key].items.find((item) => item.Id === taskId);
+
+    if (row && (!newest || row.Revision > newest.row.Revision)) newest = { row, copy: key };
   }
 
   return newest;
-};
+}
 
 /** A server row with the steps still waiting in the outbox applied on top. */
 interface RowWithWaitingSteps {
@@ -404,6 +417,24 @@ const ONLINE_SENDERS: Record<TaskOnlineStep, typeof releaseTask> = {
 };
 
 const OFFLINE_SENDERS: Record<TaskOfflineStep, typeof claimTask> = { claim: claimTask, start: startTask, block: blockTask, complete: completeTask };
+
+/** What the tasks store keeps on the device. */
+type PersistedTasks = Pick<TasksData, 'availability' | 'access' | 'lists' | 'boardFilter' | 'counts' | 'detailsById' | 'detailOrder' | 'categories' | 'recordWork' | 'queued' | 'projectedBy' | 'fetchedAt'>;
+
+/** The blob as either version wrote it: v0's `projectedBy` named the queued step whose optimistic row each task showed. */
+export type PersistedTasksAnyVersion = Omit<PersistedTasks, 'projectedBy'> & { projectedBy?: Record<string, string | Partial<Record<TaskCopy, string>>> };
+
+/** v0's `projectedBy`: one owner per task, shown everywhere the task was cached. */
+const projectedByV0 = z.record(z.string(), z.string());
+
+/** v1's `projectedBy`: an owner per cached copy. */
+const projectedByV1 = z.record(z.string(), z.object({ detail: z.string(), mine: z.string(), audiences: z.string(), created: z.string(), board: z.string() }).partial());
+
+const emptyPersistedTasks = (): PersistedTasksAnyVersion => {
+  const { pendingComments: _comments, imagesById: _images, imageOrder: _order, actionError: _error, loading: _loading, errors: _errors, ...persisted } = initialData();
+
+  return persisted;
+};
 
 let runner: SliceRunner<TasksSlice, TasksState>;
 
@@ -765,9 +796,24 @@ export const useTasksStore = create<TasksState>()(
           }),
         applyOptimisticStep: (eventId, payload, createdAt) =>
           set((state) => {
-            const previous = rowOf(state, payload.taskId);
+            const base = newestCopyOf(state, payload.taskId);
+            const previous = base?.row ?? null;
             const detail = state.detailsById[payload.taskId];
-            const marker: QueuedTaskWrite = { id: eventId, kind: 'step', taskId: payload.taskId, step: payload.step, previous: previous ?? undefined, previousCan: detail?.Can, createdAt, state: 'queued' };
+            // The waiting step whose optimistic row this one is taken on, when the row is one (a server copy has none).
+            const parentId = base ? state.projectedBy[payload.taskId]?.[base.copy] : undefined;
+            const parent = parentId ? state.queued[parentId] : undefined;
+
+            const marker: QueuedTaskWrite = {
+              id: eventId,
+              kind: 'step',
+              taskId: payload.taskId,
+              step: payload.step,
+              previous: previous ?? undefined,
+              previousCan: detail?.Can,
+              parentId: parent?.state === 'queued' ? parent.id : undefined,
+              createdAt,
+              state: 'queued',
+            };
 
             if (!previous) return { queued: { ...state.queued, [eventId]: marker } };
             const scope = getDataSessionScope();
@@ -792,13 +838,10 @@ export const useTasksStore = create<TasksState>()(
             const restore = marker.restoreTo ?? previous;
             const restoreCan = marker.restoreCan ?? marker.previousCan;
 
-            // Steps taken on top of this one's row: a refusal of theirs must put back what this one would, not its optimistic row.
+            // Steps taken on top of this one's optimistic row (their parent link, never a revision that only looks like one): a
+            // refusal of theirs must put back what this one would, not its row. A step taken on a server copy keeps that copy.
             const queued = Object.fromEntries(
-              Object.entries(state.queued).map(([id, other]) =>
-                other.kind === 'step' && other.taskId === taskId && id !== eventId && other.state === 'queued' && other.previous?.Revision === previous.Revision + 1
-                  ? [id, { ...other, restoreTo: restore, restoreCan }]
-                  : [id, other]
-              )
+              Object.entries(state.queued).map(([id, other]) => (other.parentId === eventId && other.state === 'queued' ? [id, { ...other, restoreTo: restore, restoreCan }] : [id, other]))
             );
 
             // Only the copies still showing this step's optimistic row go back, with the flags it replaced: a server copy read
@@ -809,8 +852,9 @@ export const useTasksStore = create<TasksState>()(
             if (owned.length === 0) return { queued };
             const detail = state.detailsById[taskId];
             const restoreDetail = owned.includes('detail') && detail;
-            // The row it was taken on: an earlier step's optimistic row while that one still waits, else the server's copy.
-            const earlier = waitingSteps(state.queued, taskId).find((other) => other.id !== eventId && other.previous && other.previous.Revision + 1 === previous.Revision);
+            // The row it was taken on: its parent step's optimistic row while that one still waits, else the server's copy.
+            const parent = marker.parentId ? state.queued[marker.parentId] : undefined;
+            const earlier = parent?.state === 'queued' ? parent : undefined;
 
             return {
               queued,
@@ -825,8 +869,12 @@ export const useTasksStore = create<TasksState>()(
           }),
       };
     },
-    dataPersistOptions<TasksState, Pick<TasksData, 'availability' | 'access' | 'lists' | 'boardFilter' | 'counts' | 'detailsById' | 'detailOrder' | 'categories' | 'recordWork' | 'queued' | 'projectedBy' | 'fetchedAt'>>({
+    dataPersistOptions<TasksState, PersistedTasks>({
       name: 'omni-tasks-storage',
+      // v1: `projectedBy` names a step per cached copy of a task (v0 named one per task).
+      version: 1,
+      // SAFETY: zustand hands migrate the blob this store's partialize wrote at `version` (v0 or v1), or nothing when none is stored.
+      migrate: (persisted, version) => migrateTasksStorage(persisted as PersistedTasksAnyVersion | null, version),
       // Rows and timelines are operational; the private text (description, notes, comments) stays in memory only.
       partialize: (state) => ({
         availability: state.availability,
@@ -845,6 +893,21 @@ export const useTasksStore = create<TasksState>()(
     })
   )
 );
+
+/**
+ * v0 → v1 (zustand migrates only a blob an older version wrote): a v0 owner showed its row in every cached copy of the task, so
+ * it owns each copy; the rest of the blob keeps its name and shape. A v0 marker that cannot be read is dropped (its step then
+ * puts nothing back, and the recovery read after its refusal does).
+ */
+export function migrateTasksStorage(persisted: PersistedTasksAnyVersion | null, version: number): PersistedTasks {
+  const { projectedBy: stored, ...blob } = persisted ?? emptyPersistedTasks();
+  const current = projectedByV1.safeParse(stored ?? {});
+
+  if (version >= 1 && current.success) return { ...blob, projectedBy: current.data };
+  const legacy = projectedByV0.safeParse(stored ?? {});
+
+  return { ...blob, projectedBy: legacy.success ? Object.fromEntries(Object.entries(legacy.data).map(([taskId, owner]) => [taskId, Object.fromEntries(TASK_COPIES.map((copy) => [copy, owner]))])) : {} };
+}
 
 /** A created task joins the lane it belongs in (mine for my own, created by me for others') until the lanes are read again. */
 function applyCreated(summary: DepartmentTaskSummary | null): void {

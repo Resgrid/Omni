@@ -67,6 +67,9 @@ function ReviewPanelBody({ completionId, onOpenRun }: ChecklistReviewPanelProps)
 
       // Retry only when the read failed (offline, a server error) with no review to show; an answer of "no review" shows nothing.
       setLoadFailed(!read.ok && read.view === null);
+    } catch {
+      // The store reports a failed read in its answer; anything thrown on the way is a failed read too.
+      setLoadFailed(useReviewsStore.getState().reviewsByCompletion[completionId] == null);
     } finally {
       setIsLoading(false);
     }

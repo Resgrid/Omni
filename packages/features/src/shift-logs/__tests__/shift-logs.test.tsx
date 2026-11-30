@@ -247,6 +247,14 @@ describe('MyCrewLogsScreen', () => {
     expect(screen.queryByTestId('shift-logs-empty')).toBeNull();
   });
 
+  it('keeps the logs from before on screen when a refresh fails, and says so with another try', async () => {
+    useShiftLogsStore.setState({ errors: { logs: { code: 'server', status: 503, messageKey: 'errors.data.server' } } });
+    await render(<MyCrewLogsScreen />);
+    expect(screen.getByTestId('shift-logs-refresh-failed')).toHaveTextContent(/shift_logs.load_failed/);
+    expect(screen.getByTestId('shift-log-row-l1')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('shift-logs-refresh-failed-retry'));
+    expect(store.fetchLogs).toHaveBeenCalledWith({ bypassCache: true });
+  });
   it('shows the read-only banner after a lapse', async () => {
     useShiftLogsStore.setState({ access: access({ Writable: false, ReadOnly: true }) });
     await render(<MyCrewLogsScreen />);

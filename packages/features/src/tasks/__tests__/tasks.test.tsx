@@ -320,6 +320,18 @@ describe('MyTasksScreen', () => {
     expect(screen.getByTestId('tasks-mine-empty')).toBeTruthy();
   });
 
+  it('says a lane could not be read instead of "none", and keeps rows from before with a notice when a refresh fails', async () => {
+    useTasksStore.setState({ lists: { mine: emptyList(), audiences: emptyList(), created: emptyList(), board: emptyList() }, errors: { mine: { code: 'server', status: 503, messageKey: 'errors.data.server' } } });
+    const { unmount } = await render(<MyTasksScreen />);
+    expect(screen.getByTestId('tasks-mine-failed')).toBeTruthy();
+    expect(screen.queryByTestId('tasks-mine-empty')).toBeNull();
+    await unmount();
+
+    useTasksStore.setState({ lists: { mine: { ...emptyList(), items: [summary('t1')], total: 1, skip: 1 }, audiences: emptyList(), created: emptyList(), board: emptyList() } });
+    await render(<MyTasksScreen />);
+    expect(screen.getByTestId('tasks-mine-refresh-failed')).toHaveTextContent(/tasks.load_failed/);
+    expect(screen.getByTestId('task-row-t1')).toBeTruthy();
+  });
   it('shows a create waiting to send and a row whose step waits', async () => {
     useTasksStore.setState({
       queued: {

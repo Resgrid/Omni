@@ -3,7 +3,7 @@ import { useShiftLogsStore } from '@resgrid/data';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import type { ShiftLogSummary } from '@resgrid/models';
-import { Badge, BadgeText, HStack, Loading, Pressable, RefreshControl, ScrollView, Text, usePullToRefresh, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
+import { Badge, BadgeText, HStack, Loading, Pressable, RefreshControl, RefreshFailedNotice, ScrollView, Text, usePullToRefresh, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ChevronRight, NotebookPen } from 'lucide-react-native';
 import React, { useCallback, useMemo } from 'react';
@@ -82,6 +82,8 @@ function MyCrewLogsContent() {
     <View style={styles.fill} className="bg-background-50" testID="shift-logs-screen">
       <ShiftLogsAccessBanner />
       <ScrollView style={styles.fill} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}>
+        {/* A refresh that failed over the logs kept from before: they show, and so does why they may be out of date. */}
+        {listFailed && logs.length > 0 && !isLoading ? <RefreshFailedNotice message={t('shift_logs.load_failed')} onRetry={load} testID="shift-logs-refresh-failed" /> : null}
         {/* A read of an empty list (on focus, a retry) shows progress; the pull's own indicator covers a pull. */}
         {logs.length === 0 && isLoading && !pull.refreshing ? <Loading testID="shift-logs-loading" /> : null}
         {logs.length === 0 && !isLoading ? (

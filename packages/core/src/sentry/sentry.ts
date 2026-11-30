@@ -6,7 +6,8 @@ import { Platform } from 'react-native';
 import { isDev } from '../dev';
 import { getAppVersionInfo, getEnv } from '../env/env';
 import { addLogListener, logger } from '../logging/logger';
-import type { LogRecord } from '../logging/types';
+import { sanitizeLogContext } from '../logging/sanitize';
+import type { LogContext, LogRecord } from '../logging/types';
 import { isElectron } from '../platform/platform';
 import { sentryBeforeBreadcrumb, sentryBeforeSend, sentryBeforeSendTransaction } from './filters';
 
@@ -193,14 +194,15 @@ export function setSentryUser(userId: string | null): void {
 }
 
 /**
- * Attaches a named context to every later event (support reads it beside the error), or removes it with null. Never put
- * secrets in it: it goes to Sentry as given.
+ * Attaches a named context to every later event (support reads it beside the error), or removes it with null. It goes
+ * through the logger's sanitizer first (tokens, credentials and personal fields redacted), so a caller's slip never reaches
+ * Sentry; still, put only what support needs in it.
  */
-export function setSentryContext(name: string, context: Parameters<typeof Sentry.setContext>[1]): void {
+export function setSentryContext(name: string, context: LogContext | null): void {
   if (!initialized) return;
 
   try {
-    Sentry.setContext(name, context);
+    Sentry.setContext(name, context ? sanitizeLogContext(context) : null);
   } catch {
     // Reporting must never break the caller.
   }

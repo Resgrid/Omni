@@ -2,19 +2,24 @@ import { resetActiveVariantForTests } from '@resgrid/config';
 
 import { resetEnvForTests } from '../../env/env';
 import { logger } from '../../logging/logger';
-import { captureBoundaryError, createSentryOptions, getSentryRelease, initSentry, isSentryInitialized, resetSentryForTests, setSentryUser, wrapRootComponent } from '../sentry';
+import { captureBoundaryError, createSentryOptions, getSentryRelease, initSentry, isSentryInitialized, resetSentryForTests, setSentryContext, setSentryUser, wrapRootComponent } from '../sentry';
 
 jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
+
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: {} } }));
+
 jest.mock('react-native-logs', () => ({ consoleTransport: jest.fn(), logger: { createLogger: () => ({}) } }));
+
 jest.mock('@sentry/react-native', () => {
   const mockScope = { setTags: jest.fn() };
+
   return {
     init: jest.fn(),
     addBreadcrumb: jest.fn(),
     captureException: jest.fn(),
     captureMessage: jest.fn(),
     setUser: jest.fn(),
+    setContext: jest.fn(),
     getGlobalScope: jest.fn(() => mockScope),
     logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
     wrap: jest.fn((component: unknown) => component),
@@ -26,7 +31,11 @@ jest.mock('@sentry/react-native', () => {
 
 const mockPlatform = jest.requireMock('react-native').Platform as { OS: string };
 const mockConstants = jest.requireMock('expo-constants').default as { expoConfig: { extra?: Record<string, unknown> } };
-const mockSentry = jest.requireMock('@sentry/react-native') as Record<'init' | 'addBreadcrumb' | 'captureException' | 'captureMessage' | 'setUser' | 'getGlobalScope' | 'wrap' | 'mobileReplayIntegration', jest.Mock> & {
+
+const mockSentry = jest.requireMock('@sentry/react-native') as Record<
+  'init' | 'addBreadcrumb' | 'captureException' | 'captureMessage' | 'setUser' | 'setContext' | 'getGlobalScope' | 'wrap' | 'mobileReplayIntegration',
+  jest.Mock
+> & {
   logger: Record<'info' | 'warn' | 'error', jest.Mock>;
 };
 
@@ -131,6 +140,19 @@ describe('logger → Sentry forwarding', () => {
     logger.setMinLevel('debug');
   });
 
+  it('sends a named context through the logger’s sanitizer, and removes it with null', () => {
+    setSentryContext('push', { permission: 'granted', pushIdSuffix: 'a1b2', token: 'fcm-token-abc', password: 'hunter2' });
+    const [name, context] = mockSentry.setContext.mock.calls[0];
+
+    expect(name).toBe('push');
+    expect(context).toMatchObject({ permission: 'granted', pushIdSuffix: 'a1b2' });
+    expect(JSON.stringify(context)).not.toContain('fcm-token-abc');
+    expect(JSON.stringify(context)).not.toContain('hunter2');
+
+    setSentryContext('push', null);
+    expect(mockSentry.setContext).toHaveBeenLastCalledWith('push', null);
+  });
+
   it('captures an error log as an exception with a stripped Error (IC)', () => {
     const axiosError = Object.assign(new Error('Request failed with status code 400'), {
       name: 'AxiosError',
@@ -138,6 +160,7 @@ describe('logger → Sentry forwarding', () => {
       config: { method: 'post', url: '/Connect/token', data: 'password=hunter2&grant_type=password' },
       response: { status: 400 },
     });
+
     logger.error({ message: 'Failed to send location to API', context: { error: axiosError, unitId: 'unit-123' } });
 
     expect(mockSentry.captureMessage).not.toHaveBeenCalled();

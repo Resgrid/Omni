@@ -217,6 +217,12 @@ describe('MyReviewsScreen', () => {
     expect(screen.getByTestId('review-web-55')).toHaveTextContent('reviews.open_on_web');
   });
 
+  it('keeps the lanes from before on screen when a refresh fails, and says so with another try', async () => {
+    useReviewsStore.setState({ errors: { inbox: { code: 'network', messageKey: 'errors.data.network' } } });
+    await render(<MyReviewsScreen />);
+    expect(screen.getByTestId('reviews-refresh-failed')).toHaveTextContent(/reviews.load_failed/);
+    expect(screen.getByTestId('review-item-r1')).toBeTruthy();
+  });
   it('acknowledges the clean checklist runs in one go', async () => {
     await render(<MyReviewsScreen />);
     await fireEvent.press(screen.getByTestId('reviews-batch-acknowledge'));
@@ -332,6 +338,12 @@ describe('ChecklistReviewPanel', () => {
     await unmount();
   });
 
+  it('offers another try when reading a run’s review throws, with no review held', async () => {
+    useReviewsStore.setState({ reviewsByCompletion: {} });
+    store.loadForCompletion.mockRejectedValueOnce(new Error('Read failed'));
+    await render(<ChecklistReviewPanel completionId="c6" />);
+    await waitFor(() => expect(screen.getByTestId('checklist-review-load-failed')).toBeTruthy());
+  });
   it('offers no correction to anyone but the submitter', async () => {
     useReviewsStore.setState({ reviewsByCompletion: { c1: view({}, { State: ChecklistReviewState.Returned, SubmitterUserId: 'user-b' }) } });
     await render(<ChecklistReviewPanel completionId="c1" />);

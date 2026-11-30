@@ -591,6 +591,32 @@ describe('sign-out', () => {
       expect(registrations()).toHaveLength(2);
     });
 
+    it('never loops on its own token reads while it waits for a sign-out list that cannot be read', async () => {
+      await pushNotificationService.initialize();
+      await register();
+      fetchMock.mockRejectedValueOnce(new Error('Network Error'));
+      await pushNotificationService.unregisterAtSignOut('ended-token');
+      const getJSON = ctx.storage.getJSON.bind(ctx.storage);
+      jest.spyOn(ctx.storage, 'getJSON').mockImplementation((key) => (key === NATIVE_PUSH_PENDING_SIGN_OUTS_KEY ? null : getJSON(key)));
+      ctx.state.session = { ...defaultSession(), userId: 'user-2' };
+      // SDK 58: reading the device token fires the token-change listener with the token read.
+      notifications.getDevicePushTokenAsync.mockImplementation(async () => {
+        const token = { type: 'ios', data: mockNotificationState.token };
+
+        mockNotificationState.pushTokens.forEach((listener) => listener(token));
+
+        return token;
+      });
+      notifications.getDevicePushTokenAsync.mockClear();
+
+      mockRotatePushToken('device-token-new');
+      await flushAll(60);
+
+      // The change is registered once (blocked by the unreadable list); its own reads queue nothing more.
+      expect(notifications.getDevicePushTokenAsync.mock.calls.length).toBeLessThanOrEqual(2);
+      expect(getPushRegistrationStatus().blocked).toBe('pendingSignOut');
+    });
+
     it('never registers the next session with a token a sign-out storage refused to record still holds on the server (Android)', async () => {
       rn.Platform.OS = 'android';
       await register();

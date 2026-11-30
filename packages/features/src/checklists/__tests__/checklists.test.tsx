@@ -492,6 +492,28 @@ describe('checklists screen', () => {
     expect(screen.queryByTestId('checklist-run-state', hidden)).toBeNull();
   });
 
+  it('keeps the run open when the route comes back to it while another linked run was being read', async () => {
+    let settleOther: (value: ReturnType<typeof run>) => void = () => undefined;
+    const fetchRun = jest.mocked(useChecklistsStore.getState().fetchRun);
+    fetchRun.mockResolvedValueOnce(run({ Id: 'h1', State: 1, Score: 10, IsPreview: false, CreatedBy: 'u2', SubmissionHash: 'hash', CanEdit: false })).mockReturnValueOnce(
+      new Promise((resolve) => {
+        settleOther = resolve;
+      })
+    );
+    jest.mocked(useLocalSearchParams).mockReturnValue({ runId: 'h1' });
+    const { rerender } = await render(<ChecklistsScreen />);
+    await waitFor(() => expect(screen.getByTestId('checklist-run-state', hidden)).toHaveTextContent(/10/));
+    jest.mocked(useLocalSearchParams).mockReturnValue({ runId: 'h2' });
+    await rerender(<ChecklistsScreen />);
+    await waitFor(() => expect(fetchRun).toHaveBeenCalledWith('h2', undefined, { bypassCache: true }));
+    jest.mocked(useLocalSearchParams).mockReturnValue({ runId: 'h1' });
+    await rerender(<ChecklistsScreen />);
+
+    await act(async () => {
+      settleOther(run({ Id: 'h2', State: 1, Score: 20, IsPreview: false, CreatedBy: 'u2', SubmissionHash: 'hash', CanEdit: false }));
+    });
+    expect(screen.getByTestId('checklist-run-state', hidden)).toHaveTextContent(/10/);
+  });
   it('shows the unavailable state when the department has checklists off', async () => {
     featureFlagsStore.setState({ flags: { 'Checklists.System': { enabled: false } }, isLoaded: true });
     await render(<ChecklistsScreen />);

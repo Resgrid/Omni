@@ -6,7 +6,26 @@ import { useIsOnline } from '@resgrid/features/calls/hooks/use-connectivity';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { type ReviewInboxItem, ReviewInboxLane, type ReviewInboxLaneView } from '@resgrid/models';
-import { Badge, BadgeText, Button, ButtonSpinner, ButtonText, HStack, Loading, Pressable, RefreshControl, ScrollView, showToast, Text, usePullToRefresh, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
+import {
+  Badge,
+  BadgeText,
+  Button,
+  ButtonSpinner,
+  ButtonText,
+  HStack,
+  Loading,
+  Pressable,
+  RefreshControl,
+  RefreshFailedNotice,
+  ScrollView,
+  showToast,
+  Text,
+  usePullToRefresh,
+  useThemeColors,
+  View,
+  VStack,
+  ZeroState,
+} from '@resgrid/ui';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { BadgeCheck, CheckCheck, ChevronRight, Globe } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -151,6 +170,8 @@ function MyReviewsContent() {
     <View style={styles.fill} className="bg-background-50" testID="reviews-screen">
       <ReviewsReadOnlyBanner />
       <ScrollView style={styles.fill} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}>
+        {/* A refresh that failed over the lanes kept from before: they show, and so does why they may be out of date. */}
+        {inboxFailed && shown.length > 0 && !isLoading ? <RefreshFailedNotice message={t('reviews.load_failed')} onRetry={load} testID="reviews-refresh-failed" /> : null}
         {errorCode ? (
           <Text accessibilityRole="alert" className="mb-2 text-error-600" testID="reviews-error">
             {t(reviewErrorKey(errorCode))}

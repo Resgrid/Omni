@@ -7,7 +7,18 @@ import { createTestPayloadCipher } from '@resgrid/offline/testing';
 import { createDataTestRuntime, type DataTestRuntime, deferred, flush, httpError, networkError, ok, persisted, scopeA } from '../../__tests__/helpers';
 import { getDataHydrationStep, HYDRATION_MAX_AGE_MS } from '../../offline-scope/register';
 import { commentAlreadyPosted, permissionsAfterStep, stepAlreadyApplied, summaryAfterStep, TASK_REPLAY_CLOCK_SKEW_MS, withoutPrivateText } from '../task-steps';
-import { boardQueryFor, isTasksUnavailable, TASK_COMMENT_EVENT, TASK_CREATE_EVENT, TASK_DETAILS_MAX, TASK_STEP_EVENT, taskOrderKey, useTasksStore } from '../tasks-store';
+import {
+  boardQueryFor,
+  isTasksUnavailable,
+  migrateTasksStorage,
+  type PersistedTasksAnyVersion,
+  TASK_COMMENT_EVENT,
+  TASK_CREATE_EVENT,
+  TASK_DETAILS_MAX,
+  TASK_STEP_EVENT,
+  taskOrderKey,
+  useTasksStore,
+} from '../tasks-store';
 
 jest.mock('@resgrid/api', () => {
   const actual = jest.requireActual('@resgrid/api');
@@ -642,6 +653,23 @@ describe('tasks store: optimistic copies and refused chains', () => {
     expect(state.lists.mine.items[0]).toMatchObject({ State: DepartmentTaskState.Open, Revision: 3 });
   });
 
+  it('a step taken on a server copy keeps that copy as its base when an earlier step at the revision before is refused', async () => {
+    runtime.connectivity.setOnline(false);
+    await useTasksStore.getState().claim('t1');
+    const [claimId] = queuedIds();
+    // Another device's change reaches every copy at revision 4 (the one the claim predicted); a block is taken on it.
+    const confirmed = summary('t1', { State: DepartmentTaskState.InProgress, ClaimedByUserId: 'user-b', Revision: 4 });
+    jest.mocked(api.getTask).mockResolvedValueOnce(ok(detail(confirmed, { Can: can({ CanBlock: true }) })));
+    await useTasksStore.getState().fetchTask('t1', { bypassCache: true });
+    await useTasksStore.getState().block('t1', null);
+    const blockId = queuedIds().find((id) => id !== claimId) ?? '';
+
+    markRefused(claimId);
+    markRefused(blockId);
+
+    expect(useTasksStore.getState().detailsById.t1.Task).toMatchObject({ State: DepartmentTaskState.InProgress, ClaimedByUserId: 'user-b', Revision: 4 });
+  });
+
   it('a refusal of the later step while the earlier one waits puts back the earlier step’s row', async () => {
     runtime.connectivity.setOnline(false);
     await useTasksStore.getState().claim('t1');
@@ -681,5 +709,16 @@ describe('tasks store: uploads and offline preparation across a session change',
 
     runtime.clock.advance(HYDRATION_MAX_AGE_MS + 1);
     expect(step.isCurrent()).toBe(false);
+  });
+});
+
+describe('tasks store: device data written by an earlier version', () => {
+  it('v0 → v1: a step that owned a task’s row owns each cached copy of it; the rest of the blob is kept', () => {
+    const v0: PersistedTasksAnyVersion = { ...useTasksStore.getState(), availability: 'available', projectedBy: { t1: 'evt-1' } };
+    const migrated = migrateTasksStorage(v0, 0);
+
+    expect(migrated.availability).toBe('available');
+    expect(migrated.projectedBy).toEqual({ t1: { detail: 'evt-1', mine: 'evt-1', audiences: 'evt-1', created: 'evt-1', board: 'evt-1' } });
+    expect(migrateTasksStorage(null, 0).projectedBy).toEqual({});
   });
 });

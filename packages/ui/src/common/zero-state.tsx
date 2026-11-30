@@ -6,6 +6,7 @@ import { Box } from '../box';
 import { Button, ButtonSpinner, ButtonText } from '../button';
 import { Center } from '../center';
 import { Heading } from '../heading';
+import { HStack } from '../hstack';
 import { Text } from '../text';
 import { useThemeColors } from '../theme/use-theme-colors';
 import { useTranslation } from '../utils/i18n';
@@ -150,3 +151,44 @@ export const ZeroState: React.FC<ZeroStateProps> = ({
 };
 
 export default ZeroState;
+
+export interface RefreshFailedNoticeProps {
+  /** What could not be read again (the module's "could not be loaded"). */
+  message: string;
+  /** Reads it again, bypassing caches; the button waits for it. */
+  onRetry: () => Promise<void>;
+  testID?: string;
+}
+
+/**
+ * A refresh that failed while rows are still shown (kept from an earlier read, or the device's copy): says so above them, with
+ * Retry, so the rows are not taken for current ones. Web and Electron have no pull to refresh, so the button is the way back.
+ * An empty list that failed shows the error `ZeroState` instead.
+ */
+export const RefreshFailedNotice: React.FC<RefreshFailedNoticeProps> = ({ message, onRetry, testID = 'refresh-failed' }) => {
+  const { t } = useTranslation();
+  const { isRetrying, retry } = useRetry(onRetry);
+  const retryText = t('common.retry', { defaultValue: 'Retry' });
+
+  return (
+    <HStack space="sm" className="mb-3 items-center rounded-xl border border-error-300 bg-background-error p-3" accessibilityRole="alert" testID={testID}>
+      <Text size="sm" className="flex-1 text-error-700">
+        {message}
+      </Text>
+      <Button
+        size="sm"
+        variant="outline"
+        action="secondary"
+        className="min-h-[44px]"
+        onPress={retry}
+        isDisabled={isRetrying}
+        accessibilityLabel={retryText}
+        accessibilityState={{ busy: isRetrying, disabled: isRetrying }}
+        testID={`${testID}-retry`}
+      >
+        {isRetrying ? <ButtonSpinner /> : null}
+        <ButtonText>{retryText}</ButtonText>
+      </Button>
+    </HStack>
+  );
+};

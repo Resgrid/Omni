@@ -197,9 +197,18 @@ export const useWorkOrdersStore = create<WorkOrdersState>()(
           const generation = runner.generation();
 
           return act(async () => {
-            const form = await multipartWithFile({ id, revision: String(revision) }, 'file', file);
+            // The file is read before the upload leaves: one asked for in an earlier session is never sent with the next one's
+            // sign-in, and a read that failed after the session ended is that session's failure, not the next one's.
+            let form: FormData;
 
-            // The file is read before the upload leaves: one asked for in an earlier session is never sent with the next one's sign-in.
+            try {
+              form = await multipartWithFile({ id, revision: String(revision) }, 'file', file);
+            } catch (error) {
+              if (generation !== runner.generation()) throw new SessionChangedError();
+
+              throw error;
+            }
+
             if (generation !== runner.generation()) throw new SessionChangedError();
 
             return uploadWorkOrderFile(ctx(), form, { timeoutMs: 60_000 });

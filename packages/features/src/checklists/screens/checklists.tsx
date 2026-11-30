@@ -159,7 +159,15 @@ export default function ChecklistsScreen({ occurrenceId: occurrenceProp, definit
       return;
     }
 
-    if (openedRun.current === runId || linkedRun.current === runId) return;
+    if (linkedRun.current === runId) return;
+
+    // Back on the run already open: a read still out for another one must not replace it.
+    if (openedRun.current === runId) {
+      linkedRun.current = null;
+
+      return;
+    }
+
     void openLinkedRun(runId);
   }, [enabled, runId, openLinkedRun]);
 

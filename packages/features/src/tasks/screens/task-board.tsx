@@ -76,6 +76,7 @@ function TaskBoardContent() {
   const counts = useTasksStore((state) => state.counts);
   const queued = useTasksStore((state) => state.queued);
   const isLoading = useTasksStore((state) => state.loading.board === true);
+  const loadFailed = useTasksStore((state) => (state.errors.board ?? null) !== null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const load = useCallback(async (next?: TaskBoardFilter) => {
@@ -121,6 +122,7 @@ function TaskBoardContent() {
             queued={queued}
             hasMore={board.hasMore}
             isLoading={isLoading}
+            loadFailed={loadFailed}
             emptyText={t('tasks.board_empty')}
             onOpen={open}
             onRefresh={() => load()}
