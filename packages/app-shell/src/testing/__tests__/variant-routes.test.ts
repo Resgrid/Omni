@@ -11,6 +11,8 @@ import { appDirOf, loadManifest, REPO_ROOT, VARIANTS_DIR } from '../../__tests__
 import type { NavRegistry } from '../../nav/define-nav';
 import { CANONICAL_ROUTES, isRouteAvailableFor, ROUTE_KEYS } from '../../routes/canonical';
 import type { RouteContract } from '../../routes/define-routes';
+import { createHrefBuilders } from '../../routes/href';
+import { resolveNotificationRoute } from '../../routes/notification-routes';
 import { assertVariantContract, featureOfSpecifier, resolveCanonicalPath, resolveSourceModule } from '../variant-contract';
 
 // The variants' nav.ts import the registry builders from the package barrel; only these are needed.
@@ -146,5 +148,22 @@ describe.each(VARIANT_IDS as readonly VariantId[])('route contract: %s', (varian
 
   it('declares every canonical route only where the manifest entitles it', () => {
     expect(routes.keys.filter((key) => !isRouteAvailableFor(key, manifest))).toEqual([]);
+  });
+});
+
+// What the Dispatch app's own Novu subscriber ({code}_Dispatch_User_{userId}) carries: dispatcher desk pushes, messages,
+// chat and the dispatcher notices (RCA: recurring-call alerts, NC: AI destination advice; PQ: case reviews have no screen
+// and stay in the inbox detail sheet). Dispatch has no messages screen, so a message opens the push modal.
+describe('Dispatch inbox links', () => {
+  it('opens desk, chat and dispatcher notice items on their screens, and a message in the push modal', () => {
+    const href = createHrefBuilders(loadVariantModules('dispatch').routes);
+    expect(resolveNotificationRoute({ kind: 'deskItem', id: '41' }, href)).toBe('/desk?itemId=41');
+    expect(resolveNotificationRoute({ kind: 'deskBreak', id: '7' }, href)).toBe('/desk?breakId=7');
+    expect(resolveNotificationRoute({ kind: 'chat', id: 'abc', chatType: 'direct' }, href)).toBe('/chat/abc');
+    expect(resolveNotificationRoute({ kind: 'chat', id: 'abc', chatType: 'group' }, href)).toBe('/chat/abc');
+    expect(resolveNotificationRoute({ kind: 'chatbot', id: 'bot' }, href)).toBe('/chatbot');
+    expect(resolveNotificationRoute({ kind: 'recurringCallAlert', id: 'a-1' }, href)).toBe('/recurring-call-alerts?alertId=a-1');
+    expect(resolveNotificationRoute({ kind: 'call', id: '42', closed: true }, href)).toBe('/call/42');
+    expect(resolveNotificationRoute({ kind: 'message', id: '77' }, href)).toBeNull();
   });
 });

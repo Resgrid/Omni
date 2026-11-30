@@ -6,8 +6,8 @@ import { registerDevice, registerUnitDevice, unRegisterNativePush, unRegisterWeb
 /**
  * Whose Novu subscriber a device registers on:
  * - `user`: the signed-in person (Responder, Dispatch, BigBoard) — `Devices/RegisterDevice`, with the app's own `Source`
- *   where its manifest names one (`capabilities.push.source`: Dispatch sends `Dispatch`, so Core can keep its tokens on
- *   Dispatch's push integrations);
+ *   where its manifest names one (`capabilities.push.source`: Dispatch sends `Dispatch`, which Core registers on the
+ *   Dispatch app's own subscriber `{code}_Dispatch_User_{userId}` with Dispatch's push integrations);
  * - `unit`: the active unit (Unit) — `Devices/RegisterUnitDevice` with `UnitId`;
  * - `icUser`: the person, on the IC channel set — `Devices/RegisterDevice` with `Source: 'IC'`.
  * Push `Source` values are permanent per app (AGENTS.md identity list).
@@ -16,6 +16,13 @@ export type PushSubject = { kind: 'user'; source?: string } | { kind: 'unit'; un
 
 /** Push `Source` the IC app registers with. Never change it (old builds stay in the field). */
 export const IC_PUSH_SOURCE = 'IC';
+
+/**
+ * Push `Source` the Dispatch app registers with (its manifest's `capabilities.push.source`). Core keeps these tokens on
+ * the Dispatch app's own subscriber, `{code}_Dispatch_User_{userId}`, never on the Responder app's `{code}_User_{userId}`.
+ * Never change it (old builds stay in the field).
+ */
+export const DISPATCH_PUSH_SOURCE = 'Dispatch';
 
 export interface PushDevice {
   token: string;

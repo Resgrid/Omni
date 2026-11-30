@@ -2,13 +2,19 @@ export class DepartmentRightsResultData {
   public DepartmentName: string = '';
   public DepartmentCode: string = '';
   /**
-   * Novu subscriberHash for this user's own inbox ({DepartmentCode}_User_{userId}, Responder and Dispatch).
+   * Novu subscriberHash for this user's Responder app inbox ({DepartmentCode}_User_{userId}; BigBoard reads it too).
    * Passed to NovuProvider with the subscriber id; required once the Novu environment enforces HMAC.
    * Null when the server has no Novu configured or predates the field.
    */
   public NovuSubscriberHash?: string | null = null;
   /** Novu subscriberHash for this user's IC app inbox ({DepartmentCode}_IC_User_{userId}). */
   public NovuICSubscriberHash?: string | null = null;
+  /**
+   * Novu subscriberHash for this user's Dispatch app inbox ({DepartmentCode}_Dispatch_User_{userId}). Null when the
+   * server has no Novu secret; left out (no default here, so undefined) by a server that predates the Dispatch app's own
+   * subscriber, which still files Dispatch devices on {DepartmentCode}_User_{userId} — the Dispatch inbox stays there then.
+   */
+  public NovuDispatchSubscriberHash?: string | null;
   public FullName: string = '';
   public EmailAddress: string = '';
   public DepartmentId: string = '';

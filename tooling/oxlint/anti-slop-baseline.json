@@ -4640,8 +4640,7 @@
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/notifications/src/__tests__/novu.test.ts": {
-    "anti-slop/no-unsafe-dictionary-type": 2,
-    "anti-slop/require-readable-spacing": 8
+    "anti-slop/no-unsafe-dictionary-type": 2
   },
   "packages/notifications/src/__tests__/push-notification.test.ts": {
     "anti-slop/no-chained-type-assertions": 1,
@@ -4710,8 +4709,7 @@
   "packages/notifications/src/novu.ts": {
     "anti-slop/no-conditional-empty-object-spread": 2,
     "anti-slop/no-runtime-typeof": 2,
-    "anti-slop/no-unsafe-dictionary-type": 1,
-    "anti-slop/require-readable-spacing": 18
+    "anti-slop/no-unsafe-dictionary-type": 1
   },
   "packages/notifications/src/push-modal-store.ts": {
     "anti-slop/no-conditional-empty-object-spread": 3,

@@ -100,8 +100,10 @@ export {
   type NovuInboxConfig,
   type NovuInboxItemLike,
   type NovuServerConfig,
+  type NovuSubscriberKind,
   resolveNovuInboxConfig,
   type ResolveNovuInboxConfigInput,
+  resolveNovuSubscriberKind,
   selectNovuSubscriberHash,
 } from './novu';
 export { NotificationsInboxProvider, type NotificationsInboxProviderProps, openInboxItem, useInboxUnreadCount, useNovuInboxConfig, type UseNovuInboxConfigInput, useUnitSubscriberHash } from './novu-provider';
