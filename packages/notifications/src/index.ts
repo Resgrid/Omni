@@ -110,6 +110,9 @@ export { NotificationsInboxProvider, type NotificationsInboxProviderProps, openI
 export { type ParsedNotification, parseNotificationData, type PushNotificationData, type PushNotificationModalState, type ShowNotificationOptions, usePushNotificationModalStore } from './push-modal-store';
 export { pushNotificationService, usePushNotifications } from './push-notification';
 
+// This device's push registration as Settings, the alerts-off banner and the Sentry context show it; alphabetical across this break.
+export { getPushRegistrationStatus, type PushPermissionState, type PushRegistrationBlock, type PushRegistrationStatus, usePushRegistrationStatus } from './push-status';
+
 // The push token the server took, for subscribers that follow it (the Dispatch desk); alphabetical across this break.
 export {
   clearRegisteredPushToken,
@@ -121,7 +124,7 @@ export {
   type RegisteredPushToken,
   resetPushTokenListenersForTests,
 } from './push-token-listeners';
-export type { PushNotificationService, PushRegistrationTrigger, RegisterOptions, UsePushNotificationsResult } from './push-types';
+export type { PushNotificationService, PushRegistrationTrigger, RegisterOptions, SignedOutNoticeContent, UsePushNotificationsResult } from './push-types';
 export {
   createMemoryNotificationsKv,
   NATIVE_PUSH_PENDING_SIGN_OUTS_KEY,

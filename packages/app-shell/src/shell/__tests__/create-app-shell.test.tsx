@@ -7,11 +7,12 @@ import { ColorSchemeProvider, computeFormFactor, type FormFactorInfo, getThemeCo
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { MapIcon, MessageCircleIcon, SettingsIcon } from 'lucide-react-native';
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Linking, Platform, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { activateVariant } from '../../__tests__/helpers/variants';
 import { mockNavigationState, resetMockNavigation, router } from '../../__tests__/mocks/expo-router';
+import { MOCK_PUSH_STATUS_EMPTY, mockPushStatus } from '../../__tests__/mocks/platform';
 import { sessionInit, startupInit } from '../../init/app-init';
 import { defineNav } from '../../nav/define-nav';
 import { defineRoutes } from '../../routes/define-routes';
@@ -579,6 +580,42 @@ describe('createAppShell', () => {
       expect(screen.queryByTestId('shell-init-failed')).toBeNull();
     } finally {
       jest.useRealTimers();
+    }
+  });
+
+  // Push registration stops while the OS blocks notifications: calls would not alert the member and nothing else says so.
+  it('warns under the app bar while notifications are off on a phone, with a way to the system settings', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+
+    try {
+      mockPushStatus.current = { ...MOCK_PUSH_STATUS_EMPTY, permission: 'denied', blocked: 'permission' };
+      await renderShell('responder');
+
+      expect(within(screen.getByTestId('shell-banners')).getByTestId('shell-push-alerts-off')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('shell-push-alerts-off-open'));
+      expect(openSettings).toHaveBeenCalledTimes(1);
+    } finally {
+      mockPushStatus.current = MOCK_PUSH_STATUS_EMPTY;
+      openSettings.mockRestore();
+      os.restore();
+    }
+  });
+
+  it.each([
+    ['notifications are allowed', 'granted'],
+    ['no check has run yet', null],
+  ] as const)('shows no alerts-off banner when %s', async (_label, permission) => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+
+    try {
+      mockPushStatus.current = { ...MOCK_PUSH_STATUS_EMPTY, permission };
+      await renderShell('unit');
+
+      expect(screen.queryByTestId('shell-push-alerts-off')).toBeNull();
+    } finally {
+      mockPushStatus.current = MOCK_PUSH_STATUS_EMPTY;
+      os.restore();
     }
   });
 

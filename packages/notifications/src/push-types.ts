@@ -5,6 +5,12 @@
  */
 import type { PushNotificationData } from './push-modal-store';
 
+/** The forced sign-out notice, already translated. */
+export interface SignedOutNoticeContent {
+  title: string;
+  body: string;
+}
+
 export interface RegisterOptions {
   /** Prompt for notification permission when it has not been granted. Defaults to true. */
   requestPermission?: boolean;
@@ -22,11 +28,17 @@ export interface PushNotificationService {
   unregisterAtSignOut(accessToken: string | null): Promise<void>;
   /** Local teardown after sign-out: token, badge, delivered and scheduled local notifications, dedupe state. */
   clearLocalState(): Promise<void>;
-  /** Forgets what was registered so the next call registers again (department/store reset). */
+  /** Forgets what was registered so the next call registers again (department/store reset, Settings → Register again). */
   resetRegistration(): void;
   getPushToken(): string | null;
   /** Clears the app badge (on open / foreground). */
   clearBadge(): Promise<void>;
+  /**
+   * After a forced sign-out (the server refused to refresh the session) of a device that was registered: a notification
+   * telling the member to sign in again, in the caller's words. Phones only; never throws. Call it after
+   * `clearLocalState`, which dismisses every delivered notification.
+   */
+  showSignedOutNotice(content: SignedOutNoticeContent): Promise<void>;
   /** Opens a notification as a tap would (deep link, else modal). */
   openNotification(notification: PushNotificationData): Promise<boolean>;
   /** Removes listeners. */

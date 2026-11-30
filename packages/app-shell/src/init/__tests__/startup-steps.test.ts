@@ -10,6 +10,7 @@ import { configureRealtime, teardownRealtime } from '@resgrid/realtime';
 import { configureVoice, registerVoiceResets } from '@resgrid/voice';
 
 import { activateVariant } from '../../__tests__/helpers/variants';
+import { MOCK_PUSH_STATUS_EMPTY, mockPushStatus } from '../../__tests__/mocks/platform';
 import { defineRoutes } from '../../routes/define-routes';
 import { setRouteContract } from '../../routes/href';
 import { getShellRuntime, resetShellRuntimeForTests } from '../../runtime/runtime-holder';
@@ -239,6 +240,38 @@ describe('startup steps', () => {
     jest.mocked(ensureLocalNotificationsCancelled).mockRejectedValueOnce(new Error('still scheduled'));
     await expect(defaultResetRegistry.getTeardowns().get('notifications')?.('logout')).rejects.toThrow('still scheduled');
     expect(pushNotificationService.clearLocalState).toHaveBeenCalledTimes(1);
+  });
+
+  // A forced sign-out can happen with the phone in a pocket: a registered device says so after the teardown dismissed
+  // the delivered notifications. A sign-out the member chose, or a device that never registered, shows nothing.
+  it.each([
+    ['a forced sign-out of a registered device', 'auth-rejected', 1_700_000_000_000, 1],
+    ['a sign-out the member chose', 'logout', 1_700_000_000_000, 0],
+    ['a forced sign-out of a device that never registered', 'auth-rejected', null, 0],
+  ] as const)('leaves a signed-out notice after %s only when it should', async (_label, reason, registeredAt, notices) => {
+    const { init } = startup();
+    await init.run();
+    mockPushStatus.current = { ...MOCK_PUSH_STATUS_EMPTY, permission: 'granted', registeredAt };
+    const order: string[] = [];
+    jest.mocked(pushNotificationService.clearLocalState).mockImplementationOnce(async () => {
+      order.push('clear');
+    });
+    jest.mocked(pushNotificationService.showSignedOutNotice).mockImplementationOnce(async () => {
+      order.push('notice');
+    });
+
+    try {
+      await defaultResetRegistry.getTeardowns().get('notifications')?.(reason);
+    } finally {
+      mockPushStatus.current = MOCK_PUSH_STATUS_EMPTY;
+    }
+
+    expect(pushNotificationService.showSignedOutNotice).toHaveBeenCalledTimes(notices);
+    expect(order).toEqual(notices ? ['clear', 'notice'] : ['clear']);
+
+    if (notices) {
+      expect(pushNotificationService.showSignedOutNotice).toHaveBeenCalledWith({ title: expect.stringContaining('Signed out of'), body: expect.stringContaining('call alerts') });
+    }
   });
 
   it('sign-out unregisters push as the ending session BEFORE a server switch changes the URL, then tears down', async () => {

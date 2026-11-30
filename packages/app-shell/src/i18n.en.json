@@ -49,5 +49,10 @@
   "voice_session.phone_account_title": "Permissions required",
   "voice_session.phone_account_description": "{{appName}} needs access to your phone accounts to keep voice channels connected in the background.",
   "voice_session.call_channel_name": "Voice calls",
-  "voice_session.call_notification_title": "{{appName}} voice call"
+  "voice_session.call_notification_title": "{{appName}} voice call",
+  "shell.push_alerts_off_title": "Call alerts are off on this device",
+  "shell.push_alerts_off_message": "Notifications for {{appName}} are turned off, so calls and messages will not alert you. Turn them on in system settings.",
+  "shell.push_alerts_off_open": "Open settings",
+  "shell.signed_out_notice_title": "Signed out of {{appName}}",
+  "shell.signed_out_notice_body": "Sign in to {{appName}} again to keep receiving call alerts on this device."
 }

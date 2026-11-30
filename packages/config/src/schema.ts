@@ -197,8 +197,10 @@ export const capabilitiesSchema = z.object({
    *
    * `source`: the push `Source` a `user`-subject app sends with every device registration and removal, so Core can keep
    * the app's tokens on its own Novu push integrations (APNs topic, Firebase project) instead of Responder's. Permanent
-   * once shipped (AGENTS.md identity list; identifier registry): Dispatch sends `Dispatch`; Responder and BigBoard send
-   * none; IC's `IC` comes with its `icUser` subject. Core treats a `Source` it does not know as none.
+   * once shipped (AGENTS.md identity list; identifier registry): Dispatch sends `Dispatch`, BigBoard `BigBoard` (since
+   * 2026-11-30, before any BigBoard phone build: its tokens must never land on Responder's integrations or replace a
+   * member's Responder phone token); Responder sends none; IC's `IC` comes with its `icUser` subject. Core treats a
+   * `Source` it does not know as none.
    */
   push: z
     .object({

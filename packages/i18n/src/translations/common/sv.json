@@ -3307,7 +3307,29 @@
       "up_to_date": "Uppdaterad. Senast kontrollerad {{time}}."
     },
     "headset_button_ptt": "Prata med hörlurarnas knapp",
-    "headset_button_ptt_note": "Samtalsknappen på hörlurar eller headset startar och stoppar tal i en röstkanal, liksom Avsluta på låsskärmen. Lämna kanalen i appen. Stäng av detta så lämnar knappen kanalen."
+    "headset_button_ptt_note": "Samtalsknappen på hörlurar eller headset startar och stoppar tal i en röstkanal, liksom Avsluta på låsskärmen. Lämna kanalen i appen. Stäng av detta så lämnar knappen kanalen.",
+    "push_status": {
+      "title": "Push alerts on this device",
+      "permission": "Notifications",
+      "permission_granted": "Allowed",
+      "permission_denied": "Turned off",
+      "permission_undetermined": "Not asked yet",
+      "permission_provisional": "Delivered quietly",
+      "permission_unsupported": "Not available",
+      "permission_unknown": "Not checked yet",
+      "registration": "Last registered",
+      "not_registered": "Not registered",
+      "device_code": "Device code …{{code}}",
+      "blocked_permission": "Notifications are turned off for this app, so it is not registered for alerts. Turn them on in system settings.",
+      "blocked_unsupported": "Push alerts are not available on this device.",
+      "blocked_no_token": "This device did not provide a push address. The app tries again on its own.",
+      "blocked_token_timeout": "Still waiting for this device to provide a push address. The app tries again on its own.",
+      "blocked_pending_sign_out": "Waiting for the previous sign-out on this device to finish. The app tries again on its own.",
+      "blocked_not_accepted": "The server did not accept this device ({{status}}). The app tries again on its own.",
+      "blocked_error": "This device could not register for alerts. The app tries again on its own.",
+      "register_again": "Register again",
+      "registering": "Registering…"
+    }
   },
   "shared_session": {
     "bar": "Delad enhet",
@@ -3695,7 +3717,12 @@
     "changes_need_attention": "Needs attention: {{count}}",
     "offline": "Offline",
     "offline_changes_waiting": "Offline: {{count}} waiting",
-    "nav_item_with_count": "{{label}} ({{count}})"
+    "nav_item_with_count": "{{label}} ({{count}})",
+    "push_alerts_off_title": "Call alerts are off on this device",
+    "push_alerts_off_message": "Notifications for {{appName}} are turned off, so calls and messages will not alert you. Turn them on in system settings.",
+    "push_alerts_off_open": "Open settings",
+    "signed_out_notice_title": "Signed out of {{appName}}",
+    "signed_out_notice_body": "Sign in to {{appName}} again to keep receiving call alerts on this device."
   },
   "access_denied": {
     "back_to_sign_in": "Back to sign in",
@@ -6027,12 +6054,12 @@
       "planned_start": "Planerad start",
       "precaution": {
         "1": "Heta arbeten förbjudna i området",
-        "16": "Området patrulleras",
         "2": "Extra brandsläckare",
-        "32": "Ventiler märkta",
         "4": "Slang i beredskap",
-        "64": "Brännbart material begränsat",
-        "8": "Verksamma informerade"
+        "8": "Verksamma informerade",
+        "16": "Området patrulleras",
+        "32": "Ventiler märkta",
+        "64": "Brännbart material begränsat"
       },
       "precautions_title": "Försiktighetsåtgärder",
       "reaches_threshold": "Når gränsvärdet",

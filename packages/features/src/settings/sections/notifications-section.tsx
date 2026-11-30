@@ -5,6 +5,7 @@ import React from 'react';
 import { Linking, Platform } from 'react-native';
 
 import { SettingsRow } from '../components/settings-row';
+import { PushStatusRows } from './push-status-rows';
 
 /** One test button per alert family the member is most likely to want to hear (omni-plan D17: modern sounds only). */
 const TEST_SOUNDS: readonly { sound: NotificationSound; key: string }[] = [
@@ -19,10 +20,11 @@ const TEST_SOUNDS: readonly { sound: NotificationSound; key: string }[] = [
 ];
 
 /**
- * Notifications and sounds (Unit/Dispatch sound items). Omni ships the modern sound set only — there is no classic toggle;
- * the member can play each alert tone and, on a phone, open the system notification settings (channels, volume, DND).
- * Apps that schedule the unit's status timer notifications offer, on Android while it is off, to allow exact alarms so
- * those arrive on time.
+ * Notifications and sounds (Unit/Dispatch sound items). First this device's push registration (`PushStatusRows`: OS
+ * permission, last registration and device code, Register again). Omni ships the modern sound set only — there is no
+ * classic toggle; the member can play each alert tone and, on a phone, open the system notification settings (channels,
+ * volume, DND). Apps that schedule the unit's status timer notifications offer, on Android while it is off, to allow
+ * exact alarms so those arrive on time.
  */
 export const NotificationsSection: React.FC = () => {
   const { t } = useTranslation();
@@ -30,6 +32,7 @@ export const NotificationsSection: React.FC = () => {
   const exactAlarms = useExactAlarmAccess(hasStatusTimerNotifications());
   return (
     <VStack space="sm">
+      <PushStatusRows />
       <Text size="sm" className="px-1 text-typography-600">
         {t('settings.sounds.modern_only')}
       </Text>

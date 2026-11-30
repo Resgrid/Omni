@@ -1,6 +1,6 @@
 // Stand-ins for the packages whose native modules have no Jest implementation (voice: BLE/LiveKit; notifications: notifee),
 // plus a realtime store and location transmitter the location section can drive.
-import type { ExactAlarmAccessView } from '@resgrid/notifications';
+import type { ExactAlarmAccessView, PushRegistrationStatus } from '@resgrid/notifications';
 import { create } from 'zustand';
 
 export const mockVoiceStore = create(() => ({
@@ -45,8 +45,24 @@ export const mockSoundService = { play: jest.fn(async () => undefined) };
 /** Exact-alarm access the notifications section reads (Android); tests set `access`. */
 export const mockExactAlarms: ExactAlarmAccessView = { access: 'notNeeded', request: jest.fn(async () => undefined) };
 
+export interface MockPushStatusHolder {
+  current: PushRegistrationStatus;
+}
+
+/** The push status the notifications section shows; tests replace `current`. */
+export const mockPushStatus: MockPushStatusHolder = {
+  current: { permission: null, registeredAt: null, tokenSuffix: null, blocked: null, serverStatus: null, checkedAt: null },
+};
+
+export const mockPushService = {
+  resetRegistration: jest.fn(),
+  registerForPushNotifications: jest.fn(async (_options?: { requestPermission?: boolean }): Promise<string | null> => null),
+};
+
 export const notificationsModule = () => ({
   notificationSoundService: mockSoundService,
+  usePushRegistrationStatus: () => mockPushStatus.current,
+  pushNotificationService: mockPushService,
   // The real gate: the active manifest has the unit status console.
   hasStatusTimerNotifications: () => jest.requireActual<{ getActiveVariant: () => { modules: readonly string[] } }>('@resgrid/config').getActiveVariant().modules.includes('unit-status'),
   useExactAlarmAccess: (enabled: boolean) => (enabled ? mockExactAlarms : { access: 'notNeeded', request: mockExactAlarms.request }),

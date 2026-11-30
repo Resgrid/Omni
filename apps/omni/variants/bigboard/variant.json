@@ -88,7 +88,8 @@
       "desktopPush": true,
       "liveActivity": false,
       "approveSignIns": false,
-      "soundSet": "shared"
+      "soundSet": "shared",
+      "source": "BigBoard"
     },
     "auth": {
       "mfa": true,

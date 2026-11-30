@@ -11,6 +11,7 @@ import { isElectron } from '../platform/platform';
 import { sentryBeforeBreadcrumb, sentryBeforeSend, sentryBeforeSendTransaction } from './filters';
 
 type SentryOptions = NonNullable<Parameters<typeof Sentry.init>[0]>;
+
 type NavigationIntegration = ReturnType<typeof Sentry.reactNavigationIntegration>;
 
 // Sentry's own logger stays off: watchdog-termination tracking rewrites the native scope on every RNSentry
@@ -36,12 +37,14 @@ export function getSentryNavigationIntegration(): NavigationIntegration {
     // Time-to-initial-display off: it produced "fallback timestamp" errors in every app.
     navigationIntegration = Sentry.reactNavigationIntegration({ enableTimeToInitialDisplay: false });
   }
+
   return navigationIntegration;
 }
 
 const variantFacts = (): { id: string | null; appId: string | null } => {
   try {
     const v = getActiveVariant();
+
     return { id: v.id, appId: v.identity.electron.appId };
   } catch {
     return { id: null, appId: null };
@@ -55,8 +58,10 @@ const variantFacts = (): { id: string | null; appId: string | null } => {
  */
 export function getSentryRelease(): string | undefined {
   const version = getAppVersionInfo();
+
   if (!version) return undefined;
   const appId = variantFacts().appId ?? 'resgrid';
+
   return `${appId}@${version.version}+${version.buildNumber}`;
 }
 
@@ -64,6 +69,7 @@ export function getSentryRelease(): string | undefined {
 export function getSentryScopeTags(): Record<string, string> {
   const variant = variantFacts();
   const runtime = Platform.OS !== 'web' ? 'native' : isElectron() ? 'electron' : 'browser';
+
   return { platform: Platform.OS, runtime, ...(variant.id ? { variant: variant.id } : {}), app_env: getEnv().APP_ENV };
 }
 
@@ -81,6 +87,7 @@ export function createSentryOptions(overrides: Partial<SentryOptions> = {}): Sen
   const env = getEnv();
   const isWeb = Platform.OS === 'web';
   const dev = isDev();
+
   return {
     dsn: env.SENTRY_DSN,
     debug: SENTRY_DEBUG,
@@ -137,9 +144,12 @@ export function forwardLogsToSentry(): () => void {
   return addLogListener((record: LogRecord) => {
     if (record.level === 'debug') return;
     Sentry.logger[record.level](record.message, record.context);
+
     if (record.level === 'info') return;
     Sentry.addBreadcrumb({ category: 'log', level: record.level === 'error' ? 'error' : 'warning', message: record.message, data: record.context, timestamp: Date.now() / 1000 });
+
     if (record.level !== 'error') return;
+
     if (record.error) Sentry.captureException(record.error, { extra: { message: record.message, ...record.context } });
     else Sentry.captureMessage(record.message, { level: 'error', extra: record.context });
   });
@@ -152,14 +162,18 @@ export function forwardLogsToSentry(): () => void {
 export function initSentry(overrides: Partial<SentryOptions> = {}): boolean {
   if (initialized) return true;
   const options = createSentryOptions(overrides);
+
   if (!options.dsn) {
     if (isDev()) logger.info({ message: 'Sentry DSN not configured — error reporting disabled' });
+
     return false;
   }
+
   Sentry.init(options);
   Sentry.getGlobalScope().setTags(getSentryScopeTags());
   initialized = true;
   detachLogForwarding = forwardLogsToSentry();
+
   return true;
 }
 
@@ -170,8 +184,23 @@ export function isSentryInitialized(): boolean {
 /** Identifies the signed-in user by id only — never username or email (AGENTS.md). Pass null on logout. */
 export function setSentryUser(userId: string | null): void {
   if (!initialized) return;
+
   try {
     Sentry.setUser(userId ? { id: userId } : null);
+  } catch {
+    // Reporting must never break the caller.
+  }
+}
+
+/**
+ * Attaches a named context to every later event (support reads it beside the error), or removes it with null. Never put
+ * secrets in it: it goes to Sentry as given.
+ */
+export function setSentryContext(name: string, context: Parameters<typeof Sentry.setContext>[1]): void {
+  if (!initialized) return;
+
+  try {
+    Sentry.setContext(name, context);
   } catch {
     // Reporting must never break the caller.
   }
@@ -194,10 +223,12 @@ export function wrapRootComponent<P extends Record<string, unknown>>(component: 
  */
 export function captureBoundaryError(error: unknown): void {
   if (!initialized) return;
+
   if (typeof error === 'object' && error !== null) {
     if (reportedBoundaryErrors.has(error)) return;
     reportedBoundaryErrors.add(error);
   }
+
   try {
     Sentry.captureException(error, { mechanism: { type: 'auto.expo_router.error_boundary', handled: true } });
   } catch {

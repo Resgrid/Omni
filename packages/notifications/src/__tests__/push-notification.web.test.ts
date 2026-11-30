@@ -8,6 +8,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { configureNotificationSounds } from '../notification-sound';
 import { usePushNotificationModalStore } from '../push-modal-store';
 import * as web from '../push-notification.web';
+import { getPushRegistrationStatus, resetPushRegistrationStatus } from '../push-status';
 import { onPushTokenRegistered, resetPushTokenListenersForTests } from '../push-token-listeners';
 import type { PushRegistrationTrigger } from '../push-types';
 import { PUSH_REGISTRATION_CHECK_INTERVAL_MS, PUSH_REGISTRATION_REFRESH_MS } from '../registration-refresh';
@@ -138,6 +139,7 @@ beforeEach(() => {
   selectVariant('unit');
   installBrowser();
   web.resetWebPushForTests();
+  resetPushRegistrationStatus();
   usePushNotificationModalStore.setState({ isOpen: false, notification: null });
   mockFirebaseGetToken.mockImplementation(async () => 'browser-token');
   routerPushWithRetry.mockImplementation(async () => undefined);
@@ -173,11 +175,57 @@ describe('browser', () => {
     ['responder', '/Devices/RegisterDevice', { Platform: 3, Token: 'browser-token', DeviceUuid: 'device-uuid', Prefix: 'DEPT' }],
     ['ic', '/Devices/RegisterDevice', { Platform: 3, Token: 'browser-token', DeviceUuid: 'device-uuid', Prefix: 'DEPT', Source: 'IC' }],
     ['dispatch', '/Devices/RegisterDevice', { Platform: 3, Token: 'browser-token', DeviceUuid: 'device-uuid', Prefix: 'DEPT', Source: 'Dispatch' }],
+    ['bigboard', '/Devices/RegisterDevice', { Platform: 3, Token: 'browser-token', DeviceUuid: 'device-uuid', Prefix: 'DEPT', Source: 'BigBoard' }],
   ] as const)('registers the %s subject', async (variant, url, data) => {
     selectVariant(variant);
     permission = 'granted';
     await web.syncWebPush();
     expect(registrations()).toEqual([expect.objectContaining({ url, data })]);
+  });
+
+  // Settings → Notifications and the Sentry `push` context read the same status as on the phones.
+  it('records why the browser is not registered, then the registration the server took', async () => {
+    selectVariant('responder');
+    permission = 'denied';
+    await web.syncWebPush();
+    expect(getPushRegistrationStatus()).toEqual(expect.objectContaining({ permission: 'denied', blocked: 'permission', registeredAt: null }));
+
+    permission = 'granted';
+    await web.syncWebPush();
+    expect(getPushRegistrationStatus()).toEqual(expect.objectContaining({ permission: 'granted', blocked: null, tokenSuffix: 'browser-token'.slice(-6) }));
+
+    await web.pushNotificationService.clearLocalState();
+    expect(getPushRegistrationStatus().registeredAt).toBeNull();
+  });
+
+  it('records a server that has no Firebase web app as push being unavailable here', async () => {
+    webConfig = null;
+    await web.syncWebPush();
+    expect(getPushRegistrationStatus()).toEqual(expect.objectContaining({ permission: 'unsupported', blocked: 'unsupported' }));
+  });
+
+  it('sends the registration again on Register again, asking for a permission never answered', async () => {
+    selectVariant('responder');
+    permission = 'granted';
+    await web.syncWebPush();
+    await web.syncWebPush();
+    expect(registrations()).toHaveLength(1);
+
+    web.pushNotificationService.resetRegistration();
+    await web.pushNotificationService.registerForPushNotifications({ requestPermission: true });
+    expect(registrations()).toHaveLength(2);
+    expect(requestPermission).not.toHaveBeenCalled();
+
+    permission = 'default';
+    requestPermission.mockImplementationOnce(async () => {
+      permission = 'granted';
+
+      return permission;
+    });
+    web.pushNotificationService.resetRegistration();
+    await web.pushNotificationService.registerForPushNotifications({ requestPermission: true });
+    expect(requestPermission).toHaveBeenCalledTimes(1);
+    expect(registrations()).toHaveLength(3);
   });
 
   it('asks for permission once, on the first click after sign-in, then registers', async () => {

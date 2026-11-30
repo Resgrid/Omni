@@ -10,7 +10,7 @@ import { createMemoryNotificationsKv, type NotificationsKv } from '../registrati
 export const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
 export const BASE_API_URL = 'https://api.test/api/v4';
 
-export function selectVariant(id: VariantId, patchPush?: Partial<{ subject: 'user' | 'unit' | 'icUser' | 'none'; desktopPush: boolean }>): void {
+export function selectVariant(id: VariantId, patchPush?: Partial<{ subject: 'user' | 'unit' | 'icUser' | 'none'; desktopPush: boolean; source: string | undefined }>): void {
   resetActiveVariantForTests();
   const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'apps', 'omni', 'variants', id, 'variant.json'), 'utf8')) as { capabilities: { push: Record<string, unknown> } };
   if (patchPush) {

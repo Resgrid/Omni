@@ -8,14 +8,15 @@ Browser notifications for the web edition of all five apps (Responder, Unit, IC,
 2. After sign-in, the first click anywhere on the page opens the browser's permission prompt (browsers only allow it from a click). Dismissed, it asks again after 7 days. Denied, the person must re-allow notifications in the browser's site settings.
 3. With permission, the page (`packages/notifications/src/push-notification.web.ts`) registers `/service-worker.js` at scope `/`, gets an FCM token from the Firebase JS SDK with the VAPID key, and registers it with Core as Platform 3:
 
-   | App                 | Novu subscriber                 | Endpoint                                             |
-   | ------------------- | ------------------------------- | ---------------------------------------------------- |
-   | Responder, BigBoard | `{code}_User_{userId}`          | `Devices/RegisterDevice`                             |
-   | Dispatch            | `{code}_Dispatch_User_{userId}` | `Devices/RegisterDevice` (with `Source: 'Dispatch'`) |
-   | Unit                | `{code}_Unit_{unitId}`          | `Devices/RegisterUnitDevice` (with `UnitId`)         |
-   | IC                  | `{code}_IC_User_{userId}`       | `Devices/RegisterDevice` (with `Source: 'IC'`)       |
+   | App       | Novu subscriber                 | Endpoint                                             |
+   | --------- | ------------------------------- | ---------------------------------------------------- |
+   | Responder | `{code}_User_{userId}`          | `Devices/RegisterDevice`                             |
+   | Dispatch  | `{code}_Dispatch_User_{userId}` | `Devices/RegisterDevice` (with `Source: 'Dispatch'`) |
+   | BigBoard  | `{code}_User_{userId}`          | `Devices/RegisterDevice` (with `Source: 'BigBoard'`) |
+   | Unit      | `{code}_Unit_{unitId}`          | `Devices/RegisterUnitDevice` (with `UnitId`)         |
+   | IC        | `{code}_IC_User_{userId}`       | `Devices/RegisterDevice` (with `Source: 'IC'`)       |
 
-   `{code}_Dispatch_User_{userId}` belongs to the Dispatch app alone, apart from the Responder app's `{code}_User_{userId}`: it gets dispatcher desk pushes, messages and chat; no call dispatches; general notifications only for dispatcher notices (`RCA:`, `PQ:`, AI destination `NC:`). Core before that subscriber (its rights carry no `NovuDispatchSubscriberHash`) still files Dispatch tokens on `{code}_User_{userId}`, and the Dispatch inbox stays there until the field arrives (`packages/notifications/src/novu.ts`).
+   `{code}_Dispatch_User_{userId}` belongs to the Dispatch app alone, apart from the Responder app's `{code}_User_{userId}`: it gets dispatcher desk pushes, messages and chat; no call dispatches; general notifications only for dispatcher notices (`RCA:`, `PQ:`, AI destination `NC:`). Core before that subscriber (its rights carry no `NovuDispatchSubscriberHash`) still files Dispatch tokens on `{code}_User_{userId}`, and the Dispatch inbox stays there until the field arrives (`packages/notifications/src/novu.ts`). BigBoard sends its own `Source: 'BigBoard'` so its tokens can never replace a member's Responder token; until Core routes that Source, Core files them on `{code}_User_{userId}`.
 
    Core adds the token to the subscriber's channel on the Novu web FCM integration (`resgrid-web-fcm`), next to that subscriber's other browsers (at most `WebPushConfig.MaxTokensPerSubscriber`, default 10). The token is sent again once its registration is 6 hours old (`PUSH_REGISTRATION_REFRESH_MS`, `registration-refresh.ts`, shared with the phones), checked hourly while the page is open and whenever a hidden tab is shown again, and moves when the person signs in to another department or Unit switches units.
 

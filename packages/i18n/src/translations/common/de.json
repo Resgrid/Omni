@@ -3307,7 +3307,29 @@
       "up_to_date": "Auf dem neuesten Stand. Zuletzt geprüft: {{time}}."
     },
     "headset_button_ptt": "Mit der Ohrhörertaste sprechen",
-    "headset_button_ptt_note": "Die Anruftaste von Ohrhörern oder Headset startet und beendet das Sprechen im Sprachkanal, ebenso „Beenden“ auf dem Sperrbildschirm. Den Kanal verlassen Sie in der App. Schalten Sie dies aus, damit die Taste den Kanal verlässt."
+    "headset_button_ptt_note": "Die Anruftaste von Ohrhörern oder Headset startet und beendet das Sprechen im Sprachkanal, ebenso „Beenden“ auf dem Sperrbildschirm. Den Kanal verlassen Sie in der App. Schalten Sie dies aus, damit die Taste den Kanal verlässt.",
+    "push_status": {
+      "title": "Push alerts on this device",
+      "permission": "Notifications",
+      "permission_granted": "Allowed",
+      "permission_denied": "Turned off",
+      "permission_undetermined": "Not asked yet",
+      "permission_provisional": "Delivered quietly",
+      "permission_unsupported": "Not available",
+      "permission_unknown": "Not checked yet",
+      "registration": "Last registered",
+      "not_registered": "Not registered",
+      "device_code": "Device code …{{code}}",
+      "blocked_permission": "Notifications are turned off for this app, so it is not registered for alerts. Turn them on in system settings.",
+      "blocked_unsupported": "Push alerts are not available on this device.",
+      "blocked_no_token": "This device did not provide a push address. The app tries again on its own.",
+      "blocked_token_timeout": "Still waiting for this device to provide a push address. The app tries again on its own.",
+      "blocked_pending_sign_out": "Waiting for the previous sign-out on this device to finish. The app tries again on its own.",
+      "blocked_not_accepted": "The server did not accept this device ({{status}}). The app tries again on its own.",
+      "blocked_error": "This device could not register for alerts. The app tries again on its own.",
+      "register_again": "Register again",
+      "registering": "Registering…"
+    }
   },
   "shared_session": {
     "bar": "Gemeinsames Gerät",
@@ -3695,7 +3717,12 @@
     "changes_need_attention": "Needs attention: {{count}}",
     "offline": "Offline",
     "offline_changes_waiting": "Offline: {{count}} waiting",
-    "nav_item_with_count": "{{label}} ({{count}})"
+    "nav_item_with_count": "{{label}} ({{count}})",
+    "push_alerts_off_title": "Call alerts are off on this device",
+    "push_alerts_off_message": "Notifications for {{appName}} are turned off, so calls and messages will not alert you. Turn them on in system settings.",
+    "push_alerts_off_open": "Open settings",
+    "signed_out_notice_title": "Signed out of {{appName}}",
+    "signed_out_notice_body": "Sign in to {{appName}} again to keep receiving call alerts on this device."
   },
   "access_denied": {
     "back_to_sign_in": "Back to sign in",
@@ -6027,12 +6054,12 @@
       "planned_start": "Geplanter Beginn",
       "precaution": {
         "1": "Heißarbeiten im Bereich verboten",
-        "16": "Bereich wird bestreift",
         "2": "Zusätzliche Feuerlöscher",
-        "32": "Ventile gekennzeichnet",
         "4": "Bereitgestellter Schlauch",
-        "64": "Brennbare Stoffe begrenzt",
-        "8": "Nutzer informiert"
+        "8": "Nutzer informiert",
+        "16": "Bereich wird bestreift",
+        "32": "Ventile gekennzeichnet",
+        "64": "Brennbare Stoffe begrenzt"
       },
       "precautions_title": "Vorkehrungen",
       "reaches_threshold": "Erreicht den Grenzwert",

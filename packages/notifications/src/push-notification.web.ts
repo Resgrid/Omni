@@ -38,8 +38,9 @@ import {
 } from './configure';
 import { openNotification } from './deep-links';
 import { type PushNotificationData, usePushNotificationModalStore } from './push-modal-store';
+import { type PushPermissionState, recordPushBlocked, recordPushPermission, recordPushRegistered, resetPushRegistrationStatus } from './push-status';
 import { clearRegisteredPushToken, notifyPushTokenRegistered } from './push-token-listeners';
-import type { PushNotificationService, PushRegistrationTrigger, RegisterOptions, UsePushNotificationsResult } from './push-types';
+import type { PushNotificationService, PushRegistrationTrigger, RegisterOptions, SignedOutNoticeContent, UsePushNotificationsResult } from './push-types';
 import { isRegistrationRefreshDue, PUSH_REGISTRATION_CHECK_INTERVAL_MS, PUSH_REGISTRATION_REFRESH_MS } from './registration-refresh';
 import { isRemovalConfirmed, PENDING_SIGN_OUT_MAX_AGE_MS } from './registration-storage';
 
@@ -207,6 +208,9 @@ export function getWebPushConfig(deps: NotificationsDependencies | null = getOpt
 function browserCanPush(): boolean {
   return typeof window !== 'undefined' && window.isSecureContext === true && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
+
+/** The browser's notification permission as the push status shows it (the desktop receiver needs none). */
+const webPermissionOf = (permission: NotificationPermission): PushPermissionState => (permission === 'granted' ? 'granted' : permission === 'denied' ? 'denied' : 'undetermined');
 
 function currentIdentity(deps: NotificationsDependencies | null): WebIdentity | null {
   if (!deps || !readSignedIn(deps)) return null;
@@ -384,15 +388,21 @@ async function runSync(): Promise<void> {
   const identity = currentIdentity(deps);
   const config = getWebPushConfig(deps);
 
-  if (!deps || !identity || !config) {
+  if (!deps || !identity) {
     return;
   }
 
   const desktop = getDesktopPushBridge();
 
-  if (!desktop && !browserCanPush()) {
+  // No Firebase web app from the server (web push is off there), or a browser that cannot push.
+  if (!config || (!desktop && !browserCanPush())) {
+    recordPushPermission('unsupported');
+    recordPushBlocked('unsupported');
+
     return;
   }
+
+  recordPushPermission(desktop ? 'granted' : webPermissionOf(Notification.permission));
 
   // A sign-out whose cleanup has not worked yet goes first: until it has, the ended session's registration may still
   // deliver to the token this sync is about to register. While the stored ones cannot be read, those this load holds.
@@ -404,6 +414,7 @@ async function runSync(): Promise<void> {
   // for an empty one: registration waits for a read that works (the next sync).
   if (readPendingJournal() === null) {
     logger.warn({ message: 'Web push: registration waits until the stored sign-outs can be read' });
+    recordPushBlocked('pendingSignOut');
     notifyStatus();
 
     return;
@@ -420,6 +431,7 @@ async function runSync(): Promise<void> {
   }
 
   if (!desktop && Notification.permission !== 'granted') {
+    recordPushBlocked('permission');
     notifyStatus();
 
     return;
@@ -428,6 +440,7 @@ async function runSync(): Promise<void> {
   const token = desktop ? await startDesktop(desktop, config) : await mintBrowserToken(config);
 
   if (!token) {
+    recordPushBlocked('noToken');
     notifyStatus();
 
     return;
@@ -449,6 +462,7 @@ async function runSync(): Promise<void> {
     logger.warn({
       message: pendingSignOuts === null ? 'Web push: registration waits until the stored sign-outs can be read' : 'Web push: registration waits until the previous session has taken this token off',
     });
+    recordPushBlocked('pendingSignOut');
     notifyStatus();
 
     return;
@@ -459,6 +473,7 @@ async function runSync(): Promise<void> {
 
   if (current && current.key === keyOf(identity) && current.token === token && current.source === source && !isRegistrationRefreshDue(current.registeredAt)) {
     notifyPushTokenRegistered({ token, platform: WEB_PUSH_PLATFORM });
+    recordPushRegistered(token, current.registeredAt);
 
     return;
   }
@@ -485,6 +500,7 @@ async function runSync(): Promise<void> {
   if (source) registration.source = source;
 
   let accepted: boolean;
+  let serverStatus: string | null;
 
   try {
     const result = await withPushTimeout('register device', (signal) =>
@@ -492,9 +508,11 @@ async function runSync(): Promise<void> {
     );
 
     accepted = isPushRegistrationAccepted(result);
+    serverStatus = result?.Status ?? null;
   } catch (error) {
     // A timed-out request may have reached Core: keep the token for the queued sign-out cleanup, but not as registered.
     writeRegistration({ ...registration, registeredAt: 0 });
+    recordPushBlocked('error');
     throw error;
   }
 
@@ -524,8 +542,8 @@ async function runSync(): Promise<void> {
   if (!accepted) {
     // RegisterDevice answers 200 when it refuses: not registered, so nobody follows this token and the next sync tries
     // again. The record stays unmarked for the sign-out cleanup, as after a timeout.
-    logger.warn({ message: 'Web push: the registration was not accepted by the server', context: { subject: identity.kind } });
     writeRegistration({ ...registration, registeredAt: 0 });
+    recordPushBlocked('notAccepted', { serverStatus });
     notifyStatus();
 
     return;
@@ -534,6 +552,7 @@ async function runSync(): Promise<void> {
   writeRegistration(registration);
   // Subscribers that follow this registration (the Dispatch desk's own subscriber) take the same token.
   notifyPushTokenRegistered({ token, platform: WEB_PUSH_PLATFORM });
+  recordPushRegistered(token, registration.registeredAt);
   notifyStatus();
 }
 
@@ -947,7 +966,13 @@ export const pushNotificationService: PushNotificationService & { resetForTests(
     resumePendingSignOuts();
     attachWebPushListeners();
   },
-  registerForPushNotifications: async (_options?: RegisterOptions): Promise<string | null> => {
+  registerForPushNotifications: async (options?: RegisterOptions): Promise<string | null> => {
+    // Asked from a click (Settings → Register again): the browser shows its prompt only from one, and only while it
+    // has not been answered.
+    if (options?.requestPermission && !getDesktopPushBridge() && getWebPushConfig() && browserCanPush() && Notification.permission === 'default') {
+      await Notification.requestPermission().catch(() => logger.warn({ message: 'Web push: the permission request failed' }));
+    }
+
     await syncWebPush();
 
     return readRegistration()?.token ?? null;
@@ -956,10 +981,20 @@ export const pushNotificationService: PushNotificationService & { resetForTests(
   // The sign-out cleanup already took the token off the server and killed it here.
   clearLocalState: async (): Promise<void> => {
     clearRegisteredPushToken();
+    resetPushRegistrationStatus();
     usePushNotificationModalStore.getState().hideNotificationModal();
     await clearWebBadge();
   },
-  resetRegistration: (): void => undefined,
+  // The next sync sends the registration again (Settings → Register again): one not marked registered is due.
+  resetRegistration: (): void => {
+    const current = typeof window === 'undefined' ? null : readRegistration();
+
+    if (current && current.registeredAt !== 0) {
+      writeRegistration({ ...current, registeredAt: 0 });
+    }
+  },
+  // A browser or desktop app shows the sign-in screen the next time it is looked at.
+  showSignedOutNotice: async (_content: SignedOutNoticeContent): Promise<void> => undefined,
   getPushToken: (): string | null => readRegistration()?.token ?? null,
   clearBadge: clearWebBadge,
   openNotification: (notification: PushNotificationData): Promise<boolean> => openNotification(notification),
