@@ -148,6 +148,8 @@ describe('shift log lib', () => {
     expect(digestLineRoute({ Source: 'training-sessions', Id: '5' }, targets)).toBeNull();
     expect(digestSourceKey('units-out-of-service')).toBe('shift_logs.source.units_out_of_service');
     expect(digestSourceKey('brand-new')).toBe('shift_logs.source.other');
+    // A malformed escape in a server path makes the line unopenable here instead of failing the screen.
+    expect(digestLineRoute({ Source: 'unit-status-changes', Id: 's9', Path: '/User/Units/ViewEvents?unitId=%E0%A4%A' }, targets)).toBeNull();
   });
 
   it('maps refusals to Core codes and builds safe routes', () => {
@@ -184,6 +186,16 @@ describe('shift log gating', () => {
 
     await waitFor(() => expect(screen.getByTestId('shift-logs-gate-failed')).toBeTruthy());
     expect(screen.queryByTestId('redirect')).toBeNull();
+
+    // Another try is out: the error is cleared when it leaves, and the gate waits for its answer instead of sending the member home.
+    store.fetchAccess.mockImplementationOnce(() => {
+      useShiftLogsStore.setState({ errors: {}, loading: { access: true } });
+
+      return new Promise<null>(() => undefined);
+    });
+    await fireEvent.press(screen.getByTestId('shift-logs-gate-failed-retry'));
+    await waitFor(() => expect(screen.getByTestId('shift-logs-gate-loading')).toBeTruthy());
+    expect(screen.queryByTestId('redirect')).toBeNull();
   });
 
   it('sends My crew’s log home without Workforce.ShiftLog, reading nothing', async () => {
@@ -219,6 +231,13 @@ describe('MyCrewLogsScreen', () => {
     useShiftLogsStore.setState({ logs: [] });
     await render(<MyCrewLogsScreen />);
     expect(screen.getByTestId('shift-logs-empty')).toBeTruthy();
+  });
+
+  it('shows progress while an empty list is read again (on focus, a retry)', async () => {
+    useShiftLogsStore.setState({ logs: [], loading: { logs: true } });
+    await render(<MyCrewLogsScreen />);
+    expect(screen.getByTestId('shift-logs-loading')).toBeTruthy();
+    expect(screen.queryByTestId('shift-logs-empty')).toBeNull();
   });
 
   it('says the logs could not be read (with another try) instead of "no logs" when the read failed', async () => {
@@ -317,6 +336,26 @@ describe('ShiftLogDetailScreen', () => {
     expect(store.saveSummary).toHaveBeenCalledWith('l1', 'Hydrant 12 fixed');
     expect(store.runCommand).toHaveBeenCalledWith('l1', 'sign', 'shift_logs.sign_statement');
     expect(store.saveSummary.mock.invocationCallOrder[0]).toBeLessThan(store.runCommand.mock.invocationCallOrder[0]);
+  });
+
+  it('locks the summary while Sign saves and signs it, so the signed text is the one on the screen', async () => {
+    let settle: (saved: boolean) => void = () => undefined;
+    store.saveSummary.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        settle = resolve;
+      })
+    );
+    await render(<ShiftLogDetailScreen logId="l1" />);
+    await fireEvent.changeText(screen.getByTestId('shift-log-summary-input'), 'Hydrant 12 fixed');
+    await fireEvent.press(screen.getByTestId('shift-log-sign'));
+    // Read only, still announced: the signer can hear the summary being signed.
+    expect(screen.getByTestId('shift-log-summary-input').props.editable).toBe(false);
+
+    await act(async () => {
+      settle(true);
+    });
+    expect(store.runCommand).toHaveBeenCalledWith('l1', 'sign', 'shift_logs.sign_statement');
+    expect(screen.getByTestId('shift-log-summary-input').props.editable).toBe(true);
   });
 
   it('signs nothing when saving the typed summary is refused', async () => {

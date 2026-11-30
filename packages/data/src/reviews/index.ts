@@ -5,10 +5,11 @@ import {
   REVIEW_BATCH_MAX,
   REVIEW_INBOX_PER_LANE,
   type ReviewDecision,
+  type ReviewRead,
   type ReviewsAvailability,
   type ReviewsState,
   useReviewsStore,
   viewAfterDecision,
 } from './reviews-store';
 
-export { isReviewsReadOnlyError, isReviewsUnavailable, REVIEW_BATCH_MAX, REVIEW_INBOX_PER_LANE, type ReviewDecision, type ReviewsAvailability, type ReviewsState, useReviewsStore, viewAfterDecision };
+export { isReviewsReadOnlyError, isReviewsUnavailable, REVIEW_BATCH_MAX, REVIEW_INBOX_PER_LANE, type ReviewDecision, type ReviewRead, type ReviewsAvailability, type ReviewsState, useReviewsStore, viewAfterDecision };

@@ -5,7 +5,7 @@ import { ProtectedPayloadError } from '@resgrid/offline';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import { retainNewest, withNewest } from '../core/bounded-cache';
+import { type BoundedCache, retainNewest, withNewest } from '../core/bounded-cache';
 import { assertV4Success, unwrapItem, unwrapList } from '../core/envelope';
 import { type DataError, toDataError } from '../core/errors';
 import { defineDataHandler, submitWrite, type WriteResult } from '../core/outbox';
@@ -94,6 +94,8 @@ interface ShiftLogsData extends SliceMeta<ShiftLogsSlice> {
   access: ShiftLogModuleAccess | null;
   logs: ShiftLogSummary[];
   detailsById: Record<string, ShiftLogDetail>;
+  /** The detail ids, oldest read first (the record's own key order is not the read order). */
+  detailOrder: string[];
   queued: Record<string, QueuedShiftLogEntry>;
   /** Entries waiting to send, by event id (memory only: the text is protected). */
   pendingEntries: Record<string, ShiftLogEntryPayload>;
@@ -123,12 +125,12 @@ export interface ShiftLogsState extends ShiftLogsData {
   setQueued: (id: string, marker: QueuedShiftLogEntry | null) => void;
 }
 
-const initialData = (): ShiftLogsData => ({ ...emptySliceMeta<ShiftLogsSlice>(), availability: 'unknown', access: null, logs: [], detailsById: {}, queued: {}, pendingEntries: {}, actionError: null });
+const initialData = (): ShiftLogsData => ({ ...emptySliceMeta<ShiftLogsSlice>(), availability: 'unknown', access: null, logs: [], detailsById: {}, detailOrder: [], queued: {}, pendingEntries: {}, actionError: null });
 
 const COMMAND_SENDERS: Record<ShiftLogCommand, typeof signShiftLogHandover> = { sign: signShiftLogHandover, acknowledge: acknowledgeShiftLogHandover, finalize: finalizeShiftLog };
 
 /** Details with this one as the newest, cut to the cap: listed logs stay, and the newest others up to the cap. */
-const retainDetails = (details: Record<string, ShiftLogDetail>, detail: ShiftLogDetail, keep: ReadonlySet<string>): Record<string, ShiftLogDetail> =>
+const retainDetails = (details: BoundedCache<ShiftLogDetail>, detail: ShiftLogDetail, keep: ReadonlySet<string>): BoundedCache<ShiftLogDetail> =>
   retainNewest(withNewest(details, detail.Log.Id, detail), keep, SHIFT_LOG_DETAILS_MAX);
 
 let runner: SliceRunner<ShiftLogsSlice, ShiftLogsState>;
@@ -170,10 +172,11 @@ export const useShiftLogsStore = create<ShiftLogsState>()(
 
       const keepDetail = (detail: ShiftLogDetail | null): ShiftLogDetail | null => {
         if (!detail?.Log?.Id) return detail;
-        set((state) => ({
-          detailsById: retainDetails(state.detailsById, detail, new Set(state.logs.map((log) => log.Id))),
-          logs: state.logs.map((log) => (log.Id === detail.Log.Id ? detail.Log : log)),
-        }));
+        set((state) => {
+          const details = retainDetails({ entries: state.detailsById, order: state.detailOrder }, detail, new Set(state.logs.map((log) => log.Id)));
+
+          return { detailsById: details.entries, detailOrder: details.order, logs: state.logs.map((log) => (log.Id === detail.Log.Id ? detail.Log : log)) };
+        });
 
         return detail;
       };
@@ -239,17 +242,22 @@ export const useShiftLogsStore = create<ShiftLogsState>()(
           const cached = get().detailsById[id];
 
           if (cached && !options?.bypassCache) return cached;
-          const writes = logWrites.get(id) ?? 0;
 
           const result = await runner.run(
             'log',
-            async () => unwrapItem(await getShiftLog(ctx(), { id })),
+            // The writes counted when the request leaves (a trailing read leaves after the one it waits on), not when it was asked
+            // for: a write acknowledged while it waited is already in the copy it reads.
+            async () => {
+              const writes = logWrites.get(id) ?? 0;
+
+              return { detail: unwrapItem(await getShiftLog(ctx(), { id })), writes };
+            },
             () => ({}),
             // A forced read starts after one already out, which may hold the log as it was before a write.
             { flightKey: `log:${id}`, raceKey: `log:${id}`, trailing: options?.bypassCache === true }
           );
 
-          if (result.ok) return (logWrites.get(id) ?? 0) === writes ? keepDetail(result.value) : (get().detailsById[id] ?? null);
+          if (result.ok) return (logWrites.get(id) ?? 0) === result.value.writes ? keepDetail(result.value.detail) : (get().detailsById[id] ?? null);
 
           if (!result.stale && result.error?.problemType === 'shift_log_ShiftLogUnavailable') markUnavailable(result.error);
 
@@ -283,7 +291,7 @@ export const useShiftLogsStore = create<ShiftLogsState>()(
           }),
       };
     },
-    dataPersistOptions<ShiftLogsState, Pick<ShiftLogsData, 'availability' | 'access' | 'logs' | 'detailsById' | 'queued' | 'fetchedAt'>>({
+    dataPersistOptions<ShiftLogsState, Pick<ShiftLogsData, 'availability' | 'access' | 'logs' | 'detailsById' | 'detailOrder' | 'queued' | 'fetchedAt'>>({
       name: 'omni-shift-logs-storage',
       // The logs, crew, digest and flags are operational; entry text and the handover summary stay in memory only.
       partialize: (state) => ({
@@ -291,6 +299,7 @@ export const useShiftLogsStore = create<ShiftLogsState>()(
         access: state.access,
         logs: state.logs,
         detailsById: Object.fromEntries(Object.entries(state.detailsById).map(([id, detail]) => [id, withoutLogText(detail)])),
+        detailOrder: state.detailOrder,
         queued: state.queued,
         fetchedAt: state.fetchedAt,
       }),

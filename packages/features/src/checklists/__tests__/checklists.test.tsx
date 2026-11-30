@@ -472,6 +472,26 @@ describe('checklists screen', () => {
     expect(screen.getByTestId('checklist-run-state', hidden)).toHaveTextContent(/20/);
   });
 
+  it('opens nothing for a linked run the route stopped asking for while it was read', async () => {
+    let settle: (value: ReturnType<typeof run>) => void = () => undefined;
+    const fetchRun = jest.mocked(useChecklistsStore.getState().fetchRun);
+    fetchRun.mockReturnValueOnce(
+      new Promise((resolve) => {
+        settle = resolve;
+      })
+    );
+    jest.mocked(useLocalSearchParams).mockReturnValue({ runId: 'h1' });
+    const { rerender } = await render(<ChecklistsScreen />);
+    await waitFor(() => expect(fetchRun).toHaveBeenCalledWith('h1', undefined, { bypassCache: true }));
+    jest.mocked(useLocalSearchParams).mockReturnValue({});
+    await rerender(<ChecklistsScreen />);
+
+    await act(async () => {
+      settle(run({ Id: 'h1', State: 1, Score: 10, IsPreview: false, CreatedBy: 'u2', SubmissionHash: 'hash', CanEdit: false }));
+    });
+    expect(screen.queryByTestId('checklist-run-state', hidden)).toBeNull();
+  });
+
   it('shows the unavailable state when the department has checklists off', async () => {
     featureFlagsStore.setState({ flags: { 'Checklists.System': { enabled: false } }, isLoaded: true });
     await render(<ChecklistsScreen />);

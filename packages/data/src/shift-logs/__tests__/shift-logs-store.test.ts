@@ -207,6 +207,28 @@ describe('shift logs store: handover (online)', () => {
   });
 });
 
+describe('shift logs store: reads and writes in flight', () => {
+  it('keeps what a forced read found when an entry was acknowledged while it waited behind a read already out', async () => {
+    useShiftLogsStore.setState({ logs: [summary()], detailsById: { l1: detail() } });
+    const first = deferred<ReturnType<typeof ok<ShiftLogDetail>>>();
+    jest
+      .mocked(api.getShiftLog)
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce(ok(detail({ Entries: [entry(), entry({ RowKey: 'e2', TimeUtc: '2026-10-31T12:05:00', Text: 'Ladder 2 back' })] })));
+
+    const out = useShiftLogsStore.getState().fetchLog('l1', { bypassCache: true });
+    const forced = useShiftLogsStore.getState().fetchLog('l1', { bypassCache: true });
+    // An entry is acknowledged while the forced read waits: it leaves after, so its copy already holds it.
+    useShiftLogsStore.getState().applyDetail(detail({ Entries: [entry()] }));
+    first.settle(ok(detail()));
+    await out;
+    await forced;
+
+    expect(api.getShiftLog).toHaveBeenCalledTimes(2);
+    expect(useShiftLogsStore.getState().detailsById.l1.Entries.map((row) => row.RowKey)).toEqual(['e1', 'e2']);
+  });
+});
+
 describe('shift logs store: answers that land after a reset', () => {
   it('ignores a read from before a reset that answers 404 ShiftLogUnavailable', async () => {
     const pending = deferred<never>();

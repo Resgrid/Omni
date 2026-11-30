@@ -13,6 +13,7 @@ export interface MockScheduledRequest {
 export const mockNotificationState = {
   received: new Set<Listener<unknown>>(),
   responses: new Set<Listener<unknown>>(),
+  pushTokens: new Set<Listener<{ type: string; data: unknown }>>(),
   lastResponse: null as unknown,
   permission: 'granted' as 'granted' | 'denied' | 'undetermined',
   requestedPermission: 'granted' as 'granted' | 'denied' | 'undetermined',
@@ -84,6 +85,18 @@ export const addNotificationResponseReceivedListener = jest.fn((listener: Listen
   return { remove: () => mockNotificationState.responses.delete(listener) };
 });
 
+export const addPushTokenListener = jest.fn((listener: Listener<{ type: string; data: unknown }>) => {
+  mockNotificationState.pushTokens.add(listener);
+
+  return { remove: () => mockNotificationState.pushTokens.delete(listener) };
+});
+
+/** FCM/APNs hand the app a new device token while it runs. */
+export const mockRotatePushToken = (token: string): void => {
+  mockNotificationState.token = token;
+  mockNotificationState.pushTokens.forEach((listener) => listener({ type: 'ios', data: token }));
+};
+
 export const getLastNotificationResponseAsync = jest.fn(async () => {
   mockNotificationState.calls.push('getLastNotificationResponseAsync');
 
@@ -133,6 +146,7 @@ export const mockDeliverResponse = (response: unknown): void => {
 export const mockResetNotifications = (): void => {
   mockNotificationState.received.clear();
   mockNotificationState.responses.clear();
+  mockNotificationState.pushTokens.clear();
   mockNotificationState.lastResponse = null;
   mockNotificationState.permission = 'granted';
   mockNotificationState.requestedPermission = 'granted';

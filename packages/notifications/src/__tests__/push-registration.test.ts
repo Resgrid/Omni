@@ -6,13 +6,15 @@ import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { pushNotificationService, usePushNotifications } from '../push-notification';
+import { onPushTokenRegistered, resetPushTokenListenersForTests } from '../push-token-listeners';
 import type { PushRegistrationTrigger } from '../push-types';
+import { PUSH_REGISTRATION_CHECK_INTERVAL_MS, PUSH_REGISTRATION_REFRESH_MS } from '../registration-refresh';
 import { NATIVE_PUSH_PENDING_SIGN_OUTS_KEY, NATIVE_PUSH_REGISTRATION_KEY, NATIVE_PUSH_STALE_REGISTRATIONS_KEY, PENDING_SIGN_OUT_MAX_AGE_MS } from '../registration-storage';
 import { BASE_API_URL, configureForTest, defaultSession, flushAll, selectVariant, type TestContext } from './helpers';
 import { mockSetAppActive } from './mocks/core';
 import { mockSetIsDevice } from './mocks/expo-device';
 import * as notifications from './mocks/expo-notifications';
-import { mockNotificationState, mockResetNotifications } from './mocks/expo-notifications';
+import { mockNotificationState, mockResetNotifications, mockRotatePushToken } from './mocks/expo-notifications';
 import { AuthorizationStatus, mockNotifeeState, mockResetNotifee } from './mocks/notifee';
 
 const rn = jest.requireMock('react-native') as { Platform: { OS: string } };
@@ -56,6 +58,7 @@ beforeEach(() => {
   mockSetIsDevice(true);
   mockSetAppActive(true);
   pushNotificationService.resetForTests();
+  resetPushTokenListenersForTests();
   ctx = configureForTest();
   fetchMock = jest.fn(async () => removedAnswer());
   (globalThis as unknown as { fetch: unknown }).fetch = fetchMock;
@@ -205,6 +208,63 @@ describe('re-registration', () => {
     expect(registrations()).toHaveLength(1);
   });
 
+  // Core answers Queued before its Novu write, and that write replaces the subscriber's token: a device that stays
+  // running must send its registration again, or a lost or taken-over one never comes back until a restart.
+  it.each(['responder', 'unit'] as const)('sends an unchanged registration again once it is due, and not before (%s)', async (variant) => {
+    selectVariant(variant);
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+
+    try {
+      await register();
+      clock.mockReturnValue(1_000_000 + PUSH_REGISTRATION_REFRESH_MS - 1);
+      await register(false);
+      expect(registrations()).toHaveLength(1);
+
+      clock.mockReturnValue(1_000_000 + PUSH_REGISTRATION_REFRESH_MS);
+      await register(false);
+      expect(registrations()).toHaveLength(2);
+      expect(registrations()[1].data).toEqual(registrations()[0].data);
+      // The same subscriber again: nothing is taken off.
+      expect(unregistrations()).toEqual([]);
+
+      // The refreshed registration starts a new period.
+      clock.mockReturnValue(1_000_000 + PUSH_REGISTRATION_REFRESH_MS + 60_000);
+      await register(false);
+      expect(registrations()).toHaveLength(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('sends the registration again when the clock went back past it', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(5_000_000);
+
+    try {
+      await register();
+      clock.mockReturnValue(4_000_000);
+      await register(false);
+      expect(registrations()).toHaveLength(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('tells the followers (the Dispatch desk) about a refreshed registration', async () => {
+    const heard: string[] = [];
+    const stop = onPushTokenRegistered((registered) => heard.push(registered.token));
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+
+    try {
+      await register();
+      clock.mockReturnValue(1_000_000 + PUSH_REGISTRATION_REFRESH_MS);
+      await register(false);
+      expect(heard).toEqual(['device-token', 'device-token']);
+    } finally {
+      clock.mockRestore();
+      stop();
+    }
+  });
+
   it('does not register a session that moved on while its token was sorted out', async () => {
     notifications.getDevicePushTokenAsync.mockImplementationOnce(async () => {
       if (ctx.state.session) ctx.state.session = { ...ctx.state.session, departmentCode: 'MOVED' };
@@ -212,6 +272,40 @@ describe('re-registration', () => {
       return { type: 'ios', data: 'device-token' };
     });
     await expect(register()).resolves.toBeNull();
+    expect(registrations()).toEqual([]);
+  });
+});
+
+describe('device token changes', () => {
+  beforeEach(async () => {
+    selectVariant('responder');
+    await pushNotificationService.initialize();
+  });
+
+  it('registers a token the OS replaced while the app runs, without waiting for the foreground', async () => {
+    await register();
+    notifee().requestPermission.mockClear();
+    mockRotatePushToken('fcm-rotated');
+    await flushAll(20);
+    expect(registrations().map((request) => request.data?.Token)).toEqual(['device-token', 'fcm-rotated']);
+    // Never prompts: the permission was already sorted out.
+    expect(notifee().requestPermission).not.toHaveBeenCalled();
+  });
+
+  it('ignores the token the app already holds (iOS reports its own reads too)', async () => {
+    await register();
+    mockRotatePushToken('device-token');
+    await flushAll(20);
+    expect(registrations()).toHaveLength(1);
+  });
+
+  it.each([
+    ['signed out', () => (ctx.state.signedIn = false)],
+    ['listeners removed', () => pushNotificationService.cleanup()],
+  ])('registers nothing when %s', async (_label, arrange) => {
+    arrange();
+    mockRotatePushToken('fcm-rotated');
+    await flushAll(20);
     expect(registrations()).toEqual([]);
   });
 });
@@ -717,6 +811,58 @@ describe('usePushNotifications', () => {
     expect(registrations()).toHaveLength(2);
     expect(notifee().requestPermission).not.toHaveBeenCalled();
     expect(notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  // A unit's mounted tablet or a wall stays in the foreground for days, so no foreground return ever checks it.
+  describe('while the app stays open', () => {
+    beforeEach(() => {
+      jest.useFakeTimers({ now: 1_000_000, doNotFake: ['setImmediate', 'nextTick'] });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const advance = async (ms: number) => {
+      await act(async () => {
+        jest.advanceTimersByTime(ms);
+      });
+      await flushAll(20);
+    };
+
+    it('checks every interval and sends the registration again once it is due', async () => {
+      await render({ signedIn: true, userId: 'user-1', departmentCode: 'DEPT' });
+      expect(registrations()).toHaveLength(1);
+      notifee().requestPermission.mockClear();
+
+      await advance(PUSH_REGISTRATION_CHECK_INTERVAL_MS);
+      expect(registrations()).toHaveLength(1);
+
+      await advance(PUSH_REGISTRATION_REFRESH_MS - PUSH_REGISTRATION_CHECK_INTERVAL_MS);
+      expect(registrations()).toHaveLength(2);
+      expect(notifee().requestPermission).not.toHaveBeenCalled();
+    });
+
+    it('picks up a registration that failed, at the next check', async () => {
+      ctx.api.respond.mockRejectedValueOnce(new Error('Network Error'));
+      await render({ signedIn: true, userId: 'user-1', departmentCode: 'DEPT' });
+      expect(registrations()).toHaveLength(1);
+
+      await advance(PUSH_REGISTRATION_CHECK_INTERVAL_MS);
+      expect(registrations()).toHaveLength(2);
+    });
+
+    it('stops checking in the background and while signed out', async () => {
+      await render({ signedIn: true, userId: 'user-1', departmentCode: 'DEPT' });
+      await act(async () => mockSetAppActive(false));
+      await advance(PUSH_REGISTRATION_REFRESH_MS * 2);
+      expect(registrations()).toHaveLength(1);
+
+      await render({ signedIn: false, userId: 'user-1', departmentCode: 'DEPT' });
+      await act(async () => mockSetAppActive(true));
+      await advance(PUSH_REGISTRATION_REFRESH_MS * 2);
+      expect(registrations()).toHaveLength(1);
+    });
   });
 
   it('registers again when the department changes for the same user', async () => {

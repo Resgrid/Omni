@@ -115,7 +115,8 @@ export const ShiftLogHandover: React.FC<ShiftLogHandoverProps> = ({ detail, time
         <ProtectedLabel size="sm" testID="shift-log-summary-protected" />
       ) : canEditSummary ? (
         <VStack space="xs">
-          <Textarea>
+          {/* Locked while Sign saves and signs: the summary the handover attests is the one on the screen when it is signed. */}
+          <Textarea isReadOnly={busy === 'sign'}>
             <TextareaInput
               value={summary}
               onChangeText={setSummary}

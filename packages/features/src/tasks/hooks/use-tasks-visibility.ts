@@ -53,9 +53,11 @@ export function useTasksVisibility(): TasksVisibility {
   const tasksOffered = securityStore((state) => state.rights?.TasksOffered);
   const availability = useTasksStore((state) => state.availability);
   const accessFailed = useTasksStore((state) => (state.errors.access ?? null) !== null);
+  // A retry from the gate clears the error when it leaves: while it is out the module is still being read again.
+  const accessLoading = useTasksStore((state) => state.loading.access === true);
   const [recheck, setRecheck] = useState<'idle' | 'running' | 'done'>('idle');
   const stale = hasModule && flags === 'enabled' && tasksOffered === true && availability === 'unavailable';
-  const visibility = tasksVisibility({ hasModule, flags, tasksOffered, availability, rechecking: stale && (recheck !== 'done' || accessFailed) });
+  const visibility = tasksVisibility({ hasModule, flags, tasksOffered, availability, rechecking: stale && (recheck !== 'done' || accessFailed || accessLoading) });
 
   useEffect(() => {
     if (hasModule && flags === 'enabled' && tasksOffered !== false && availability === 'unknown') void useTasksStore.getState().fetchAccess();

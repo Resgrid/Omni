@@ -6,7 +6,7 @@ import { persist } from 'zustand/middleware';
 
 import { refreshBadgeCountsSoon } from '../badge-counts/badge-counts-store';
 import { assertV4Success, unwrapItem } from '../core/envelope';
-import { type DataError, toDataError } from '../core/errors';
+import { type DataError, DataReadError, toDataError } from '../core/errors';
 import { defineDataHandler, drainOrderGroup, submitWrite, type WriteOutcome } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
 import { registerDataStoreReset } from '../core/reset';
@@ -65,6 +65,10 @@ interface ChecklistsData extends SliceMeta<ChecklistsSlice> {
 
 export interface ChecklistsState extends ChecklistsData {
   fetchAccess: (options?: FetchOptions) => Promise<void>;
+  /**
+   * A run (fresh with `bypassCache`): null when the server has none for this person; the held copy when the read fails; a
+   * `DataReadError` (read it with `toDataError`) when the read fails with nothing held.
+   */
   fetchRun: (id: string, occurrenceId?: string, options?: FetchOptions) => Promise<ChecklistRun | null>;
   startRun: (input: ChecklistStartInput) => Promise<ChecklistRun | null>;
   attestRun: (input: ChecklistWitnessInput) => Promise<ChecklistRun | null>;
@@ -135,7 +139,14 @@ export const useChecklistsStore = create<ChecklistsState>()(
             }
           );
 
-          return result.ok ? result.value : (cached ?? null);
+          if (result.ok) return result.value;
+
+          if (cached) return cached;
+
+          // Nothing held to show: a read that failed (offline, a server error) is thrown, so a caller never takes it for "no run".
+          if (!result.stale && result.error) throw new DataReadError(result.error);
+
+          return null;
         },
         startRun: (input) => act(async () => unwrapItem(assertV4Success(await startChecklistRun(getDataApiContext(), input)))),
         attestRun: (input) => act(async () => unwrapItem(assertV4Success(await attestChecklistRun(getDataApiContext(), input)))),

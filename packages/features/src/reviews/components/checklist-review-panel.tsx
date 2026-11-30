@@ -63,9 +63,10 @@ function ReviewPanelBody({ completionId, onOpenRun }: ChecklistReviewPanelProps)
     setIsLoading(true);
 
     try {
-      await useReviewsStore.getState().fetchForCompletion(completionId, { bypassCache: true });
-      // A read that answered is kept, even "this run has no review" (null); nothing kept means the read failed (offline, a server error).
-      setLoadFailed(!(completionId in useReviewsStore.getState().reviewsByCompletion));
+      const read = await useReviewsStore.getState().loadForCompletion(completionId, { bypassCache: true });
+
+      // Retry only when the read failed (offline, a server error) with no review to show; an answer of "no review" shows nothing.
+      setLoadFailed(!read.ok && read.view === null);
     } finally {
       setIsLoading(false);
     }

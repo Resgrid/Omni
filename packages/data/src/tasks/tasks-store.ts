@@ -46,15 +46,15 @@ import { type OutboxEvent, ProtectedPayloadError } from '@resgrid/offline';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import { retainNewest, withCachedImage, withNewest } from '../core/bounded-cache';
+import { type BoundedCache, retainNewest, withCachedImage, withNewest } from '../core/bounded-cache';
 import { assertV4Success, unwrapItem, unwrapList } from '../core/envelope';
-import { type DataError, toDataError } from '../core/errors';
+import { type DataError, SessionChangedError, toDataError } from '../core/errors';
 import { multipartWithFile } from '../core/multipart';
 import { defineDataHandler, submitWrite, type WriteResult } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
 import { registerQueuedMarkerSource, withoutMarkers } from '../core/queued-markers';
 import { registerDataStoreReset } from '../core/reset';
-import { generateDataId, getDataApiContext, getDataSessionScope, isDataSessionScope } from '../core/runtime';
+import { dataNow, generateDataId, getDataApiContext, getDataSessionScope, isDataSessionScope } from '../core/runtime';
 import { createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
 import type { UploadFile } from '../core/upload-file';
 import {
@@ -144,9 +144,18 @@ export interface QueuedTaskWrite {
   previous?: DepartmentTaskSummary;
   /** The server's action flags the optimistic step replaced, restored with the row. */
   previousCan?: DepartmentTaskPermissions;
+  /**
+   * Set when the step this one was taken on top of was refused: `previous` is then that step's optimistic row, which the server
+   * never held, so a refusal of this one puts back this row and these flags (the last server copy) instead.
+   */
+  restoreTo?: DepartmentTaskSummary;
+  restoreCan?: DepartmentTaskPermissions;
   createdAt: number;
   state: 'queued' | 'rejected';
 }
+
+/** A cached copy of a task's row: its detail, or its row in one of the lists. */
+export type TaskCopy = 'detail' | TaskListKey;
 
 type TasksSlice = 'access' | 'mine' | 'audiences' | 'created' | 'board' | 'counts' | 'detail' | 'categories' | 'recordWork' | 'image';
 
@@ -166,6 +175,8 @@ interface TasksData extends SliceMeta<TasksSlice> {
   boardFilter: TaskBoardFilter;
   counts: DepartmentTaskBoardCounts | null;
   detailsById: Record<string, DepartmentTaskDetail>;
+  /** The detail ids, oldest read first (the record's own key order is not the read order). */
+  detailOrder: string[];
   categories: DepartmentTaskCategory[];
   recordWork: DepartmentTaskRecordWorkItem[];
   queued: Record<string, QueuedTaskWrite>;
@@ -173,11 +184,14 @@ interface TasksData extends SliceMeta<TasksSlice> {
   pendingComments: Record<string, TaskCommentPayload>;
   /** Task photos as `data:` URIs, memory only (never persisted or written to a shared cache), the newest within a budget. */
   imagesById: Record<string, string>;
+  /** The photo ids, oldest first (memory only, like the photos). */
+  imageOrder: string[];
   /**
-   * Which queued step's optimistic row each task shows (task id to event id): only that step's refusal puts its row back, never
-   * over a server copy read since (at the same revision or not) or a later step's row.
+   * Which queued step's optimistic row each cached copy of a task shows (task id, then copy, to event id): only that step's
+   * refusal puts its row back, and only in those copies, never over a server copy read since (at the same revision or not) or a
+   * later step's row. A board read leaves My tasks and the detail as they were, so it changes only the board's copy.
    */
-  projectedBy: Record<string, string>;
+  projectedBy: Record<string, Partial<Record<TaskCopy, string>>>;
   actionError: DataError | null;
 }
 
@@ -244,11 +258,13 @@ const initialData = (): TasksData => ({
   boardFilter: 'all',
   counts: null,
   detailsById: {},
+  detailOrder: [],
   categories: [],
   recordWork: [],
   queued: {},
   pendingComments: {},
   imagesById: {},
+  imageOrder: [],
   projectedBy: {},
   actionError: null,
 });
@@ -268,18 +284,33 @@ const pageToList = (page: DepartmentTaskPage, previous: TaskListState | null): T
   return { items, total, skip: (previous?.skip ?? 0) + rows.length, hasMore: items.length < total && rows.length > 0, loaded: true };
 };
 
-/** The projection record with this task shown as `owner`'s optimistic row (null: a server copy). */
-const withProjection = (projectedBy: Record<string, string>, taskId: string, owner: string | null): Record<string, string> => {
-  if (owner) return projectedBy[taskId] === owner ? projectedBy : { ...projectedBy, [taskId]: owner };
+const TASK_COPIES: readonly TaskCopy[] = ['detail', ...TASK_LIST_KEYS];
 
-  return taskId in projectedBy ? withoutMarkers(projectedBy, [taskId]) : projectedBy;
+/** The lists holding a row for this task. */
+const listsHolding = (lists: Record<TaskListKey, TaskListState>, taskId: string): TaskListKey[] => TASK_LIST_KEYS.filter((key) => lists[key].items.some((item) => item.Id === taskId));
+
+/** The projection record with these copies of a task shown as `owner`'s optimistic row (null: a server copy). */
+const withProjection = (projectedBy: TasksData['projectedBy'], taskId: string, copies: readonly TaskCopy[], owner: string | null): TasksData['projectedBy'] => {
+  const current = projectedBy[taskId] ?? {};
+
+  if (copies.every((copy) => (current[copy] ?? null) === owner)) return projectedBy;
+
+  const next = Object.fromEntries(
+    TASK_COPIES.flatMap((copy) => {
+      const copyOwner = copies.includes(copy) ? owner : (current[copy] ?? null);
+
+      return copyOwner ? [[copy, copyOwner]] : [];
+    })
+  );
+
+  return Object.keys(next).length === 0 ? withoutMarkers(projectedBy, [taskId]) : { ...projectedBy, [taskId]: next };
 };
 
-/** Every list's copy of a row brought up to date with a newer one. */
-const withRow = (lists: Record<TaskListKey, TaskListState>, row: DepartmentTaskSummary): Record<TaskListKey, TaskListState> => {
+/** These lists' copies of a row (every list when none are named) brought up to date with a newer one. */
+const withRow = (lists: Record<TaskListKey, TaskListState>, row: DepartmentTaskSummary, keys: readonly TaskListKey[] = TASK_LIST_KEYS): Record<TaskListKey, TaskListState> => {
   const next = { ...lists };
 
-  for (const key of TASK_LIST_KEYS) {
+  for (const key of keys) {
     const list = next[key];
 
     if (list.items.some((item) => item.Id === row.Id)) next[key] = { ...list, items: list.items.map((item) => (item.Id === row.Id ? row : item)) };
@@ -354,7 +385,7 @@ const detailWithWaitingSteps = (detail: DepartmentTaskDetail, queued: Record<str
 const listedIds = (state: Pick<TasksData, 'lists'>): Set<string> => new Set(Object.values(state.lists).flatMap((list) => list.items.map((item) => item.Id)));
 
 /** Details with this one as the newest, cut to the cap: listed tasks stay, and the newest others up to the cap. */
-const retainDetails = (details: Record<string, DepartmentTaskDetail>, detail: DepartmentTaskDetail, keep: ReadonlySet<string>): Record<string, DepartmentTaskDetail> =>
+const retainDetails = (details: BoundedCache<DepartmentTaskDetail>, detail: DepartmentTaskDetail, keep: ReadonlySet<string>): BoundedCache<DepartmentTaskDetail> =>
   retainNewest(withNewest(details, detail.Task.Id, detail), keep, TASK_DETAILS_MAX);
 
 /**
@@ -383,8 +414,9 @@ export const useTasksStore = create<TasksState>()(
       const ctx = () => getDataApiContext();
 
       const markUnavailable = (error: DataError | null | undefined): void => {
-        // The department has no Tasks (any more): nothing it held is shown again; queued writes stay for Pending sync.
-        if (isTasksUnavailable(error)) set({ ...initialData(), availability: 'unavailable', queued: get().queued });
+        // The department has no Tasks (any more): nothing it held is shown again; queued writes stay for Pending sync. The answer's
+        // time is kept, so offline preparation asks again only once it is old.
+        if (isTasksUnavailable(error)) set({ ...initialData(), availability: 'unavailable', queued: get().queued, fetchedAt: { access: dataNow() } });
       };
 
       const markReadOnly = (error: DataError | null | undefined): void => {
@@ -398,11 +430,17 @@ export const useTasksStore = create<TasksState>()(
         if (!detail?.Task?.Id) return detail;
         const { detail: shown, owner } = detailWithWaitingSteps(detail, get().queued);
 
-        set((state) => ({
-          detailsById: retainDetails(state.detailsById, shown, listedIds(state)),
-          lists: withRow(state.lists, shown.Task),
-          projectedBy: withProjection(state.projectedBy, shown.Task.Id, owner),
-        }));
+        // The detail and every list's copy now show this row.
+        set((state) => {
+          const details = retainDetails({ entries: state.detailsById, order: state.detailOrder }, shown, listedIds(state));
+
+          return {
+            detailsById: details.entries,
+            detailOrder: details.order,
+            lists: withRow(state.lists, shown.Task),
+            projectedBy: withProjection(state.projectedBy, shown.Task.Id, ['detail', ...listsHolding(state.lists, shown.Task.Id)], owner),
+          };
+        });
 
         return shown;
       };
@@ -414,10 +452,13 @@ export const useTasksStore = create<TasksState>()(
           const detail = state.detailsById[summary.Id];
           const can = detail ? steps.reduce((flags, step) => permissionsAfterStep(flags, step), detail.Can) : null;
 
+          const lists = listsHolding(state.lists, summary.Id);
+          const copies: TaskCopy[] = detail ? ['detail', ...lists] : lists;
+
           return {
             lists: withRow(state.lists, row),
             detailsById: detail && can ? { ...state.detailsById, [summary.Id]: { ...detail, Task: row, Can: can } } : state.detailsById,
-            projectedBy: withProjection(state.projectedBy, summary.Id, owner),
+            projectedBy: withProjection(state.projectedBy, summary.Id, copies, owner),
           };
         });
       };
@@ -477,7 +518,8 @@ export const useTasksStore = create<TasksState>()(
 
             return {
               lists: { ...state.lists, [key]: pageToList({ ...page, Items: projected.map((entry) => entry.row) }, more ? state.lists[key] : null) },
-              projectedBy: projected.reduce((record, entry) => withProjection(record, entry.row.Id, entry.owner), state.projectedBy),
+              // Only this list's copies changed: the detail and the other lists keep the row (and the owner) they show.
+              projectedBy: projected.reduce((record, entry) => withProjection(record, entry.row.Id, [key], entry.owner), state.projectedBy),
               availability: 'available' as const,
             };
           },
@@ -655,15 +697,27 @@ export const useTasksStore = create<TasksState>()(
         },
         completeWithPhoto: (taskId, file, note) => {
           const revision = rowOf(get(), taskId)?.Revision ?? 0;
+          const generation = runner.generation();
 
-          return act(taskId, async () => completeTaskWithFile(ctx(), await multipart({ TaskId: taskId, Revision: String(revision), Note: note?.trim() || null }, file), { timeoutMs: TASK_UPLOAD_TIMEOUT_MS }));
+          return act(taskId, async () => {
+            const body = await multipart({ TaskId: taskId, Revision: String(revision), Note: note?.trim() || null }, file);
+
+            // The file is read before the upload leaves: one asked for in an earlier session is never sent with the next one's sign-in.
+            if (!stillCurrent(generation)) throw new SessionChangedError();
+
+            return completeTaskWithFile(ctx(), body, { timeoutMs: TASK_UPLOAD_TIMEOUT_MS });
+          });
         },
         attachFile: async (taskId, file, note) => {
           set({ actionError: null });
           const generation = runner.generation();
 
           try {
-            assertV4Success(await attachTaskFile(ctx(), await multipart({ TaskId: taskId, Note: note?.trim() || null }, file), { timeoutMs: TASK_UPLOAD_TIMEOUT_MS }));
+            const body = await multipart({ TaskId: taskId, Note: note?.trim() || null }, file);
+
+            // The file is read before the upload leaves: one asked for in an earlier session is never sent with the next one's sign-in.
+            if (!stillCurrent(generation)) return false;
+            assertV4Success(await attachTaskFile(ctx(), body, { timeoutMs: TASK_UPLOAD_TIMEOUT_MS }));
 
             if (!stillCurrent(generation)) return false;
             void get().fetchTask(taskId, { bypassCache: true });
@@ -688,7 +742,11 @@ export const useTasksStore = create<TasksState>()(
             'image',
             () => getTaskFileImage(ctx(), fileId),
             // Each photo is a `data:` URI of up to ~13 MB: only the newest within the budget stay in memory.
-            (uri, state) => ({ imagesById: withCachedImage(state.imagesById, fileId, uri) }),
+            (uri, state) => {
+              const images = withCachedImage({ entries: state.imagesById, order: state.imageOrder }, fileId, uri);
+
+              return { imagesById: images.entries, imageOrder: images.order };
+            },
             { flightKey: `image:${fileId}`, raceKey: `image:${fileId}` }
           );
 
@@ -714,37 +772,60 @@ export const useTasksStore = create<TasksState>()(
             if (!previous) return { queued: { ...state.queued, [eventId]: marker } };
             const scope = getDataSessionScope();
             const row = summaryAfterStep(previous, payload.step, scope?.userId ?? '', scope?.displayName);
+            const lists = listsHolding(state.lists, payload.taskId);
 
             return {
               queued: { ...state.queued, [eventId]: marker },
               lists: withRow(state.lists, row),
               detailsById: detail ? { ...state.detailsById, [payload.taskId]: { ...detail, Task: row, Can: permissionsAfterStep(detail.Can, payload.step) } } : state.detailsById,
-              projectedBy: withProjection(state.projectedBy, payload.taskId, eventId),
+              projectedBy: withProjection(state.projectedBy, payload.taskId, detail ? ['detail', ...lists] : lists, eventId),
             };
           }),
         revertStep: (eventId) =>
           set((state) => {
             const marker = state.queued[eventId];
             const previous = marker?.previous;
+            const taskId = marker?.taskId;
 
-            if (!marker?.taskId || !previous) return {};
+            if (!taskId || !previous) return {};
+            // What a refusal puts back: the row it was taken on, or (that row being a refused step's) the last server copy.
+            const restore = marker.restoreTo ?? previous;
+            const restoreCan = marker.restoreCan ?? marker.previousCan;
 
-            // Only this step's optimistic row goes back, with the flags it replaced: a server copy read meanwhile (even at the
-            // revision it predicted) or a later step's row stays.
-            if (state.projectedBy[marker.taskId] !== eventId) return {};
-            const detail = state.detailsById[marker.taskId];
+            // Steps taken on top of this one's row: a refusal of theirs must put back what this one would, not its optimistic row.
+            const queued = Object.fromEntries(
+              Object.entries(state.queued).map(([id, other]) =>
+                other.kind === 'step' && other.taskId === taskId && id !== eventId && other.state === 'queued' && other.previous?.Revision === previous.Revision + 1
+                  ? [id, { ...other, restoreTo: restore, restoreCan }]
+                  : [id, other]
+              )
+            );
+
+            // Only the copies still showing this step's optimistic row go back, with the flags it replaced: a server copy read
+            // meanwhile (even at the revision it predicted, in one list) or a later step's row stays.
+            const owners = state.projectedBy[taskId] ?? {};
+            const owned = TASK_COPIES.filter((copy) => owners[copy] === eventId);
+
+            if (owned.length === 0) return { queued };
+            const detail = state.detailsById[taskId];
+            const restoreDetail = owned.includes('detail') && detail;
             // The row it was taken on: an earlier step's optimistic row while that one still waits, else the server's copy.
-            const earlier = waitingSteps(state.queued, marker.taskId).find((other) => other.id !== eventId && other.previous && other.previous.Revision + 1 === previous.Revision);
+            const earlier = waitingSteps(state.queued, taskId).find((other) => other.id !== eventId && other.previous && other.previous.Revision + 1 === previous.Revision);
 
             return {
-              lists: withRow(state.lists, previous),
-              detailsById: detail ? { ...state.detailsById, [marker.taskId]: { ...detail, Task: previous, Can: marker.previousCan ?? detail.Can } } : state.detailsById,
-              projectedBy: withProjection(state.projectedBy, marker.taskId, earlier?.id ?? null),
+              queued,
+              lists: withRow(
+                state.lists,
+                restore,
+                TASK_LIST_KEYS.filter((key) => owned.includes(key))
+              ),
+              detailsById: restoreDetail ? { ...state.detailsById, [taskId]: { ...detail, Task: restore, Can: restoreCan ?? detail.Can } } : state.detailsById,
+              projectedBy: withProjection(state.projectedBy, taskId, owned, earlier?.id ?? null),
             };
           }),
       };
     },
-    dataPersistOptions<TasksState, Pick<TasksData, 'availability' | 'access' | 'lists' | 'boardFilter' | 'counts' | 'detailsById' | 'categories' | 'recordWork' | 'queued' | 'projectedBy' | 'fetchedAt'>>({
+    dataPersistOptions<TasksState, Pick<TasksData, 'availability' | 'access' | 'lists' | 'boardFilter' | 'counts' | 'detailsById' | 'detailOrder' | 'categories' | 'recordWork' | 'queued' | 'projectedBy' | 'fetchedAt'>>({
       name: 'omni-tasks-storage',
       // Rows and timelines are operational; the private text (description, notes, comments) stays in memory only.
       partialize: (state) => ({
@@ -754,6 +835,7 @@ export const useTasksStore = create<TasksState>()(
         boardFilter: state.boardFilter,
         counts: state.counts,
         detailsById: Object.fromEntries(Object.entries(state.detailsById).map(([id, detail]) => [id, withoutPrivateText(detail)])),
+        detailOrder: state.detailOrder,
         categories: state.categories,
         recordWork: state.recordWork,
         queued: state.queued,
@@ -896,7 +978,7 @@ export const taskStepHandler = defineDataHandler<TaskStepPayload, DepartmentTask
     const queued = store.queued[event.id];
 
     store.revertStep(event.id);
-    store.setQueued(event.id, reason === 'discarded' || !queued ? null : { ...queued, previous: undefined, previousCan: undefined, state: 'rejected' });
+    store.setQueued(event.id, reason === 'discarded' || !queued ? null : { ...queued, previous: undefined, previousCan: undefined, restoreTo: undefined, restoreCan: undefined, state: 'rejected' });
 
     if (isDataSessionScope(event.scope)) void store.fetchTask(event.payload.taskId, { bypassCache: true });
   },

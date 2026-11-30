@@ -152,7 +152,14 @@ export default function ChecklistsScreen({ occurrenceId: occurrenceProp, definit
   );
 
   useEffect(() => {
-    if (!enabled || !runId || openedRun.current === runId || linkedRun.current === runId) return;
+    // The route no longer links a run (or checklists went off): a read still out for one opens nothing and reports nothing.
+    if (!enabled || !runId) {
+      linkedRun.current = null;
+
+      return;
+    }
+
+    if (openedRun.current === runId || linkedRun.current === runId) return;
     void openLinkedRun(runId);
   }, [enabled, runId, openLinkedRun]);
 

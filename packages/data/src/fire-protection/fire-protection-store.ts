@@ -204,7 +204,8 @@ export const useFireProtectionStore = create<FireProtectionState>()(
 
       const markUnavailable = (error: DataError | null | undefined): void => {
         // The department has no fire protection (any more): nothing it held is shown again.
-        if (isFireProtectionUnavailable(error)) set({ ...initialData(), availability: 'unavailable', queuedRounds: get().queuedRounds });
+        // The answer's time is kept, so offline preparation asks again only once it is old.
+        if (isFireProtectionUnavailable(error)) set({ ...initialData(), availability: 'unavailable', queuedRounds: get().queuedRounds, fetchedAt: { board: dataNow() } });
       };
 
       const command = async (watchId: string, send: () => Promise<FireProtectionResult<FireWatchView>>): Promise<FireWatchView | null> => {

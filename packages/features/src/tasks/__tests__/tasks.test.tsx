@@ -230,6 +230,16 @@ describe('tasks gating', () => {
 
     await waitFor(() => expect(screen.getByTestId('tasks-gate-failed')).toBeTruthy());
     expect(screen.queryByTestId('redirect')).toBeNull();
+
+    // Another try is out: the error is cleared when it leaves, and the gate waits for its answer instead of sending the member home.
+    store.fetchAccess.mockImplementationOnce(() => {
+      useTasksStore.setState({ errors: {}, loading: { access: true } });
+
+      return new Promise<null>(() => undefined);
+    });
+    await fireEvent.press(screen.getByTestId('tasks-gate-failed-retry'));
+    await waitFor(() => expect(screen.getByTestId('tasks-gate-loading')).toBeTruthy());
+    expect(screen.queryByTestId('redirect')).toBeNull();
   });
 
   it('sends a link home when the rights say Tasks is not offered, without reading anything', async () => {

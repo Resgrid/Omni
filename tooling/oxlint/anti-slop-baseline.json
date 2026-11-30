@@ -1403,7 +1403,6 @@
   "packages/data/src/core/errors.ts": {
     "anti-slop/no-runtime-typeof": 1,
     "anti-slop/no-unknown-parameters": 1,
-    "anti-slop/require-readable-spacing": 11,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/data/src/core/keyed-flight.ts": {
@@ -4731,7 +4730,7 @@
     "anti-slop/no-chained-type-assertions": 1,
     "anti-slop/no-conditional-empty-object-spread": 4,
     "anti-slop/no-runtime-typeof": 6,
-    "anti-slop/no-unknown-parameters": 4,
+    "anti-slop/no-unknown-parameters": 3,
     "anti-slop/no-unsafe-dictionary-type": 1,
     "anti-slop/require-safety-comment-for-type-assertion": 8
   },

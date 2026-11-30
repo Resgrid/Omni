@@ -1,15 +1,17 @@
-import { completeChecklistRun, saveChecklistRunProgress, startChecklistRun } from '@resgrid/api';
+import { completeChecklistRun, getChecklistRun, saveChecklistRunProgress, startChecklistRun } from '@resgrid/api';
 import type { ChecklistInput, ChecklistRun } from '@resgrid/models';
 import { defaultResetRegistry } from '@resgrid/offline';
 import { createTestPayloadCipher } from '@resgrid/offline/testing';
 
-import { createDataTestRuntime, type DataTestRuntime, flush, httpError, ok } from '../../__tests__/helpers';
+import { createDataTestRuntime, type DataTestRuntime, flush, httpError, networkError, ok } from '../../__tests__/helpers';
+import { toDataError } from '../../core/errors';
 import { ALL_DATA_OUTBOX_HANDLERS } from '../../offline-scope/register';
 import { useChecklistsStore } from '../checklists-store';
 
 jest.mock('@resgrid/api', () => ({
   ...jest.requireActual('@resgrid/api'),
   completeChecklistRun: jest.fn(),
+  getChecklistRun: jest.fn(),
   saveChecklistRunProgress: jest.fn(),
   startChecklistRun: jest.fn(),
 }));
@@ -58,5 +60,29 @@ describe('checklist run start (RF-1)', () => {
     expect(startChecklistRun).toHaveBeenCalledTimes(2);
     expect(jest.mocked(startChecklistRun).mock.invocationCallOrder[1]).toBeLessThan(jest.mocked(saveChecklistRunProgress).mock.invocationCallOrder[1]);
     expect(completeChecklistRun).not.toHaveBeenCalled();
+  });
+});
+
+describe('reading a run', () => {
+  it('throws a failed read when nothing is held, so it is never taken for "no run"; keeps the held copy otherwise', async () => {
+    jest.mocked(getChecklistRun).mockRejectedValueOnce(networkError());
+
+    const failed = await useChecklistsStore
+      .getState()
+      .fetchRun('run-9', undefined, { bypassCache: true })
+      .then(
+        () => null,
+        (error: Error) => toDataError(error)
+      );
+
+    expect(failed).toMatchObject({ code: 'network' });
+
+    // SAFETY: a test double: the v4 envelope of an answer with no run, the only field the store reads being Data.
+    jest.mocked(getChecklistRun).mockResolvedValueOnce(ok(null) as never);
+    expect(await useChecklistsStore.getState().fetchRun('run-9', undefined, { bypassCache: true })).toBeNull();
+
+    useChecklistsStore.setState({ runsById: { 'run-9': preview } });
+    jest.mocked(getChecklistRun).mockRejectedValueOnce(httpError(503));
+    expect(await useChecklistsStore.getState().fetchRun('run-9', undefined, { bypassCache: true })).toBe(preview);
   });
 });

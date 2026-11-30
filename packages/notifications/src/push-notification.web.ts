@@ -40,6 +40,7 @@ import { openNotification } from './deep-links';
 import { type PushNotificationData, usePushNotificationModalStore } from './push-modal-store';
 import { clearRegisteredPushToken, notifyPushTokenRegistered } from './push-token-listeners';
 import type { PushNotificationService, PushRegistrationTrigger, RegisterOptions, UsePushNotificationsResult } from './push-types';
+import { isRegistrationRefreshDue, PUSH_REGISTRATION_CHECK_INTERVAL_MS, PUSH_REGISTRATION_REFRESH_MS } from './registration-refresh';
 import { isRemovalConfirmed, PENDING_SIGN_OUT_MAX_AGE_MS } from './registration-storage';
 
 /** One push as the service worker or the Electron main process hands it over (Core's webPush data block). */
@@ -103,8 +104,8 @@ export const WEB_PUSH_ASKED_KEY = 'rg.webPush.asked';
 /** A dismissed prompt waits a week: browsers stop a site's prompts for a while after a few dismissals. */
 export const ASK_AGAIN_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** FCM rotates web tokens; re-registering daily keeps the server's copy current. */
-export const REREGISTER_AFTER_MS = 24 * 60 * 60 * 1000;
+/** FCM rotates web tokens and the server can lose a registration: sent again as often as the phones' (`registration-refresh.ts`). */
+export const REREGISTER_AFTER_MS = PUSH_REGISTRATION_REFRESH_MS;
 
 /** A stalled SDK or IPC operation must release the queue so sign-out can remove the previous token. */
 export const PUSH_OPERATION_TIMEOUT_MS = 10_000;
@@ -456,7 +457,7 @@ async function runSync(): Promise<void> {
   const current = readRegistration();
   const source = sourceOf(identity);
 
-  if (current && current.key === keyOf(identity) && current.token === token && current.source === source && Date.now() - current.registeredAt < REREGISTER_AFTER_MS) {
+  if (current && current.key === keyOf(identity) && current.token === token && current.source === source && !isRegistrationRefreshDue(current.registeredAt)) {
     notifyPushTokenRegistered({ token, platform: WEB_PUSH_PLATFORM });
 
     return;
@@ -969,7 +970,16 @@ export const pushNotificationService: PushNotificationService & { resetForTests(
   resetForTests: resetWebPushForTests,
 };
 
-/** Keeps this browser/desktop registered while signed in. */
+const syncInBackground = (): void => {
+  syncWebPush().catch((error) => logger.error({ message: 'Web push registration failed', context: { error } }));
+};
+
+/**
+ * Keeps this browser/desktop registered while signed in: syncs when the session's identity changes, every
+ * `PUSH_REGISTRATION_CHECK_INTERVAL_MS` while the page stays open (a dispatch desk or a wall runs for days) and when a
+ * hidden tab is shown again (timers stop while a laptop sleeps). Each sync sends the registration again once it is due
+ * (`REREGISTER_AFTER_MS`) and picks up a token the browser or the desktop receiver replaced.
+ */
 export const usePushNotifications = (trigger: PushRegistrationTrigger): UsePushNotificationsResult => {
   const [pushToken, setPushToken] = useState<string | null>(() => (typeof window === 'undefined' ? null : (readRegistration()?.token ?? null)));
   const key = trigger.signedIn && trigger.userId && trigger.departmentCode && trigger.webPushConfigured ? [trigger.serverUrl ?? '', trigger.userId, trigger.departmentCode, trigger.unitId ?? ''].join('|') : null;
@@ -986,8 +996,30 @@ export const usePushNotifications = (trigger: PushRegistrationTrigger): UsePushN
       return;
     }
 
-    syncWebPush().catch((error: unknown) => logger.error({ message: 'Web push registration failed', context: { error } }));
+    syncInBackground();
     askForPermissionOnce();
+  }, [key]);
+
+  useEffect(() => {
+    if (!key) {
+      return undefined;
+    }
+
+    const timer = setInterval(syncInBackground, PUSH_REGISTRATION_CHECK_INTERVAL_MS);
+
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === 'visible') syncInBackground();
+    };
+
+    const canWatchVisibility = typeof document !== 'undefined';
+
+    if (canWatchVisibility) document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      clearInterval(timer);
+
+      if (canWatchVisibility) document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [key]);
 
   return { pushToken };

@@ -194,7 +194,12 @@ const STEPS: Record<DataHydrationStepId, StepDefinition> = {
 
       if (useFireProtectionStore.getState().availability === 'available') await store.fetchMyWatches(bypass);
     },
-    isCurrent: () => useFireProtectionStore.getState().availability === 'unavailable' || fresh(useFireProtectionStore.getState(), ['board', 'mine']),
+    // A stored "unavailable" ages out like the rest: the department may have turned the module on since.
+    isCurrent: () => {
+      const state = useFireProtectionStore.getState();
+
+      return state.availability === 'unavailable' ? fresh(state, ['board']) : fresh(state, ['board', 'mine']);
+    },
   },
   // Workforce Pro Tasks: access says whether the module is on (a department without it ends the step quietly); my lane and
   // the categories are read so My tasks and New task work offline.
@@ -205,8 +210,13 @@ const STEPS: Record<DataHydrationStepId, StepDefinition> = {
 
       if (useTasksStore.getState().availability === 'available') await Promise.all([store.fetchLane('mine', bypass), store.fetchCategories(bypass)]);
     },
-    // Categories count too: New task offline hides the category picker without them, so a failed read is tried again.
-    isCurrent: () => useTasksStore.getState().availability === 'unavailable' || fresh(useTasksStore.getState(), ['access', 'mine', 'categories']),
+    // Categories count too: New task offline hides the category picker without them, so a failed read is tried again. A stored
+    // "unavailable" ages out like the rest: the department may have turned Tasks on since.
+    isCurrent: () => {
+      const state = useTasksStore.getState();
+
+      return state.availability === 'unavailable' ? fresh(state, ['access']) : fresh(state, ['access', 'mine', 'categories']);
+    },
   },
   'data.incident-command': {
     run: () => useCommandStore.getState().syncFromServer(),

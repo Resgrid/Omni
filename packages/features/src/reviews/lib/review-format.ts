@@ -1,3 +1,4 @@
+import { decodeUriComponentOrNull } from '@resgrid/core/utils/route-ids';
 import type { DataError } from '@resgrid/data';
 import { checklistsRoutes } from '@resgrid/features/checklists/routes';
 import { shiftRoutes } from '@resgrid/features/shifts/routes';
@@ -124,7 +125,8 @@ const COMPLETION_PATH = /\/Checklists\/CompletionDetail\/([^/?#]+)/i;
 export const completionIdOf = (item: Pick<ReviewInboxItem, 'Path'>): string | null => {
   const match = item.Path ? COMPLETION_PATH.exec(item.Path) : null;
 
-  return match?.[1] ? decodeURIComponent(match[1]) : null;
+  // A malformed escape in a server path makes the item unopenable here, never breaks the screen.
+  return match?.[1] ? decodeUriComponentOrNull(match[1]) : null;
 };
 
 /** What this app has of each module an inbox lane links to (the variant's routes). */

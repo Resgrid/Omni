@@ -299,7 +299,18 @@ export { type ShiftActionOutcome, type ShiftRefreshScope, type ShiftsState, toSh
 export { useWorkOrdersStore, WORK_ORDER_REPORT_EVENT, workOrderReportHandler, type WorkOrdersState } from './work-orders/work-orders-store';
 
 // Workforce Pro supervisor review (shifts plan §11.5 SM11); the member modules stay alphabetical across this break.
-export { isReviewsReadOnlyError, isReviewsUnavailable, REVIEW_BATCH_MAX, REVIEW_INBOX_PER_LANE, type ReviewDecision, type ReviewsAvailability, type ReviewsState, useReviewsStore, viewAfterDecision } from './reviews';
+export {
+  isReviewsReadOnlyError,
+  isReviewsUnavailable,
+  REVIEW_BATCH_MAX,
+  REVIEW_INBOX_PER_LANE,
+  type ReviewDecision,
+  type ReviewRead,
+  type ReviewsAvailability,
+  type ReviewsState,
+  useReviewsStore,
+  viewAfterDecision,
+} from './reviews';
 
 // Workforce Pro shift logs and handover (shifts plan §11.6 SM12); the member modules stay alphabetical across this break.
 export {

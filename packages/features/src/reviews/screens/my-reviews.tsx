@@ -6,7 +6,7 @@ import { useIsOnline } from '@resgrid/features/calls/hooks/use-connectivity';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { type ReviewInboxItem, ReviewInboxLane, type ReviewInboxLaneView } from '@resgrid/models';
-import { Badge, BadgeText, Button, ButtonSpinner, ButtonText, HStack, Pressable, RefreshControl, ScrollView, showToast, Text, usePullToRefresh, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
+import { Badge, BadgeText, Button, ButtonSpinner, ButtonText, HStack, Loading, Pressable, RefreshControl, ScrollView, showToast, Text, usePullToRefresh, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { BadgeCheck, CheckCheck, ChevronRight, Globe } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -156,6 +156,8 @@ function MyReviewsContent() {
             {t(reviewErrorKey(errorCode))}
           </Text>
         ) : null}
+        {/* A read of an empty inbox (on focus, a retry) shows progress; the pull's own indicator covers a pull. */}
+        {shown.length === 0 && isLoading && !pull.refreshing ? <Loading testID="reviews-loading" /> : null}
         {shown.length === 0 && !isLoading ? (
           // "Nothing to review" only from an answer that had nothing: a read that failed offers another try.
           inboxFailed ? (

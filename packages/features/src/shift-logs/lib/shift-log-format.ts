@@ -1,4 +1,5 @@
 import { formatUtcInDepartmentTime, sortByUtcTime } from '@resgrid/core/utils/dates';
+import { decodeUriComponentOrNull } from '@resgrid/core/utils/route-ids';
 import type { DataError } from '@resgrid/data';
 import { callRoutes } from '@resgrid/features/calls/routes';
 import { checklistsRoutes } from '@resgrid/features/checklists/routes';
@@ -110,7 +111,8 @@ const UNIT_IN_PATH = /[?&]unitId=([^&#]+)/i;
 const unitIdOf = (line: Pick<ShiftLogDigestLine, 'Path'>): string | null => {
   const match = line.Path ? UNIT_IN_PATH.exec(line.Path) : null;
 
-  return match?.[1] ? decodeURIComponent(match[1]) : null;
+  // A malformed escape in a server path makes the line unopenable here, never breaks the screen.
+  return match?.[1] ? decodeUriComponentOrNull(match[1]) : null;
 };
 
 /**

@@ -15,7 +15,7 @@ Browser notifications for the web edition of all five apps (Responder, Unit, IC,
    | Unit                | `{code}_Unit_{unitId}`    | `Devices/RegisterUnitDevice` (with `UnitId`)         |
    | IC                  | `{code}_IC_User_{userId}` | `Devices/RegisterDevice` (with `Source: 'IC'`)       |
 
-   Core adds the token to the subscriber's channel on the Novu web FCM integration (`resgrid-web-fcm`), next to that subscriber's other browsers (at most `WebPushConfig.MaxTokensPerSubscriber`, default 10). The token is re-registered daily, and moves when the person signs in to another department or Unit switches units.
+   Core adds the token to the subscriber's channel on the Novu web FCM integration (`resgrid-web-fcm`), next to that subscriber's other browsers (at most `WebPushConfig.MaxTokensPerSubscriber`, default 10). The token is sent again once its registration is 6 hours old (`PUSH_REGISTRATION_REFRESH_MS`, `registration-refresh.ts`, shared with the phones), checked hourly while the page is open and whenever a hidden tab is shown again, and moves when the person signs in to another department or Unit switches units.
 
 4. Core sends every push with an FCM `webpush` block. The service worker (`apps/omni/public/service-worker.js`) shows it: calls stay on screen until handled, everything else can be dismissed. It also tells every open window (`PUSH_RECEIVED`), and a window the person is looking at shows the in-app alert with its sound.
 5. A click focuses an open window, or opens one, and hands it the push (`NOTIFICATION_CLICK`). The app routes it the way a tap on a phone notification is routed (call, chat, message, …).

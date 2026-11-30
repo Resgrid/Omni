@@ -64,9 +64,11 @@ export function useReviewsVisibility(): ReviewsVisibility {
   const { hasModule, flags } = useReviewsFlags();
   const availability = useReviewsStore((state) => state.availability);
   const inboxFailed = useReviewsStore((state) => (state.errors.inbox ?? null) !== null);
+  // A retry from the gate clears the error when it leaves: while it is out the inbox is still being read again.
+  const inboxLoading = useReviewsStore((state) => state.loading.inbox === true);
   const [recheck, setRecheck] = useState<'idle' | 'running' | 'done'>('idle');
   const stale = hasModule && flags === 'enabled' && availability === 'unavailable';
-  const visibility = reviewsVisibility({ hasModule, flags, availability, rechecking: stale && (recheck !== 'done' || inboxFailed) });
+  const visibility = reviewsVisibility({ hasModule, flags, availability, rechecking: stale && (recheck !== 'done' || inboxFailed || inboxLoading) });
 
   useEffect(() => {
     if (hasModule && flags === 'enabled' && availability === 'unknown') void useReviewsStore.getState().fetchInbox();

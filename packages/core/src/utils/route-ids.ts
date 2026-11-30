@@ -6,3 +6,12 @@
  * character checks).
  */
 export const isSafeRouteId = (id: unknown): id is string => typeof id === 'string' && id.length > 0 && id !== '.' && id !== '..' && !/[/\\?#\u0000-\u001f\u007f]/.test(id);
+
+/** A path segment taken from a server path (a web link), decoded; null when its percent escapes are malformed, so a bad link never throws. */
+export const decodeUriComponentOrNull = (value: string): string | null => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+};

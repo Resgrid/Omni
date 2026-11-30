@@ -4,7 +4,7 @@ import '../../status/__tests__/test-setup';
 import { useNetInfo } from '@react-native-community/netinfo';
 import { featureFlagsStore, useAuthStore } from '@resgrid/auth';
 import { parseVariantManifest, resetActiveVariantForTests, setActiveVariant } from '@resgrid/config';
-import { type ReviewDecision, useReviewsStore } from '@resgrid/data';
+import { type ReviewDecision, type ReviewRead, useReviewsStore } from '@resgrid/data';
 import { type ChecklistReview, ChecklistReviewState, type ChecklistReviewView, ReviewInboxLane, type ReviewInboxLaneView } from '@resgrid/models';
 import { useToastStore } from '@resgrid/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -68,6 +68,7 @@ const lanes = (): ReviewInboxLaneView[] => [
 const store = {
   fetchInbox: jest.fn(async () => undefined),
   fetchForCompletion: jest.fn(async () => null),
+  loadForCompletion: jest.fn(async (_completionId: string, _options?: { bypassCache?: boolean }): Promise<ReviewRead> => ({ ok: true, view: null })),
   decide: jest.fn(async (_completionId: string, _decision: ReviewDecision, _note?: string | null) => true),
   batchAcknowledge: jest.fn(async (_ids: readonly string[]): Promise<number | null> => 1),
   startCorrection: jest.fn(async (_completionId: string): Promise<string | null> => 'c-correction'),
@@ -124,6 +125,11 @@ describe('review lib', () => {
     expect(reviewErrorCode({ code: 'rejected', status: 402, messageKey: '' })).toBe('WorkforceProRequired');
     expect(reviewErrorCode({ code: 'network', messageKey: '' })).toBe('offline');
   });
+
+  it('treats a run link with a malformed escape as unopenable here instead of failing the screen', () => {
+    expect(completionIdOf({ Path: '/User/Checklists/CompletionDetail/c%E0%A4%A' })).toBeNull();
+    expect(completionIdOf({ Path: '/User/Checklists/CompletionDetail/c%2D1' })).toBe('c-1');
+  });
 });
 
 describe('review gating', () => {
@@ -148,6 +154,16 @@ describe('review gating', () => {
     await render(<MyReviewsScreen />);
 
     await waitFor(() => expect(screen.getByTestId('reviews-gate-failed')).toBeTruthy());
+    expect(screen.queryByTestId('redirect')).toBeNull();
+
+    // Another try is out: the error is cleared when it leaves, and the gate waits for its answer instead of sending the member home.
+    store.fetchInbox.mockImplementationOnce(() => {
+      useReviewsStore.setState({ errors: {}, loading: { inbox: true } });
+
+      return new Promise<undefined>(() => undefined);
+    });
+    await fireEvent.press(screen.getByTestId('reviews-gate-failed-retry'));
+    await waitFor(() => expect(screen.getByTestId('reviews-gate-loading')).toBeTruthy());
     expect(screen.queryByTestId('redirect')).toBeNull();
   });
 
@@ -180,7 +196,7 @@ describe('review gating', () => {
     featureFlagsStore.setState({ flags: {}, isLoaded: true });
     await render(<ChecklistReviewPanel completionId="c1" />);
     expect(screen.queryByTestId('checklist-review-panel')).toBeNull();
-    expect(store.fetchForCompletion).not.toHaveBeenCalled();
+    expect(store.loadForCompletion).not.toHaveBeenCalled();
   });
 });
 
@@ -221,6 +237,13 @@ describe('MyReviewsScreen', () => {
     expect(screen.getByTestId('reviews-empty')).toBeTruthy();
   });
 
+  it('shows progress while an empty inbox is read again (on focus, a retry)', async () => {
+    useReviewsStore.setState({ lanes: [], loading: { inbox: true } });
+    await render(<MyReviewsScreen />);
+    expect(screen.getByTestId('reviews-loading')).toBeTruthy();
+    expect(screen.queryByTestId('reviews-empty')).toBeNull();
+  });
+
   it('says the inbox could not be read (with another try) instead of "nothing to review" when the read failed', async () => {
     useReviewsStore.setState({ lanes: [], errors: { inbox: { code: 'server', status: 503, messageKey: 'errors.data.server' } } });
     await render(<MyReviewsScreen />);
@@ -233,7 +256,7 @@ describe('ChecklistReviewPanel', () => {
   it('reads the run’s review and offers exactly the decisions its Can flags allow; Return needs a comment', async () => {
     useReviewsStore.setState({ reviewsByCompletion: { c1: view({ CanAcknowledge: true, CanReturn: true }) } });
     await render(<ChecklistReviewPanel completionId="c1" />);
-    expect(store.fetchForCompletion).toHaveBeenCalledWith('c1', { bypassCache: true });
+    expect(store.loadForCompletion).toHaveBeenCalledWith('c1', { bypassCache: true });
     expect(screen.getByTestId('checklist-review-state')).toHaveTextContent('reviews.state.pending');
     expect(screen.getByTestId('checklist-review-acknowledge')).toBeTruthy();
     expect(screen.queryByTestId('checklist-review-approve')).toBeNull();
@@ -297,17 +320,14 @@ describe('ChecklistReviewPanel', () => {
   });
 
   it('offers another try when the first read of a run’s review failed, and nothing when the run has no review', async () => {
-    useReviewsStore.setState({ reviewsByCompletion: {} });
+    // "No review" was read before; the forced read now fails: that is no answer, so another try is offered.
+    useReviewsStore.setState({ reviewsByCompletion: { c5: null } });
+    store.loadForCompletion.mockResolvedValueOnce({ ok: false, view: null });
     const { unmount } = await render(<ChecklistReviewPanel completionId="c5" />);
     await waitFor(() => expect(screen.getByTestId('checklist-review-load-failed')).toBeTruthy());
 
-    store.fetchForCompletion.mockImplementationOnce(async () => {
-      useReviewsStore.setState({ reviewsByCompletion: { c5: null } });
-
-      return null;
-    });
     await fireEvent.press(screen.getByTestId('checklist-review-retry'));
-    expect(store.fetchForCompletion).toHaveBeenLastCalledWith('c5', { bypassCache: true });
+    expect(store.loadForCompletion).toHaveBeenLastCalledWith('c5', { bypassCache: true });
     await waitFor(() => expect(screen.queryByTestId('checklist-review-load-failed')).toBeNull());
     await unmount();
   });

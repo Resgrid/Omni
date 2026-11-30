@@ -5,7 +5,7 @@ import { defaultResetRegistry } from '@resgrid/offline';
 import { createTestPayloadCipher } from '@resgrid/offline/testing';
 
 import { createDataTestRuntime, type DataTestRuntime, deferred, flush, httpError, networkError, ok, persisted, scopeA } from '../../__tests__/helpers';
-import { getDataHydrationStep } from '../../offline-scope/register';
+import { getDataHydrationStep, HYDRATION_MAX_AGE_MS } from '../../offline-scope/register';
 import { commentAlreadyPosted, permissionsAfterStep, stepAlreadyApplied, summaryAfterStep, TASK_REPLAY_CLOCK_SKEW_MS, withoutPrivateText } from '../task-steps';
 import { boardQueryFor, isTasksUnavailable, TASK_COMMENT_EVENT, TASK_CREATE_EVENT, TASK_DETAILS_MAX, TASK_STEP_EVENT, taskOrderKey, useTasksStore } from '../tasks-store';
 
@@ -588,5 +588,98 @@ describe('tasks store: answers that land after a reset', () => {
 
     expect(useTasksStore.getState().detailsById.t1.Task).toMatchObject({ State: DepartmentTaskState.Open, Revision: 3 });
     expect(api.getTask).not.toHaveBeenCalled();
+  });
+});
+
+describe('tasks store: optimistic copies and refused chains', () => {
+  const list = (rows: DepartmentTaskSummary[]) => ({ items: rows, total: rows.length, skip: rows.length, hasMore: false, loaded: true });
+
+  const queuedIds = (): string[] =>
+    Object.values(useTasksStore.getState().queued)
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .map((marker) => marker.id);
+
+  /** What the step handler's rollback does to the refused step's marker. */
+  const markRefused = (id: string) => {
+    const marker = useTasksStore.getState().queued[id];
+
+    useTasksStore.getState().revertStep(id);
+    useTasksStore.getState().setQueued(id, { ...marker, previous: undefined, previousCan: undefined, restoreTo: undefined, restoreCan: undefined, state: 'rejected' });
+  };
+
+  beforeEach(() => {
+    useTasksStore.setState({ detailsById: { t1: detail() }, lists: { ...useTasksStore.getState().lists, mine: list([summary()]), board: list([summary()]) } });
+  });
+
+  it('a board read of another edit at the predicted revision changes only the board’s copy; a refusal puts back the others', async () => {
+    runtime.connectivity.setOnline(false);
+    await useTasksStore.getState().claim('t1');
+    const [claimId] = queuedIds();
+    jest.mocked(api.getTaskBoard).mockResolvedValueOnce(ok({ Items: [summary('t1', { State: DepartmentTaskState.Blocked, ClaimedByUserId: 'user-b', Revision: 4 })], Total: 1, Skip: 0, Take: 50 }));
+    await useTasksStore.getState().fetchBoard();
+
+    useTasksStore.getState().revertStep(claimId);
+
+    const state = useTasksStore.getState();
+    expect(state.detailsById.t1.Task).toMatchObject({ State: DepartmentTaskState.Open, Revision: 3 });
+    expect(state.lists.mine.items[0]).toMatchObject({ State: DepartmentTaskState.Open, Revision: 3 });
+    expect(state.lists.board.items[0]).toMatchObject({ State: DepartmentTaskState.Blocked, ClaimedByUserId: 'user-b', Revision: 4 });
+  });
+
+  it('two refused steps in a row put back the last server copy and its flags, never the first step’s row', async () => {
+    runtime.connectivity.setOnline(false);
+    await useTasksStore.getState().claim('t1');
+    await useTasksStore.getState().complete('t1', null);
+    const [claimId, completeId] = queuedIds();
+
+    markRefused(claimId);
+    markRefused(completeId);
+
+    const state = useTasksStore.getState();
+    expect(state.detailsById.t1.Task).toMatchObject({ State: DepartmentTaskState.Open, Revision: 3 });
+    expect(state.detailsById.t1.Task.ClaimedByUserId ?? null).toBeNull();
+    expect(state.detailsById.t1.Can).toEqual(detail().Can);
+    expect(state.lists.mine.items[0]).toMatchObject({ State: DepartmentTaskState.Open, Revision: 3 });
+  });
+
+  it('a refusal of the later step while the earlier one waits puts back the earlier step’s row', async () => {
+    runtime.connectivity.setOnline(false);
+    await useTasksStore.getState().claim('t1');
+    await useTasksStore.getState().complete('t1', null);
+    const [, completeId] = queuedIds();
+
+    markRefused(completeId);
+
+    expect(useTasksStore.getState().detailsById.t1.Task).toMatchObject({ State: DepartmentTaskState.InProgress, ClaimedByUserId: 'user-a', Revision: 4 });
+  });
+});
+
+describe('tasks store: uploads and offline preparation across a session change', () => {
+  const photo = { uri: 'file:///photo.jpg', name: 'task-T-1.jpg', type: 'image/jpeg' };
+
+  it('never sends a photo prepared for an earlier session with the next one’s sign-in', async () => {
+    useTasksStore.setState({ detailsById: { t1: detail(summary('t1', { State: DepartmentTaskState.InProgress, Revision: 7 })) } });
+
+    const completing = useTasksStore.getState().completeWithPhoto('t1', photo);
+    const attaching = useTasksStore.getState().attachFile('t1', photo);
+    await reset();
+
+    expect(await completing).toBe(false);
+    expect(await attaching).toBe(false);
+    expect(api.completeTaskWithFile).not.toHaveBeenCalled();
+    expect(api.attachTaskFile).not.toHaveBeenCalled();
+    expect(useTasksStore.getState().actionError).toBeNull();
+  });
+
+  it('ages out a stored "unavailable" for offline preparation like the other answers', async () => {
+    const step = getDataHydrationStep('data.tasks');
+    jest.mocked(api.getTasksAccess).mockRejectedValueOnce(new ApiError({ kind: 'http', status: 404 }));
+
+    await useTasksStore.getState().fetchAccess();
+    expect(useTasksStore.getState().availability).toBe('unavailable');
+    expect(step.isCurrent()).toBe(true);
+
+    runtime.clock.advance(HYDRATION_MAX_AGE_MS + 1);
+    expect(step.isCurrent()).toBe(false);
   });
 });

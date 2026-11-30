@@ -2,10 +2,15 @@
 // generalized to every push subject: a browser mints an FCM web token, Electron gets one from its main process through
 // the preload bridge, either registers as Platform 3; every SDK/IPC step has its own timeout; a registration never
 // outlives its session.
+import { createElement } from 'react';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+
 import { configureNotificationSounds } from '../notification-sound';
 import { usePushNotificationModalStore } from '../push-modal-store';
 import * as web from '../push-notification.web';
 import { onPushTokenRegistered, resetPushTokenListenersForTests } from '../push-token-listeners';
+import type { PushRegistrationTrigger } from '../push-types';
+import { PUSH_REGISTRATION_CHECK_INTERVAL_MS, PUSH_REGISTRATION_REFRESH_MS } from '../registration-refresh';
 import { PENDING_SIGN_OUT_MAX_AGE_MS } from '../registration-storage';
 import { BASE_API_URL, configureForTest, defaultSession, flush, flushAll, selectVariant, type TestContext } from './helpers';
 import { routerPushWithRetry } from './mocks/core';
@@ -36,6 +41,10 @@ let serviceWorkerListeners: ((event: { data: unknown }) => void)[];
 let permission: NotificationPermission;
 let requestPermission: jest.Mock;
 let clickListeners: Set<() => void>;
+let visibilityListeners: Set<() => void>;
+
+/** The page's visibility as the fake document reports it. */
+let pageVisibility: 'visible' | 'hidden';
 let fetchMock: jest.Mock;
 let getWorkerRegistrations: jest.Mock;
 
@@ -90,11 +99,21 @@ function installBrowser(): void {
     removeItem: (key: string) => storage.delete(key),
   };
   clickListeners = new Set();
+  visibilityListeners = new Set();
+
+  const documentListeners = new Map<string, Set<() => void>>([
+    ['click', clickListeners],
+    ['visibilitychange', visibilityListeners],
+  ]);
+
+  pageVisibility = 'visible';
   globals.document = {
-    visibilityState: 'visible',
+    get visibilityState() {
+      return pageVisibility;
+    },
     hasFocus: () => true,
-    addEventListener: (type: string, listener: () => void) => type === 'click' && clickListeners.add(listener),
-    removeEventListener: (type: string, listener: () => void) => type === 'click' && clickListeners.delete(listener),
+    addEventListener: (type: string, listener: () => void) => documentListeners.get(type)?.add(listener),
+    removeEventListener: (type: string, listener: () => void) => documentListeners.get(type)?.delete(listener),
   };
   globals.electronAPI = undefined;
   globals.__ELECTRON__ = undefined;
@@ -193,7 +212,7 @@ describe('browser', () => {
     expect(registrations()).toEqual([]);
   });
 
-  it('re-registers an unchanged token only once a day', async () => {
+  it('re-registers an unchanged token only once it is due', async () => {
     permission = 'granted';
     await web.syncWebPush();
     await web.syncWebPush();
@@ -900,5 +919,83 @@ describe('service worker clicks and foreground pushes', () => {
     (globalThis.navigator as unknown as { clearAppBadge: unknown }).clearAppBadge = clearAppBadge;
     await web.pushNotificationService.clearBadge();
     expect(clearAppBadge).toHaveBeenCalled();
+  });
+});
+
+// A dispatch desk, a wall or a Responder tab stays open for days: the hook syncs again while it runs, not only at load.
+describe('usePushNotifications (web)', () => {
+  let renderer: ReactTestRenderer | null = null;
+  const signedIn: PushRegistrationTrigger = { signedIn: true, userId: 'user-1', departmentCode: 'DEPT', webPushConfigured: true };
+
+  function Harness(props: PushRegistrationTrigger): null {
+    web.usePushNotifications(props);
+
+    return null;
+  }
+
+  const render = async (props: PushRegistrationTrigger) => {
+    await act(async () => {
+      if (renderer) renderer.update(createElement(Harness, props));
+      else renderer = create(createElement(Harness, props));
+    });
+    await flushAll(20);
+  };
+
+  const advance = async (ms: number) => {
+    await act(async () => {
+      jest.advanceTimersByTime(ms);
+    });
+    await flushAll(20);
+  };
+
+  beforeEach(() => {
+    selectVariant('responder');
+    permission = 'granted';
+    jest.useFakeTimers({ now: 1_000_000, doNotFake: ['setImmediate', 'nextTick'] });
+  });
+
+  afterEach(() => {
+    act(() => renderer?.unmount());
+    renderer = null;
+  });
+
+  it('syncs every interval while open and sends the registration again once it is due', async () => {
+    await render(signedIn);
+    expect(registrations()).toHaveLength(1);
+
+    await advance(PUSH_REGISTRATION_CHECK_INTERVAL_MS);
+    expect(registrations()).toHaveLength(1);
+
+    await advance(PUSH_REGISTRATION_REFRESH_MS - PUSH_REGISTRATION_CHECK_INTERVAL_MS);
+    expect(registrations()).toHaveLength(2);
+  });
+
+  it('picks up a token the browser replaced at the next check', async () => {
+    await render(signedIn);
+    mockFirebaseGetToken.mockResolvedValue('replaced-token');
+    await advance(PUSH_REGISTRATION_CHECK_INTERVAL_MS);
+    expect(registrations().map((request) => request.data?.Token)).toEqual(['browser-token', 'replaced-token']);
+  });
+
+  it('syncs when a hidden tab is shown again', async () => {
+    await render(signedIn);
+    jest.setSystemTime(1_000_000 + PUSH_REGISTRATION_REFRESH_MS);
+    pageVisibility = 'hidden';
+    visibilityListeners.forEach((listener) => listener());
+    await flushAll(20);
+    expect(registrations()).toHaveLength(1);
+
+    pageVisibility = 'visible';
+    visibilityListeners.forEach((listener) => listener());
+    await flushAll(20);
+    expect(registrations()).toHaveLength(2);
+  });
+
+  it('stops checking once signed out', async () => {
+    await render(signedIn);
+    await render({ ...signedIn, signedIn: false });
+    expect(visibilityListeners.size).toBe(0);
+    await advance(PUSH_REGISTRATION_REFRESH_MS * 2);
+    expect(registrations()).toHaveLength(1);
   });
 });

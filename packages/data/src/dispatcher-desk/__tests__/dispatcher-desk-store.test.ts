@@ -28,6 +28,7 @@ import { selectBadgeCount, useBadgeCountsStore } from '../../badge-counts/badge-
 import { breakDueBackMs, deskQueueCount, firstOfferExpiryMs, nextBreakOf, selectMyWork, selectWaitingWork, sortDeskQueue } from '../desk-selectors';
 import {
   applyDeskBoard,
+  DESK_DEVICE_REFRESH_MS,
   DESK_PRESENCE_KEY,
   deskItemKey,
   mergeRecentDeskItems,
@@ -393,6 +394,30 @@ describe('dispatcher desk store', () => {
     jest.mocked(unregisterDispatcherDeskDeviceForEndedSession).mockClear();
     await unregisterDispatcherDeskDeviceAtSignOut({ accessToken: 'ended', baseUrl: 'https://api.example.com/api/v4' });
     expect(unregisterDispatcherDeskDeviceForEndedSession).not.toHaveBeenCalled();
+  });
+
+  // Core's native write replaces the desk subscriber's token, so a desk signed in for days sends it again.
+  it('sends the same token to the desk subscriber again once its registration is due', async () => {
+    jest.mocked(registerDispatcherDeskDevice).mockResolvedValue(actionAnswer({}));
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+
+    try {
+      await useDispatcherDeskStore.getState().registerDevice({ Platform: 2, Token: 'fcm' });
+      clock.mockReturnValue(1_000_000 + DESK_DEVICE_REFRESH_MS - 1);
+      await useDispatcherDeskStore.getState().registerDevice({ Platform: 2, Token: 'fcm' });
+      expect(registerDispatcherDeskDevice).toHaveBeenCalledTimes(1);
+
+      clock.mockReturnValue(1_000_000 + DESK_DEVICE_REFRESH_MS);
+      await expect(useDispatcherDeskStore.getState().registerDevice({ Platform: 2, Token: 'fcm' })).resolves.toBe(true);
+      expect(registerDispatcherDeskDevice).toHaveBeenCalledTimes(2);
+
+      // A clock that went back past it counts as due too.
+      clock.mockReturnValue(500_000);
+      await useDispatcherDeskStore.getState().registerDevice({ Platform: 2, Token: 'fcm' });
+      expect(registerDispatcherDeskDevice).toHaveBeenCalledTimes(3);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it('takes a desk registration that lands after sign-out off again as the session that ended', async () => {

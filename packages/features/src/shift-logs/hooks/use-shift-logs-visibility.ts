@@ -50,9 +50,11 @@ export function useShiftLogsVisibility(): ShiftLogsVisibility {
   const flags = featureFlagsStore(shiftLogsFlagStatus);
   const availability = useShiftLogsStore((state) => state.availability);
   const accessFailed = useShiftLogsStore((state) => (state.errors.access ?? null) !== null);
+  // A retry from the gate clears the error when it leaves: while it is out the module is still being read again.
+  const accessLoading = useShiftLogsStore((state) => state.loading.access === true);
   const [recheck, setRecheck] = useState<'idle' | 'running' | 'done'>('idle');
   const stale = hasModule && flags === 'enabled' && availability === 'unavailable';
-  const visibility = shiftLogsVisibility({ hasModule, flags, availability, rechecking: stale && (recheck !== 'done' || accessFailed) });
+  const visibility = shiftLogsVisibility({ hasModule, flags, availability, rechecking: stale && (recheck !== 'done' || accessFailed || accessLoading) });
 
   useEffect(() => {
     if (hasModule && flags === 'enabled' && availability === 'unknown') void useShiftLogsStore.getState().fetchAccess();

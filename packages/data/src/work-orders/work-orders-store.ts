@@ -18,7 +18,7 @@ import { persist } from 'zustand/middleware';
 import { refreshBadgeCountsSoon } from '../badge-counts/badge-counts-store';
 import { withCachedImage } from '../core/bounded-cache';
 import { assertV4Success, unwrapItem } from '../core/envelope';
-import { type DataError, toDataError } from '../core/errors';
+import { type DataError, SessionChangedError, toDataError } from '../core/errors';
 import { multipartWithFile } from '../core/multipart';
 import { defineDataHandler, submitWrite, type WriteResult } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
@@ -56,6 +56,8 @@ interface WorkOrdersData extends SliceMeta<WorkOrdersSlice> {
   list: WorkOrderListState;
   /** Attached images as `data:` URIs, in memory only (never persisted or written to a shared cache). */
   imagesById: Record<string, string>;
+  /** The photo ids, oldest first (memory only, like the photos). */
+  imageOrder: string[];
   /** Reports queued on this device (RequestId = idempotency key). */
   queuedReports: Record<string, { localId: string; input: WorkOrderInput; createdAt: number; state: 'queued' | 'rejected' }>;
   actionError: DataError | null;
@@ -84,7 +86,7 @@ export interface WorkOrdersState extends WorkOrdersData {
 
 const emptyList = (): WorkOrderListState => ({ assignedToMe: true, items: [], page: 0, hasMore: false, canWrite: false, loaded: false });
 
-const initialData = (): WorkOrdersData => ({ ...emptySliceMeta<WorkOrdersSlice>(), access: null, choices: null, ordersById: {}, list: emptyList(), imagesById: {}, queuedReports: {}, actionError: null });
+const initialData = (): WorkOrdersData => ({ ...emptySliceMeta<WorkOrdersSlice>(), access: null, choices: null, ordersById: {}, list: emptyList(), imagesById: {}, imageOrder: [], queuedReports: {}, actionError: null });
 
 const listParams = (page: number, assignedToMe: boolean): Parameters<typeof getWorkOrders>[1] => ({ Page: page, AssignedToMe: assignedToMe });
 
@@ -117,6 +119,8 @@ export const useWorkOrdersStore = create<WorkOrdersState>()(
 
           return true;
         } catch (error) {
+          // Prepared for a session that has ended: nothing was sent, and the next session has nothing to hear about it.
+          if (error instanceof SessionChangedError) return false;
           set({ actionError: toDataError(error) });
 
           return false;
@@ -189,7 +193,18 @@ export const useWorkOrdersStore = create<WorkOrdersState>()(
         comment: (id, revision, note) => act(() => addWorkOrderComment(ctx(), { Id: id, Revision: revision, Note: note })),
         logHours: (id, input) => act(() => addWorkOrderLabor(ctx(), { Id: id, Input: input })),
         // The file part is a Blob on web and Electron (the browser's FormData sends anything else as text), its descriptor on native.
-        attachFile: (id, revision, file) => act(async () => uploadWorkOrderFile(ctx(), await multipartWithFile({ id, revision: String(revision) }, 'file', file), { timeoutMs: 60_000 })),
+        attachFile: (id, revision, file) => {
+          const generation = runner.generation();
+
+          return act(async () => {
+            const form = await multipartWithFile({ id, revision: String(revision) }, 'file', file);
+
+            // The file is read before the upload leaves: one asked for in an earlier session is never sent with the next one's sign-in.
+            if (generation !== runner.generation()) throw new SessionChangedError();
+
+            return uploadWorkOrderFile(ctx(), form, { timeoutMs: 60_000 });
+          });
+        },
         fetchImage: async (fileId) => {
           const cached = get().imagesById[fileId];
 
@@ -199,7 +214,11 @@ export const useWorkOrdersStore = create<WorkOrdersState>()(
             'image',
             () => getWorkOrderImage(ctx(), fileId),
             // Only the newest photos within the budget stay in memory (each a `data:` URI of up to ~13 MB).
-            (uri, state) => ({ imagesById: withCachedImage(state.imagesById, fileId, uri) }),
+            (uri, state) => {
+              const images = withCachedImage({ entries: state.imagesById, order: state.imageOrder }, fileId, uri);
+
+              return { imagesById: images.entries, imageOrder: images.order };
+            },
             { flightKey: `image:${fileId}` }
           );
 

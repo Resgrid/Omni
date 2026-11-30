@@ -247,6 +247,8 @@ describe('reviews store: answers that land after a reset or another decision', (
       .mockReturnValueOnce(first.promise)
       .mockResolvedValueOnce(ok(review({ Id: 'r2', State: ChecklistReviewState.Acknowledged, Revision: 3 })));
     jest.mocked(api.getReviewForCompletion).mockResolvedValue(ok(null));
+    // The inbox read after the second decision is still out when the first one is refused.
+    jest.mocked(api.getReviewInbox).mockReturnValue(deferred<never>().promise);
 
     const refusedDecision = useReviewsStore.getState().decide('c1', 'acknowledge');
     expect(await useReviewsStore.getState().decide('c2', 'acknowledge')).toBe(true);
@@ -255,6 +257,52 @@ describe('reviews store: answers that land after a reset or another decision', (
 
     expect(useReviewsStore.getState().lanes[0].Items.map((item) => item.Id)).toEqual(['r1', 'r3']);
     expect(useReviewsStore.getState().lanes[0].Count).toBe(2);
+  });
+
+  it('reads the inbox again after a decision lands, so a read that left before it cannot keep the run on its lane', async () => {
+    useReviewsStore.setState({ reviewsByCompletion: { c1: view() }, lanes: [checklistLane(['r1', 'r2'])] });
+    const before = deferred<ReturnType<typeof ok<{ Lanes: ReviewInboxLaneView[] }>>>();
+    jest
+      .mocked(api.getReviewInbox)
+      .mockReturnValueOnce(before.promise)
+      .mockResolvedValueOnce(ok({ Lanes: [checklistLane(['r2'])] }));
+    jest.mocked(api.approveReview).mockResolvedValueOnce(ok(review({ State: ChecklistReviewState.Approved, Revision: 3 })));
+    jest.mocked(api.getReviewForCompletion).mockResolvedValue(ok(null));
+
+    const read = useReviewsStore.getState().fetchInbox();
+    expect(await useReviewsStore.getState().decide('c1', 'approve')).toBe(true);
+    // The read that left before the decision still lists r1 as pending.
+    before.settle(ok({ Lanes: [checklistLane(['r1', 'r2'])] }));
+    await read;
+    await flush();
+
+    expect(api.getReviewInbox).toHaveBeenCalledTimes(2);
+    expect(useReviewsStore.getState().lanes[0].Items.map((item) => item.Id)).toEqual(['r2']);
+  });
+
+  it('never puts back a refused decision’s item that an inbox read since left out, and reads the inbox again', async () => {
+    useReviewsStore.setState({ reviewsByCompletion: { c1: view() }, lanes: [checklistLane(['r1', 'r2'])] });
+    const decision = deferred<ReviewsApiResult<ChecklistReview>>();
+    jest.mocked(api.returnReview).mockReturnValueOnce(decision.promise);
+    // Another reviewer resolved r1 meanwhile: the inbox no longer lists it.
+    jest.mocked(api.getReviewInbox).mockResolvedValue(ok({ Lanes: [checklistLane(['r2'])] }));
+    jest.mocked(api.getReviewForCompletion).mockResolvedValue(ok(null));
+
+    const pending = useReviewsStore.getState().decide('c1', 'return', 'Redo item 4');
+    await useReviewsStore.getState().fetchInbox({ bypassCache: true });
+    decision.fail(new ApiError({ kind: 'http', status: 409, problemType: 'department_task_Conflict' }));
+    expect(await pending).toBe(false);
+    await flush();
+
+    expect(api.getReviewInbox).toHaveBeenCalledTimes(2);
+    expect(useReviewsStore.getState().lanes[0].Items.map((item) => item.Id)).toEqual(['r2']);
+  });
+
+  it('tells a failed read of a run’s review from an answer of "no review"', async () => {
+    jest.mocked(api.getReviewForCompletion).mockResolvedValueOnce(ok(null)).mockRejectedValueOnce(networkError());
+
+    expect(await useReviewsStore.getState().loadForCompletion('c4', { bypassCache: true })).toEqual({ ok: true, view: null });
+    expect(await useReviewsStore.getState().loadForCompletion('c4', { bypassCache: true })).toEqual({ ok: false, view: null });
   });
 
   it('ignores a read from before a reset that answers 404 ReviewsUnavailable', async () => {
