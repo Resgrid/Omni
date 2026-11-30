@@ -72,6 +72,32 @@ const withoutChecklistItems = (lanes: readonly ReviewInboxLaneView[], reviewIds:
     return removed === 0 ? lane : { ...lane, Items: items, Count: Math.max(0, lane.Count - removed) };
   });
 
+/**
+ * The lanes with these checklist reviews put back as `before` held them, when they are not there now: a refused decision
+ * restores its own items only, so a decision on another review that landed meanwhile stays off the lane.
+ */
+const withChecklistItemsRestored = (lanes: readonly ReviewInboxLaneView[], before: readonly ReviewInboxLaneView[], reviewIds: ReadonlySet<string>): ReviewInboxLaneView[] => {
+  const saved = before.find((lane) => lane.Lane === ReviewInboxLane.ChecklistRuns);
+
+  return lanes.map((lane) => {
+    if (lane.Lane !== ReviewInboxLane.ChecklistRuns || !saved) return lane;
+    const present = new Map(lane.Items.map((item) => [item.Id, item]));
+    const missing = saved.Items.filter((item) => reviewIds.has(item.Id) && !present.has(item.Id));
+
+    if (missing.length === 0) return lane;
+    const restoring = new Set(missing.map((item) => item.Id));
+    const savedIds = new Set(saved.Items.map((item) => item.Id));
+
+    const ordered = saved.Items.flatMap((item) => {
+      const current = present.get(item.Id);
+
+      return current ? [current] : restoring.has(item.Id) ? [item] : [];
+    });
+
+    return { ...lane, Items: [...ordered, ...lane.Items.filter((item) => !savedIds.has(item.Id))], Count: lane.Count + missing.length };
+  });
+};
+
 /** The view as it will read once the decision lands: the state, this reviewer, the next revision, no further actions. */
 export const viewAfterDecision = (view: ChecklistReviewView, decision: ReviewDecision, userId: string | null, now: number): ChecklistReviewView => ({
   ...view,
@@ -89,15 +115,17 @@ export const useReviewsStore = create<ReviewsState>()(
       runner = createSliceRunner<ReviewsSlice, ReviewsState>('reviews', set);
       const ctx = () => getDataApiContext();
 
-      const markUnavailable = (error: DataError | null | undefined): void => {
-        // The department has no supervisor review (any more): nothing it held is shown again.
-        if (isReviewsUnavailable(error)) set({ ...initialData(), availability: 'unavailable' });
+      /** The department has no supervisor review (any more): nothing it held is shown again (a refused write keeps saying why). */
+      const markUnavailable = (error: DataError | null | undefined, actionError: DataError | null = null): boolean => {
+        if (!isReviewsUnavailable(error)) return false;
+        set({ ...initialData(), availability: 'unavailable', actionError });
+
+        return true;
       };
 
       /** A refused write: why, and what it says about the module. */
       const refused = (error: DataError): DataError => {
-        set((state) => ({ actionError: error, readOnly: state.readOnly || isReviewsReadOnlyError(error) }));
-        markUnavailable(error);
+        if (!markUnavailable(error, error)) set((state) => ({ actionError: error, readOnly: state.readOnly || isReviewsReadOnlyError(error) }));
 
         return error;
       };
@@ -116,7 +144,8 @@ export const useReviewsStore = create<ReviewsState>()(
             { trailing: options?.bypassCache === true }
           );
 
-          if (!result.ok) markUnavailable(result.error);
+          // A read from before a reset (sign-out, another department) says nothing about this session's module.
+          if (!result.ok && !result.stale) markUnavailable(result.error);
         },
         fetchForCompletion: async (completionId, options) => {
           const known = completionId in get().reviewsByCompletion;
@@ -128,11 +157,13 @@ export const useReviewsStore = create<ReviewsState>()(
             'review',
             async () => unwrapItem(await getReviewForCompletion(ctx(), { completionId })),
             (view, state) => ({ reviewsByCompletion: { ...state.reviewsByCompletion, [completionId]: view ?? null }, availability: 'available' as const }),
-            { flightKey: `review:${completionId}`, raceKey: `review:${completionId}` }
+            // A forced read (after a decision, a ping) starts after one already out, which may hold the review as it was.
+            { flightKey: `review:${completionId}`, raceKey: `review:${completionId}`, trailing: options?.bypassCache === true }
           );
 
           if (result.ok) return result.value ?? null;
-          markUnavailable(result.error);
+
+          if (!result.stale) markUnavailable(result.error);
 
           return cached;
         },
@@ -140,14 +171,19 @@ export const useReviewsStore = create<ReviewsState>()(
           const view = get().reviewsByCompletion[completionId];
 
           if (!view) return false;
+          // A decision that settles after a reset (sign-out, another department) touches nothing the next session holds.
+          const generation = runner.generation();
           const lanes = get().lanes;
           const revision = view.Review.Revision;
+          const decided = new Set([view.Review.Id]);
 
-          set({ actionError: null, lanes: withoutChecklistItems(lanes, new Set([view.Review.Id])) });
+          set({ actionError: null, lanes: withoutChecklistItems(lanes, decided) });
           putView(completionId, viewAfterDecision(view, decision, getDataSessionScope()?.userId ?? null, dataNow()));
 
           try {
             const review = unwrapItem(assertV4Success(await DECISION_SENDERS[decision](ctx(), { ReviewId: view.Review.Id, Revision: revision, Note: note?.trim() ? note.trim() : null })));
+
+            if (generation !== runner.generation()) return false;
 
             if (review) putView(completionId, { ...viewAfterDecision(view, decision, null, dataNow()), Review: review });
             // The log and the flags come from the server's copy.
@@ -155,9 +191,10 @@ export const useReviewsStore = create<ReviewsState>()(
 
             return true;
           } catch (cause) {
-            // Nothing changed on the server: the run is back as it was, and a stale revision is read again.
+            if (generation !== runner.generation()) return false;
+            // Nothing changed on the server: the run is back as it was (its own lane item only), and a stale revision is read again.
             putView(completionId, view);
-            set({ lanes });
+            set((state) => ({ lanes: withChecklistItemsRestored(state.lanes, lanes, decided) }));
             const error = refused(toDataError(cause));
 
             if (error.status === 409) void get().fetchForCompletion(completionId, { bypassCache: true });
@@ -169,19 +206,26 @@ export const useReviewsStore = create<ReviewsState>()(
           const ids = [...new Set(reviewIds)].slice(0, REVIEW_BATCH_MAX);
 
           if (ids.length === 0) return 0;
+          const generation = runner.generation();
           const lanes = get().lanes;
+          const batch = new Set(ids);
 
-          set({ actionError: null, lanes: withoutChecklistItems(lanes, new Set(ids)) });
+          set({ actionError: null, lanes: withoutChecklistItems(lanes, batch) });
 
           try {
             const result = unwrapItem(assertV4Success(await batchAcknowledgeReviews(ctx(), { ReviewIds: ids })));
 
-            // Skipped runs (a failed item, someone else's) come back with the inbox.
+            if (generation !== runner.generation()) return null;
+            // Skipped runs (a failed item, someone else's) come back with the inbox; a run opened before the batch is read
+            // again, so its sheet does not keep offering a decision already taken.
             void get().fetchInbox({ bypassCache: true });
+
+            for (const [completionId, view] of Object.entries(get().reviewsByCompletion)) if (view && batch.has(view.Review.Id)) void get().fetchForCompletion(completionId, { bypassCache: true });
 
             return result?.Acknowledged ?? 0;
           } catch (cause) {
-            set({ lanes });
+            if (generation !== runner.generation()) return null;
+            set((state) => ({ lanes: withChecklistItemsRestored(state.lanes, lanes, batch) }));
             refused(toDataError(cause));
 
             return null;
@@ -191,15 +235,20 @@ export const useReviewsStore = create<ReviewsState>()(
           const view = get().reviewsByCompletion[completionId];
 
           if (!view) return null;
+          const generation = runner.generation();
+
           set({ actionError: null });
 
           try {
             const result = unwrapItem(assertV4Success(await startReviewCorrection(ctx(), { ReviewId: view.Review.Id })));
 
+            // A correction started for an earlier session is not opened in this one.
+            if (generation !== runner.generation()) return null;
             void get().fetchForCompletion(completionId, { bypassCache: true });
 
             return result?.CompletionId ?? null;
           } catch (cause) {
+            if (generation !== runner.generation()) return null;
             const error = refused(toDataError(cause));
 
             // ReviewNotReturned: the review moved on (approved meanwhile, or the correction is already submitted).

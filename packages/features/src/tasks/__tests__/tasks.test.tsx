@@ -215,6 +215,21 @@ describe('tasks gating', () => {
     expect(tasksVisibility({ ...base, availability: 'unavailable', rechecking: true })).toBe('loading');
     expect(tasksVisibility({ ...base, availability: 'unknown' })).toBe('loading');
     expect(tasksVisibility({ ...base, flags: 'unknown' })).toBe('loading');
+    // A stored "unavailable" waits for the flags (the recheck needs them) instead of sending the member home.
+    expect(tasksVisibility({ ...base, flags: 'unknown', availability: 'unavailable' })).toBe('loading');
+  });
+
+  it('offers another try when the recheck of a stored "unavailable" fails, instead of sending the member home', async () => {
+    store.fetchAccess.mockImplementationOnce(async () => {
+      useTasksStore.setState({ errors: { access: { code: 'network', messageKey: 'errors.data.network' } } });
+
+      return null;
+    });
+    useTasksStore.setState({ availability: 'unavailable' });
+    await render(<MyTasksScreen />);
+
+    await waitFor(() => expect(screen.getByTestId('tasks-gate-failed')).toBeTruthy());
+    expect(screen.queryByTestId('redirect')).toBeNull();
   });
 
   it('sends a link home when the rights say Tasks is not offered, without reading anything', async () => {
@@ -280,6 +295,19 @@ describe('MyTasksScreen', () => {
     await render(<MyTasksScreen />);
     await fireEvent.press(screen.getByTestId('tasks-open-board'));
     expect(router.push).toHaveBeenCalledWith('/tasks/board');
+  });
+
+  it('shows a spinner while the first page of an empty lane loads, and the empty state only after it answered', async () => {
+    useTasksStore.setState({ lists: { mine: emptyList(), audiences: emptyList(), created: emptyList(), board: emptyList() }, loading: { mine: true } });
+    const { rerender } = await render(<MyTasksScreen />);
+    expect(screen.getByTestId('tasks-mine-loading')).toBeTruthy();
+    expect(screen.queryByTestId('tasks-mine-empty')).toBeNull();
+
+    await act(() => {
+      useTasksStore.setState({ loading: { mine: false } });
+    });
+    await rerender(<MyTasksScreen />);
+    expect(screen.getByTestId('tasks-mine-empty')).toBeTruthy();
   });
 
   it('shows a create waiting to send and a row whose step waits', async () => {
@@ -437,6 +465,52 @@ describe('TaskDetailPanel', () => {
     await fireEvent.press(screen.getByTestId('task-comment-send'));
     expect(store.comment).toHaveBeenCalledWith('t1', 'On my way');
   });
+
+  it('keeps a comment typed while the last one was out, and sends each comment once', async () => {
+    let settle: (result: WriteResult) => void = () => undefined;
+    store.comment.mockReturnValueOnce(
+      new Promise<WriteResult>((resolve) => {
+        settle = resolve;
+      })
+    );
+    await render(<TaskDetailPanel taskId="t1" />);
+    await fireEvent.changeText(screen.getByTestId('task-comment-input'), 'On my way');
+    await fireEvent.press(screen.getByTestId('task-comment-send'));
+    await fireEvent.changeText(screen.getByTestId('task-comment-input'), 'Parts ordered');
+    // The first comment is still out: the send button waits for it.
+    expect(screen.getByTestId('task-comment-send')).toBeDisabled();
+
+    await act(async () => {
+      settle(queuedResult);
+    });
+    expect(store.comment).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('task-comment-input').props.value).toBe('Parts ordered');
+  });
+
+  it('starts fresh for another task: a comment or note drafted for one task never goes to the next', async () => {
+    useTasksStore.setState({ detailsById: { t1: detail({ Can: can({ CanBlock: true }) }), t2: detail({ Can: can({ CanBlock: true }) }, summary('t2')) } });
+    const { rerender } = await render(<TaskDetailPanel taskId="t1" />);
+    await fireEvent.changeText(screen.getByTestId('task-comment-input'), 'For task one');
+    await fireEvent.press(screen.getByTestId('task-action-block'));
+    await fireEvent.changeText(screen.getByTestId('task-note-input'), 'Waiting on parts');
+
+    await rerender(<TaskDetailPanel taskId="t2" />);
+    expect(screen.getByTestId('task-detail-t2')).toBeTruthy();
+    expect(screen.getByTestId('task-comment-input').props.value).toBe('');
+    expect(screen.queryByTestId('task-note-block')).toBeNull();
+  });
+
+  it('keeps the note when a completion is refused, so it can be sent again as written', async () => {
+    store.complete.mockResolvedValueOnce({ outcome: 'rejected', id: 'evt-2' });
+    useTasksStore.setState({ detailsById: { t1: detail({ Can: can({ CanComplete: true }), CompletionNoteRequired: true }) } });
+    await render(<TaskDetailPanel taskId="t1" />);
+    await fireEvent.press(screen.getByTestId('task-action-complete'));
+    await fireEvent.changeText(screen.getByTestId('task-note-input'), 'Shelves restocked');
+    await fireEvent.press(screen.getByTestId('task-note-confirm'));
+
+    expect(store.complete).toHaveBeenCalledWith('t1', 'Shelves restocked');
+    expect(screen.getByTestId('task-note-input').props.value).toBe('Shelves restocked');
+  });
 });
 
 describe('NewTaskScreen', () => {
@@ -447,6 +521,8 @@ describe('NewTaskScreen', () => {
     expect(screen.queryByTestId('new-task-audience-kind')).toBeNull();
     await fireEvent.changeText(screen.getByTestId('new-task-title'), 'Check SCBA cylinders');
     await fireEvent.press(screen.getByTestId('new-task-priority-3'));
+    // The chips are radios: the picked one reads as checked (aria-checked on web).
+    expect(screen.getByTestId('new-task-priority-3')).toBeChecked();
     await fireEvent.press(screen.getByTestId('new-task-submit'));
 
     expect(store.createTask).toHaveBeenCalledWith(expect.objectContaining({ Title: 'Check SCBA cylinders', Priority: 3, AudienceKind: 1, AudienceId: null, DueOn: null }), { requestId: expect.any(String) });

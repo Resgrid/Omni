@@ -26,11 +26,12 @@ export interface TasksVisibilityInput {
 export const tasksVisibility = ({ hasModule, flags, tasksOffered, availability, rechecking = false }: TasksVisibilityInput): TasksVisibility => {
   if (!hasModule || flags === 'disabled' || tasksOffered === false) return 'hidden';
 
+  // A stored "unavailable" is only rechecked once the flags say on: until they load, wait instead of sending the member home.
+  if (flags === 'unknown') return 'loading';
+
   if (availability === 'unavailable') return rechecking ? 'loading' : 'hidden';
 
-  if (flags === 'unknown' || availability === 'unknown') return 'loading';
-
-  return 'visible';
+  return availability === 'unknown' ? 'loading' : 'visible';
 };
 
 const combinedFlagStatus = (state: Parameters<typeof getFeatureFlagStatus>[0]): 'unknown' | 'enabled' | 'disabled' => {
@@ -44,15 +45,17 @@ const combinedFlagStatus = (state: Parameters<typeof getFeatureFlagStatus>[0]): 
 /**
  * `tasksVisibility` for this session. Reads Tasks/GetAccess while the answer is unknown, and once more when the rights say
  * offered but the device last heard "unavailable" (a stored answer must not hide a module the department has since turned on).
+ * A recheck that fails (offline, a server error) is no answer: the gate keeps waiting and offers its retry instead of redirecting.
  */
 export function useTasksVisibility(): TasksVisibility {
   const hasModule = useHasModule('tasks');
   const flags = featureFlagsStore(combinedFlagStatus);
   const tasksOffered = securityStore((state) => state.rights?.TasksOffered);
   const availability = useTasksStore((state) => state.availability);
+  const accessFailed = useTasksStore((state) => (state.errors.access ?? null) !== null);
   const [recheck, setRecheck] = useState<'idle' | 'running' | 'done'>('idle');
   const stale = hasModule && flags === 'enabled' && tasksOffered === true && availability === 'unavailable';
-  const visibility = tasksVisibility({ hasModule, flags, tasksOffered, availability, rechecking: stale && recheck !== 'done' });
+  const visibility = tasksVisibility({ hasModule, flags, tasksOffered, availability, rechecking: stale && (recheck !== 'done' || accessFailed) });
 
   useEffect(() => {
     if (hasModule && flags === 'enabled' && tasksOffered !== false && availability === 'unknown') void useTasksStore.getState().fetchAccess();

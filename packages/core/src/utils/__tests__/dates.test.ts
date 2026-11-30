@@ -15,6 +15,7 @@ import {
   resolveTimeZone,
   safeFormatDate,
   safeFormatTimestamp,
+  sortByUtcTime,
   toApiUtcString,
   toZonedWallClock,
   zonedWallClockToUtc,
@@ -202,5 +203,30 @@ describe('department-local time', () => {
     expect(formatUtcInDepartmentTime('2026-07-15T17:30:00', 'Central Standard Time', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, 'en-US')).toBe('12:30');
     expect(formatUtcInDepartmentTime('', 'UTC', undefined, 'en-US', '--')).toBe('--');
     expect(formatInTimeZone(null, 'UTC')).toBe('');
+  });
+});
+
+describe('sortByUtcTime', () => {
+  const rows = [
+    { id: 'later-fraction', at: '2026-11-29T10:00:00.500Z' },
+    { id: 'missing', at: null },
+    { id: 'zone-less', at: '2026-11-29T09:59:59' },
+    { id: 'exact', at: '2026-11-29T10:00:00Z' },
+    { id: 'unreadable', at: 'soon' },
+  ];
+
+  it('orders by the instant, not the string: precision and a missing "Z" do not change the order', () => {
+    expect(sortByUtcTime(rows, (row) => row.at).map((row) => row.id)).toEqual(['zone-less', 'exact', 'later-fraction', 'missing', 'unreadable']);
+    expect(sortByUtcTime(rows, (row) => row.at, 'desc').map((row) => row.id)).toEqual(['later-fraction', 'exact', 'zone-less', 'missing', 'unreadable']);
+  });
+
+  it('keeps equal times in their order and leaves the input untouched', () => {
+    const same = [
+      { id: 'a', at: '2026-11-29T10:00:00Z' },
+      { id: 'b', at: '2026-11-29T10:00:00.000Z' },
+    ];
+
+    expect(sortByUtcTime(same, (row) => row.at).map((row) => row.id)).toEqual(['a', 'b']);
+    expect(rows[0].id).toBe('later-fraction');
   });
 });

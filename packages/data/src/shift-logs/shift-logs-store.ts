@@ -5,13 +5,14 @@ import { ProtectedPayloadError } from '@resgrid/offline';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { retainNewest, withNewest } from '../core/bounded-cache';
 import { assertV4Success, unwrapItem, unwrapList } from '../core/envelope';
 import { type DataError, toDataError } from '../core/errors';
 import { defineDataHandler, submitWrite, type WriteResult } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
 import { registerQueuedMarkerSource, withoutMarkers } from '../core/queued-markers';
 import { registerDataStoreReset } from '../core/reset';
-import { dataNow, generateDataId, getDataApiContext } from '../core/runtime';
+import { dataNow, generateDataId, getDataApiContext, isDataSessionScope } from '../core/runtime';
 import { createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
 
 export const SHIFT_LOG_ENTRY_EVENT = 'shiftLogs.entry.add';
@@ -56,7 +57,9 @@ const ENTRY_TIME_TOLERANCE_MS = 1000;
 
 /**
  * Whether an entry was already added by an earlier attempt (an entry has no request id, so the log is the only witness): an entry by
- * this member at the same time and category, with the same text when the text is readable.
+ * this member at the same time and category, with the same text when the text is readable. Two entries the member wrote in the same
+ * category at the same second (the text withheld, or the same text) cannot be told apart this way: an exact match needs a
+ * server-recorded request id on AddEntry (Core work).
  */
 export function entryAlreadyAdded(detail: ShiftLogDetail, payload: ShiftLogEntryPayload, userId: string): boolean {
   const at = parseUtcMs(payload.timeUtc);
@@ -124,19 +127,21 @@ const initialData = (): ShiftLogsData => ({ ...emptySliceMeta<ShiftLogsSlice>(),
 
 const COMMAND_SENDERS: Record<ShiftLogCommand, typeof signShiftLogHandover> = { sign: signShiftLogHandover, acknowledge: acknowledgeShiftLogHandover, finalize: finalizeShiftLog };
 
-/** Details cut to the cap: listed logs stay, then the newest others. */
-const retainDetails = (details: Record<string, ShiftLogDetail>, keep: ReadonlySet<string>, newest: string): Record<string, ShiftLogDetail> => {
-  const ids = Object.keys(details);
-
-  if (ids.length <= SHIFT_LOG_DETAILS_MAX) return details;
-  const ordered = [newest, ...ids.filter((id) => id !== newest)];
-  const kept = ordered.filter((id) => keep.has(id));
-  const others = ordered.filter((id) => !keep.has(id)).slice(0, Math.max(0, SHIFT_LOG_DETAILS_MAX - kept.length));
-
-  return Object.fromEntries([...kept, ...others].map((id) => [id, details[id]]));
-};
+/** Details with this one as the newest, cut to the cap: listed logs stay, and the newest others up to the cap. */
+const retainDetails = (details: Record<string, ShiftLogDetail>, detail: ShiftLogDetail, keep: ReadonlySet<string>): Record<string, ShiftLogDetail> =>
+  retainNewest(withNewest(details, detail.Log.Id, detail), keep, SHIFT_LOG_DETAILS_MAX);
 
 let runner: SliceRunner<ShiftLogsSlice, ShiftLogsState>;
+
+/**
+ * Successful writes per log. A read of a log that was out when a write (a sign-off, a finalize, an acknowledged entry) stored
+ * the server's newer copy holds the log as it was, so its answer is dropped.
+ */
+const logWrites = new Map<string, number>();
+
+const noteLogWrite = (logId: string): void => {
+  logWrites.set(logId, (logWrites.get(logId) ?? 0) + 1);
+};
 
 export const useShiftLogsStore = create<ShiftLogsState>()(
   persist(
@@ -144,38 +149,56 @@ export const useShiftLogsStore = create<ShiftLogsState>()(
       runner = createSliceRunner<ShiftLogsSlice, ShiftLogsState>('shift-logs', set);
       const ctx = () => getDataApiContext();
 
-      const markUnavailable = (error: DataError | null | undefined): void => {
-        // The department has no shift logs (any more): nothing it held is shown again; queued entries stay for Pending sync.
-        if (isShiftLogsUnavailable(error)) set({ ...initialData(), availability: 'unavailable', queued: get().queued });
+      /**
+       * The department has no shift logs (any more): nothing it held is shown again; queued entries stay for Pending sync, and a
+       * refused write keeps saying why.
+       */
+      const markUnavailable = (error: DataError | null | undefined, actionError: DataError | null = null): boolean => {
+        if (!isShiftLogsUnavailable(error)) return false;
+        set({ ...initialData(), availability: 'unavailable', queued: get().queued, actionError });
+
+        return true;
       };
 
       const refused = (error: DataError): void => {
+        if (markUnavailable(error, error)) return;
         set((state) => ({
           actionError: error,
           access: isShiftLogsReadOnlyError(error) && state.access ? { ...state.access, Writable: false, ReadOnly: true } : state.access,
         }));
-        markUnavailable(error);
       };
 
       const keepDetail = (detail: ShiftLogDetail | null): ShiftLogDetail | null => {
         if (!detail?.Log?.Id) return detail;
         set((state) => ({
-          detailsById: retainDetails({ ...state.detailsById, [detail.Log.Id]: detail }, new Set(state.logs.map((log) => log.Id)), detail.Log.Id),
+          detailsById: retainDetails(state.detailsById, detail, new Set(state.logs.map((log) => log.Id))),
           logs: state.logs.map((log) => (log.Id === detail.Log.Id ? detail.Log : log)),
         }));
 
         return detail;
       };
 
+      /** A write's answer: the server's copy of the log, newer than any read still out. */
+      const keepWritten = (detail: ShiftLogDetail | null): void => {
+        if (detail?.Log?.Id) noteLogWrite(detail.Log.Id);
+        keepDetail(detail);
+      };
+
       /** An online write answered with the log; a stale record reads it again, a lapse turns the module read only. */
       const act = async (logId: string, send: () => Promise<ShiftLogsApiResult<ShiftLogDetail>>): Promise<boolean> => {
         set({ actionError: null });
+        // A write that settles after a reset (sign-out, another department) touches nothing the next session holds.
+        const generation = runner.generation();
 
         try {
-          keepDetail(unwrapItem(assertV4Success(await send())));
+          const detail = unwrapItem(assertV4Success(await send()));
+
+          if (generation !== runner.generation()) return false;
+          keepWritten(detail);
 
           return true;
         } catch (cause) {
+          if (generation !== runner.generation()) return false;
           const error = toDataError(cause);
 
           refused(error);
@@ -196,8 +219,9 @@ export const useShiftLogsStore = create<ShiftLogsState>()(
             { trailing: options?.bypassCache === true }
           );
 
-          // GetAccess never answers 404 while Core has the module: a 404 is a server without shift logs.
-          if (!result.ok && result.error?.status === 404) markUnavailable({ ...result.error, problemType: undefined });
+          // GetAccess never answers 404 while Core has the module: a 404 is a server without shift logs. A read from before a
+          // reset (sign-out, another department) says nothing about this session's module.
+          if (!result.ok && !result.stale && result.error?.status === 404) markUnavailable({ ...result.error, problemType: undefined });
 
           return result.ok ? result.value : get().access;
         },
@@ -209,23 +233,25 @@ export const useShiftLogsStore = create<ShiftLogsState>()(
             { trailing: options?.bypassCache === true }
           );
 
-          if (!result.ok) markUnavailable(result.error);
+          if (!result.ok && !result.stale) markUnavailable(result.error);
         },
         fetchLog: async (id, options) => {
           const cached = get().detailsById[id];
 
           if (cached && !options?.bypassCache) return cached;
+          const writes = logWrites.get(id) ?? 0;
 
           const result = await runner.run(
             'log',
             async () => unwrapItem(await getShiftLog(ctx(), { id })),
             () => ({}),
-            { flightKey: `log:${id}`, raceKey: `log:${id}` }
+            // A forced read starts after one already out, which may hold the log as it was before a write.
+            { flightKey: `log:${id}`, raceKey: `log:${id}`, trailing: options?.bypassCache === true }
           );
 
-          if (result.ok) return keepDetail(result.value);
+          if (result.ok) return (logWrites.get(id) ?? 0) === writes ? keepDetail(result.value) : (get().detailsById[id] ?? null);
 
-          if (result.error?.problemType === 'shift_log_ShiftLogUnavailable') markUnavailable(result.error);
+          if (!result.stale && result.error?.problemType === 'shift_log_ShiftLogUnavailable') markUnavailable(result.error);
 
           return cached ?? null;
         },
@@ -247,7 +273,7 @@ export const useShiftLogsStore = create<ShiftLogsState>()(
         runCommand: (logId, command, statement) => act(logId, () => COMMAND_SENDERS[command](ctx(), { LogId: logId, Statement: command === 'sign' ? statement?.trim() || null : null })),
         clearActionError: () => set({ actionError: null }),
         applyDetail: (detail) => {
-          keepDetail(detail);
+          keepWritten(detail);
         },
         setQueued: (id, marker) =>
           set((state) => {
@@ -313,7 +339,8 @@ export const shiftLogEntryHandler = defineDataHandler<ShiftLogEntryPayload, Shif
     try {
       return unwrapItem(assertV4Success(await addShiftLogEntry(getDataApiContext(), { LogId: logId, TimeUtc: timeUtc, Category: category, Text: text })));
     } catch (error) {
-      noteRefusal(toDataError(error));
+      // A send still out when the session changed: its refusal (a 402) says nothing about the session signed in now.
+      if (isDataSessionScope(event.scope)) noteRefusal(toDataError(error));
 
       throw error;
     }
@@ -323,7 +350,8 @@ export const shiftLogEntryHandler = defineDataHandler<ShiftLogEntryPayload, Shif
 
     store.setQueued(event.id, null);
 
-    if (detail) store.applyDetail(detail);
+    // The log (with its entry text) belongs to the session that wrote it, never to the one signed in after it.
+    if (detail && isDataSessionScope(event.scope)) store.applyDetail(detail);
   },
   rollback: (event, reason) => {
     const store = useShiftLogsStore.getState();

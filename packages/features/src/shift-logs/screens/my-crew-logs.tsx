@@ -3,7 +3,7 @@ import { useShiftLogsStore } from '@resgrid/data';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import type { ShiftLogSummary } from '@resgrid/models';
-import { Badge, BadgeText, HStack, Pressable, RefreshControl, ScrollView, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
+import { Badge, BadgeText, HStack, Pressable, RefreshControl, ScrollView, Text, usePullToRefresh, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ChevronRight, NotebookPen } from 'lucide-react-native';
 import React, { useCallback, useMemo } from 'react';
@@ -58,12 +58,15 @@ function MyCrewLogsContent() {
   const timeZone = useDepartmentTimeZone();
   const logs = useShiftLogsStore((state) => state.logs);
   const isLoading = useShiftLogsStore((state) => state.loading.logs === true);
+  const listFailed = useShiftLogsStore((state) => (state.errors.logs ?? null) !== null);
 
   const load = useCallback(async () => {
     const store = useShiftLogsStore.getState();
 
     await Promise.allSettled([store.fetchAccess({ bypassCache: true }), store.fetchLogs({ bypassCache: true })]);
   }, []);
+
+  const pull = usePullToRefresh(load);
 
   useFocusEffect(
     useCallback(() => {
@@ -78,8 +81,15 @@ function MyCrewLogsContent() {
   return (
     <View style={styles.fill} className="bg-background-50" testID="shift-logs-screen">
       <ShiftLogsAccessBanner />
-      <ScrollView style={styles.fill} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
-        {logs.length === 0 && !isLoading ? <ZeroState icon={NotebookPen} heading={t('shift_logs.none')} description={t('shift_logs.none_help')} onRetry={load} testID="shift-logs-empty" /> : null}
+      <ScrollView style={styles.fill} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}>
+        {logs.length === 0 && !isLoading ? (
+          // "No logs" only from an answer that had none: a read that failed (a server error, offline) offers another try.
+          listFailed ? (
+            <ZeroState isError icon={NotebookPen} heading={t('shift_logs.load_failed')} onRetry={load} testID="shift-logs-load-failed" />
+          ) : (
+            <ZeroState icon={NotebookPen} heading={t('shift_logs.none')} description={t('shift_logs.none_help')} onRetry={load} testID="shift-logs-empty" />
+          )
+        ) : null}
         {current.length > 0 ? (
           <VStack className="mb-4" testID="shift-logs-current">
             <Text className="mb-2 text-sm font-semibold uppercase text-typography-600" accessibilityRole="header">

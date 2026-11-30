@@ -29,6 +29,7 @@ function ShiftLogDetailContent({ id }: { id: string }) {
   const variant = useActiveVariant();
   const detail = useShiftLogsStore((state) => state.detailsById[id] ?? null);
   const isLoading = useShiftLogsStore((state) => state.loading.log === true);
+  const loadError = useShiftLogsStore((state) => state.errors.log ?? null);
   const readOnly = useShiftLogsStore((state) => state.access?.ReadOnly === true);
 
   const load = useCallback(async () => {
@@ -49,10 +50,19 @@ function ShiftLogDetailContent({ id }: { id: string }) {
   );
 
   if (!detail) {
+    // Only an answer says the log does not exist (404, or no log in the reply): a read that failed (offline, a server error) offers another try.
+    const failed = loadError !== null && loadError.status !== 404;
+
     return (
       <View style={styles.fill} className="bg-background-0">
         <ScreenHeader title={t('shift_logs.log')} onBack={() => router.back()} />
-        {isLoading ? <Loading testID="shift-log-loading" /> : <ZeroState isError icon={NotebookPen} heading={t('shift_logs.errors.LogNotFound')} onRetry={load} testID="shift-log-missing" />}
+        {isLoading ? (
+          <Loading testID="shift-log-loading" />
+        ) : failed ? (
+          <ZeroState isError icon={NotebookPen} heading={t('shift_logs.load_failed')} onRetry={load} testID="shift-log-load-failed" />
+        ) : (
+          <ZeroState isError icon={NotebookPen} heading={t('shift_logs.errors.LogNotFound')} onRetry={load} testID="shift-log-missing" />
+        )}
       </View>
     );
   }

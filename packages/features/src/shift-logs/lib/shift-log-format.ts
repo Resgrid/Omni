@@ -1,11 +1,11 @@
-import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
+import { formatUtcInDepartmentTime, sortByUtcTime } from '@resgrid/core/utils/dates';
 import type { DataError } from '@resgrid/data';
 import { callRoutes } from '@resgrid/features/calls/routes';
 import { checklistsRoutes } from '@resgrid/features/checklists/routes';
 import { taskRoutes } from '@resgrid/features/tasks/routes';
 import { unitsRoutes } from '@resgrid/features/units/routes';
 import { workOrderRoutes } from '@resgrid/features/work-orders/routes';
-import { type ShiftLogDigestLine, ShiftLogDigestSourceKey, ShiftLogState } from '@resgrid/models';
+import { type ShiftLogDigestLine, ShiftLogDigestSourceKey, type ShiftLogEntryView, ShiftLogState } from '@resgrid/models';
 
 // Pure helpers for the shift log screens: labels by value, refusal codes, the window in the department's zone and where each activity
 // line opens in this app. Nothing here decides what a member may do: the log's Can flags do.
@@ -85,6 +85,9 @@ export const shiftLogErrorCode = (error: DataError | null | undefined): string =
 export const shiftLogErrorKey = (code: string): string => `shift_logs.errors.${KNOWN_ERROR_CODES.has(code) ? code : 'retry'}`;
 
 const TIME: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
+
+/** A log's entries in time order (the instants compared, not the strings); entries without a readable time go last. */
+export const sortEntriesByTime = (entries: readonly ShiftLogEntryView[]): ShiftLogEntryView[] => sortByUtcTime(entries, (entry) => entry.TimeUtc);
 
 /** An instant (UTC on the wire, sometimes without "Z") in the department's zone; '' when absent. */
 export const formatLogTime = (value: string | null | undefined, zoneId: string | null, locale?: string): string => (value ? formatUtcInDepartmentTime(value, zoneId, TIME, locale) : '');

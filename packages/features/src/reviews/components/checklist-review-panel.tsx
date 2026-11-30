@@ -1,5 +1,5 @@
 import { useAuthStore } from '@resgrid/auth';
-import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
+import { formatUtcInDepartmentTime, sortByUtcTime } from '@resgrid/core/utils/dates';
 import { type ReviewDecision, useReviewsStore } from '@resgrid/data';
 import { useIsOnline } from '@resgrid/features/calls/hooks/use-connectivity';
 import { ProtectedLabel, useProtectedReveal } from '@resgrid/features/data-protection';
@@ -56,9 +56,19 @@ function ReviewPanelBody({ completionId, onOpenRun }: ChecklistReviewPanelProps)
   const [note, setNote] = useState('');
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   const load = useCallback(async () => {
-    await useReviewsStore.getState().fetchForCompletion(completionId, { bypassCache: true });
+    setIsLoading(true);
+
+    try {
+      await useReviewsStore.getState().fetchForCompletion(completionId, { bypassCache: true });
+      // A read that answered is kept, even "this run has no review" (null); nothing kept means the read failed (offline, a server error).
+      setLoadFailed(!(completionId in useReviewsStore.getState().reviewsByCompletion));
+    } finally {
+      setIsLoading(false);
+    }
   }, [completionId]);
 
   useEffect(() => {
@@ -66,9 +76,23 @@ function ReviewPanelBody({ completionId, onOpenRun }: ChecklistReviewPanelProps)
   }, [load]);
 
   const { reveal, isRequesting } = useProtectedReveal(() => void load());
-  const actions = useMemo(() => [...(view?.Actions ?? [])].sort((a, b) => String(b.On).localeCompare(String(a.On))), [view?.Actions]);
+  const actions = useMemo(() => sortByUtcTime(view?.Actions ?? [], (entry) => entry.On, 'desc'), [view?.Actions]);
 
-  if (!view || availability === 'unavailable') return null;
+  if (availability === 'unavailable') return null;
+
+  if (!view) {
+    return loadFailed ? (
+      <HStack space="sm" className="mt-3 items-center rounded-xl border border-outline-200 bg-background-0 p-3" testID="checklist-review-load-failed">
+        <Text size="sm" accessibilityRole="alert" className="flex-1 text-error-600">
+          {t('reviews.load_failed')}
+        </Text>
+        <Button size="sm" variant="outline" className="min-h-[44px]" onPress={() => void load()} isDisabled={isLoading} accessibilityLabel={t('common.retry')} testID="checklist-review-retry">
+          {isLoading ? <ButtonSpinner /> : null}
+          <ButtonText>{t('common.retry')}</ButtonText>
+        </Button>
+      </HStack>
+    ) : null;
+  }
 
   const review = view.Review;
   const locale = i18n.language;

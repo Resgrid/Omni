@@ -6,7 +6,7 @@ import { useIsOnline } from '@resgrid/features/calls/hooks/use-connectivity';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { type ReviewInboxItem, ReviewInboxLane, type ReviewInboxLaneView } from '@resgrid/models';
-import { Badge, BadgeText, Button, ButtonSpinner, ButtonText, HStack, Pressable, RefreshControl, ScrollView, showToast, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
+import { Badge, BadgeText, Button, ButtonSpinner, ButtonText, HStack, Pressable, RefreshControl, ScrollView, showToast, Text, usePullToRefresh, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { BadgeCheck, CheckCheck, ChevronRight, Globe } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -98,12 +98,15 @@ function MyReviewsContent() {
   const lanes = useReviewsStore((state) => state.lanes);
   const readOnly = useReviewsStore((state) => state.readOnly);
   const isLoading = useReviewsStore((state) => state.loading.inbox === true);
+  const inboxFailed = useReviewsStore((state) => (state.errors.inbox ?? null) !== null);
   const [batching, setBatching] = useState(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     await useReviewsStore.getState().fetchInbox({ bypassCache: true });
   }, []);
+
+  const pull = usePullToRefresh(load);
 
   useFocusEffect(
     useCallback(() => {
@@ -147,13 +150,20 @@ function MyReviewsContent() {
   return (
     <View style={styles.fill} className="bg-background-50" testID="reviews-screen">
       <ReviewsReadOnlyBanner />
-      <ScrollView style={styles.fill} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}>
+      <ScrollView style={styles.fill} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}>
         {errorCode ? (
           <Text accessibilityRole="alert" className="mb-2 text-error-600" testID="reviews-error">
             {t(reviewErrorKey(errorCode))}
           </Text>
         ) : null}
-        {shown.length === 0 && !isLoading ? <ZeroState icon={BadgeCheck} heading={t('reviews.none')} description={t('reviews.none_help')} onRetry={load} testID="reviews-empty" /> : null}
+        {shown.length === 0 && !isLoading ? (
+          // "Nothing to review" only from an answer that had nothing: a read that failed offers another try.
+          inboxFailed ? (
+            <ZeroState isError icon={BadgeCheck} heading={t('reviews.load_failed')} onRetry={load} testID="reviews-load-failed" />
+          ) : (
+            <ZeroState icon={BadgeCheck} heading={t('reviews.none')} description={t('reviews.none_help')} onRetry={load} testID="reviews-empty" />
+          )
+        ) : null}
         {total > 0 ? (
           <Text size="sm" className="mb-3 text-typography-600" testID="reviews-total">
             {t('reviews.total', { count: total })}

@@ -22,6 +22,7 @@ import ChecklistsScreen from '../screens/checklists';
 const mockFetchDue = jest.fn();
 const mockPreview = jest.fn();
 const mockFetchHistory = jest.fn();
+
 jest.mock('../lib/checklists-api', () => ({
   fetchDueChecklists: (page: number, unitId?: string | null) => mockFetchDue(page, unitId),
   fetchChecklistHistory: (page: number, unitId?: string | null) => mockFetchHistory(page, unitId),
@@ -248,11 +249,13 @@ describe('checklists screen', () => {
 
   it('checks the active unit in Unit, and the member everywhere else', async () => {
     activateVariant('unit');
+
     const unit = await render(
       <StatusProvider activeUnitId="41">
         <ChecklistsScreen />
       </StatusProvider>
     );
+
     await waitFor(() => expect(mockFetchDue).toHaveBeenCalledWith(0, '41'));
     await unit.unmount();
     mockFetchDue.mockClear();
@@ -430,6 +433,43 @@ describe('checklists screen', () => {
     await waitFor(() => expect(screen.getByTestId('checklist-run-state', hidden)).toBeTruthy());
     // Without Workforce Pro review the run sheet shows no review panel.
     expect(screen.queryByTestId('checklist-review-panel', hidden)).toBeNull();
+  });
+
+  it('offers another try of a linked run whose read failed (offline), and opens it once it reads', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ runId: 'h1' });
+    const fetchRun = jest.mocked(useChecklistsStore.getState().fetchRun);
+    fetchRun.mockRejectedValueOnce(new ApiError({ kind: 'network', message: 'Network error' }));
+    await render(<ChecklistsScreen />);
+
+    await waitFor(() => expect(screen.getByTestId('checklists-run-retry')).toBeTruthy());
+    expect(screen.getByTestId('checklists-error')).toHaveTextContent('checklists.errors.offline');
+    await fireEvent.press(screen.getByTestId('checklists-run-retry'));
+
+    await waitFor(() => expect(screen.getByTestId('checklist-run-state', hidden)).toBeTruthy());
+    expect(fetchRun).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('checklists-run-retry')).toBeNull();
+  });
+
+  it('never lets the answer for an earlier linked run replace the run linked since', async () => {
+    let settleFirst: (value: ReturnType<typeof run>) => void = () => undefined;
+    const fetchRun = jest.mocked(useChecklistsStore.getState().fetchRun);
+    fetchRun
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          settleFirst = resolve;
+        })
+      )
+      .mockResolvedValueOnce(run({ Id: 'h2', State: 1, Score: 20, IsPreview: false, CreatedBy: 'u2', SubmissionHash: 'hash', CanEdit: false }));
+    jest.mocked(useLocalSearchParams).mockReturnValue({ runId: 'h1' });
+    const { rerender } = await render(<ChecklistsScreen />);
+    jest.mocked(useLocalSearchParams).mockReturnValue({ runId: 'h2' });
+    await rerender(<ChecklistsScreen />);
+    await waitFor(() => expect(screen.getByTestId('checklist-run-state', hidden)).toHaveTextContent(/20/));
+
+    await act(async () => {
+      settleFirst(run({ Id: 'h1', State: 1, Score: 10, IsPreview: false, CreatedBy: 'u2', SubmissionHash: 'hash', CanEdit: false }));
+    });
+    expect(screen.getByTestId('checklist-run-state', hidden)).toHaveTextContent(/20/);
   });
 
   it('shows the unavailable state when the department has checklists off', async () => {

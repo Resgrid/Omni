@@ -12,6 +12,7 @@ import {
   ButtonText,
   Fab,
   HStack,
+  Loading,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -20,6 +21,7 @@ import {
   Text,
   useFabListPadding,
   useFormFactor,
+  usePullToRefresh,
   useRouteTab,
   useThemeColors,
   View,
@@ -123,6 +125,8 @@ function MyTasksContent() {
   );
 
   const openRecord = useCallback((recordId: string) => pushRoutePath(router, recordRoutes.recordDetail(recordId)), [router]);
+  const loadRecords = useCallback(() => loadTab('records'), [loadTab]);
+  const recordsPull = usePullToRefresh(loadRecords);
 
   const lanePanel = (key: TaskLaneKey) => (
     <TaskList
@@ -158,13 +162,14 @@ function MyTasksContent() {
     <ScrollView
       style={styles.fill}
       contentContainerStyle={canWrite ? StyleSheet.flatten([styles.panel, { paddingBottom: fabListPadding }]) : styles.panel}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={() => void loadTab('records')} />}
+      refreshControl={<RefreshControl refreshing={recordsPull.refreshing} onRefresh={recordsPull.onRefresh} />}
       testID="tasks-records"
     >
       <Text size="sm" className="mb-2 text-typography-500">
         {t('tasks.record_work_help')}
       </Text>
-      {recordWork.length === 0 && loading.recordWork !== true ? <ZeroState icon={ClipboardList} heading={t('tasks.none_records')} onRetry={() => loadTab('records')} testID="tasks-records-empty" /> : null}
+      {recordWork.length === 0 && loading.recordWork === true && !recordsPull.refreshing ? <Loading testID="tasks-records-loading" /> : null}
+      {recordWork.length === 0 && loading.recordWork !== true ? <ZeroState icon={ClipboardList} heading={t('tasks.none_records')} onRetry={loadRecords} testID="tasks-records-empty" /> : null}
       {recordWork.map((item) => (
         <RecordWorkRow key={item.AssignmentId} item={item} timeZone={timeZone} onOpen={openRecord} />
       ))}

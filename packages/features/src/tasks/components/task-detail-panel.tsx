@@ -1,4 +1,4 @@
-import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
+import { formatUtcInDepartmentTime, sortByUtcTime } from '@resgrid/core/utils/dates';
 import { selectQueuedForTask, type TaskFileUpload, type TaskOfflineStep, useTasksStore, type WriteResult } from '@resgrid/data';
 import { useIsOnline } from '@resgrid/features/calls/hooks/use-connectivity';
 import { ProtectedLabel, useProtectedReveal } from '@resgrid/features/data-protection';
@@ -51,8 +51,13 @@ export interface TaskDetailPanelProps {
  * the step buttons from its `Can` flags, a comment box and the timeline (department time). Steps that work offline queue
  * through the outbox and show at once; a refused step reads the task again and says why. Used by the task screen and by the
  * split views of My tasks and the board.
+ *
+ * Keyed by the task: picking another task in a split view starts a fresh panel, so a comment, note or photo drafted for one task
+ * can never be sent to the next, and an answer still out for the first one changes nothing on the second.
  */
-export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId }) => {
+export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId }) => <TaskDetailBody key={taskId} taskId={taskId} />;
+
+function TaskDetailBody({ taskId }: TaskDetailPanelProps) {
   const { t, i18n } = useTranslation();
   const colors = useThemeColors();
   const timeZone = useDepartmentTimeZone();
@@ -63,7 +68,10 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId }) => {
   const queued = useTasksStore(useShallow((state) => selectQueuedForTask(state, taskId)));
   const allPendingComments = useTasksStore((state) => state.pendingComments);
   const pendingComments = useMemo(() => Object.entries(allPendingComments).filter(([, comment]) => comment.taskId === taskId), [allPendingComments, taskId]);
-  const [busy, setBusy] = useState<TaskActionKey | 'comment' | 'attach' | null>(null);
+  // Each kind of request holds its own control: a step that settles never re-enables a comment or an attachment still out.
+  const [busy, setBusy] = useState<TaskActionKey | null>(null);
+  const [isAttaching, setIsAttaching] = useState(false);
+  const [isCommenting, setIsCommenting] = useState(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [comment, setComment] = useState('');
 
@@ -79,18 +87,28 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId }) => {
   // The private text arrives decrypted only on a request carrying the grant: unlocking reads the task again.
   const { reveal, isRequesting } = useProtectedReveal(() => void load());
 
-  const timeline = useMemo(() => [...(detail?.Timeline ?? [])].sort((a, b) => String(b.On).localeCompare(String(a.On))), [detail?.Timeline]);
+  const timeline = useMemo(() => sortByUtcTime(detail?.Timeline ?? [], (entry) => entry.On, 'desc'), [detail?.Timeline]);
 
-  const outcome = (result: WriteResult, queuedKey: string): void => {
+  /** Whether the write went (sent or queued); a refusal says why. */
+  const outcome = (result: WriteResult, queuedKey: string): boolean => {
     if (result.outcome === 'rejected') {
       setErrorCode(taskErrorCode(useTasksStore.getState().actionError));
 
-      return;
+      return false;
     }
 
     setErrorCode(null);
 
     if (result.outcome === 'queued') showToast('info', t(queuedKey));
+
+    return true;
+  };
+
+  /** Whether an online step landed; a refusal says why. */
+  const answered = (ok: boolean): boolean => {
+    setErrorCode(ok ? null : taskErrorCode(useTasksStore.getState().actionError));
+
+    return ok;
   };
 
   /** A photo from the camera or the library; access refused says so, a cancel says nothing. */
@@ -112,7 +130,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId }) => {
     const file = await pickPhoto(source);
 
     if (!file) return;
-    setBusy('attach');
+    setIsAttaching(true);
     setErrorCode(null);
 
     try {
@@ -121,48 +139,45 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId }) => {
       if (ok) showToast('success', t('tasks.file_attached'));
       else setErrorCode(taskErrorCode(useTasksStore.getState().actionError));
     } finally {
-      setBusy(null);
+      setIsAttaching(false);
     }
   };
 
-  const run = async (action: TaskActionKey, note: string | null, photo?: TaskFileUpload | null): Promise<void> => {
+  /** A step; true once it was sent or queued (the actions then clear their note and photo, a refusal keeps them). */
+  const run = async (action: TaskActionKey, note: string | null, photo?: TaskFileUpload | null): Promise<boolean> => {
     setBusy(action);
     const store = useTasksStore.getState();
 
     try {
-      if (action === 'complete' && photo) {
-        // A completion photo goes online (the server scans it); the step itself is the same Complete at the revision read.
-        const ok = await store.completeWithPhoto(taskId, photo, note);
+      // A completion photo goes online (the server scans it); the step itself is the same Complete at the revision read.
+      if (action === 'complete' && photo) return answered(await store.completeWithPhoto(taskId, photo, note));
 
-        setErrorCode(ok ? null : taskErrorCode(useTasksStore.getState().actionError));
-      } else if (isOfflineStep(action)) {
+      if (isOfflineStep(action)) {
         const result = action === 'block' ? await store.block(taskId, note) : action === 'complete' ? await store.complete(taskId, note) : action === 'claim' ? await store.claim(taskId) : await store.start(taskId);
 
-        outcome(result, 'tasks.step_queued');
-      } else {
-        const ok = await store.runStep(taskId, action, note);
-
-        setErrorCode(ok ? null : taskErrorCode(useTasksStore.getState().actionError));
+        return outcome(result, 'tasks.step_queued');
       }
+
+      return answered(await store.runStep(taskId, action, note));
     } finally {
       setBusy(null);
     }
   };
 
   const sendComment = async (): Promise<void> => {
-    const text = comment.trim();
+    const sent = comment;
+    const text = sent.trim();
 
-    if (!text) return;
-    setBusy('comment');
+    if (!text || isCommenting) return;
+    setIsCommenting(true);
 
     try {
       const result = await useTasksStore.getState().comment(taskId, text);
 
-      outcome(result, 'tasks.comment_queued');
-
-      if (result.outcome !== 'rejected') setComment('');
+      // Only the comment that went is cleared: a new one typed while it was out stays.
+      if (outcome(result, 'tasks.comment_queued')) setComment((current) => (current === sent ? '' : current));
     } finally {
-      setBusy(null);
+      setIsCommenting(false);
     }
   };
 
@@ -252,7 +267,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId }) => {
         can={detail.Can}
         completionNoteRequired={detail.CompletionNoteRequired}
         completion={{ photoRequired: detail.CompletionPhotoRequired === true, signatureRequired: detail.CompletionSignatureLevel !== null && detail.CompletionSignatureLevel !== undefined }}
-        busy={busy === 'comment' || busy === 'attach' ? null : busy}
+        busy={busy}
         isOnline={isOnline}
         onPickPhoto={pickPhoto}
         onRun={run}
@@ -266,11 +281,11 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId }) => {
               variant="outline"
               className="mb-2 mr-2 min-h-[44px]"
               onPress={() => void attach('camera')}
-              isDisabled={busy !== null || !isOnline}
+              isDisabled={isAttaching || busy !== null || !isOnline}
               accessibilityLabel={t('tasks.attach_photo')}
               testID="task-attach-camera"
             >
-              {busy === 'attach' ? (
+              {isAttaching ? (
                 <ButtonSpinner />
               ) : (
                 <View>
@@ -283,7 +298,7 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId }) => {
               variant="outline"
               className="mb-2 mr-2 min-h-[44px]"
               onPress={() => void attach('library')}
-              isDisabled={busy !== null || !isOnline}
+              isDisabled={isAttaching || busy !== null || !isOnline}
               accessibilityLabel={t('tasks.attach_choose')}
               testID="task-attach-library"
             >
@@ -306,8 +321,8 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId }) => {
           <Textarea>
             <TextareaInput value={comment} onChangeText={setComment} placeholder={t('tasks.comment_hint')} accessibilityLabel={t('tasks.comment_hint')} maxLength={8000} testID="task-comment-input" />
           </Textarea>
-          <Button className="min-h-[44px] self-start" onPress={() => void sendComment()} isDisabled={busy !== null || !comment.trim()} accessibilityLabel={t('tasks.add_comment')} testID="task-comment-send">
-            {busy === 'comment' ? (
+          <Button className="min-h-[44px] self-start" onPress={() => void sendComment()} isDisabled={isCommenting || !comment.trim()} accessibilityLabel={t('tasks.add_comment')} testID="task-comment-send">
+            {isCommenting ? (
               <ButtonSpinner />
             ) : (
               <View>
@@ -343,4 +358,4 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId }) => {
       </VStack>
     </VStack>
   );
-};
+}

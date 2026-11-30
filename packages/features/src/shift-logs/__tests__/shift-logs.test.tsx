@@ -169,6 +169,21 @@ describe('shift log gating', () => {
     expect(shiftLogsVisibility({ ...base, availability: 'unknown' })).toBe('loading');
     expect(shiftLogsVisibility({ ...base, availability: 'unavailable' })).toBe('hidden');
     expect(shiftLogsVisibility({ ...base, availability: 'unavailable', rechecking: true })).toBe('loading');
+    // A stored "unavailable" waits for the flags (the recheck needs them) instead of sending the member home.
+    expect(shiftLogsVisibility({ ...base, flags: 'unknown', availability: 'unavailable' })).toBe('loading');
+  });
+
+  it('offers another try when the recheck of a stored "unavailable" fails, instead of sending the member home', async () => {
+    store.fetchAccess.mockImplementationOnce(async () => {
+      useShiftLogsStore.setState({ errors: { access: { code: 'network', messageKey: 'errors.data.network' } } });
+
+      return null;
+    });
+    useShiftLogsStore.setState({ availability: 'unavailable' });
+    await render(<MyCrewLogsScreen />);
+
+    await waitFor(() => expect(screen.getByTestId('shift-logs-gate-failed')).toBeTruthy());
+    expect(screen.queryByTestId('redirect')).toBeNull();
   });
 
   it('sends My crew’s log home without Workforce.ShiftLog, reading nothing', async () => {
@@ -204,6 +219,13 @@ describe('MyCrewLogsScreen', () => {
     useShiftLogsStore.setState({ logs: [] });
     await render(<MyCrewLogsScreen />);
     expect(screen.getByTestId('shift-logs-empty')).toBeTruthy();
+  });
+
+  it('says the logs could not be read (with another try) instead of "no logs" when the read failed', async () => {
+    useShiftLogsStore.setState({ logs: [], errors: { logs: { code: 'server', status: 503, messageKey: 'errors.data.server' } } });
+    await render(<MyCrewLogsScreen />);
+    expect(screen.getByTestId('shift-logs-load-failed')).toBeTruthy();
+    expect(screen.queryByTestId('shift-logs-empty')).toBeNull();
   });
 
   it('shows the read-only banner after a lapse', async () => {
@@ -273,6 +295,93 @@ describe('ShiftLogDetailScreen', () => {
     await fireEvent.press(screen.getByTestId('shift-log-acknowledge'));
     expect(store.runCommand).toHaveBeenCalledWith('l1', 'acknowledge', null);
     expect(screen.getByTestId('shift-log-handover-error')).toHaveTextContent('shift_logs.errors.NextCrewRequired');
+  });
+
+  it('tells a log that could not be read (offline, a server error) from one that does not exist', async () => {
+    useShiftLogsStore.setState({ detailsById: {}, errors: { log: { code: 'network', messageKey: 'errors.data.network' } } });
+    const { unmount } = await render(<ShiftLogDetailScreen logId="l9" />);
+    expect(screen.getByTestId('shift-log-load-failed')).toBeTruthy();
+    expect(screen.queryByTestId('shift-log-missing')).toBeNull();
+    await unmount();
+
+    useShiftLogsStore.setState({ errors: { log: { code: 'not_found', status: 404, problemType: 'shift_log_LogNotFound', messageKey: '' } } });
+    await render(<ShiftLogDetailScreen logId="l9" />);
+    expect(screen.getByTestId('shift-log-missing')).toBeTruthy();
+  });
+
+  it('saves a summary typed but not saved before signing, so the signed handover holds what is shown', async () => {
+    await render(<ShiftLogDetailScreen logId="l1" />);
+    await fireEvent.changeText(screen.getByTestId('shift-log-summary-input'), 'Hydrant 12 fixed');
+    await fireEvent.press(screen.getByTestId('shift-log-sign'));
+
+    expect(store.saveSummary).toHaveBeenCalledWith('l1', 'Hydrant 12 fixed');
+    expect(store.runCommand).toHaveBeenCalledWith('l1', 'sign', 'shift_logs.sign_statement');
+    expect(store.saveSummary.mock.invocationCallOrder[0]).toBeLessThan(store.runCommand.mock.invocationCallOrder[0]);
+  });
+
+  it('signs nothing when saving the typed summary is refused', async () => {
+    store.saveSummary.mockResolvedValueOnce(false);
+    await render(<ShiftLogDetailScreen logId="l1" />);
+    await fireEvent.changeText(screen.getByTestId('shift-log-summary-input'), 'Hydrant 12 fixed');
+    await fireEvent.press(screen.getByTestId('shift-log-sign'));
+
+    expect(store.runCommand).not.toHaveBeenCalled();
+    expect(screen.getByTestId('shift-log-handover-error')).toBeTruthy();
+  });
+
+  it('keeps summary text typed while a save was out, and takes a newer copy only when nothing new was typed', async () => {
+    let settle: (saved: boolean) => void = () => undefined;
+    store.saveSummary.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        settle = resolve;
+      })
+    );
+    const { rerender } = await render(<ShiftLogDetailScreen logId="l1" />);
+    await fireEvent.changeText(screen.getByTestId('shift-log-summary-input'), 'Draft B');
+    await fireEvent.press(screen.getByTestId('shift-log-summary-save'));
+    await fireEvent.changeText(screen.getByTestId('shift-log-summary-input'), 'Draft C');
+
+    await act(async () => {
+      useShiftLogsStore.setState({ detailsById: { l1: detail({ HandoverSummary: 'Draft B' }) } });
+      settle(true);
+    });
+    await rerender(<ShiftLogDetailScreen logId="l1" />);
+    expect(screen.getByTestId('shift-log-summary-input').props.value).toBe('Draft C');
+  });
+
+  it('lists entries by their instant, whatever the timestamp precision', async () => {
+    useShiftLogsStore.setState({
+      detailsById: {
+        l1: detail({
+          Entries: [
+            { RowKey: 'late', TimeUtc: '2026-11-28T10:00:00.500Z', Category: 'general', Text: 'Second', TextWithheld: false },
+            { RowKey: 'early', TimeUtc: '2026-11-28T10:00:00Z', Category: 'general', Text: 'First', TextWithheld: false },
+          ],
+        }),
+      },
+    });
+    await render(<ShiftLogDetailScreen logId="l1" />);
+    const rows = screen.getAllByTestId(/^shift-log-entry-(early|late)$/).map((row) => row.props.testID);
+
+    expect(rows).toEqual(['shift-log-entry-early', 'shift-log-entry-late']);
+  });
+
+  it('keeps an entry typed while the last one was being added', async () => {
+    let settle: (result: WriteResult) => void = () => undefined;
+    store.addEntry.mockReturnValueOnce(
+      new Promise<WriteResult>((resolve) => {
+        settle = resolve;
+      })
+    );
+    await render(<ShiftLogDetailScreen logId="l1" />);
+    await fireEvent.changeText(screen.getByTestId('shift-log-entry-text'), 'Engine 4 refuelled');
+    await fireEvent.press(screen.getByTestId('shift-log-entry-add'));
+    await fireEvent.changeText(screen.getByTestId('shift-log-entry-text'), 'Ladder 2 back');
+
+    await act(async () => {
+      settle({ outcome: 'sent', id: 'evt-2' });
+    });
+    expect(screen.getByTestId('shift-log-entry-text').props.value).toBe('Ladder 2 back');
   });
 
   it('keeps handover steps for a connection and hides writes when read only', async () => {

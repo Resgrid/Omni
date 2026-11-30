@@ -205,7 +205,8 @@ const STEPS: Record<DataHydrationStepId, StepDefinition> = {
 
       if (useTasksStore.getState().availability === 'available') await Promise.all([store.fetchLane('mine', bypass), store.fetchCategories(bypass)]);
     },
-    isCurrent: () => useTasksStore.getState().availability === 'unavailable' || fresh(useTasksStore.getState(), ['access', 'mine']),
+    // Categories count too: New task offline hides the category picker without them, so a failed read is tried again.
+    isCurrent: () => useTasksStore.getState().availability === 'unavailable' || fresh(useTasksStore.getState(), ['access', 'mine', 'categories']),
   },
   'data.incident-command': {
     run: () => useCommandStore.getState().syncFromServer(),

@@ -32,6 +32,7 @@ import {
   DepartmentTaskLane,
   type DepartmentTaskModuleAccess,
   type DepartmentTaskPage,
+  type DepartmentTaskPermissions,
   type DepartmentTaskQuery,
   type DepartmentTaskRecordWorkItem,
   DepartmentTaskState,
@@ -45,14 +46,17 @@ import { type OutboxEvent, ProtectedPayloadError } from '@resgrid/offline';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { retainNewest, withCachedImage, withNewest } from '../core/bounded-cache';
 import { assertV4Success, unwrapItem, unwrapList } from '../core/envelope';
 import { type DataError, toDataError } from '../core/errors';
+import { multipartWithFile } from '../core/multipart';
 import { defineDataHandler, submitWrite, type WriteResult } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
 import { registerQueuedMarkerSource, withoutMarkers } from '../core/queued-markers';
 import { registerDataStoreReset } from '../core/reset';
-import { generateDataId, getDataApiContext, getDataSessionScope } from '../core/runtime';
+import { generateDataId, getDataApiContext, getDataSessionScope, isDataSessionScope } from '../core/runtime';
 import { createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
+import type { UploadFile } from '../core/upload-file';
 import {
   commentAlreadyPosted,
   permissionsAfterStep,
@@ -138,34 +142,19 @@ export interface QueuedTaskWrite {
   title?: string;
   /** The row before an optimistic step, restored when the step is refused. */
   previous?: DepartmentTaskSummary;
+  /** The server's action flags the optimistic step replaced, restored with the row. */
+  previousCan?: DepartmentTaskPermissions;
   createdAt: number;
   state: 'queued' | 'rejected';
 }
 
 type TasksSlice = 'access' | 'mine' | 'audiences' | 'created' | 'board' | 'counts' | 'detail' | 'categories' | 'recordWork' | 'image';
 
-/** A photo or PDF to send (SM10b): a local file as React Native's FormData takes it. */
-export interface TaskFileUpload {
-  uri: string;
-  name: string;
-  type: string;
-}
-
-/** React Native's FormData also takes a `{ uri, name, type }` descriptor for a file part (the web's Blob is the other form). */
-interface NativeFormData {
-  append(name: string, value: string | Blob | TaskFileUpload): void;
-}
+/** A photo or PDF to send (SM10b): a local file (sent as a Blob on web, as its descriptor on native). */
+export type TaskFileUpload = UploadFile;
 
 /** A multipart body of string fields and one file part named `File` (Core's form field). */
-const multipart = (fields: Record<string, string | null | undefined>, file: TaskFileUpload): FormData => {
-  const form = new FormData();
-  const native: NativeFormData = form;
-
-  for (const [key, value] of Object.entries(fields)) if (value !== null && value !== undefined && value !== '') native.append(key, value);
-  native.append('File', file);
-
-  return form;
-};
+const multipart = (fields: Record<string, string | null | undefined>, file: TaskFileUpload): Promise<FormData> => multipartWithFile(fields, 'File', file);
 
 /** Uploads wait longer than a read (a 10 MB photo on a slow link). */
 export const TASK_UPLOAD_TIMEOUT_MS = 60_000;
@@ -182,8 +171,13 @@ interface TasksData extends SliceMeta<TasksSlice> {
   queued: Record<string, QueuedTaskWrite>;
   /** Comments waiting to send, by event id (memory only: private text never reaches plain storage). */
   pendingComments: Record<string, TaskCommentPayload>;
-  /** Task photos as `data:` URIs, memory only (never persisted or written to a shared cache). */
+  /** Task photos as `data:` URIs, memory only (never persisted or written to a shared cache), the newest within a budget. */
   imagesById: Record<string, string>;
+  /**
+   * Which queued step's optimistic row each task shows (task id to event id): only that step's refusal puts its row back, never
+   * over a server copy read since (at the same revision or not) or a later step's row.
+   */
+  projectedBy: Record<string, string>;
   actionError: DataError | null;
 }
 
@@ -255,17 +249,30 @@ const initialData = (): TasksData => ({
   queued: {},
   pendingComments: {},
   imagesById: {},
+  projectedBy: {},
   actionError: null,
 });
 
 const emptyPage = (): DepartmentTaskPage => ({ Items: [], Total: 0, Skip: 0, Take: TASKS_PAGE_SIZE });
 
+/**
+ * A page merged into the list. The next page starts after every row the server sent (`skip` counts rows read, not rows kept):
+ * a row the list already holds (the list moved on the server between pages) still moves the offset on.
+ */
 const pageToList = (page: DepartmentTaskPage, previous: TaskListState | null): TaskListState => {
   const known = new Set((previous?.items ?? []).map((item) => item.Id));
-  const items = [...(previous?.items ?? []), ...(page.Items ?? []).filter((item) => !known.has(item.Id))];
+  const rows = page.Items ?? [];
+  const items = [...(previous?.items ?? []), ...rows.filter((item) => !known.has(item.Id))];
   const total = page.Total ?? items.length;
 
-  return { items, total, skip: items.length, hasMore: items.length < total && (page.Items ?? []).length > 0, loaded: true };
+  return { items, total, skip: (previous?.skip ?? 0) + rows.length, hasMore: items.length < total && rows.length > 0, loaded: true };
+};
+
+/** The projection record with this task shown as `owner`'s optimistic row (null: a server copy). */
+const withProjection = (projectedBy: Record<string, string>, taskId: string, owner: string | null): Record<string, string> => {
+  if (owner) return projectedBy[taskId] === owner ? projectedBy : { ...projectedBy, [taskId]: owner };
+
+  return taskId in projectedBy ? withoutMarkers(projectedBy, [taskId]) : projectedBy;
 };
 
 /** Every list's copy of a row brought up to date with a newer one. */
@@ -281,19 +288,20 @@ const withRow = (lists: Record<TaskListKey, TaskListState>, row: DepartmentTaskS
   return next;
 };
 
-/** The newest copy of a task's row this device holds (detail first, then any list). */
+/**
+ * The newest copy of a task's row this device holds: the highest revision among the detail and the lists (a lane read after the
+ * detail can be newer), the detail on a tie. An optimistic row carries its predicted revision, so it wins over the copy it replaced.
+ */
 const rowOf = (state: Pick<TasksData, 'detailsById' | 'lists'>, taskId: string): DepartmentTaskSummary | null => {
-  const detail = state.detailsById[taskId];
-
-  if (detail) return detail.Task;
+  let newest: DepartmentTaskSummary | null = state.detailsById[taskId]?.Task ?? null;
 
   for (const list of Object.values(state.lists)) {
     const row = list.items.find((item) => item.Id === taskId);
 
-    if (row) return row;
+    if (row && (!newest || row.Revision > newest.Revision)) newest = row;
   }
 
-  return null;
+  return newest;
 };
 
 /** A server row with the steps still waiting in the outbox applied on top. */
@@ -301,6 +309,8 @@ interface RowWithWaitingSteps {
   row: DepartmentTaskSummary;
   /** The waiting steps applied, oldest first. */
   steps: TaskOfflineStep[];
+  /** The queued step whose optimistic row this is (the last one applied); null when it is the server's copy. */
+  owner: string | null;
 }
 
 /** Steps of a task waiting in the outbox (not refused), oldest first. */
@@ -317,35 +327,41 @@ const withWaitingSteps = (row: DepartmentTaskSummary, queued: Record<string, Que
   const scope = getDataSessionScope();
   const steps: TaskOfflineStep[] = [];
   let current = row;
+  let owner: string | null = null;
 
   for (const marker of waitingSteps(queued, row.Id)) {
     if (!marker.step || marker.previous?.Revision !== current.Revision) continue;
     current = summaryAfterStep(current, marker.step, scope?.userId ?? '', scope?.displayName);
     steps.push(marker.step);
+    owner = marker.id;
   }
 
-  return { row: current, steps };
+  return { row: current, steps, owner };
 };
 
-const detailWithWaitingSteps = (detail: DepartmentTaskDetail, queued: Record<string, QueuedTaskWrite>): DepartmentTaskDetail => {
-  const { row, steps } = withWaitingSteps(detail.Task, queued);
+/** A server detail with the waiting steps applied on top, and the step whose optimistic row it shows. */
+interface DetailWithWaitingSteps {
+  detail: DepartmentTaskDetail;
+  owner: string | null;
+}
 
-  return steps.length === 0 ? detail : { ...detail, Task: row, Can: steps.reduce((can, step) => permissionsAfterStep(can, step), detail.Can) };
+const detailWithWaitingSteps = (detail: DepartmentTaskDetail, queued: Record<string, QueuedTaskWrite>): DetailWithWaitingSteps => {
+  const { row, steps, owner } = withWaitingSteps(detail.Task, queued);
+
+  return { detail: steps.length === 0 ? detail : { ...detail, Task: row, Can: steps.reduce((can, step) => permissionsAfterStep(can, step), detail.Can) }, owner };
 };
 
 const listedIds = (state: Pick<TasksData, 'lists'>): Set<string> => new Set(Object.values(state.lists).flatMap((list) => list.items.map((item) => item.Id)));
 
-/** Details cut to the cap: listed tasks stay, then the newest others. */
-const retainDetails = (details: Record<string, DepartmentTaskDetail>, keep: ReadonlySet<string>, newest: string): Record<string, DepartmentTaskDetail> => {
-  const ids = Object.keys(details);
+/** Details with this one as the newest, cut to the cap: listed tasks stay, and the newest others up to the cap. */
+const retainDetails = (details: Record<string, DepartmentTaskDetail>, detail: DepartmentTaskDetail, keep: ReadonlySet<string>): Record<string, DepartmentTaskDetail> =>
+  retainNewest(withNewest(details, detail.Task.Id, detail), keep, TASK_DETAILS_MAX);
 
-  if (ids.length <= TASK_DETAILS_MAX) return details;
-  const ordered = [newest, ...ids.filter((id) => id !== newest)];
-  const kept = ordered.filter((id) => keep.has(id));
-  const others = ordered.filter((id) => !keep.has(id)).slice(0, Math.max(0, TASK_DETAILS_MAX - kept.length));
-
-  return Object.fromEntries([...kept, ...others].map((id) => [id, details[id]]));
-};
+/**
+ * First pages read per list: a "load more" answer is merged only into the list it was asked for, never into a list a refresh
+ * (or a new board filter) replaced while it was out.
+ */
+const listGenerations: Record<TaskListKey, number> = { mine: 0, audiences: 0, created: 0, board: 0 };
 
 const ONLINE_SENDERS: Record<TaskOnlineStep, typeof releaseTask> = {
   release: releaseTask,
@@ -380,11 +396,12 @@ export const useTasksStore = create<TasksState>()(
 
       const keepDetail = (detail: DepartmentTaskDetail | null): DepartmentTaskDetail | null => {
         if (!detail?.Task?.Id) return detail;
-        const shown = detailWithWaitingSteps(detail, get().queued);
+        const { detail: shown, owner } = detailWithWaitingSteps(detail, get().queued);
 
         set((state) => ({
-          detailsById: retainDetails({ ...state.detailsById, [shown.Task.Id]: shown }, listedIds(state), shown.Task.Id),
+          detailsById: retainDetails(state.detailsById, shown, listedIds(state)),
           lists: withRow(state.lists, shown.Task),
+          projectedBy: withProjection(state.projectedBy, shown.Task.Id, owner),
         }));
 
         return shown;
@@ -393,25 +410,38 @@ export const useTasksStore = create<TasksState>()(
       const keepSummary = (summary: DepartmentTaskSummary | null): void => {
         if (!summary?.Id) return;
         set((state) => {
-          const { row, steps } = withWaitingSteps(summary, state.queued);
+          const { row, steps, owner } = withWaitingSteps(summary, state.queued);
           const detail = state.detailsById[summary.Id];
           const can = detail ? steps.reduce((flags, step) => permissionsAfterStep(flags, step), detail.Can) : null;
 
-          return { lists: withRow(state.lists, row), detailsById: detail && can ? { ...state.detailsById, [summary.Id]: { ...detail, Task: row, Can: can } } : state.detailsById };
+          return {
+            lists: withRow(state.lists, row),
+            detailsById: detail && can ? { ...state.detailsById, [summary.Id]: { ...detail, Task: row, Can: can } } : state.detailsById,
+            projectedBy: withProjection(state.projectedBy, summary.Id, owner),
+          };
         });
       };
+
+      /** Whether a request started in this session generation may still change the store (no sign-out or reset since). */
+      const stillCurrent = (generation: number): boolean => generation === runner.generation();
 
       /** An online write; a stale revision reads the task again, a lapse turns the module read only. */
       const act = async (taskId: string | null, send: () => Promise<TasksApiResult<DepartmentTaskSummary>>): Promise<boolean> => {
         set({ actionError: null });
+        // A write that settles after a reset (sign-out, another department) touches nothing the next session holds.
+        const generation = runner.generation();
 
         try {
-          keepSummary(unwrapItem(assertV4Success(await send())));
+          const summary = unwrapItem(assertV4Success(await send()));
+
+          if (!stillCurrent(generation)) return false;
+          keepSummary(summary);
 
           if (taskId) void get().fetchTask(taskId, { bypassCache: true });
 
           return true;
         } catch (cause) {
+          if (!stillCurrent(generation)) return false;
           const error = toDataError(cause);
 
           set({ actionError: error });
@@ -430,6 +460,7 @@ export const useTasksStore = create<TasksState>()(
         const skip = more ? current.skip : 0;
         const filter = get().boardFilter;
         const query: DepartmentTaskQuery = key === 'board' ? { ...boardQueryFor(filter), skip, take: TASKS_PAGE_SIZE } : { skip, take: TASKS_PAGE_SIZE };
+        const listGeneration = listGenerations[key];
 
         const result = await runner.run(
           key,
@@ -438,14 +469,23 @@ export const useTasksStore = create<TasksState>()(
             // The board's filter changed while this page was read: it belongs to the old list.
             if (key === 'board' && state.boardFilter !== filter) return {};
 
-            const items = (page.Items ?? []).map((item) => withWaitingSteps(item, state.queued).row);
+            // A refresh replaced the list while this next page was out: its rows and total belong to the old list.
+            if (more && listGenerations[key] !== listGeneration) return {};
 
-            return { lists: { ...state.lists, [key]: pageToList({ ...page, Items: items }, more ? state.lists[key] : null) }, availability: 'available' as const };
+            if (!more) listGenerations[key] += 1;
+            const projected = (page.Items ?? []).map((item) => withWaitingSteps(item, state.queued));
+
+            return {
+              lists: { ...state.lists, [key]: pageToList({ ...page, Items: projected.map((entry) => entry.row) }, more ? state.lists[key] : null) },
+              projectedBy: projected.reduce((record, entry) => withProjection(record, entry.row.Id, entry.owner), state.projectedBy),
+              availability: 'available' as const,
+            };
           },
           { flightKey: `${key}:${filter}:${skip}`, raceKey: more ? `${key}-more` : key, trailing: options?.bypassCache === true }
         );
 
-        if (!result.ok) markUnavailable(result.error);
+        // A read from before a reset (sign-out, another department) says nothing about this session's module.
+        if (!result.ok && !result.stale) markUnavailable(result.error);
       };
 
       /** Queues a step at the revision last read; the outbox's optimistic apply moves the row on the device at once. */
@@ -476,8 +516,9 @@ export const useTasksStore = create<TasksState>()(
             { trailing: options?.bypassCache === true }
           );
 
-          // GetAccess never answers 404 while Core has the module: a 404 is a server without Tasks.
-          if (!result.ok && result.error?.status === 404) markUnavailable({ ...result.error, problemType: undefined });
+          // GetAccess never answers 404 while Core has the module: a 404 is a server without Tasks. A read from before a reset
+          // (sign-out, another department) says nothing about this session's module.
+          if (!result.ok && !result.stale && result.error?.status === 404) markUnavailable({ ...result.error, problemType: undefined });
 
           return result.ok ? result.value : get().access;
         },
@@ -496,7 +537,7 @@ export const useTasksStore = create<TasksState>()(
             { trailing: options?.bypassCache === true }
           );
 
-          if (!result.ok) markUnavailable(result.error);
+          if (!result.ok && !result.stale) markUnavailable(result.error);
         },
         fetchTask: async (id, options) => {
           const cached = get().detailsById[id];
@@ -507,12 +548,13 @@ export const useTasksStore = create<TasksState>()(
             'detail',
             async () => unwrapItem(await getTask(ctx(), { id })),
             () => ({}),
-            { flightKey: `detail:${id}`, raceKey: `detail:${id}` }
+            // A forced read (after a write, a ping) starts after one already out, which may hold the task as it was.
+            { flightKey: `detail:${id}`, raceKey: `detail:${id}`, trailing: options?.bypassCache === true }
           );
 
           if (result.ok) return keepDetail(result.value);
 
-          if (result.error?.problemType === 'department_task_TasksUnavailable') markUnavailable(result.error);
+          if (!result.stale && result.error?.problemType === 'department_task_TasksUnavailable') markUnavailable(result.error);
 
           return cached ?? null;
         },
@@ -523,7 +565,7 @@ export const useTasksStore = create<TasksState>()(
             (categories) => ({ categories })
           );
 
-          if (!result.ok) markUnavailable(result.error);
+          if (!result.ok && !result.stale) markUnavailable(result.error);
         },
         fetchRecordWork: async () => {
           const result = await runner.run(
@@ -532,7 +574,7 @@ export const useTasksStore = create<TasksState>()(
             (recordWork) => ({ recordWork })
           );
 
-          if (!result.ok) markUnavailable(result.error);
+          if (!result.ok && !result.stale) markUnavailable(result.error);
         },
         createTask: async (input, options) => {
           set({ actionError: null });
@@ -545,11 +587,16 @@ export const useTasksStore = create<TasksState>()(
             if (!(error instanceof ProtectedPayloadError)) throw error;
 
             // Web without a payload cipher: the description is private text, so the create goes online only (same RequestId).
+            const generation = runner.generation();
+
             try {
-              applyCreated(unwrapItem(assertV4Success(await createTaskRequest(ctx(), { ...input, RequestId: id }))));
+              const created = unwrapItem(assertV4Success(await createTaskRequest(ctx(), { ...input, RequestId: id })));
+
+              if (stillCurrent(generation)) applyCreated(created);
 
               return { outcome: 'sent', id };
             } catch (cause) {
+              if (!stillCurrent(generation)) return { outcome: 'rejected', id };
               const failure = toDataError(cause);
 
               set({ actionError: failure });
@@ -571,12 +618,16 @@ export const useTasksStore = create<TasksState>()(
             return await submitWrite<TaskCommentPayload>({ type: TASK_COMMENT_EVENT, payload, orderKey: taskOrderKey(taskId), protected: true });
           } catch (error) {
             if (!(error instanceof ProtectedPayloadError)) throw error;
+            const generation = runner.generation();
 
             try {
-              keepDetail(unwrapItem(assertV4Success(await commentOnTask(ctx(), { TaskId: taskId, Note: payload.note }))));
+              const detail = unwrapItem(assertV4Success(await commentOnTask(ctx(), { TaskId: taskId, Note: payload.note })));
+
+              if (stillCurrent(generation)) keepDetail(detail);
 
               return { outcome: 'sent', id: generateDataId() };
             } catch (cause) {
+              if (!stillCurrent(generation)) return { outcome: 'rejected', id: generateDataId() };
               const failure = toDataError(cause);
 
               set({ actionError: failure });
@@ -604,19 +655,22 @@ export const useTasksStore = create<TasksState>()(
         },
         completeWithPhoto: (taskId, file, note) => {
           const revision = rowOf(get(), taskId)?.Revision ?? 0;
-          const body = multipart({ TaskId: taskId, Revision: String(revision), Note: note?.trim() || null }, file);
 
-          return act(taskId, () => completeTaskWithFile(ctx(), body, { timeoutMs: TASK_UPLOAD_TIMEOUT_MS }));
+          return act(taskId, async () => completeTaskWithFile(ctx(), await multipart({ TaskId: taskId, Revision: String(revision), Note: note?.trim() || null }, file), { timeoutMs: TASK_UPLOAD_TIMEOUT_MS }));
         },
         attachFile: async (taskId, file, note) => {
           set({ actionError: null });
+          const generation = runner.generation();
 
           try {
-            assertV4Success(await attachTaskFile(ctx(), multipart({ TaskId: taskId, Note: note?.trim() || null }, file), { timeoutMs: TASK_UPLOAD_TIMEOUT_MS }));
+            assertV4Success(await attachTaskFile(ctx(), await multipart({ TaskId: taskId, Note: note?.trim() || null }, file), { timeoutMs: TASK_UPLOAD_TIMEOUT_MS }));
+
+            if (!stillCurrent(generation)) return false;
             void get().fetchTask(taskId, { bypassCache: true });
 
             return true;
           } catch (cause) {
+            if (!stillCurrent(generation)) return false;
             const error = toDataError(cause);
 
             set({ actionError: error });
@@ -633,7 +687,8 @@ export const useTasksStore = create<TasksState>()(
           const result = await runner.run(
             'image',
             () => getTaskFileImage(ctx(), fileId),
-            (uri, state) => ({ imagesById: { ...state.imagesById, [fileId]: uri } }),
+            // Each photo is a `data:` URI of up to ~13 MB: only the newest within the budget stay in memory.
+            (uri, state) => ({ imagesById: withCachedImage(state.imagesById, fileId, uri) }),
             { flightKey: `image:${fileId}`, raceKey: `image:${fileId}` }
           );
 
@@ -653,17 +708,18 @@ export const useTasksStore = create<TasksState>()(
         applyOptimisticStep: (eventId, payload, createdAt) =>
           set((state) => {
             const previous = rowOf(state, payload.taskId);
-            const marker: QueuedTaskWrite = { id: eventId, kind: 'step', taskId: payload.taskId, step: payload.step, previous: previous ?? undefined, createdAt, state: 'queued' };
+            const detail = state.detailsById[payload.taskId];
+            const marker: QueuedTaskWrite = { id: eventId, kind: 'step', taskId: payload.taskId, step: payload.step, previous: previous ?? undefined, previousCan: detail?.Can, createdAt, state: 'queued' };
 
             if (!previous) return { queued: { ...state.queued, [eventId]: marker } };
             const scope = getDataSessionScope();
             const row = summaryAfterStep(previous, payload.step, scope?.userId ?? '', scope?.displayName);
-            const detail = state.detailsById[payload.taskId];
 
             return {
               queued: { ...state.queued, [eventId]: marker },
               lists: withRow(state.lists, row),
               detailsById: detail ? { ...state.detailsById, [payload.taskId]: { ...detail, Task: row, Can: permissionsAfterStep(detail.Can, payload.step) } } : state.detailsById,
+              projectedBy: withProjection(state.projectedBy, payload.taskId, eventId),
             };
           }),
         revertStep: (eventId) =>
@@ -672,17 +728,23 @@ export const useTasksStore = create<TasksState>()(
             const previous = marker?.previous;
 
             if (!marker?.taskId || !previous) return {};
-            const current = rowOf(state, marker.taskId);
 
-            // Only the optimistic row goes back: a newer server copy read meanwhile stays.
-            if (current && current.Revision !== previous.Revision + 1) return {};
+            // Only this step's optimistic row goes back, with the flags it replaced: a server copy read meanwhile (even at the
+            // revision it predicted) or a later step's row stays.
+            if (state.projectedBy[marker.taskId] !== eventId) return {};
             const detail = state.detailsById[marker.taskId];
+            // The row it was taken on: an earlier step's optimistic row while that one still waits, else the server's copy.
+            const earlier = waitingSteps(state.queued, marker.taskId).find((other) => other.id !== eventId && other.previous && other.previous.Revision + 1 === previous.Revision);
 
-            return { lists: withRow(state.lists, previous), detailsById: detail ? { ...state.detailsById, [marker.taskId]: { ...detail, Task: previous } } : state.detailsById };
+            return {
+              lists: withRow(state.lists, previous),
+              detailsById: detail ? { ...state.detailsById, [marker.taskId]: { ...detail, Task: previous, Can: marker.previousCan ?? detail.Can } } : state.detailsById,
+              projectedBy: withProjection(state.projectedBy, marker.taskId, earlier?.id ?? null),
+            };
           }),
       };
     },
-    dataPersistOptions<TasksState, Pick<TasksData, 'availability' | 'access' | 'lists' | 'boardFilter' | 'counts' | 'detailsById' | 'categories' | 'recordWork' | 'queued' | 'fetchedAt'>>({
+    dataPersistOptions<TasksState, Pick<TasksData, 'availability' | 'access' | 'lists' | 'boardFilter' | 'counts' | 'detailsById' | 'categories' | 'recordWork' | 'queued' | 'projectedBy' | 'fetchedAt'>>({
       name: 'omni-tasks-storage',
       // Rows and timelines are operational; the private text (description, notes, comments) stays in memory only.
       partialize: (state) => ({
@@ -695,6 +757,7 @@ export const useTasksStore = create<TasksState>()(
         categories: state.categories,
         recordWork: state.recordWork,
         queued: state.queued,
+        projectedBy: state.projectedBy,
         fetchedAt: state.fetchedAt,
       }),
     })
@@ -727,10 +790,10 @@ registerQueuedMarkerSource('tasks', {
 
 /**
  * The last refusal of a queued write, for the screen that sent it (a write refused at once answers "rejected"; this says why). A
- * lapse also turns the module read only.
+ * lapse also turns the module read only. A send still out when the session changed says nothing about the session signed in now.
  */
-const noteRefusal = (failure: DataError): void => {
-  if (failure.code === 'network' || failure.code === 'timeout') return;
+const noteRefusal = (event: OutboxEvent, failure: DataError): void => {
+  if (failure.code === 'network' || failure.code === 'timeout' || !isDataSessionScope(event.scope)) return;
   useTasksStore.setState((state) => ({
     actionError: failure,
     access: isTasksReadOnlyError(failure) && state.access ? { ...state.access, Writable: false, ReadOnly: true, CanManage: false } : state.access,
@@ -754,16 +817,19 @@ export const taskCreateHandler = defineDataHandler<Omit<TaskCreateInput, 'Reques
     try {
       return assertV4Success(await createTaskRequest(getDataApiContext(), { ...event.payload, RequestId: context.idempotencyKey }));
     } catch (error) {
-      noteRefusal(toDataError(error));
+      noteRefusal(event, toDataError(error));
 
       throw error;
     }
   },
   afterAck: (event, result) => {
     useTasksStore.getState().setQueued(event.id, null);
-    applyCreated(unwrapItem(result));
+
+    // The task belongs to the session that created it, never to the one signed in after it.
+    if (isDataSessionScope(event.scope)) applyCreated(unwrapItem(result));
   },
-  refresh: async () => {
+  refresh: async (event) => {
+    if (!isDataSessionScope(event.scope)) return;
     const store = useTasksStore.getState();
 
     await Promise.allSettled([store.fetchLane('mine', { bypassCache: true }), store.fetchLane('created', { bypassCache: true })]);
@@ -780,33 +846,39 @@ export const taskCreateHandler = defineDataHandler<Omit<TaskCreateInput, 'Reques
 async function readAfterConflict(event: OutboxEvent<TaskStepPayload | TaskCommentPayload>, applied: (detail: DepartmentTaskDetail) => boolean): Promise<DepartmentTaskDetail | null> {
   const detail = unwrapItem(await getTask(getDataApiContext(), { id: event.payload.taskId }));
 
-  if (detail) useTasksStore.getState().applyDetail(detail);
+  if (detail && isDataSessionScope(event.scope)) useTasksStore.getState().applyDetail(detail);
 
   return detail && applied(detail) ? detail : null;
 }
 
 /**
  * `tasks.step` (claim, start, block, complete): ordered per task, each at the revision the member last saw (a queued step
- * predicts the next revision, so a chain of steps replays in order). A 409 reads the task: if an earlier attempt of this
- * same step landed (revision moved on, the step by this member in the timeline since it was queued) the resend is
- * acknowledged; otherwise someone else changed the task and the step is dead-lettered and the row put back.
+ * predicts the next revision, so a chain of steps replays in order). A 409 on a resend (attempt 2+) reads the task: if an
+ * earlier attempt of this same step landed (revision moved on, the step by this member in the timeline since it was queued)
+ * the resend is acknowledged. A 409 on the first attempt, or with no such step, means someone else changed the task: the step
+ * is dead-lettered and the row put back.
+ *
+ * Steps carry no request id Core records, so the timeline is the only witness of a lost answer: a second, identical step by the
+ * same member within the clock-skew window of a resend could still be taken for it (an exact match needs a server-recorded
+ * request id on task commands, Core work).
  */
 export const taskStepHandler = defineDataHandler<TaskStepPayload, DepartmentTaskSummary | null>({
   type: TASK_STEP_EVENT,
   optimisticApply: (event) => useTasksStore.getState().applyOptimisticStep(event.id, event.payload, event.createdAt),
-  send: async (event) => {
+  send: async (event, context) => {
     const { taskId, step, revision, note } = event.payload;
 
     try {
       return unwrapItem(assertV4Success(await OFFLINE_SENDERS[step](getDataApiContext(), { TaskId: taskId, Revision: revision, Note: note ?? null })));
     } catch (error) {
-      if (toDataError(error).status === 409) {
+      // Only a resend can find its own earlier attempt (attempts are counted before each send, so an app killed mid-send counts).
+      if (toDataError(error).status === 409 && context.attempt > 1) {
         const landed = await readAfterConflict(event, (detail) => stepAlreadyApplied(detail, event.payload, event.scope.userId, event.createdAt));
 
         if (landed) return landed.Task;
       }
 
-      noteRefusal(toDataError(error));
+      noteRefusal(event, toDataError(error));
 
       throw error;
     }
@@ -816,22 +888,24 @@ export const taskStepHandler = defineDataHandler<TaskStepPayload, DepartmentTask
 
     store.setQueued(event.id, null);
 
-    if (summary) store.applySummary(summary);
+    if (summary && isDataSessionScope(event.scope)) store.applySummary(summary);
   },
-  refresh: (event) => refreshTask(event.payload.taskId),
+  refresh: (event) => (isDataSessionScope(event.scope) ? refreshTask(event.payload.taskId) : Promise.resolve()),
   rollback: (event, reason) => {
     const store = useTasksStore.getState();
     const queued = store.queued[event.id];
 
     store.revertStep(event.id);
-    store.setQueued(event.id, reason === 'discarded' || !queued ? null : { ...queued, previous: undefined, state: 'rejected' });
-    void store.fetchTask(event.payload.taskId, { bypassCache: true });
+    store.setQueued(event.id, reason === 'discarded' || !queued ? null : { ...queued, previous: undefined, previousCan: undefined, state: 'rejected' });
+
+    if (isDataSessionScope(event.scope)) void store.fetchTask(event.payload.taskId, { bypassCache: true });
   },
 });
 
 /**
  * `tasks.comment`: comments never move the revision, so a resend (attempt 2+) first reads the timeline and is acknowledged when
- * an earlier attempt already posted it.
+ * an earlier attempt already posted it. Like steps, comments carry no server-recorded request id: the same text posted twice by
+ * the same member within the clock-skew window of a resend could still be taken for it (Core work to make it exact).
  */
 export const taskCommentHandler = defineDataHandler<TaskCommentPayload, DepartmentTaskDetail | null>({
   type: TASK_COMMENT_EVENT,
@@ -849,7 +923,7 @@ export const taskCommentHandler = defineDataHandler<TaskCommentPayload, Departme
     try {
       return unwrapItem(assertV4Success(await commentOnTask(getDataApiContext(), { TaskId: event.payload.taskId, Note: event.payload.note })));
     } catch (error) {
-      noteRefusal(toDataError(error));
+      noteRefusal(event, toDataError(error));
 
       throw error;
     }
@@ -859,7 +933,8 @@ export const taskCommentHandler = defineDataHandler<TaskCommentPayload, Departme
 
     store.setQueued(event.id, null);
 
-    if (detail) store.applyDetail(detail);
+    // The task's timeline (with its comments) belongs to the session that wrote it.
+    if (detail && isDataSessionScope(event.scope)) store.applyDetail(detail);
   },
   rollback: (event, reason) => {
     const store = useTasksStore.getState();

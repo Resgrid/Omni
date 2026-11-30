@@ -23,11 +23,12 @@ export interface ReviewsVisibilityInput {
 export const reviewsVisibility = ({ hasModule, flags, availability, rechecking = false }: ReviewsVisibilityInput): ReviewsVisibility => {
   if (!hasModule || flags === 'disabled') return 'hidden';
 
+  // A stored "unavailable" is only rechecked once the flags say on: until they load, wait instead of sending the member home.
+  if (flags === 'unknown') return 'loading';
+
   if (availability === 'unavailable') return rechecking ? 'loading' : 'hidden';
 
-  if (flags === 'unknown' || availability === 'unknown') return 'loading';
-
-  return 'visible';
+  return availability === 'unknown' ? 'loading' : 'visible';
 };
 
 /** Workforce.Pro and Workforce.Reviews together: off when either is off, unknown while either is. */
@@ -56,14 +57,16 @@ export function useReviewsFlags(): ReviewsFlags {
 
 /**
  * `reviewsVisibility` for this session. Reads the inbox while the answer is unknown, and once more when the flags are on but the
- * device last heard "unavailable" (a stored answer must not hide a module the department has since turned on).
+ * device last heard "unavailable" (a stored answer must not hide a module the department has since turned on). A recheck that
+ * fails (offline, a server error) is no answer: the gate keeps waiting and offers its retry instead of redirecting.
  */
 export function useReviewsVisibility(): ReviewsVisibility {
   const { hasModule, flags } = useReviewsFlags();
   const availability = useReviewsStore((state) => state.availability);
+  const inboxFailed = useReviewsStore((state) => (state.errors.inbox ?? null) !== null);
   const [recheck, setRecheck] = useState<'idle' | 'running' | 'done'>('idle');
   const stale = hasModule && flags === 'enabled' && availability === 'unavailable';
-  const visibility = reviewsVisibility({ hasModule, flags, availability, rechecking: stale && recheck !== 'done' });
+  const visibility = reviewsVisibility({ hasModule, flags, availability, rechecking: stale && (recheck !== 'done' || inboxFailed) });
 
   useEffect(() => {
     if (hasModule && flags === 'enabled' && availability === 'unknown') void useReviewsStore.getState().fetchInbox();

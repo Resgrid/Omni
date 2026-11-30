@@ -9,7 +9,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
-import { formatLogTime, shiftLogErrorCode, shiftLogErrorKey } from '../lib/shift-log-format';
+import { formatLogTime, shiftLogErrorCode, shiftLogErrorKey, sortEntriesByTime } from '../lib/shift-log-format';
 
 export interface ShiftLogEntriesProps {
   detail: ShiftLogDetail;
@@ -35,7 +35,7 @@ export const ShiftLogEntries: React.FC<ShiftLogEntriesProps> = ({ detail, timeZo
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
-  const entries = useMemo(() => [...(detail.Entries ?? [])].sort((a, b) => String(a.TimeUtc ?? '').localeCompare(String(b.TimeUtc ?? ''))), [detail.Entries]);
+  const entries = useMemo(() => sortEntriesByTime(detail.Entries ?? []), [detail.Entries]);
   const labelOf = (key: string | null | undefined): string => detail.Categories.find((option) => option.Key === key)?.Value ?? key ?? '';
   const canAdd = detail.Can.CanAddEntry && !readOnly;
   const rejected = queued.some((marker) => marker.state === 'rejected');
@@ -47,6 +47,10 @@ export const ShiftLogEntries: React.FC<ShiftLogEntriesProps> = ({ detail, timeZo
     setBusy(true);
     setErrorCode(null);
 
+    // What was sent: a draft typed while it was out is the member's next entry, and stays.
+    const sentText = text;
+    const sentTime = time;
+
     try {
       const at = time ? parseApiUtcDate(time) : null;
       const result = await useShiftLogsStore.getState().addEntry(logId, { text: trimmed, category: category || null, timeUtc: at ? at.toISOString() : null });
@@ -57,8 +61,8 @@ export const ShiftLogEntries: React.FC<ShiftLogEntriesProps> = ({ detail, timeZo
         return;
       }
 
-      setText('');
-      setTime('');
+      setText((current) => (current === sentText ? '' : current));
+      setTime((current) => (current === sentTime ? '' : current));
 
       if (result.outcome === 'queued') showToast('info', t('shift_logs.entry_queued'));
     } finally {
@@ -114,7 +118,8 @@ export const ShiftLogEntries: React.FC<ShiftLogEntriesProps> = ({ detail, timeZo
                     key={option.Key}
                     onPress={() => setCategory(option.Key)}
                     accessibilityRole="radio"
-                    accessibilityState={{ selected }}
+                    // A radio's state is `checked` (aria-checked on web); `selected` is not one a radio has.
+                    accessibilityState={{ checked: selected }}
                     accessibilityLabel={option.Value}
                     className={`mb-2 mr-2 min-h-[44px] justify-center rounded-full border px-4 ${selected ? 'border-primary-600 bg-primary-100' : 'border-outline-300 bg-background-0'}`}
                     testID={`shift-log-category-${option.Key}`}

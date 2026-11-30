@@ -4,9 +4,10 @@ import { type DepartmentTaskDetail, DepartmentTaskEventKind, type DepartmentTask
 import { defaultResetRegistry } from '@resgrid/offline';
 import { createTestPayloadCipher } from '@resgrid/offline/testing';
 
-import { createDataTestRuntime, type DataTestRuntime, flush, httpError, networkError, ok, persisted } from '../../__tests__/helpers';
+import { createDataTestRuntime, type DataTestRuntime, deferred, flush, httpError, networkError, ok, persisted, scopeA } from '../../__tests__/helpers';
+import { getDataHydrationStep } from '../../offline-scope/register';
 import { commentAlreadyPosted, permissionsAfterStep, stepAlreadyApplied, summaryAfterStep, TASK_REPLAY_CLOCK_SKEW_MS, withoutPrivateText } from '../task-steps';
-import { boardQueryFor, isTasksUnavailable, TASK_COMMENT_EVENT, TASK_CREATE_EVENT, TASK_STEP_EVENT, taskOrderKey, useTasksStore } from '../tasks-store';
+import { boardQueryFor, isTasksUnavailable, TASK_COMMENT_EVENT, TASK_CREATE_EVENT, TASK_DETAILS_MAX, TASK_STEP_EVENT, taskOrderKey, useTasksStore } from '../tasks-store';
 
 jest.mock('@resgrid/api', () => {
   const actual = jest.requireActual('@resgrid/api');
@@ -412,5 +413,180 @@ describe('tasks store: create with a RequestId', () => {
     expect(result).toEqual({ outcome: 'sent', id: 'req-web' });
     expect(jest.mocked(api.createTask).mock.calls[0][1]).toMatchObject({ RequestId: 'req-web' });
     expect(await runtime.rows()).toHaveLength(0);
+  });
+});
+
+describe('tasks store: paging, revisions and caches', () => {
+  const page = (ids: string[], Total: number, Skip = 0) => ok({ Items: ids.map((id) => summary(id)), Total, Skip, Take: 50 });
+
+  it('moves the next page’s offset by every row the server sent, even rows the list already holds', async () => {
+    jest.mocked(api.getMyTasks).mockResolvedValueOnce(page(['1', '2'], 5));
+    await useTasksStore.getState().fetchLane('audiences');
+    // The list moved on the server between pages: row 2 comes again.
+    jest.mocked(api.getMyTasks).mockResolvedValueOnce(page(['2', '3'], 5, 2));
+    await useTasksStore.getState().fetchMoreLane('audiences');
+
+    expect(useTasksStore.getState().lists.audiences).toMatchObject({ skip: 4, hasMore: true });
+    expect(useTasksStore.getState().lists.audiences.items.map((item) => item.Id)).toEqual(['1', '2', '3']);
+
+    jest.mocked(api.getMyTasks).mockResolvedValueOnce(page(['4', '5'], 5, 4));
+    await useTasksStore.getState().fetchMoreLane('audiences');
+    expect(api.getMyTasks).toHaveBeenLastCalledWith(expect.anything(), { lane: 2, skip: 4, take: 50 });
+  });
+
+  it('drops a next page that was out while a refresh replaced the list', async () => {
+    jest.mocked(api.getMyTasks).mockResolvedValueOnce(page(['1', '2'], 4));
+    await useTasksStore.getState().fetchLane('audiences');
+    const more = deferred<ReturnType<typeof page>>();
+    jest.mocked(api.getMyTasks).mockReturnValueOnce(more.promise);
+
+    const loadingMore = useTasksStore.getState().fetchMoreLane('audiences');
+    jest.mocked(api.getMyTasks).mockResolvedValueOnce(page(['5', '1'], 4));
+    await useTasksStore.getState().fetchLane('audiences', { bypassCache: true });
+    more.settle(page(['3', '4'], 9, 2));
+    await loadingMore;
+
+    expect(useTasksStore.getState().lists.audiences.items.map((item) => item.Id)).toEqual(['5', '1']);
+    expect(useTasksStore.getState().lists.audiences.total).toBe(4);
+  });
+
+  it('acts at the newest revision this device holds: a lane read after the detail can be newer', async () => {
+    useTasksStore.setState({
+      detailsById: { t1: detail(summary('t1', { State: DepartmentTaskState.Done, Revision: 7 })) },
+      lists: { ...useTasksStore.getState().lists, mine: { items: [summary('t1', { State: DepartmentTaskState.Done, Revision: 8 })], total: 1, skip: 1, hasMore: false, loaded: true } },
+    });
+    jest.mocked(api.verifyTask).mockResolvedValueOnce(ok(summary('t1', { State: DepartmentTaskState.Verified, Revision: 9 })));
+    jest.mocked(api.getTask).mockResolvedValue(ok(detail(summary('t1', { State: DepartmentTaskState.Verified, Revision: 9 }))));
+
+    expect(await useTasksStore.getState().runStep('t1', 'verify')).toBe(true);
+    expect(api.verifyTask).toHaveBeenCalledWith(expect.anything(), { TaskId: 't1', Revision: 8, Note: null });
+  });
+
+  it('keeps room for tasks outside the lists however many listed tasks are held', async () => {
+    const listed = Array.from({ length: TASK_DETAILS_MAX }, (_, index) => summary(`listed-${index}`));
+    useTasksStore.setState({
+      lists: { ...useTasksStore.getState().lists, mine: { items: listed, total: listed.length, skip: listed.length, hasMore: false, loaded: true } },
+      detailsById: Object.fromEntries(listed.map((row) => [row.Id, detail(row)])),
+    });
+
+    jest.mocked(api.getTask).mockResolvedValueOnce(ok(detail(summary('other'))));
+    await useTasksStore.getState().fetchTask('other');
+
+    expect(Object.keys(useTasksStore.getState().detailsById)).toHaveLength(TASK_DETAILS_MAX + 1);
+    expect(useTasksStore.getState().detailsById.other).toBeDefined();
+  });
+
+  it('counts hydration current only once access, my lane and the categories were read', () => {
+    const step = getDataHydrationStep('data.tasks');
+    const now = runtime.clock.now();
+
+    useTasksStore.setState({ availability: 'available', fetchedAt: { access: now, mine: now } });
+    expect(step.isCurrent()).toBe(false);
+    useTasksStore.setState({ fetchedAt: { access: now, mine: now, categories: now } });
+    expect(step.isCurrent()).toBe(true);
+  });
+});
+
+describe('tasks store: refused and discarded steps', () => {
+  beforeEach(() => {
+    useTasksStore.setState({ detailsById: { t1: detail() }, lists: { ...useTasksStore.getState().lists, audiences: { items: [summary()], total: 1, skip: 1, hasMore: false, loaded: true } } });
+  });
+
+  const queuedStepId = (): string => Object.keys(useTasksStore.getState().queued)[0];
+
+  it('a step discarded offline puts back the row and the flags it replaced', async () => {
+    runtime.connectivity.setOnline(false);
+    await useTasksStore.getState().complete('t1', null);
+    expect(useTasksStore.getState().detailsById.t1.Can.CanComplete).toBe(false);
+
+    useTasksStore.getState().revertStep(queuedStepId());
+
+    expect(useTasksStore.getState().detailsById.t1.Task).toMatchObject({ State: DepartmentTaskState.Open, Revision: 3 });
+    expect(useTasksStore.getState().detailsById.t1.Can).toEqual(detail().Can);
+    expect(useTasksStore.getState().lists.audiences.items[0]).toMatchObject({ State: DepartmentTaskState.Open, Revision: 3 });
+  });
+
+  it('never puts a refused step’s base over a server copy read since, even at the revision the step predicted', async () => {
+    runtime.connectivity.setOnline(false);
+    await useTasksStore.getState().claim('t1');
+    // Another member changed the task first: the server's copy is at revision 4, the one the claim predicted.
+    const theirs = detail(summary('t1', { State: DepartmentTaskState.Blocked, ClaimedByUserId: 'user-b', Revision: 4 }), { Can: can() });
+    jest.mocked(api.getTask).mockResolvedValueOnce(ok(theirs));
+    await useTasksStore.getState().fetchTask('t1', { bypassCache: true });
+
+    useTasksStore.getState().revertStep(queuedStepId());
+
+    expect(useTasksStore.getState().detailsById.t1.Task).toMatchObject({ State: DepartmentTaskState.Blocked, ClaimedByUserId: 'user-b', Revision: 4 });
+    expect(useTasksStore.getState().lists.audiences.items[0]).toMatchObject({ ClaimedByUserId: 'user-b', Revision: 4 });
+  });
+
+  it('dead-letters a step refused on its first attempt, even when the timeline holds the same step by this member just before', async () => {
+    jest.mocked(api.completeTask).mockRejectedValueOnce(conflict());
+
+    const earlier = detail(summary('t1', { State: DepartmentTaskState.Done, Revision: 5 }), {
+      Can: can(),
+      Timeline: [{ Id: 'e1', Kind: DepartmentTaskEventKind.Completed, Step: 0, ActorUserId: 'user-a', NoteRedacted: false, On: new Date(runtime.clock.now() - 60_000).toISOString() }],
+    });
+
+    jest.mocked(api.getTask).mockResolvedValue(ok(earlier));
+    jest.mocked(api.getMyTasks).mockResolvedValue(ok({ Items: [], Total: 0, Skip: 0, Take: 50 }));
+
+    const result = await useTasksStore.getState().complete('t1', null);
+    await flush();
+
+    expect(result.outcome).toBe('rejected');
+    expect(Object.values(useTasksStore.getState().queued)).toEqual([expect.objectContaining({ step: 'complete', state: 'rejected' })]);
+  });
+});
+
+describe('tasks store: answers that land after a reset', () => {
+  const writable = { Offered: true, Writable: true, ReadOnly: false, InDunningGrace: false, HoldsSeat: true, HasManagePermission: true, CanManage: true, IsDepartmentAdmin: false };
+
+  it('ignores a read from before a reset that answers 404 TasksUnavailable', async () => {
+    const pending = deferred<never>();
+    jest.mocked(api.getMyTasks).mockReturnValueOnce(pending.promise);
+
+    const read = useTasksStore.getState().fetchLane('mine');
+    await reset();
+    useTasksStore.setState({ availability: 'available', lists: { ...useTasksStore.getState().lists, mine: { items: [summary('t7')], total: 1, skip: 1, hasMore: false, loaded: true } } });
+    pending.fail(new ApiError({ kind: 'http', status: 404, problemType: 'department_task_TasksUnavailable' }));
+    await read;
+
+    expect(useTasksStore.getState().availability).toBe('available');
+    expect(useTasksStore.getState().lists.mine.items.map((item) => item.Id)).toEqual(['t7']);
+  });
+
+  it('drops an online step that settles after sign-out: no error, no read-only switch and no read for the next session', async () => {
+    useTasksStore.setState({ access: writable, detailsById: { t1: detail(summary('t1', { State: DepartmentTaskState.Done, Revision: 6 })) } });
+    const pending = deferred<never>();
+    jest.mocked(api.verifyTask).mockReturnValueOnce(pending.promise);
+
+    const step = useTasksStore.getState().runStep('t1', 'verify');
+    await reset();
+    useTasksStore.setState({ access: writable });
+    pending.fail(httpError(402));
+
+    expect(await step).toBe(false);
+    expect(useTasksStore.getState()).toMatchObject({ access: writable, actionError: null });
+    await flush();
+    expect(api.getTask).not.toHaveBeenCalled();
+  });
+
+  it('keeps a queued step’s answer from an earlier session out of the next session’s rows', async () => {
+    useTasksStore.setState({ detailsById: { t1: detail() } });
+    const answer = deferred<ReturnType<typeof ok<DepartmentTaskSummary>>>();
+    jest.mocked(api.claimTask).mockReturnValueOnce(answer.promise);
+
+    const sending = useTasksStore.getState().claim('t1');
+    await flush();
+    await reset();
+    runtime.setScope({ ...scopeA, userId: 'user-b' });
+    useTasksStore.setState({ detailsById: { t1: detail() } });
+    answer.settle(ok(summary('t1', { State: DepartmentTaskState.InProgress, ClaimedByUserId: 'user-a', Revision: 4 })));
+    await sending;
+    await flush();
+
+    expect(useTasksStore.getState().detailsById.t1.Task).toMatchObject({ State: DepartmentTaskState.Open, Revision: 3 });
+    expect(api.getTask).not.toHaveBeenCalled();
   });
 });

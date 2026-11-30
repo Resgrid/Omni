@@ -5,7 +5,7 @@ import { useTranslation } from '@resgrid/i18n';
 import { SHIFT_LOG_SUMMARY_MAX_LENGTH, type ShiftLogDetail } from '@resgrid/models';
 import { Badge, BadgeText, Button, ButtonSpinner, ButtonText, HStack, showToast, Text, Textarea, TextareaInput, useThemeColors, View, VStack } from '@resgrid/ui';
 import { CheckCheck, Lock, type LucideIcon, PenLine, Save } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { formatLogTime, shiftLogErrorCode, shiftLogErrorKey, shiftLogStateAction, shiftLogStateKey } from '../lib/shift-log-format';
 
@@ -40,11 +40,20 @@ export const ShiftLogHandover: React.FC<ShiftLogHandoverProps> = ({ detail, time
   const nameOf = (userId: string | null | undefined): string => (userId ? (detail.Names?.[userId] ?? '') : '');
   const offered = readOnly ? [] : COMMANDS.filter((command) => can[command.flag]);
   const canEditSummary = !readOnly && can.CanEditSummary && !detail.SummaryWithheld;
+  const savedSummary = detail.HandoverSummary ?? '';
+  // Typed but not saved: signing saves it first, so the signed handover holds the summary on the screen.
+  const summaryDirty = canEditSummary && summary.trim() !== savedSummary.trim();
+  // The summary the editor last took from the log.
+  const synced = useRef(savedSummary);
 
-  // A newer copy of the log (someone else saved the summary) replaces what is typed only while nothing new was typed.
+  // A newer copy of the log (someone else saved, or a save answered) replaces what is typed only while nothing new was typed: text
+  // typed while a save was out stays.
   useEffect(() => {
-    setSummary(detail.HandoverSummary ?? '');
-  }, [detail.HandoverSummary]);
+    const previous = synced.current;
+
+    synced.current = savedSummary;
+    setSummary((current) => (current === previous ? savedSummary : current));
+  }, [savedSummary]);
 
   const run = async (key: Exclude<HandoverBusy, null>, work: () => Promise<boolean>, doneKey: string) => {
     setBusy(key);
@@ -58,7 +67,19 @@ export const ShiftLogHandover: React.FC<ShiftLogHandoverProps> = ({ detail, time
     }
   };
 
-  const command = (key: ShiftLogCommand) => run(key, () => useShiftLogsStore.getState().runCommand(log.Id, key, key === 'sign' ? t('shift_logs.sign_statement') : null), `shift_logs.done.${key}`);
+  const command = (key: ShiftLogCommand) =>
+    run(
+      key,
+      async () => {
+        const store = useShiftLogsStore.getState();
+
+        // Signing attests the handover as shown: an unsaved summary is saved first, and a refused save signs nothing.
+        if (key === 'sign' && summaryDirty && !(await store.saveSummary(log.Id, summary))) return false;
+
+        return store.runCommand(log.Id, key, key === 'sign' ? t('shift_logs.sign_statement') : null);
+      },
+      `shift_logs.done.${key}`
+    );
 
   return (
     <VStack space="sm" className="rounded-xl border border-outline-200 bg-background-0 p-3" testID="shift-log-handover">
@@ -108,7 +129,7 @@ export const ShiftLogHandover: React.FC<ShiftLogHandoverProps> = ({ detail, time
             variant="outline"
             className="min-h-[44px] self-start"
             onPress={() => void run('summary', () => useShiftLogsStore.getState().saveSummary(log.Id, summary), 'shift_logs.done.summary')}
-            isDisabled={busy !== null || !isOnline || summary === (detail.HandoverSummary ?? '')}
+            isDisabled={busy !== null || !isOnline || !summaryDirty}
             accessibilityLabel={t('shift_logs.save_summary')}
             testID="shift-log-summary-save"
           >

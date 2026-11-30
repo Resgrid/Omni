@@ -4,7 +4,7 @@ import { generateDataId, toDataError, useChecklistsStore } from '@resgrid/data';
 import { ProtectedRevealBar } from '@resgrid/features/data-protection';
 import { useTranslation } from '@resgrid/i18n';
 import type { ChecklistRun, ChecklistTarget } from '@resgrid/models';
-import { Loading, SharedTabs, type TabItem, Text, useFormFactor, useRouteTab, ZeroState } from '@resgrid/ui';
+import { Button, ButtonText, Loading, SharedTabs, type TabItem, Text, useFormFactor, useRouteTab, ZeroState } from '@resgrid/ui';
 import { useLocalSearchParams } from 'expo-router';
 import { ClipboardCheck } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -121,13 +121,40 @@ export default function ChecklistsScreen({ occurrenceId: occurrenceProp, definit
 
   const openRun = useCallback((id: string) => void open(() => fetchRun(id, undefined, { bypassCache: true })), [open, fetchRun]);
 
-  // A run linked by its completion id (My reviews, a correction run): opened once, read fresh.
+  // A run linked by its completion id (My reviews, a correction run): read fresh and opened once it reads. Only the newest link's
+  // answer counts (an earlier link still out never replaces it), and a read that failed offers another try of that run.
+  const linkedRun = React.useRef<string | null>(null);
   const openedRun = React.useRef<string | null>(null);
+  const [failedRunId, setFailedRunId] = useState<string | null>(null);
+
+  const openLinkedRun = useCallback(
+    async (id: string) => {
+      linkedRun.current = id;
+      setFailedRunId(null);
+      setOpenErrorKey(null);
+
+      try {
+        const run = await fetchRun(id, undefined, { bypassCache: true });
+
+        if (linkedRun.current !== id) return;
+
+        if (run) {
+          openedRun.current = id;
+          setActive(run);
+        } else setOpenErrorKey('denied');
+      } catch (error) {
+        if (linkedRun.current !== id) return;
+        setFailedRunId(id);
+        setOpenErrorKey(checklistErrorKey(toDataError(error)) ?? 'retry');
+      }
+    },
+    [fetchRun]
+  );
+
   useEffect(() => {
-    if (!enabled || !runId || openedRun.current === runId) return;
-    openedRun.current = runId;
-    openRun(runId);
-  }, [enabled, runId, openRun]);
+    if (!enabled || !runId || openedRun.current === runId || linkedRun.current === runId) return;
+    void openLinkedRun(runId);
+  }, [enabled, runId, openLinkedRun]);
 
   const opened = React.useRef<string | null>(null);
   useEffect(() => {
@@ -329,6 +356,11 @@ export default function ChecklistsScreen({ occurrenceId: occurrenceProp, definit
           <Text accessibilityRole="alert" className="mx-4 mt-3 text-error-600" testID="checklists-error">
             {t(`checklists.errors.${shownError}`)}
           </Text>
+        ) : null}
+        {failedRunId && failedRunId === runId ? (
+          <Button variant="outline" size="sm" className="mx-4 mt-2 min-h-[44px] self-start" onPress={() => void openLinkedRun(failedRunId)} accessibilityLabel={t('common.retry')} testID="checklists-run-retry">
+            <ButtonText>{t('common.retry')}</ButtonText>
+          </Button>
         ) : null}
         <SharedTabs tabs={tabs} activeIndex={routeTab.activeIndex} onChange={selectTab} variant="pills" className="flex-1" />
       </View>

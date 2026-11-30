@@ -4,13 +4,22 @@ import { type ShiftLogDetail, type ShiftLogEntryView, ShiftLogState, type ShiftL
 import { defaultResetRegistry } from '@resgrid/offline';
 import { createTestPayloadCipher } from '@resgrid/offline/testing';
 
-import { createDataTestRuntime, type DataTestRuntime, flush, httpError, networkError, ok, persisted } from '../../__tests__/helpers';
-import { entryAlreadyAdded, isShiftLogsUnavailable, SHIFT_LOG_ENTRY_EVENT, shiftLogOrderKey, useShiftLogsStore } from '../shift-logs-store';
+import { createDataTestRuntime, type DataTestRuntime, deferred, flush, httpError, networkError, ok, persisted, scopeA } from '../../__tests__/helpers';
+import { entryAlreadyAdded, isShiftLogsUnavailable, SHIFT_LOG_DETAILS_MAX, SHIFT_LOG_ENTRY_EVENT, shiftLogOrderKey, useShiftLogsStore } from '../shift-logs-store';
 
 jest.mock('@resgrid/api', () => {
   const actual = jest.requireActual('@resgrid/api');
 
-  return { ...actual, getShiftLogAccess: jest.fn(), getShiftLogs: jest.fn(), getShiftLog: jest.fn(), addShiftLogEntry: jest.fn(), signShiftLogHandover: jest.fn(), acknowledgeShiftLogHandover: jest.fn() };
+  return {
+    ...actual,
+    getShiftLogAccess: jest.fn(),
+    getShiftLogs: jest.fn(),
+    getShiftLog: jest.fn(),
+    addShiftLogEntry: jest.fn(),
+    signShiftLogHandover: jest.fn(),
+    acknowledgeShiftLogHandover: jest.fn(),
+    finalizeShiftLog: jest.fn(),
+  };
 });
 
 const summary = (overrides: Partial<ShiftLogSummary> = {}): ShiftLogSummary => ({
@@ -172,5 +181,91 @@ describe('shift logs store: handover (online)', () => {
     jest.mocked(api.acknowledgeShiftLogHandover).mockRejectedValueOnce(httpError(402));
     expect(await useShiftLogsStore.getState().runCommand('l1', 'acknowledge')).toBe(false);
     expect(useShiftLogsStore.getState().access).toMatchObject({ Writable: false, ReadOnly: true });
+  });
+
+  it('keeps saying why when a step is refused because shift logs were turned off (404), and clears what it held', async () => {
+    useShiftLogsStore.setState({ logs: [summary()], detailsById: { l1: detail() } });
+    jest.mocked(api.signShiftLogHandover).mockRejectedValueOnce(new ApiError({ kind: 'http', status: 404, problemType: 'shift_log_ShiftLogUnavailable' }));
+
+    expect(await useShiftLogsStore.getState().runCommand('l1', 'sign', 'I hand over')).toBe(false);
+    expect(useShiftLogsStore.getState()).toMatchObject({ availability: 'unavailable', logs: [], detailsById: {}, actionError: { status: 404, problemType: 'shift_log_ShiftLogUnavailable' } });
+  });
+
+  it('never lets a read that was out before a finalize put the open log back', async () => {
+    useShiftLogsStore.setState({ logs: [summary()], detailsById: { l1: detail() } });
+    const before = deferred<ReturnType<typeof ok<ShiftLogDetail>>>();
+    jest.mocked(api.getShiftLog).mockReturnValueOnce(before.promise);
+    jest.mocked(api.finalizeShiftLog).mockResolvedValueOnce(ok(detail({ Log: summary({ State: ShiftLogState.Finalized }) })));
+
+    const read = useShiftLogsStore.getState().fetchLog('l1', { bypassCache: true });
+    expect(await useShiftLogsStore.getState().runCommand('l1', 'finalize')).toBe(true);
+    before.settle(ok(detail()));
+    await read;
+
+    expect(useShiftLogsStore.getState().detailsById.l1.Log.State).toBe(ShiftLogState.Finalized);
+    expect(useShiftLogsStore.getState().logs[0].State).toBe(ShiftLogState.Finalized);
+  });
+});
+
+describe('shift logs store: answers that land after a reset', () => {
+  it('ignores a read from before a reset that answers 404 ShiftLogUnavailable', async () => {
+    const pending = deferred<never>();
+    jest.mocked(api.getShiftLogs).mockReturnValueOnce(pending.promise);
+
+    const read = useShiftLogsStore.getState().fetchLogs();
+    await reset();
+    useShiftLogsStore.setState({ availability: 'available', logs: [summary({ Id: 'l7' })] });
+    pending.fail(new ApiError({ kind: 'http', status: 404, problemType: 'shift_log_ShiftLogUnavailable' }));
+    await read;
+
+    expect(useShiftLogsStore.getState()).toMatchObject({ availability: 'available', logs: [{ Id: 'l7' }] });
+  });
+
+  it('keeps an entry sent before a session change out of the next session’s logs, and its refusal out of its access', async () => {
+    const answer = deferred<ReturnType<typeof ok<ShiftLogDetail>>>();
+    jest.mocked(api.addShiftLogEntry).mockReturnValueOnce(answer.promise);
+
+    const sending = useShiftLogsStore.getState().addEntry('l1', { text: 'Engine 4 back in service' });
+    await flush();
+    await reset();
+    runtime.setScope({ ...scopeA, userId: 'user-b' });
+    answer.settle(ok(detail({ Entries: [entry()] })));
+    await sending;
+
+    expect(useShiftLogsStore.getState().detailsById).toEqual({});
+
+    runtime.setScope(scopeA);
+    const refusal = deferred<never>();
+    jest.mocked(api.addShiftLogEntry).mockReturnValueOnce(refusal.promise);
+    const access = { Offered: true, Writable: true, ReadOnly: false, InDunningGrace: false, HoldsSeat: true, IsDepartmentAdmin: false, IsManager: false };
+
+    const refused = useShiftLogsStore.getState().addEntry('l1', { text: 'Late note' });
+    await flush();
+    await reset();
+    runtime.setScope({ ...scopeA, userId: 'user-b' });
+    useShiftLogsStore.setState({ access });
+    refusal.fail(httpError(402));
+    await refused;
+
+    expect(useShiftLogsStore.getState()).toMatchObject({ access, actionError: null });
+  });
+});
+
+describe('shift logs store: details kept for offline reading', () => {
+  it('keeps room for logs outside the list however many listed logs are held', async () => {
+    const listed = Array.from({ length: SHIFT_LOG_DETAILS_MAX }, (_, index) => summary({ Id: `listed-${index}` }));
+    useShiftLogsStore.setState({ logs: listed, detailsById: Object.fromEntries(listed.map((log) => [log.Id, detail({ Log: log })])) });
+
+    for (let index = 0; index <= SHIFT_LOG_DETAILS_MAX; index++) {
+      jest.mocked(api.getShiftLog).mockResolvedValueOnce(ok(detail({ Log: summary({ Id: `other-${index}`, IsCurrent: false }) })));
+      await useShiftLogsStore.getState().fetchLog(`other-${index}`);
+    }
+
+    const ids = Object.keys(useShiftLogsStore.getState().detailsById);
+    expect(ids.filter((id) => id.startsWith('listed-'))).toHaveLength(SHIFT_LOG_DETAILS_MAX);
+    // The newest unlisted logs, up to the cap: the oldest one read made room.
+    expect(ids.filter((id) => id.startsWith('other-'))).toHaveLength(SHIFT_LOG_DETAILS_MAX);
+    expect(ids).not.toContain('other-0');
+    expect(ids).toContain(`other-${SHIFT_LOG_DETAILS_MAX}`);
   });
 });

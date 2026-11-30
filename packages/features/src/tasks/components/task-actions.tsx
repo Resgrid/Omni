@@ -40,8 +40,8 @@ export interface TaskActionsProps {
   isOnline: boolean;
   /** Takes or picks a photo for Complete; null when cancelled or refused. Without it Complete offers no photo. */
   onPickPhoto?: (source: TaskPhotoSource) => Promise<TaskFileUpload | null>;
-  /** `photo` only for Complete (sent with `CompleteWithFile`). */
-  onRun: (action: TaskActionKey, note: string | null, photo?: TaskFileUpload | null) => Promise<void>;
+  /** `photo` only for Complete (sent with `CompleteWithFile`). True once the step was sent or queued; false when refused. */
+  onRun: (action: TaskActionKey, note: string | null, photo?: TaskFileUpload | null) => Promise<boolean>;
 }
 
 const NO_POLICY: TaskCompletionPolicy = { photoRequired: false, signatureRequired: false };
@@ -63,7 +63,8 @@ export const TaskActions: React.FC<TaskActionsProps> = ({ can, completionNoteReq
   if (actions.length === 0) return null;
 
   const run = async (action: TaskActionSpec, text: string | null) => {
-    await onRun(action.key, text, action.key === 'complete' ? photo : null);
+    // A refused step keeps the box open with its note and photo, so the member can try again without writing them anew.
+    if (!(await onRun(action.key, text, action.key === 'complete' ? photo : null))) return;
     setNoteFor(null);
     setNote('');
     setPhoto(null);

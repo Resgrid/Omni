@@ -136,6 +136,19 @@ describe('review gating', () => {
     expect(reviewsVisibility({ ...base, availability: 'unknown' })).toBe('loading');
     expect(reviewsVisibility({ ...base, availability: 'unavailable' })).toBe('hidden');
     expect(reviewsVisibility({ ...base, availability: 'unavailable', rechecking: true })).toBe('loading');
+    // A stored "unavailable" waits for the flags (the recheck needs them) instead of sending the member home.
+    expect(reviewsVisibility({ ...base, flags: 'unknown', availability: 'unavailable' })).toBe('loading');
+  });
+
+  it('offers another try when the recheck of a stored "unavailable" fails, instead of sending the member home', async () => {
+    store.fetchInbox.mockImplementationOnce(async () => {
+      useReviewsStore.setState({ errors: { inbox: { code: 'network', messageKey: 'errors.data.network' } } });
+    });
+    useReviewsStore.setState({ availability: 'unavailable' });
+    await render(<MyReviewsScreen />);
+
+    await waitFor(() => expect(screen.getByTestId('reviews-gate-failed')).toBeTruthy());
+    expect(screen.queryByTestId('redirect')).toBeNull();
   });
 
   it('sends My reviews home without Workforce.Reviews, reading nothing', async () => {
@@ -207,6 +220,13 @@ describe('MyReviewsScreen', () => {
     await render(<MyReviewsScreen />);
     expect(screen.getByTestId('reviews-empty')).toBeTruthy();
   });
+
+  it('says the inbox could not be read (with another try) instead of "nothing to review" when the read failed', async () => {
+    useReviewsStore.setState({ lanes: [], errors: { inbox: { code: 'server', status: 503, messageKey: 'errors.data.server' } } });
+    await render(<MyReviewsScreen />);
+    expect(screen.getByTestId('reviews-load-failed')).toBeTruthy();
+    expect(screen.queryByTestId('reviews-empty')).toBeNull();
+  });
 });
 
 describe('ChecklistReviewPanel', () => {
@@ -274,6 +294,22 @@ describe('ChecklistReviewPanel', () => {
     await fireEvent.press(screen.getByTestId('checklist-review-correction'));
     expect(store.startCorrection).toHaveBeenCalledWith('c1');
     expect(onOpenRun).toHaveBeenCalledWith('c-correction');
+  });
+
+  it('offers another try when the first read of a run’s review failed, and nothing when the run has no review', async () => {
+    useReviewsStore.setState({ reviewsByCompletion: {} });
+    const { unmount } = await render(<ChecklistReviewPanel completionId="c5" />);
+    await waitFor(() => expect(screen.getByTestId('checklist-review-load-failed')).toBeTruthy());
+
+    store.fetchForCompletion.mockImplementationOnce(async () => {
+      useReviewsStore.setState({ reviewsByCompletion: { c5: null } });
+
+      return null;
+    });
+    await fireEvent.press(screen.getByTestId('checklist-review-retry'));
+    expect(store.fetchForCompletion).toHaveBeenLastCalledWith('c5', { bypassCache: true });
+    await waitFor(() => expect(screen.queryByTestId('checklist-review-load-failed')).toBeNull());
+    await unmount();
   });
 
   it('offers no correction to anyone but the submitter', async () => {

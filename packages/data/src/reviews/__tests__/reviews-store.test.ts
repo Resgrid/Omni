@@ -3,7 +3,7 @@ import { ApiError } from '@resgrid/api';
 import { type ChecklistReview, ChecklistReviewState, type ChecklistReviewView, ReviewInboxLane, type ReviewInboxLaneView, type ReviewsApiResult } from '@resgrid/models';
 import { defaultResetRegistry } from '@resgrid/offline';
 
-import { createDataTestRuntime, type DataTestRuntime, flush, httpError, networkError, ok, persisted } from '../../__tests__/helpers';
+import { createDataTestRuntime, type DataTestRuntime, deferred, flush, httpError, networkError, ok, persisted } from '../../__tests__/helpers';
 import { isReviewsUnavailable, REVIEW_INBOX_PER_LANE, useReviewsStore, viewAfterDecision } from '../reviews-store';
 
 jest.mock('@resgrid/api', () => {
@@ -181,6 +181,19 @@ describe('reviews store: batch acknowledge and correction', () => {
     expect(useReviewsStore.getState().actionError?.problemType).toBe('department_task_SeatRequired');
   });
 
+  it('reads an acknowledged run’s review again after the batch, so its sheet stops offering the decision', async () => {
+    useReviewsStore.setState({ lanes: [checklistLane(['r1', 'r2'])], reviewsByCompletion: { c1: view(), c9: view({}, { Id: 'r9', CompletionId: 'c9' }) } });
+    jest.mocked(api.batchAcknowledgeReviews).mockResolvedValueOnce(ok({ Acknowledged: 1 }));
+    jest.mocked(api.getReviewInbox).mockResolvedValueOnce(ok({ Lanes: [checklistLane(['r2'])] }));
+    jest.mocked(api.getReviewForCompletion).mockResolvedValueOnce(ok(view({ CanAcknowledge: false, CanApprove: false, CanReturn: false }, { State: ChecklistReviewState.Acknowledged, Revision: 3 })));
+
+    expect(await useReviewsStore.getState().batchAcknowledge(['r1'])).toBe(1);
+    await flush();
+    expect(api.getReviewForCompletion).toHaveBeenCalledTimes(1);
+    expect(api.getReviewForCompletion).toHaveBeenCalledWith(expect.anything(), { completionId: 'c1' });
+    expect(useReviewsStore.getState().reviewsByCompletion.c1).toMatchObject({ Review: { State: ChecklistReviewState.Acknowledged }, CanAcknowledge: false });
+  });
+
   it('starts the correction run of a returned review and answers its completion id; ReviewNotReturned reads the review again', async () => {
     useReviewsStore.setState({ reviewsByCompletion: { c1: view({ CanAcknowledge: false, CanApprove: false, CanReturn: false }, { State: ChecklistReviewState.Returned }) } });
     jest.mocked(api.startReviewCorrection).mockResolvedValueOnce(ok({ CompletionId: 'c2' }));
@@ -194,5 +207,91 @@ describe('reviews store: batch acknowledge and correction', () => {
     expect(useReviewsStore.getState().actionError?.problemType).toBe('department_task_ReviewNotReturned');
     await flush();
     expect(api.getReviewForCompletion).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('reviews store: answers that land after a reset or another decision', () => {
+  it('drops a decision that settles after sign-out: the next session’s review and inbox stay as they are', async () => {
+    useReviewsStore.setState({ reviewsByCompletion: { c1: view() }, lanes: [checklistLane(['r1', 'r2'])] });
+    const pending = deferred<ReviewsApiResult<ChecklistReview>>();
+    jest.mocked(api.approveReview).mockReturnValueOnce(pending.promise);
+
+    const decision = useReviewsStore.getState().decide('c1', 'approve');
+    await reset();
+    useReviewsStore.setState({ lanes: [checklistLane(['r7'])] });
+    pending.fail(new ApiError({ kind: 'http', status: 409, problemType: 'department_task_Conflict' }));
+
+    expect(await decision).toBe(false);
+    expect(useReviewsStore.getState()).toMatchObject({ reviewsByCompletion: {}, actionError: null, lanes: [{ Items: [{ Id: 'r7' }] }] });
+    expect(api.getReviewForCompletion).not.toHaveBeenCalled();
+  });
+
+  it('hands no correction run of an earlier session to the next one', async () => {
+    useReviewsStore.setState({ reviewsByCompletion: { c1: view({}, { State: ChecklistReviewState.Returned }) } });
+    const pending = deferred<ReviewsApiResult<{ CompletionId: string }>>();
+    jest.mocked(api.startReviewCorrection).mockReturnValueOnce(pending.promise);
+
+    const correction = useReviewsStore.getState().startCorrection('c1');
+    await reset();
+    pending.settle(ok({ CompletionId: 'c2' }));
+
+    expect(await correction).toBeNull();
+    expect(api.getReviewForCompletion).not.toHaveBeenCalled();
+  });
+
+  it('puts back only the refused decision’s item: another decision that landed meanwhile stays off the lane', async () => {
+    useReviewsStore.setState({ reviewsByCompletion: { c1: view(), c2: view({}, { Id: 'r2', CompletionId: 'c2' }) }, lanes: [checklistLane(['r1', 'r2', 'r3'])] });
+    const first = deferred<ReviewsApiResult<ChecklistReview>>();
+    jest
+      .mocked(api.acknowledgeReview)
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce(ok(review({ Id: 'r2', State: ChecklistReviewState.Acknowledged, Revision: 3 })));
+    jest.mocked(api.getReviewForCompletion).mockResolvedValue(ok(null));
+
+    const refusedDecision = useReviewsStore.getState().decide('c1', 'acknowledge');
+    expect(await useReviewsStore.getState().decide('c2', 'acknowledge')).toBe(true);
+    first.fail(httpError(403));
+    expect(await refusedDecision).toBe(false);
+
+    expect(useReviewsStore.getState().lanes[0].Items.map((item) => item.Id)).toEqual(['r1', 'r3']);
+    expect(useReviewsStore.getState().lanes[0].Count).toBe(2);
+  });
+
+  it('ignores a read from before a reset that answers 404 ReviewsUnavailable', async () => {
+    const pending = deferred<never>();
+    jest.mocked(api.getReviewInbox).mockReturnValueOnce(pending.promise);
+
+    const read = useReviewsStore.getState().fetchInbox();
+    await reset();
+    useReviewsStore.setState({ availability: 'available', lanes: [checklistLane(['r5'])] });
+    pending.fail(new ApiError({ kind: 'http', status: 404, problemType: 'department_task_ReviewsUnavailable' }));
+    await read;
+
+    expect(useReviewsStore.getState()).toMatchObject({ availability: 'available', lanes: [{ Items: [{ Id: 'r5' }] }] });
+  });
+
+  it('keeps saying why when a decision is refused because review was turned off (404)', async () => {
+    useReviewsStore.setState({ reviewsByCompletion: { c1: view() }, lanes: [checklistLane(['r1'])] });
+    jest.mocked(api.approveReview).mockRejectedValueOnce(new ApiError({ kind: 'http', status: 404, problemType: 'department_task_ReviewsUnavailable' }));
+
+    expect(await useReviewsStore.getState().decide('c1', 'approve')).toBe(false);
+    expect(useReviewsStore.getState()).toMatchObject({ availability: 'unavailable', lanes: [], reviewsByCompletion: {}, actionError: { status: 404, problemType: 'department_task_ReviewsUnavailable' } });
+  });
+
+  it('a forced read of a review waits for the one already out and reads again, so a decided view is not undone', async () => {
+    const before = deferred<ReviewsApiResult<ChecklistReviewView>>();
+    jest
+      .mocked(api.getReviewForCompletion)
+      .mockReturnValueOnce(before.promise)
+      .mockResolvedValueOnce(ok(view({ CanAcknowledge: false }, { State: ChecklistReviewState.Acknowledged, Revision: 3 })));
+
+    const first = useReviewsStore.getState().fetchForCompletion('c1', { bypassCache: true });
+    const forced = useReviewsStore.getState().fetchForCompletion('c1', { bypassCache: true });
+    before.settle(ok(view({ CanAcknowledge: true })));
+    await first;
+    await forced;
+
+    expect(api.getReviewForCompletion).toHaveBeenCalledTimes(2);
+    expect(useReviewsStore.getState().reviewsByCompletion.c1?.Review.State).toBe(ChecklistReviewState.Acknowledged);
   });
 });

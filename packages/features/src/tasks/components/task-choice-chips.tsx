@@ -26,7 +26,8 @@ export const TaskChoiceChips: React.FC<TaskChoiceChipsProps> = ({ options, value
           key={option.value || '__none'}
           onPress={() => onChange(option.value)}
           accessibilityRole="radio"
-          accessibilityState={{ selected: isSelected }}
+          // A radio's state is `checked` (aria-checked on web); `selected` is not one a radio has.
+          accessibilityState={{ checked: isSelected }}
           accessibilityLabel={option.label}
           testID={`${testID}-${option.value || 'none'}`}
           className={`mb-2 mr-2 min-h-[44px] justify-center rounded-full border px-4 ${isSelected ? 'border-primary-600 bg-primary-100' : 'border-outline-300 bg-background-0'}`}
