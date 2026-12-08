@@ -167,3 +167,34 @@ describe('Dispatch inbox links', () => {
     expect(resolveNotificationRoute({ kind: 'message', id: '77' }, href)).toBeNull();
   });
 });
+
+// Core's TO:{timeOffRequestId} pushes (Shifts SM4): the Responder variant has the time off screens; Dispatch does not.
+describe('Time off push links', () => {
+  it('opens the request in Responder, and the push modal where the variant has no time off screens', () => {
+    expect(resolveNotificationRoute({ kind: 'timeOff', id: '55' }, createHrefBuilders(loadVariantModules('responder').routes))).toBe('/shifts/time-off/55');
+    expect(resolveNotificationRoute({ kind: 'timeOff', id: '55' }, createHrefBuilders(loadVariantModules('dispatch').routes))).toBeNull();
+  });
+});
+
+// Core's SH:{shiftDayId} pushes (Shifts SM1 notification policy): every variant with Shifts opens the day; the others show the push modal.
+describe('Shift notice push links', () => {
+  it('opens the shift day in Responder, and the push modal where the variant has no Shifts module', () => {
+    expect(resolveNotificationRoute({ kind: 'shiftDay', id: '123' }, createHrefBuilders(loadVariantModules('responder').routes))).toBe('/shifts/day/123');
+
+    for (const variant of ['unit', 'ic', 'dispatch', 'bigboard'] as const) {
+      expect(resolveNotificationRoute({ kind: 'shiftDay', id: '123' }, createHrefBuilders(loadVariantModules(variant).routes))).toBeNull();
+    }
+  });
+});
+
+// Core's VO:{token} and RC:{token} pushes (Shifts SM5): the Responder variant has the callbacks and recall screens; Dispatch does not.
+describe('Shifts SM5 push links', () => {
+  it('opens My offers / My recalls with the token in Responder, and the push modal elsewhere', () => {
+    const responder = createHrefBuilders(loadVariantModules('responder').routes);
+    const dispatch = createHrefBuilders(loadVariantModules('dispatch').routes);
+    expect(resolveNotificationRoute({ kind: 'vacancyOffer', id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90' }, responder)).toBe('/shifts/vacancies?token=a1b2c3d4e5f60718293a4b5c6d7e8f90');
+    expect(resolveNotificationRoute({ kind: 'recall', id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90' }, responder)).toBe('/shifts/recall?token=a1b2c3d4e5f60718293a4b5c6d7e8f90');
+    expect(resolveNotificationRoute({ kind: 'vacancyOffer', id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90' }, dispatch)).toBeNull();
+    expect(resolveNotificationRoute({ kind: 'recall', id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90' }, dispatch)).toBeNull();
+  });
+});

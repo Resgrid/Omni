@@ -37,6 +37,11 @@ export class ShiftDayRosterResultData {
   public ShiftSignupId: string = '';
   /** Pending entries are listed but are not on duty and do not fill a need. */
   public ApprovalPending: boolean = false;
+  /**
+   * On approved time off or other leave for the day (Shifts SM4): listed as "Off" — never the type — and not on duty. Undefined
+   * from servers that predate it.
+   */
+  public OnLeave?: boolean = false;
   public TradedFromUserId: string = '';
   public TradedFromName: string = '';
   /** Static shift (workshift) days: the unit the person crews. */

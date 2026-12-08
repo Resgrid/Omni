@@ -79,6 +79,7 @@ export interface OperationsState extends OperationsData {
   addExpense: (deploymentId: string, input: SaveExpenseInput) => Promise<WriteResult>;
   // Legal steps are online only: signature and approval need the server's answer.
   submitTimeReport: (reportId: string, deploymentId: string) => Promise<boolean>;
+  /** @deprecated Core 2026-12-07 refuses every call (typed signer names retired): sign through the signatures store (`signPoint`, `recordPaperSignature`). */
   signTimeReport: (input: SignTimeReportInput, deploymentId: string) => Promise<boolean>;
   approveTimeReport: (reportId: string, deploymentId: string) => Promise<boolean>;
   removeExpense: (expenseId: string, deploymentId: string) => Promise<boolean>;

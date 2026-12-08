@@ -1,7 +1,8 @@
+import { FeatureFlagKeys } from '@resgrid/auth';
 import type { Capabilities } from '@resgrid/config';
 import type { NavBadge } from '@resgrid/data';
 import type { LucideIcon } from 'lucide-react-native';
-import { Headset } from 'lucide-react-native';
+import { CalendarDays, Headset } from 'lucide-react-native';
 
 /**
  * This feature's nav entries, shaped like the app shell's `NavEntry` minus `placement` (the variant's nav.ts decides
@@ -31,4 +32,14 @@ const hasDispatcherDesk = (capabilities: Capabilities): boolean => capabilities.
  */
 export const dispatcherDeskNav: readonly FeatureNavEntry[] = [
   { id: 'dispatcher-desk', href: '/desk', labelKey: 'dispatcher_desk.title', defaultLabel: 'Dispatcher Desk', icon: Headset, badge: 'deskQueue', requiresCapability: hasDispatcherDesk },
+  // The day's dispatch rosters (Shifts SM2 §5.4): hidden unless the department's Shifts.Workspace flag is on (unknown flags are off).
+  {
+    id: 'dispatcher-desk-rosters',
+    href: '/desk/rosters',
+    labelKey: 'dispatcher_desk.rosters.title',
+    defaultLabel: 'Desk rosters',
+    icon: CalendarDays,
+    requiresFlag: FeatureFlagKeys.ShiftsWorkspace,
+    requiresCapability: hasDispatcherDesk,
+  },
 ];

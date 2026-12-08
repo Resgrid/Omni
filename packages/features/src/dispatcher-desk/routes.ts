@@ -10,6 +10,7 @@ export const DISPATCHER_DESK_ROUTE_PATTERNS = {
   item: '/desk/item/[id]',
   itemCall: '/desk/item/[id]/call',
   breaks: '/desk/breaks',
+  rosters: '/desk/rosters',
 } as const;
 
 export const dispatcherDeskRoutes = {
@@ -20,4 +21,6 @@ export const dispatcherDeskRoutes = {
   /** The new-call form started from an item's conversation; the saved call is linked to the item. */
   itemCall: (id: string): string | null => routePathWithId('dispatcherDesk.itemCall', id, (itemId) => `/desk/item/${itemId}/call`),
   breaks: (): string => '/desk/breaks',
+  /** The day's dispatch rosters (Shifts SM2, behind Shifts.Workspace). */
+  rosters: (): string => '/desk/rosters',
 } as const;

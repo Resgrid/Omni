@@ -19,13 +19,20 @@
  * | `FW:{watchId}`        | fire watch (assigned, handover, missed,  | fireWatch           |
  * |                       | escalation, issue found)                 |                     |
  * | `FIM:{impairmentId}`  | fire impairment over its threshold       | fireImpairment      |
+ * | `TO:{requestId}`      | time off request waiting / escalated /   | timeOff             |
+ * |                       | decided                                  |                     |
+ * | `VO:{token}`          | shift vacancy offer (and its outcome)    | vacancyOffer        |
+ * | `RC:{token}`          | emergency recall / deployment poll       | recall              |
+ * | `SH:{shiftDayId}`     | shift notice (roster, sign-up, trade,    | shiftDay            |
+ * |                       | approval, reminder) for one shift day    |                     |
  *
  * Parsing (Responder baseline): split on the FIRST ':' so an id containing one survives; whole multi-letter
- * prefixes (`nc`, `ct`, `nwo`, `na`, `rca`, `dq`, `db`, `fw`, `fim`) win over the first character; otherwise the first character decides. The
+ * prefixes (`nc`, `ct`, `nwo`, `na`, `rca`, `dq`, `db`, `fw`, `fim`, `to`, `vo`, `rc`, `sh`) win over the first character; otherwise the first character decides. The
  * colon-less legacy form is one type letter followed by digits only (`C1234`), so a multi-letter code that lost its
  * colon (`CT123`) is never read as a call. Every id must pass `isSafeRouteId` before it can become a target.
  */
 import { isSafeRouteId } from '@resgrid/core';
+import { isNumericRouteId } from '@resgrid/core/navigation/route-paths';
 
 /** `unitStatusTimer` (the unit's status console) comes only from notifications the app schedules itself, never a code. */
 export type NotificationKind =
@@ -43,7 +50,11 @@ export type NotificationKind =
   | 'deskItem'
   | 'deskBreak'
   | 'fireWatch'
-  | 'fireImpairment';
+  | 'fireImpairment'
+  | 'timeOff'
+  | 'vacancyOffer'
+  | 'recall'
+  | 'shiftDay';
 
 /** Where a notification points. The variant maps it to a route (`resolveRoute`) — or to nothing when it lacks the screen. */
 export interface NotificationTarget {
@@ -92,6 +103,16 @@ export const WHOLE_PREFIX_KINDS: Readonly<Record<string, NotificationKind>> = {
   // Industrial ERT G3 (Readiness Pro): fire watch alerts and an impairment over its threshold (F is an ordinary notification).
   fw: 'fireWatch',
   fim: 'fireImpairment',
+  // Shifts SM4 (Core EventTypes 86/87): a time off request waiting for an approver, escalated to a backup approver, or
+  // decided / cancelled (to its member). Without this, the first character would read `TO:` as a chat DM (`t:`).
+  to: 'timeOff',
+  // Shifts SM5 (Core ShiftOutreachService): a vacancy offer or its outcome (`VO:`), and an emergency recall or deployment poll (`RC:`; an
+  // emergency recall arrives on the critical "calls" channel with its own sound). The id is the answer token, never a database id, and
+  // `rc` is not `rca` (the whole prefix decides).
+  vo: 'vacancyOffer',
+  rc: 'recall',
+  // Shifts SM1 notification policy (Core ShiftNotificationGate.PushCodePrefix): a shift notice about one shift day opens that day.
+  sh: 'shiftDay',
 };
 
 /** First character of the code. */
@@ -118,8 +139,20 @@ export const categoryForEventCode = (eventCode: string): PushCategory => {
 /** Core's first-letter rule: anything starting with `C` is a critical call alert. */
 export const isCriticalEventCode = (eventCode: string): boolean => eventCode.trim().charAt(0).toLowerCase() === 'c';
 
+/** A Shifts SM5 answer token (`VO:` offers, `RC:` recalls). */
+const ANSWER_TOKEN = /^[0-9a-f]{32}$/i;
+
 const buildTarget = (kind: NotificationKind, prefix: string, id: string, options: ParseEventCodeOptions): NotificationTarget | null => {
   if (!isSafeRouteId(id)) return null;
+
+  // A time off request id is a positive integer (the detail route accepts nothing else).
+  if (kind === 'timeOff') return isNumericRouteId(id) ? { kind, id } : null;
+
+  // A shift day id is a positive integer (Core sends `SH:` only for shift days, never static shift days).
+  if (kind === 'shiftDay') return isNumericRouteId(id) ? { kind, id } : null;
+
+  // An offer or recall answer token is 32 hex characters (Core lowercases it); the screens answer by it, so nothing else routes.
+  if (kind === 'vacancyOffer' || kind === 'recall') return ANSWER_TOKEN.test(id) ? { kind, id: id.toLowerCase() } : null;
   if (kind === 'call') return prefix === 'nc' ? { kind, id, closed: true } : { kind, id };
   if (kind === 'chat') {
     let chatbot = false;

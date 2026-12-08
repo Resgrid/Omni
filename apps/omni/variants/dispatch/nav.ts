@@ -22,6 +22,7 @@ import { recurringCallsNav } from '@resgrid/features/recurring-calls/nav';
 import { routePlansNav } from '@resgrid/features/route-plans/nav';
 import { routesOverviewNav } from '@resgrid/features/routes-overview/nav';
 import { settingsNavEntries } from '@resgrid/features/settings/nav';
+import { onDutyNav } from '@resgrid/features/shift-roster/nav';
 import { unitsNav } from '@resgrid/features/units/nav';
 import { weatherAlertsNav } from '@resgrid/features/weather-alerts/nav';
 
@@ -55,6 +56,8 @@ export const routes = defineRoutes([
   'dispatcherDeskItem',
   'dispatcherDeskItemCall',
   'dispatcherDeskBreaks',
+  'dispatcherDeskRosters',
+  'onDuty',
   'pois',
   'poiDetail',
   'destinations',
@@ -109,7 +112,9 @@ export const routes = defineRoutes([
 export const nav = defineNav([
   // The console is the home (shell.homeRoute '/'); the dispatcher desk (routed work, breaks) sits right under it.
   ...featureNav(dispatchConsoleNav, 'sidebar', { order: 0 }),
-  ...featureNav(dispatcherDeskNav, 'sidebar', { order: 5 }),
+  ...featureNav(dispatcherDeskNav, 'sidebar', { order: 5, overrides: { 'dispatcher-desk-rosters': { order: 6 } } }),
+  // Shifts SM2: who is on duty now (every roster source), behind Shifts.Workspace.
+  ...featureNav(onDutyNav, 'sidebar', { order: 7 }),
   // Legacy order: calls, pending, awaiting resources, scheduled, archived, new call; the recurring call alerts sit beside
   // awaiting resources and the recurring calls beside the scheduled calls.
   ...featureNav(callsNav, 'sidebar', { order: 10, overrides: { 'call-new': { order: 15 } } }),

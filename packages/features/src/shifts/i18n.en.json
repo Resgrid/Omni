@@ -1,1 +1,21 @@
-{}
+{
+  "shifts.calendar_view.today_a11y": "Today",
+  "shifts.calendar_view.mine_a11y": "You are on a shift",
+  "shifts.calendar_view.carry_over_a11y": "A shift from the day before continues into this day",
+  "shifts.calendar_view.legend_carry": "From the day before",
+  "shifts.calendar_view.mode_a11y": "Calendar view",
+  "shifts.calendar_view.mode_month": "Month",
+  "shifts.calendar_view.mode_week": "Week",
+  "shifts.week.previous": "Previous week",
+  "shifts.week.next": "Next week",
+  "shifts.week.today": "Today",
+  "shifts.week.continued": "Continues from the day before",
+  "shifts.week.staffed": "Fully staffed",
+  "shifts.week.open_slots": "{{count}} open",
+  "shifts.week.needs": "Needs: {{needs}}",
+  "shifts.week.more_members": "+{{count}} more",
+  "shifts.week.no_members": "No one on the roster yet",
+  "shifts.week.empty_day": "No shifts",
+  "shifts.week.empty": "No shifts this week",
+  "shifts.week.loading": "Loading the week…"
+}

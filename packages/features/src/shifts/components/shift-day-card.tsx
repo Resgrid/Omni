@@ -5,8 +5,9 @@ import { Clock, Repeat, Truck, Users } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { endsLaterLabel } from '../lib/calendar-week';
 import { getAssignmentTypeKey, getMyStatusLabel } from '../lib/shift-rules';
-import { formatShiftDate, formatShiftTime, isOvernightShift, isWorkshiftDay } from '../lib/shift-time';
+import { formatShiftDate, formatShiftTime, isWorkshiftDay } from '../lib/shift-time';
 
 export interface ShiftDayCardProps {
   shiftDay: ShiftDayResultData;
@@ -21,8 +22,8 @@ export const ShiftDayCard: React.FC<ShiftDayCardProps> = React.memo(({ shiftDay,
   const locale = i18n.language;
   const myStatus = getMyStatusLabel(shiftDay.MyStatus);
   const date = formatShiftDate(shiftDay.ShiftDay || shiftDay.Start, locale);
-  const overnight = isOvernightShift(shiftDay.Start, shiftDay.End);
-  const timeRange = `${formatShiftTime(shiftDay.Start, locale)} – ${formatShiftTime(shiftDay.End, locale)}${overnight ? ` ${t('shifts.overnight')}` : ''}`;
+  const endsLater = endsLaterLabel(shiftDay.Start, shiftDay.End, t);
+  const timeRange = `${formatShiftTime(shiftDay.Start, locale)} – ${formatShiftTime(shiftDay.End, locale)}${endsLater ? ` ${endsLater}` : ''}`;
   // A static shift (workshift) day is crewed by its units, so it has no open slots; show the caller's unit instead.
   const isWorkshift = isWorkshiftDay(shiftDay);
   const staffing = isWorkshift ? (shiftDay.MyUnitName ?? '') : shiftDay.Filled ? t('shifts.status.filled') : t('shifts.status.open_slots', { count: shiftDay.OpenSlots });

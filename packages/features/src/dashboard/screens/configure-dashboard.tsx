@@ -7,6 +7,7 @@ import { StyleSheet } from 'react-native';
 
 import { NumberStepper, SettingsSection } from '../components/configure/setting-controls';
 import { WIDGET_SETTINGS_SECTION, WidgetSettingsPanel } from '../components/configure/widget-settings-panel';
+import { useAvailableWidgetTypes } from '../hooks/use-available-widget-types';
 import { useDashboardStore } from '../hooks/use-dashboard-store';
 import { useGridConfig } from '../hooks/use-grid-config';
 import { useWidgetSettingsStore } from '../hooks/use-widget-settings-store';
@@ -36,6 +37,7 @@ export default function ConfigureDashboardScreen({ initialWidget, onDone }: Conf
   const arrangeWidgets = useDashboardStore((state) => state.arrangeWidgets);
   const resetSection = useWidgetSettingsStore((state) => state.resetSection);
   const grid = useGridConfig();
+  const availableTypes = useAvailableWidgetTypes();
   const [selected, setSelected] = useState<WidgetType>(() => initialWidget ?? parseConfigureWidgetParam(params.widget) ?? widgets[0]?.type ?? WIDGET_TYPES[0] ?? 'calls');
 
   const onBoard = useMemo(() => new Set(widgets.map((widget) => widget.type)), [widgets]);
@@ -49,7 +51,7 @@ export default function ConfigureDashboardScreen({ initialWidget, onDone }: Conf
     <View className="flex-1 bg-background-50" testID="configure-dashboard-screen">
       <View className="border-b border-outline-200 bg-background-0">
         <ScrollRow contentContainerStyle={styles.tabs} testID="configure-dashboard-widgets">
-          {WIDGET_TYPES.map((type) => {
+          {availableTypes.map((type) => {
             const Icon = WIDGET_ICONS[type];
             const active = type === selected;
             return (

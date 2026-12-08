@@ -27,6 +27,7 @@ import {
   withdrawFromShiftDay,
 } from '@resgrid/api';
 import {
+  type LaborRuleFindingData,
   type OnDutyPersonResultData,
   type PendingApprovalsResultData,
   type ShiftActionResult,
@@ -55,6 +56,10 @@ export interface ShiftActionOutcome {
   errorCode: ShiftErrorCode | null;
   approvalPending: boolean;
   id: string;
+  /** Labor rules (Shifts SM4) asked for a reason: send the action again with one (`errorCode` `requires_reason`). */
+  requiresReason: boolean;
+  /** Labor rule findings: why it was refused, or the Warn / Info notes of one that went ahead. Empty from servers without labor rules. */
+  laborRuleFindings: LaborRuleFindingData[];
 }
 
 /** Lists a mutation can change; each is refetched after it succeeds. */
@@ -106,7 +111,8 @@ export interface ShiftsState extends ShiftsData {
   fetchMyShifts: (range?: { start?: string; end?: string }, options?: FetchOptions) => Promise<void>;
   fetchShiftDaysForDateRange: (start: string, end: string, shiftId?: string | null, options?: FetchOptions) => Promise<void>;
   /** The Sign up view: sign-up days in the next `SHIFT_SIGNUP_WINDOW_DAYS` with room for the caller. */
-  fetchSignupDays: (options?: FetchOptions) => Promise<void>;
+  /** Shift days open for sign-up from `today` (the department's "yyyy-MM-dd", SF-17; the device date when not given) for 30 days. */
+  fetchSignupDays: (options?: FetchOptions, today?: string) => Promise<void>;
   /**
    * Static shift (workshift) days for one list (`mine` keeps only days the caller crews). Older servers and departments
    * without static shifts answer empty or fail; either way the list is empty and the shift days still show (Responder).
@@ -124,15 +130,16 @@ export interface ShiftsState extends ShiftsData {
   fetchPersonnelOptions: (shiftDayId: string) => Promise<void>;
   refreshAfterMutation: (scopes: ShiftRefreshScope[]) => Promise<void>;
   // Mutations are online only: each returns the server outcome code for the UI to translate.
-  signupForShift: (shiftDayId: string, groupId: string) => Promise<ShiftActionOutcome>;
+  /** `laborRuleReason`: sent again with a reason after labor rules asked for one (Shifts SM4). */
+  signupForShift: (shiftDayId: string, groupId: string, laborRuleReason?: string) => Promise<ShiftActionOutcome>;
   withdrawFromShift: (shiftSignupId: string) => Promise<ShiftActionOutcome>;
   requestTrade: (shiftDayId: string, userIds: string[], note: string, options?: { workshift?: boolean }) => Promise<ShiftActionOutcome>;
   respondToTrade: (tradeId: string, accept: boolean, note: string, offeredShiftSignupIds?: string[]) => Promise<ShiftActionOutcome>;
-  finishTrade: (tradeId: string, acceptedUserId: string, targetShiftSignupId: string | null) => Promise<ShiftActionOutcome>;
+  finishTrade: (tradeId: string, acceptedUserId: string, targetShiftSignupId: string | null, laborRuleReason?: string) => Promise<ShiftActionOutcome>;
   cancelTrade: (tradeId: string) => Promise<ShiftActionOutcome>;
   reviewSignup: (shiftSignupId: string, approve: boolean, note: string) => Promise<ShiftActionOutcome>;
-  reviewTrade: (tradeId: string, approve: boolean, note: string) => Promise<ShiftActionOutcome>;
-  assignToShiftDay: (shiftDayId: string, userId: string, groupId: string) => Promise<ShiftActionOutcome>;
+  reviewTrade: (tradeId: string, approve: boolean, note: string, laborRuleReason?: string) => Promise<ShiftActionOutcome>;
+  assignToShiftDay: (shiftDayId: string, userId: string, groupId: string, laborRuleReason?: string) => Promise<ShiftActionOutcome>;
   removeFromShiftDay: (shiftDayId: string, userId: string, note: string) => Promise<ShiftActionOutcome>;
 }
 
@@ -165,12 +172,22 @@ const num = (value: string): number => {
 export const toShiftOutcome = (result: ShiftActionResult | null): ShiftActionOutcome => {
   const errorCode = result?.ErrorCode ? (result.ErrorCode as ShiftErrorCode) : null;
   const failed = errorCode !== null || (typeof result?.Status === 'string' && result.Status.toLowerCase() === 'failure');
-  return { success: !failed, errorCode: failed ? (errorCode ?? 'unknown') : null, approvalPending: result?.ApprovalPending === true, id: result?.Id ?? '' };
+  return {
+    success: !failed,
+    errorCode: failed ? (errorCode ?? 'unknown') : null,
+    approvalPending: result?.ApprovalPending === true,
+    id: result?.Id ?? '',
+    requiresReason: failed && result?.RequiresReason === true,
+    laborRuleFindings: result?.LaborRuleFindings ?? [],
+  };
 };
+
+/** The labor rule reason to send: trimmed, and left out when blank (servers without labor rules never see it). */
+const laborRuleReasonOf = (reason: string | undefined): string | undefined => reason?.trim() || undefined;
 
 const failureOutcome = (error: unknown): ShiftActionOutcome => {
   const code = toDataError(error).code;
-  return { success: false, errorCode: code === 'network' || code === 'timeout' ? 'network' : 'unknown', approvalPending: false, id: '' };
+  return { success: false, errorCode: code === 'network' || code === 'timeout' ? 'network' : 'unknown', approvalPending: false, id: '', requiresReason: false, laborRuleFindings: [] };
 };
 
 let runner: SliceRunner<ShiftsSlice, ShiftsState>;
@@ -225,8 +242,10 @@ export const useShiftsStore = create<ShiftsState>()(
             { flightKey: `calendar:${start}|${end}|${shiftId ?? ''}` }
           );
         },
-        fetchSignupDays: async () => {
-          const from = new Date(dataNow());
+        fetchSignupDays: async (_options, today) => {
+          const day = today ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(today) : null;
+          // The window starts on the department's date the screen worked out (SF-17), never a device date a zone away.
+          const from = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(dataNow());
           const to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + SHIFT_SIGNUP_WINDOW_DAYS);
           await runner.run(
             'signup',
@@ -331,8 +350,11 @@ export const useShiftsStore = create<ShiftsState>()(
           await Promise.all(tasks);
         },
 
-        signupForShift: (shiftDayId, groupId) =>
-          mutate(async () => (await signupForShiftDay(ctx(), { ShiftDayId: num(shiftDayId), GroupId: num(groupId) })) as unknown as ShiftActionResult, ['today', 'mine', 'calendar']),
+        signupForShift: (shiftDayId, groupId, laborRuleReason) =>
+          mutate(
+            async () => (await signupForShiftDay(ctx(), { ShiftDayId: num(shiftDayId), GroupId: num(groupId), LaborRuleReason: laborRuleReasonOf(laborRuleReason) })) as unknown as ShiftActionResult,
+            ['today', 'mine', 'calendar']
+          ),
         withdrawFromShift: (shiftSignupId) => mutate(() => withdrawFromShiftDay(ctx(), { ShiftSignupId: num(shiftSignupId) }), ['today', 'mine', 'calendar']),
         requestTrade: (shiftDayId, userIds, note, options) =>
           mutate(
@@ -341,15 +363,23 @@ export const useShiftsStore = create<ShiftsState>()(
           ),
         respondToTrade: (tradeId, accept, note, offered) =>
           mutate(() => respondToShiftTrade(ctx(), { ShiftSignupTradeId: num(tradeId), Accept: accept, Note: note, OfferedShiftSignupIds: offered ? offered.map(num) : null }), ['trades', 'mine']),
-        finishTrade: (tradeId, acceptedUserId, targetShiftSignupId) =>
+        finishTrade: (tradeId, acceptedUserId, targetShiftSignupId, laborRuleReason) =>
           mutate(
-            () => finishShiftTrade(ctx(), { ShiftSignupTradeId: num(tradeId), AcceptedUserId: acceptedUserId, TargetShiftSignupId: targetShiftSignupId === null ? null : num(targetShiftSignupId) }),
+            () =>
+              finishShiftTrade(ctx(), {
+                ShiftSignupTradeId: num(tradeId),
+                AcceptedUserId: acceptedUserId,
+                TargetShiftSignupId: targetShiftSignupId === null ? null : num(targetShiftSignupId),
+                LaborRuleReason: laborRuleReasonOf(laborRuleReason),
+              }),
             ['trades', 'mine', 'calendar']
           ),
         cancelTrade: (tradeId) => mutate(() => cancelShiftTrade(ctx(), { ShiftSignupTradeId: num(tradeId) }), ['trades']),
         reviewSignup: (shiftSignupId, approve, note) => mutate(() => reviewShiftSignup(ctx(), { ShiftSignupId: num(shiftSignupId), Approve: approve, Note: note }), ['approvals', 'calendar']),
-        reviewTrade: (tradeId, approve, note) => mutate(() => reviewShiftTrade(ctx(), { ShiftSignupTradeId: num(tradeId), Approve: approve, Note: note }), ['approvals', 'trades']),
-        assignToShiftDay: (shiftDayId, userId, groupId) => mutate(() => assignToShiftDay(ctx(), { ShiftDayId: num(shiftDayId), UserId: userId, GroupId: num(groupId) }), ['calendar', 'today', 'onduty']),
+        reviewTrade: (tradeId, approve, note, laborRuleReason) =>
+          mutate(() => reviewShiftTrade(ctx(), { ShiftSignupTradeId: num(tradeId), Approve: approve, Note: note, LaborRuleReason: laborRuleReasonOf(laborRuleReason) }), ['approvals', 'trades']),
+        assignToShiftDay: (shiftDayId, userId, groupId, laborRuleReason) =>
+          mutate(() => assignToShiftDay(ctx(), { ShiftDayId: num(shiftDayId), UserId: userId, GroupId: num(groupId), LaborRuleReason: laborRuleReasonOf(laborRuleReason) }), ['calendar', 'today', 'onduty']),
         removeFromShiftDay: (shiftDayId, userId, note) => mutate(() => removeFromShiftDay(ctx(), { ShiftDayId: num(shiftDayId), UserId: userId, Note: note }), ['calendar', 'today', 'onduty']),
       };
     },

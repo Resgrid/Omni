@@ -29,6 +29,7 @@ jest.mock('@resgrid/api', () => {
     getMyTasks: jest.fn(),
     getTaskBoard: jest.fn(),
     getTask: jest.fn(),
+    getTaskCrews: jest.fn(),
     createTask: jest.fn(),
     claimTask: jest.fn(),
     startTask: jest.fn(),
@@ -171,6 +172,18 @@ describe('tasks store: lists and availability', () => {
     await useTasksStore.getState().fetchTask('gone');
     expect(useTasksStore.getState().availability).toBe('unknown');
     expect(isTasksUnavailable({ code: 'network', messageKey: '' })).toBe(false);
+  });
+
+  it('reads the crew choices into memory only, and a failed read never hides the module', async () => {
+    jest.mocked(api.getTaskCrews).mockResolvedValueOnce(ok([{ Crew: 'A', ShiftNames: ['A shift'], OnDutyNow: true, NextWorkDay: null }]));
+    await useTasksStore.getState().fetchCrews();
+    expect(useTasksStore.getState().crews.map((crew) => crew.Crew)).toEqual(['A']);
+    await flush();
+    expect(persisted(runtime.kv, 'omni-tasks-storage')?.state).not.toHaveProperty('crews');
+
+    jest.mocked(api.getTaskCrews).mockRejectedValueOnce(new ApiError({ kind: 'http', status: 404, problemType: 'department_task_TasksUnavailable' }));
+    await useTasksStore.getState().fetchCrews();
+    expect(useTasksStore.getState().availability).not.toBe('unavailable');
   });
 
   it('turns the module read only on 402 and reads the task again after a refused online step', async () => {

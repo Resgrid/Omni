@@ -59,6 +59,11 @@ export const FEATURE_MODULES = [
   'reviews',
   // Workforce Pro shift log and handover (shifts plan §11.6 SM12; Workforce.Pro + Workforce.ShiftLog at run time).
   'shift-logs',
+  // Workforce Pro time and pay: my timecard, the time clock, balances and timecard approval (shifts plan §14 SM7; Workforce.Pro +
+  // Workforce.Timecards at run time, the clock, balances and approval as TimePay/GetAccess says).
+  'timecards',
+  // e-Sign in the apps: Signatures to sign and one request to sign or decline (Core Signatures v4; no flag, a 404 hides it at run time).
+  'signatures',
   'approve-sign-in',
   'unit-status',
   'unit-routes',

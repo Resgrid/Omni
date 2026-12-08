@@ -9,7 +9,10 @@
 /** Where one log stands (derived on the server). */
 export const ShiftLogState = { Open: 1, HandoverSigned: 2, HandoverAcknowledged: 3, Finalized: 4 } as const;
 
-/** What opens a department's logs: a shift's days for a group, or one log a day for a group. Crew is reserved. */
+/**
+ * What opens a department's logs: a shift's days for a group, one log a day for a group, or one log per tour an SM3 crew works in a
+ * group (Crew; the handover goes to the crew that comes on next).
+ */
 export const ShiftLogAnchorKind = { ShiftGroup: 1, DailyGroup: 2, Crew: 3 } as const;
 
 /** The activity digest's sources (stable keys, stored in frozen logs). */
@@ -29,6 +32,9 @@ export const ShiftLogDigestSourceKey = {
   Crew: 'crew',
   HandoverSignoff: 'handover-signoff',
   HandoverAcknowledgement: 'handover-ack',
+  /** Readiness Pro fire watches that ran during the log, and impairments in effect (references and times only). */
+  FireWatches: 'fire-watches',
+  Impairments: 'impairments',
 } as const;
 
 /** Most entries a log holds, and the longest entry text (Core's `ShiftLogRules`). */

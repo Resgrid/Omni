@@ -16,6 +16,10 @@ const HOUR_WIDTH = { phone: 64, tablet: 96 } as const;
 // The ticks are whole UTC hours: with minutes the label reads right in a half-hour zone too (05:30, not 5 AM).
 const HOUR_LABEL: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
 
+/** "07:00–19:00" in the department's zone, for screen readers (the bars carry it only as position). */
+const spanText = (span: TimelineSegment, timeZone: string | null): string =>
+  `${formatUtcInDepartmentTime(new Date(span.startMs).toISOString(), timeZone, HOUR_LABEL)}–${formatUtcInDepartmentTime(new Date(span.endMs).toISOString(), timeZone, HOUR_LABEL)}`;
+
 export interface CoverageTimelineViewProps {
   coverage: DispatcherCoverageResultData;
   now: number;
@@ -110,7 +114,18 @@ export const CoverageTimelineView: React.FC<CoverageTimelineViewProps> = ({ cove
                 </Text>
               ))}
             </View>
-            <View style={styles.row} className="rounded bg-success-50" testID={`${testID}-coverage-lane`}>
+            {/* The coverage lane states its gaps to screen readers (SF-32): the colours alone say nothing there. */}
+            <View
+              style={styles.row}
+              className="rounded bg-success-50"
+              accessible
+              accessibilityLabel={
+                timeline.belowMinimum.length > 0
+                  ? `${t('dispatcher_desk.timeline.coverage')}: ${t('dispatcher_desk.timeline.legend_below')} ${timeline.belowMinimum.map((span) => spanText(span, timeZone)).join(', ')}`
+                  : t('dispatcher_desk.timeline.coverage')
+              }
+              testID={`${testID}-coverage-lane`}
+            >
               <Lane spans={timeline.belowMinimum} timeline={timeline} width={width} className="bg-error-500" testID={`${testID}-below-minimum`} />
               <Lane spans={timeline.overlaps} timeline={timeline} width={width} className="border border-warning-500" hatched testID={`${testID}-overlap`} />
             </View>
@@ -119,7 +134,16 @@ export const CoverageTimelineView: React.FC<CoverageTimelineViewProps> = ({ cove
                 {row.duty.map((duty) => {
                   const box = segmentBox(duty, timeline, width);
 
-                  return <View key={`duty-${duty.startMs}`} className="absolute bottom-2 top-2 rounded bg-primary-100" style={{ left: box.left, width: box.width }} testID={`${testID}-duty-${row.userId}`} />;
+                  return (
+                    <View
+                      key={`duty-${duty.startMs}`}
+                      className="absolute bottom-2 top-2 rounded bg-primary-100"
+                      style={{ left: box.left, width: box.width }}
+                      accessible
+                      accessibilityLabel={`${row.name}: ${t('dispatcher_desk.timeline.legend_duty')} ${spanText(duty, timeZone)}`}
+                      testID={`${testID}-duty-${row.userId}`}
+                    />
+                  );
                 })}
                 {row.breaks.map((entry) => {
                   const box = segmentBox(entry, timeline, width);
@@ -130,7 +154,8 @@ export const CoverageTimelineView: React.FC<CoverageTimelineViewProps> = ({ cove
                       key={entry.breakEntry.DispatcherBreakId}
                       className={`absolute bottom-1 top-1 justify-center overflow-hidden rounded px-1 ${tone}`}
                       style={{ left: box.left, width: box.width }}
-                      accessibilityLabel={`${row.name}: ${t(breakTypeLabelKey(entry.breakEntry.BreakType))}`}
+                      accessible
+                      accessibilityLabel={`${row.name}: ${t(breakTypeLabelKey(entry.breakEntry.BreakType))}, ${t(entry.overdue ? 'dispatcher_desk.timeline.legend_overdue' : entry.taken ? 'dispatcher_desk.timeline.legend_taken' : 'dispatcher_desk.timeline.legend_planned')} ${spanText(entry, timeZone)}`}
                       testID={`${testID}-break-${entry.breakEntry.DispatcherBreakId}${entry.overdue ? '-overdue' : entry.taken ? '-taken' : '-planned'}`}
                     >
                       {box.width > 40 ? (

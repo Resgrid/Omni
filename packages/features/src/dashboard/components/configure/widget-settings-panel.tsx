@@ -28,6 +28,7 @@ export const WIDGET_SETTINGS_SECTION: Readonly<Record<WidgetType, WidgetSettings
   weather_alerts: 'weatherAlerts',
   scheduled_calls: 'scheduledCalls',
   unit_alerts: null,
+  shift_roster: null,
 };
 
 /** Settings of one section plus a typed updater. */
@@ -537,6 +538,12 @@ export const WidgetSettingsPanel: React.FC<{ type: WidgetType }> = ({ type }) =>
       return (
         <SettingsSection title={t('configure.options')} testID="configure-unit-alerts-hint">
           <Text className="text-sm text-typography-600">{t('dashboard.unit_alerts_hint')}</Text>
+        </SettingsSection>
+      );
+    case 'shift_roster':
+      return (
+        <SettingsSection title={t('configure.options')} testID="configure-shift-roster-hint">
+          <Text className="text-sm text-typography-600">{t('dashboard.shift_roster_hint')}</Text>
         </SettingsSection>
       );
     default:

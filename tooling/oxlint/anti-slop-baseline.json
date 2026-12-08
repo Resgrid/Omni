@@ -2867,7 +2867,7 @@
     "anti-slop/require-readable-spacing": 4
   },
   "packages/features/src/operations/hooks/use-time-workspace.ts": {
-    "anti-slop/require-readable-spacing": 17
+    "anti-slop/require-readable-spacing": 16
   },
   "packages/features/src/operations/index.ts": {
     "anti-slop/require-readable-spacing": 9
@@ -3182,7 +3182,7 @@
     "anti-slop/require-readable-spacing": 16
   },
   "packages/features/src/shifts/lib/shift-loaders.ts": {
-    "anti-slop/require-readable-spacing": 16,
+    "anti-slop/require-readable-spacing": 15,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/features/src/shifts/lib/shift-rules.ts": {

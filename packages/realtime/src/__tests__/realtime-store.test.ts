@@ -1,6 +1,6 @@
 import { HUB_JOIN_MAX_ATTEMPTS, HUB_JOIN_RETRY_MS, reconnectDelayForAttempt } from '../constants';
 import { type HubJoinInfo, onRealtimeEvent } from '../event-bus';
-import { COMMON_EVENTING_EVENTS, NAVIGATION_ETA_MODULES, resolveRealtimeFeatures, showsNavigationEtas, showsUnitStatusAlerts, UNIT_STATUS_ALERT_MODULES } from '../events';
+import { COMMON_EVENTING_EVENTS, NAVIGATION_ETA_MODULES, resolveRealtimeFeatures, SHIFT_ROSTER_MODULES, showsNavigationEtas, showsShiftRosters, showsUnitStatusAlerts, UNIT_STATUS_ALERT_MODULES } from '../events';
 import { getWantedHubs, teardownRealtime, useRealtimeStore } from '../realtime-store';
 import { signalRService } from '../signalr-service';
 import { type FakeHubConnection, fakeSignalR } from './fakes/signalr';
@@ -29,8 +29,8 @@ describe('resolveRealtimeFeatures (per-variant event sets)', () => {
     const bigboard = resolveRealtimeFeatures(VARIANTS.bigboard);
 
     [responder, unit, ic, dispatch, bigboard].forEach((features) => expect(features.eventingEvents).toEqual(expect.arrayContaining([...COMMON_EVENTING_EVENTS])));
-    expect(responder.eventingEvents).toEqual([...COMMON_EVENTING_EVENTS]);
-    expect(unit.eventingEvents).toEqual([...COMMON_EVENTING_EVENTS, 'unitStatusAlertUpdated']);
+    expect(responder.eventingEvents).toEqual([...COMMON_EVENTING_EVENTS, 'shiftRosterUpdated']);
+    expect(unit.eventingEvents).toEqual([...COMMON_EVENTING_EVENTS, 'unitStatusAlertUpdated', 'shiftRosterUpdated']);
     expect(ic.eventingEvents).toEqual([...COMMON_EVENTING_EVENTS, 'checkInUpdated']);
     expect(dispatch.eventingEvents).toEqual([
       ...COMMON_EVENTING_EVENTS,
@@ -43,8 +43,9 @@ describe('resolveRealtimeFeatures (per-variant event sets)', () => {
       'intakeConversationUpdated',
       'unitStatusAlertUpdated',
       'unitNavigationUpdated',
+      'shiftRosterUpdated',
     ]);
-    expect(bigboard.eventingEvents).toEqual([...COMMON_EVENTING_EVENTS, 'unitStatusAlertUpdated', 'unitNavigationUpdated']);
+    expect(bigboard.eventingEvents).toEqual([...COMMON_EVENTING_EVENTS, 'unitStatusAlertUpdated', 'unitNavigationUpdated', 'shiftRosterUpdated']);
     expect(COMMON_EVENTING_EVENTS).toEqual(expect.arrayContaining(['weatherAlertReceived', 'weatherAlertUpdated', 'weatherAlertExpired', 'checklistUpdated', 'departmentUpdated']));
   });
 
@@ -58,6 +59,16 @@ describe('resolveRealtimeFeatures (per-variant event sets)', () => {
     expect(resolveRealtimeFeatures(VARIANTS.ic).eventingEvents).not.toContain('unitNavigationUpdated');
     // A manifest that gains the dashboard module gets the event without any variant check.
     expect(resolveRealtimeFeatures({ ...VARIANTS.responder, modules: [...VARIANTS.responder.modules, 'dashboard'] }).eventingEvents).toContain('unitNavigationUpdated');
+  });
+
+  it('subscribes shift roster changes where a screen shows a roster (Shifts, dashboard, unit console, dispatcher desk), never by app', () => {
+    expect(SHIFT_ROSTER_MODULES).toEqual(['shifts', 'dashboard', 'unit-status']);
+    expect(showsShiftRosters(['shifts'])).toBe(true);
+    expect(showsShiftRosters(['dispatch-console'])).toBe(false);
+    expect(showsShiftRosters(['dispatch-console'], true)).toBe(true);
+    // IC shows no roster today.
+    expect(resolveRealtimeFeatures(VARIANTS.ic).eventingEvents).not.toContain('shiftRosterUpdated');
+    expect(resolveRealtimeFeatures({ ...VARIANTS.ic, modules: [...VARIANTS.ic.modules, 'shifts'] }).eventingEvents).toContain('shiftRosterUpdated');
   });
 
   it('subscribes unit status timer acknowledgements by module (dashboard, dispatch console, unit console), never by app', () => {
@@ -242,6 +253,21 @@ describe('realtime store', () => {
 
       expect(navigation).toHaveBeenCalledWith('7', payload);
       expect(state().lastEventName).toBe('unitNavigationUpdated');
+    });
+
+    it('forwards shiftRosterUpdated with the shift day id and the payload (Core Worker sends both)', async () => {
+      setupRealtime(VARIANTS.responder);
+      const roster = jest.fn();
+      onRealtimeEvent('shiftRosterUpdated', roster);
+      await state().connectEventingHub();
+      const connection = fakeSignalR.latest(EVENTING);
+      expect(connection.handlers.has('shiftRosterUpdated')).toBe(true);
+
+      const payload = '{"shiftId":3,"day":"2026-12-08"}';
+      connection.serverPush('shiftRosterUpdated', 41, payload);
+
+      expect(roster).toHaveBeenCalledWith('41', payload);
+      expect(state().lastEventName).toBe('shiftRosterUpdated');
     });
 
     it.each(['responder', 'unit', 'ic', 'dispatch', 'bigboard'] as const)('forwards aiDestinationAdviceUpdated with the call id and payload in %s (every app opens call detail)', async (variant) => {

@@ -3,7 +3,8 @@ import { HStack, Pressable, ScrollRow, Text, View } from '@resgrid/ui';
 import { X } from 'lucide-react-native';
 import React from 'react';
 
-import { WIDGET_ICONS, WIDGET_LABEL_KEYS, WIDGET_TYPES, type WidgetType } from '../lib/widget-types';
+import { useAvailableWidgetTypes } from '../hooks/use-available-widget-types';
+import { WIDGET_ICONS, WIDGET_LABEL_KEYS, type WidgetType } from '../lib/widget-types';
 
 export interface AddWidgetMenuProps {
   /** Types already on the board (a board shows each type once). */
@@ -12,10 +13,11 @@ export interface AddWidgetMenuProps {
   onClose: () => void;
 }
 
-/** The strip of widget types that can still be added. */
+/** The strip of widget types that can still be added (a type behind a department flag that is off is not offered). */
 export const AddWidgetMenu: React.FC<AddWidgetMenuProps> = ({ usedTypes, onAdd, onClose }) => {
   const { t } = useTranslation();
-  const available = WIDGET_TYPES.filter((type) => !usedTypes.includes(type));
+  const availableTypes = useAvailableWidgetTypes();
+  const available = availableTypes.filter((type) => !usedTypes.includes(type));
   return (
     <View className="border-b border-outline-200 bg-background-50 px-3 py-2" testID="dashboard-add-menu">
       <HStack className="mb-2 items-center justify-between">

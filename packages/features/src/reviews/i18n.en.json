@@ -41,6 +41,7 @@
   "reviews.lane.training_submissions": "Training to review",
   "reviews.lane.shift_logs": "Shift logs",
   "reviews.lane.trade_approvals": "Shift trades to approve",
+  "reviews.lane.fire_watch_close_outs": "Fire watches to close",
   "reviews.lane.approval_requests": "Approval requests",
   "reviews.item_untitled": "Item",
   "reviews.submitted": "Submitted: {{detail}}",

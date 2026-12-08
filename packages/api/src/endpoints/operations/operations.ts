@@ -117,7 +117,11 @@ export const saveExpense = (ctx: ApiContext, body: SaveExpenseInput, options?: R
 /** Replaces the entries of the subjects the caller may write (every subject for a manager); other subjects' entries stay as stored. StartLocal/EndLocal, when sent, are department-local wall clock and win over StartTime/EndTime. Validation errors come back with the unchanged report and status Failure. `POST /TimeReports/SaveTimeEntries` — legacy: DIRU. */
 export const saveTimeEntries = (ctx: ApiContext, body: SaveTimeEntriesInput, options?: RequestOptions): Promise<TimeReportResponse> => request<TimeReportResponse>(ctx, E.saveTimeEntries, { body }, options);
 
-/** Crew boss / contractor signature (the acting user) and/or the customer signer's typed name. `POST /TimeReports/SignTimeReport` — legacy: DIRU. */
+/**
+ * Crew boss / contractor signature (the acting user) and/or the customer signer's typed name. `POST /TimeReports/SignTimeReport` — legacy: DIRU.
+ * @deprecated Core 2026-12-07 refuses every call (`timereports_contractor_signature_required` / `timereports_typed_signer_retired`): the crew boss
+ * signs the TimeReportContractorSignature point (`signPoint`) and the agency signer signs on the web or on paper (`recordPaperSignature`).
+ */
 export const signTimeReport = (ctx: ApiContext, body: SignTimeReportInput, options?: RequestOptions): Promise<TimeReportResponse> => request<TimeReportResponse>(ctx, E.signTimeReport, { body }, options);
 
 /** `POST /TimeReports/SubmitTimeReport` — legacy: DIRU. */

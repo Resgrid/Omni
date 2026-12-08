@@ -13,6 +13,7 @@ import {
   getTaskBoard,
   getTaskBoardCounts,
   getTaskCategories,
+  getTaskCrews,
   getTaskFileImage,
   getTaskRecordWork,
   getTasksAccess,
@@ -28,6 +29,7 @@ import {
   DepartmentTaskAudienceKind,
   type DepartmentTaskBoardCounts,
   type DepartmentTaskCategory,
+  type DepartmentTaskCrewChoice,
   type DepartmentTaskDetail,
   DepartmentTaskLane,
   type DepartmentTaskModuleAccess,
@@ -160,7 +162,7 @@ export interface QueuedTaskWrite {
 /** A cached copy of a task's row: its detail, or its row in one of the lists. */
 export type TaskCopy = 'detail' | TaskListKey;
 
-type TasksSlice = 'access' | 'mine' | 'audiences' | 'created' | 'board' | 'counts' | 'detail' | 'categories' | 'recordWork' | 'image';
+type TasksSlice = 'access' | 'mine' | 'audiences' | 'created' | 'board' | 'counts' | 'detail' | 'categories' | 'recordWork' | 'crews' | 'image';
 
 /** A photo or PDF to send (SM10b): a local file (sent as a Blob on web, as its descriptor on native). */
 export type TaskFileUpload = UploadFile;
@@ -182,6 +184,8 @@ interface TasksData extends SliceMeta<TasksSlice> {
   detailOrder: string[];
   categories: DepartmentTaskCategory[];
   recordWork: DepartmentTaskRecordWorkItem[];
+  /** The SM3 crews a new task can be for (memory only: read when the form opens, never persisted). */
+  crews: DepartmentTaskCrewChoice[];
   queued: Record<string, QueuedTaskWrite>;
   /** Comments waiting to send, by event id (memory only: private text never reaches plain storage). */
   pendingComments: Record<string, TaskCommentPayload>;
@@ -213,6 +217,8 @@ export interface TasksState extends TasksData {
   fetchTask: (id: string, options?: FetchOptions) => Promise<DepartmentTaskDetail | null>;
   fetchCategories: (options?: FetchOptions) => Promise<void>;
   fetchRecordWork: (options?: FetchOptions) => Promise<void>;
+  /** The crews a task can be for (Crew and OnDutyCrew audiences); empty while the rotations bind none. */
+  fetchCrews: (options?: FetchOptions) => Promise<void>;
   /** Offline-capable: one outbox entry per RequestId, so a resend is stored once. */
   createTask: (input: Omit<TaskCreateInput, 'RequestId'>, options?: TaskCreateOptions) => Promise<WriteResult>;
   /** Offline-capable steps at the revision last read (claim, start, block with a reason, complete with a note). */
@@ -264,6 +270,7 @@ const initialData = (): TasksData => ({
   detailOrder: [],
   categories: [],
   recordWork: [],
+  crews: [],
   queued: {},
   pendingComments: {},
   imagesById: {},
@@ -648,6 +655,14 @@ export const useTasksStore = create<TasksState>()(
           );
 
           if (!result.ok && !result.stale) markUnavailable(result.error);
+        },
+        fetchCrews: async () => {
+          // A failed read leaves the crew choices out of the form; it never marks the module unavailable.
+          await runner.run(
+            'crews',
+            async () => unwrapList(await getTaskCrews(ctx())),
+            (crews) => ({ crews })
+          );
         },
         createTask: async (input, options) => {
           set({ actionError: null });

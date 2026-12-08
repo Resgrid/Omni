@@ -34,6 +34,8 @@
   "shift_logs.source.crew": "Crew",
   "shift_logs.source.handover_signoff": "Outgoing sign-off",
   "shift_logs.source.handover_ack": "Incoming acknowledgement",
+  "shift_logs.source.fire_watches": "Fire watches",
+  "shift_logs.source.impairments": "Impairments",
   "shift_logs.source.other": "Other",
   "shift_logs.entries": "Entries",
   "shift_logs.entries_none": "No entries yet",

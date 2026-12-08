@@ -43,7 +43,18 @@ export const QueueItemRow: React.FC<QueueItemRowProps> = ({ item, userId, now, i
         onPress={() => onPress(item)}
         accessibilityRole="button"
         accessibilityState={{ selected: isSelected }}
-        accessibilityLabel={`${t(kindLabelKey(item.Kind))}: ${title}`}
+        // The label stands in for the row's text, so it carries the state, the badges and the wait too (SF-32).
+        accessibilityLabel={[
+          `${t(kindLabelKey(item.Kind))}: ${title}`,
+          stateLabel,
+          item.UnreadCount > 0 ? (item.UnreadCount > 99 ? '99+' : String(item.UnreadCount)) : null,
+          heldByOther && item.AssignedUserName ? t('dispatcher_desk.queue.held_by', { name: item.AssignedUserName }) : null,
+          item.CallerWaiting ? t('dispatcher_desk.voice.caller_waiting') : null,
+          item.EscalatedOn && isWaitingInQueue(item) ? t('dispatcher_desk.queue.escalated') : null,
+          t('dispatcher_desk.queue.waited', { minutes: waited }),
+        ]
+          .filter((part): part is string => !!part)
+          .join(', ')}
         className="flex-1 flex-row items-start"
         testID={`desk-item-${item.DispatcherQueueItemId}`}
       >

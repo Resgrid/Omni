@@ -1,3 +1,5 @@
+import type { LaborRuleShiftErrorCode } from '../laborRules/laborRules';
+
 /**
  * Server `ShiftAssignmentTypes`; a shift day's `ShiftType` carries the same values. `Workshift` (a static
  * shift: a set period of unit crews, server `StaffedShiftTypes.Workshift`) only appears as a day's or a
@@ -81,5 +83,8 @@ export const SHIFT_SERVER_ERROR_CODES = [
 
 export type ShiftServerErrorCode = (typeof SHIFT_SERVER_ERROR_CODES)[number];
 
-/** Server codes plus the two the app derives itself: no HTTP answer at all, and anything unrecognised. */
-export type ShiftErrorCode = ShiftServerErrorCode | 'network' | 'unknown';
+/**
+ * Server codes, the labor rule codes (Shifts SM4: `requires_reason`, `labor_rule_blocked`), and the two the app derives itself: no HTTP
+ * answer at all, and anything unrecognised.
+ */
+export type ShiftErrorCode = ShiftServerErrorCode | LaborRuleShiftErrorCode | 'network' | 'unknown';

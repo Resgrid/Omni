@@ -1,6 +1,7 @@
 import type {
   DepartmentTaskBoardCounts,
   DepartmentTaskCategory,
+  DepartmentTaskCrewChoice,
   DepartmentTaskDetail,
   DepartmentTaskFileView,
   DepartmentTaskModuleAccess,
@@ -30,6 +31,7 @@ export const tasksEndpoints = defineEndpoints('tasks', {
   getTask: { method: 'GET', path: '/Tasks/GetTask/{id}' },
   getTaskCategories: { method: 'GET', path: '/Tasks/GetCategories', query: ['includeArchived'] },
   getTaskRecordWork: { method: 'GET', path: '/Tasks/GetRecordWork' },
+  getTaskCrews: { method: 'GET', path: '/Tasks/GetCrews' },
   createTask: { method: 'POST', path: '/Tasks/CreateTask', body: 'json' },
   editTask: { method: 'POST', path: '/Tasks/EditTask', body: 'json' },
   claimTask: { method: 'POST', path: '/Tasks/Claim', body: 'json' },
@@ -77,6 +79,9 @@ export const getTaskCategories = (ctx: ApiContext, params: { includeArchived?: b
 
 /** The member's open Records work assignments, read only (open the record to work on them). `GET /Tasks/GetRecordWork`. */
 export const getTaskRecordWork = (ctx: ApiContext, options?: RequestOptions): TaskResult<DepartmentTaskRecordWorkItem[]> => request<TasksApiResult<DepartmentTaskRecordWorkItem[]>>(ctx, E.getTaskRecordWork, {}, options);
+
+/** The SM3 crews a task can be for (Crew audience; OnDutyCrew is "*"). Empty while the rotations bind none. `GET /Tasks/GetCrews`. */
+export const getTaskCrews = (ctx: ApiContext, options?: RequestOptions): TaskResult<DepartmentTaskCrewChoice[]> => request<TasksApiResult<DepartmentTaskCrewChoice[]>>(ctx, E.getTaskCrews, {}, options);
 
 /** Creates a task; a resent `RequestId` returns the stored one. `POST /Tasks/CreateTask`. */
 export const createTask = (ctx: ApiContext, body: TaskCreateInput, options?: RequestOptions): TaskResult<DepartmentTaskSummary> => request<TasksApiResult<DepartmentTaskSummary>>(ctx, E.createTask, { body }, options);

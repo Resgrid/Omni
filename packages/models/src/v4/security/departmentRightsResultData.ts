@@ -60,6 +60,24 @@ export class DepartmentRightsResultData {
    * only; the server checks every action. Undefined from servers that predate the field.
    */
   public CanManageTasks?: boolean;
+  /**
+   * Shifts SM4: the user may decide time off (department admins and Approve Time Off holders; Core also counts time-off policy
+   * approvers) while the department's Shifts.TimeOff flag is on. Navigation only: policy approvers who hold neither still get
+   * requests in the approval queue, so the app also shows the queue when it has rows. Undefined from servers that predate it.
+   */
+  public CanApproveTimeOff?: boolean;
+  /**
+   * Shifts SM5: the user may start emergency recalls and read their consoles (Start Recall 151 or a department admin) while the
+   * department's Shifts.Recall flag is on. Navigation only: every member answers their own recalls without it, and the server checks
+   * every call. Undefined from servers that predate it.
+   */
+  public CanStartRecall?: boolean;
+  /**
+   * Shifts SM5: the user may open and cancel vacancies and run callbacks (Manage Shifts for the department or a group, or a
+   * department admin) while the department's Shifts.Vacancies flag is on. Navigation only: every member answers their own offers
+   * without it. Undefined from servers that predate it.
+   */
+  public CanManageVacancies?: boolean;
   public Groups: GroupRightResultData[] = []; // Group Rights
 }
 

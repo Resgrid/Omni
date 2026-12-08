@@ -65,6 +65,61 @@ export const FeatureFlagKeys = {
   WorkforceReviews: 'Workforce.Reviews',
   /** Workforce Pro shift log and handover (Core `Workforce.ShiftLog`, child of `Workforce.Pro`): My crew's log. */
   WorkforceShiftLog: 'Workforce.ShiftLog',
+  /**
+   * Workforce Pro time and pay (Core `Workforce.Timecards`, child of `Workforce.Pro`): My timecard, balances and timecard approval. Every
+   * TimePay read answers 404 PayUnavailable while it is off; TimePay/GetAccess then says not offered.
+   */
+  WorkforceTimecards: 'Workforce.Timecards',
+  /** The time clock (Core `Workforce.TimeClock`, child of `Workforce.Timecards`); the apps follow GetAccess `TimeClockEnabled`. */
+  WorkforceTimeClock: 'Workforce.TimeClock',
+  /** Leave and comp-time banks (Core `Workforce.Accruals`, child of `Workforce.Timecards`); the apps follow GetAccess `AccrualsEnabled`. */
+  WorkforceAccruals: 'Workforce.Accruals',
+  /**
+   * Shifts SM4 time off (Core `Shifts.TimeOff`, free tier): My time off, requests, Who's off and the approval queue. Every TimeOff
+   * endpoint answers 404 while it is off.
+   */
+  ShiftsTimeOff: 'Shifts.TimeOff',
+  /**
+   * Shifts SM4 trade ledger (Core `Shifts.TradeLedger`, free tier): hours members owe each other for traded shifts. Every ShiftTradeLedger
+   * endpoint answers 404 while it is off.
+   */
+  ShiftsTradeLedger: 'Shifts.TradeLedger',
+  /**
+   * Shifts SM3 rotations and positions (Core `Shifts.Rotations`, free tier): crews on duty, a shift day's seats and relief days. Every
+   * Rotations endpoint answers 404 while it is off.
+   */
+  ShiftsRotations: 'Shifts.Rotations',
+  /**
+   * Shifts SM4 availability and stand-by (Core `Shifts.Availability`, free tier): a member's own windows and stand-by, and the read-only
+   * team view for supervisors. Every Availability endpoint answers 404 while it is off.
+   */
+  ShiftsAvailability: 'Shifts.Availability',
+  /**
+   * Shifts SM4 coverage look-ahead (Core `Shifts.Coverage`, free tier): shift days ahead short of a role, position or minimum complement,
+   * and the open shortfall alerts. Every Coverage endpoint answers 404 while it is off.
+   */
+  ShiftsCoverage: 'Shifts.Coverage',
+  /**
+   * Shifts SM4 labor rules (Core `Shifts.LaborRules`, free tier): sign-up, assign and trade results carry rule findings and may ask for a
+   * reason or refuse. Rule sets stay on the web. Every LaborRules endpoint answers 404 while it is off.
+   */
+  ShiftsLaborRules: 'Shifts.LaborRules',
+  /**
+   * Shifts SM5 vacancies and callbacks (Core `Shifts.Vacancies`): open seats offered to members in waves; My offers answers by
+   * offer id or `VO:` push token. GetMyOffers answers 404 while it is off.
+   */
+  ShiftsVacancies: 'Shifts.Vacancies',
+  /**
+   * Shifts SM5 emergency recall and deployment poll (Core `Shifts.Recall`): members answer Coming (with an ETA) or Can't come, the
+   * starter watches the headcount. GetMyRecalls answers 404 while it is off.
+   */
+  ShiftsRecall: 'Shifts.Recall',
+  /**
+   * Shifts SM2 workspace (Core `Shifts.Workspace`, M0455, seeded on; a staged rollout, not a classic fallback): the shift calendar's
+   * week and agenda views and tablet split view, the supervisor day board, Dispatch's on-duty and desk day rosters, the Unit crew view
+   * and BigBoard's shift roster panel. Unknown = off.
+   */
+  ShiftsWorkspace: 'Shifts.Workspace',
 } as const;
 
 export type FeatureFlagKey = (typeof FeatureFlagKeys)[keyof typeof FeatureFlagKeys];

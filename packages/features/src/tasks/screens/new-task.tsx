@@ -3,7 +3,7 @@ import { parseApiUtcDate } from '@resgrid/core/utils/dates';
 import { generateDataId, personnelFullName, usePersonnelStore, useTasksStore, useUnitsStore } from '@resgrid/data';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
-import { DepartmentTaskAudienceKind } from '@resgrid/models';
+import { DEPARTMENT_TASK_ANY_CREW, DepartmentTaskAudienceKind } from '@resgrid/models';
 import { Button, ButtonSpinner, ButtonText, DateTimeField, Input, InputField, KeyboardAwareScrollView, ScreenHeader, showToast, Text, Textarea, TextareaInput, View, VStack } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -13,10 +13,24 @@ import { TaskChoiceChips, type TaskChoiceOption } from '../components/task-choic
 import { TasksAccessBanner, TasksGate } from '../components/tasks-gate';
 import { TASK_PRIORITIES, taskErrorCode, taskErrorKey, taskPriorityKey } from '../lib/task-format';
 
-/** Who a new task is for: the member (default, no seat needed) or, for a seated manager, a member, group or unit. */
-type AudienceChoice = 'me' | 'person' | 'group' | 'unit';
+/**
+ * Who a new task is for: the member (default, no seat needed) or, for a seated manager, a member, group, unit, an SM3 crew or whoever
+ * is on duty for any crew (the crew choices only while the rotations bind crews).
+ */
+type AudienceChoice = 'me' | 'person' | 'group' | 'unit' | 'crew' | 'on_duty_crew';
 
-const AUDIENCE_KIND: Record<Exclude<AudienceChoice, 'me'>, number> = { person: DepartmentTaskAudienceKind.Person, group: DepartmentTaskAudienceKind.Group, unit: DepartmentTaskAudienceKind.Unit };
+const AUDIENCE_KIND: Record<Exclude<AudienceChoice, 'me'>, number> = {
+  person: DepartmentTaskAudienceKind.Person,
+  group: DepartmentTaskAudienceKind.Group,
+  unit: DepartmentTaskAudienceKind.Unit,
+  crew: DepartmentTaskAudienceKind.Crew,
+  on_duty_crew: DepartmentTaskAudienceKind.OnDutyCrew,
+};
+
+const AUDIENCE_CHOICES: readonly AudienceChoice[] = ['me', 'person', 'group', 'unit', 'crew', 'on_duty_crew'];
+
+/** Choices with no target to pick: the member, and whoever is on duty for any crew ("*"). */
+const needsTarget = (choice: AudienceChoice): boolean => choice !== 'me' && choice !== 'on_duty_crew';
 
 const NONE = '';
 
@@ -37,6 +51,7 @@ function NewTaskContent() {
   const personnel = usePersonnelStore((state) => state.personnel);
   const groups = usePersonnelStore((state) => state.groups);
   const units = useUnitsStore((state) => state.units);
+  const crews = useTasksStore((state) => state.crews);
   // One request id per form: a double tap or a resubmit after a lost answer is the same task on the server.
   const [requestId, setRequestId] = useState(() => generateDataId());
   const [title, setTitle] = useState('');
@@ -68,6 +83,8 @@ function NewTaskContent() {
     if (usePersonnelStore.getState().groups.length === 0) void usePersonnelStore.getState().fetchGroups();
 
     if (useUnitsStore.getState().units.length === 0) void useUnitsStore.getState().fetchUnits();
+
+    void useTasksStore.getState().fetchCrews();
   }, [canAssignOthers]);
 
   const categoryOptions: TaskChoiceOption[] = useMemo(
@@ -83,8 +100,14 @@ function NewTaskContent() {
       { value: 'person', label: t('tasks.audience.person') },
       { value: 'group', label: t('tasks.audience.group') },
       { value: 'unit', label: t('tasks.audience.unit') },
+      ...(crews.length > 0
+        ? [
+            { value: 'crew', label: t('tasks.audience.crew') },
+            { value: 'on_duty_crew', label: t('tasks.audience.on_duty_crew') },
+          ]
+        : []),
     ],
-    [t]
+    [crews.length, t]
   );
 
   const targets: TaskChoiceOption[] = useMemo(() => {
@@ -94,12 +117,14 @@ function NewTaskContent() {
 
     if (audience === 'unit') return units.map((unit) => ({ value: String(unit.UnitId), label: unit.Name }));
 
+    if (audience === 'crew') return crews.map((crew) => ({ value: crew.Crew, label: t(crew.OnDutyNow ? 'tasks.audience.crew_on_duty' : 'tasks.audience.crew_named', { crew: crew.Crew }) }));
+
     return [];
-  }, [audience, personnel, groups, units]);
+  }, [audience, personnel, groups, units, crews, t]);
 
   const shownTargets = useMemo(() => matching(targets, query), [targets, query]);
 
-  const missingTarget = audience !== 'me' && audienceId === NONE;
+  const missingTarget = needsTarget(audience) && audienceId === NONE;
   const dueInstant = due ? parseApiUtcDate(due) : null;
 
   const submit = async () => {
@@ -116,7 +141,7 @@ function NewTaskContent() {
           Priority: priority ? Number(priority) : null,
           DueOn: dueInstant ? dueInstant.toISOString() : null,
           AudienceKind: audience === 'me' ? DepartmentTaskAudienceKind.Person : AUDIENCE_KIND[audience],
-          AudienceId: audience === 'me' ? null : audienceId,
+          AudienceId: audience === 'me' ? null : audience === 'on_duty_crew' ? DEPARTMENT_TASK_ANY_CREW : audienceId,
         },
         { requestId }
       );
@@ -184,14 +209,19 @@ function NewTaskContent() {
                   options={audienceOptions}
                   value={audience}
                   onChange={(value) => {
-                    setAudience(value === 'person' || value === 'group' || value === 'unit' ? value : 'me');
+                    setAudience(AUDIENCE_CHOICES.find((choice) => choice === value) ?? 'me');
                     setAudienceId(NONE);
                     setQuery('');
                   }}
                   accessibilityLabel={t('tasks.for_label')}
                   testID="new-task-audience-kind"
                 />
-                {audience === 'me' ? null : (
+                {audience === 'on_duty_crew' ? (
+                  <Text className="text-typography-600" testID="new-task-on-duty-crew-help">
+                    {t('tasks.audience.on_duty_crew_help')}
+                  </Text>
+                ) : null}
+                {!needsTarget(audience) ? null : (
                   <VStack space="xs">
                     <Input className="min-h-[44px]">
                       <InputField value={query} onChangeText={setQuery} placeholder={t('tasks.audience.search')} accessibilityLabel={t('tasks.audience.search')} testID="new-task-audience-search" />
@@ -220,8 +250,9 @@ function NewTaskContent() {
 
 /**
  * New task (Workforce Pro, Responder): title, description (private text), category, priority, due date in the department's
- * time and who it is for — the member by default; a member, group or unit only for a seated manager (Manage tasks). Sent
- * through the outbox with one RequestId per form, so it saves offline and a resend is stored once.
+ * time and who it is for — the member by default; a member, group, unit, crew or the on-duty crew only for a seated manager
+ * (Manage tasks; the crew choices while the rotations bind crews). Sent through the outbox with one RequestId per form, so it
+ * saves offline and a resend is stored once.
  */
 export default function NewTaskScreen() {
   return (

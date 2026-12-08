@@ -1,6 +1,7 @@
 // Shift test fixtures (not a test file).
 import { useShiftsStore } from '@resgrid/data';
 import {
+  type LaborRuleFindingData,
   type PendingShiftSignupResultData,
   ShiftAssignmentType,
   ShiftDayMyStatus,
@@ -111,8 +112,18 @@ export const makeSignup = (ShiftSignupId: string, overrides: Partial<PendingShif
     ...overrides,
   }) as PendingShiftSignupResultData;
 
-export const okOutcome = (overrides: Partial<{ approvalPending: boolean; id: string }> = {}) => ({ success: true, errorCode: null, approvalPending: false, id: 'x', ...overrides });
-export const failedOutcome = (errorCode: string) => ({ success: false, errorCode, approvalPending: false, id: '' }) as never;
+export const okOutcome = (overrides: Partial<{ approvalPending: boolean; id: string; laborRuleFindings: LaborRuleFindingData[] }> = {}) => ({
+  success: true,
+  errorCode: null,
+  approvalPending: false,
+  id: 'x',
+  requiresReason: false,
+  laborRuleFindings: [],
+  ...overrides,
+});
+
+export const failedOutcome = (errorCode: string, labor: { requiresReason?: boolean; laborRuleFindings?: LaborRuleFindingData[] } = {}) =>
+  ({ success: false, errorCode, approvalPending: false, id: '', requiresReason: labor.requiresReason ?? false, laborRuleFindings: labor.laborRuleFindings ?? [] }) as never;
 
 /** Replaces every shift store fetch/mutation with a resolved mock; returns them for assertions. */
 export const mockShiftActions = () => {

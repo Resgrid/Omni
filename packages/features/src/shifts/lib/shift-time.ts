@@ -1,4 +1,5 @@
-import { parseDateISOString, zonedWallClockToUtc } from '@resgrid/core/utils/dates';
+import { parseDateISOString, zonedToday, zonedWallClockToUtc } from '@resgrid/core/utils/dates';
+import { getDepartmentTimeZone } from '@resgrid/features/department-config';
 import { ShiftAssignmentType, type ShiftDayResultData } from '@resgrid/models';
 
 // Shift times (`ShiftDay`, `Start`, `End`) are department-local wall-clock strings without an offset
@@ -68,8 +69,17 @@ export const formatMonthLabel = (month: Date, locale?: string): string => {
   }
 };
 
-/** The `YYYY-MM-DD` query format the date-range endpoints take (device-local date). */
+/** The `YYYY-MM-DD` query format the date-range endpoints take: the wall-clock date a Date carries (its device-local fields). */
 export const toDateParam = (date: Date): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+/**
+ * Today in the department's time zone (`YYYY-MM-DD`, SF-17): shift days are department-local, so "today" is the department's date, never
+ * the device's (a day off near midnight on a device in another zone).
+ */
+export const departmentToday = (now: Date = new Date(), zoneId: string | null = getDepartmentTimeZone()): string => zonedToday(zoneId, now);
+
+/** The department's today as a wall-clock Date (local midnight carrying the department's date), for the calendar's month math. */
+export const departmentTodayDate = (now: Date = new Date(), zoneId: string | null = getDepartmentTimeZone()): Date => parseWallClock(departmentToday(now, zoneId)) ?? now;
 
 /** `YYYY-MM-DD` of a wall-clock value, or '' when it cannot be parsed. */
 export const getDateKey = (value: string | null | undefined): string => {
@@ -110,8 +120,8 @@ export const mergeShiftDays = (shiftDays: readonly ShiftDayResultData[], workshi
   return [...shiftDays, ...workshiftDays.filter((day) => !known.has(`${day.ShiftType}:${day.ShiftDayId}`))].sort((a, b) => (a.Start || a.ShiftDay || '').localeCompare(b.Start || b.ShiftDay || ''));
 };
 
-/** The days of a month as `YYYY-MM-DD` keys plus the weekday (0 = Sunday) of the first one. */
-export const monthGrid = (month: Date): { leadingBlanks: number; days: { key: string; day: number }[] } => {
+/** The days of a month as `YYYY-MM-DD` keys plus the blank cells before the first one, for weeks starting on `weekStart` (0 = Sunday). */
+export const monthGrid = (month: Date, weekStart: number = 0): { leadingBlanks: number; days: { key: string; day: number }[] } => {
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
 
@@ -121,5 +131,5 @@ export const monthGrid = (month: Date): { leadingBlanks: number; days: { key: st
     return { key: toDateParam(date), day: index + 1 };
   });
 
-  return { leadingBlanks: first.getDay(), days };
+  return { leadingBlanks: (first.getDay() - weekStart + 7) % 7, days };
 };

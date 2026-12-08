@@ -1,13 +1,35 @@
 import { useTerm } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useShiftsStore } from '@resgrid/data';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
+import { RosterStaleBanner, useShiftsWorkspaceEnabled } from '@resgrid/features/shift-roster';
 import { useTranslation } from '@resgrid/i18n';
 import type { PendingShiftSignupResultData, ShiftDayResultData, ShiftResultData, ShiftTradeResultData } from '@resgrid/models';
-import { FlatList, HStack, Input, InputField, InputIcon, InputSlot, Loading, Pressable, RefreshControl, ScrollRow, TabBar, type TabBarItem, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useRealtimeRefetch } from '@resgrid/realtime';
+import {
+  FlatList,
+  HStack,
+  Input,
+  InputField,
+  InputIcon,
+  InputSlot,
+  Loading,
+  Pressable,
+  RefreshControl,
+  ScrollRow,
+  TabBar,
+  type TabBarItem,
+  Text,
+  useFormFactor,
+  useThemeColors,
+  View,
+  VStack,
+  ZeroState,
+} from '@resgrid/ui';
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { CalendarDays, Info, Search, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View as RNView } from 'react-native';
+import { ScrollView, StyleSheet, View as RNView } from 'react-native';
 
 import { ShiftActionSheet } from '../components/shift-action-sheet';
 import { ShiftCalendarView } from '../components/shift-calendar-view';
@@ -15,17 +37,29 @@ import { ShiftCard } from '../components/shift-card';
 import { ShiftDayCard } from '../components/shift-day-card';
 import { ShiftApprovalsList, ShiftOnDutyList, type ShiftTradesFilter, ShiftTradesList } from '../components/shift-lists';
 import { ShiftDetailsSheet, ShiftTradeDetailsSheet } from '../components/shift-sheets';
+import { ShiftWeekAgenda } from '../components/shift-week-agenda';
 import { useShiftDayLists } from '../hooks/use-shift-day-lists';
+import { firstDayOfWeek } from '../lib/calendar-week';
 import type { ShiftSheetAction, ShiftTradeAction } from '../lib/shift-action-types';
 import { loadShiftView, resolveShiftCalendarStart, SHIFT_VIEWS, type ShiftCalendarSelection, type ShiftView, toMonthParam } from '../lib/shift-loaders';
 import { canApplyToTrade, matchesShiftQuery, sectionMyShiftDays } from '../lib/shift-rules';
-import { formatShiftLongDate, getDateKey, getMonthRange, isWorkshiftDay, parseWallClock, toDateParam } from '../lib/shift-time';
+import { departmentToday, departmentTodayDate, formatShiftLongDate, getDateKey, getMonthRange, isWorkshiftDay, parseWallClock } from '../lib/shift-time';
 import { shiftRoutes } from '../routes';
 
 type DayRow = { type: 'header'; key: string; title: string } | { type: 'day'; key: string; day: ShiftDayResultData };
 
 const NO_SIGNUPS: PendingShiftSignupResultData[] = [];
 const NO_TRADES: ShiftTradeResultData[] = [];
+
+/** A roster change (Core's `shiftRosterUpdated`: a sign-up, a trade, a board assignment) and a hub rejoin read the view again (SM1). */
+const SHIFT_REFRESH_EVENTS = ['shiftRosterUpdated', 'eventingHubJoined'] as const;
+
+/** The store slice behind each view (its read time and last error drive the offline / stale banner, SF-34). */
+type ViewSlice = 'today' | 'mine' | 'signup' | 'calendar' | 'trades' | 'approvals' | 'onDuty';
+
+const VIEW_SLICES: Record<ShiftView, ViewSlice> = { today: 'today', mine: 'mine', signup: 'signup', calendar: 'calendar', trades: 'trades', approvals: 'approvals', onduty: 'onDuty' };
+
+type CalendarMode = 'month' | 'week';
 
 export interface ShiftsScreenProps {
   /** The view shown first; defaults to the `view` route param (`/shifts?view=trades`), else Today. */
@@ -67,6 +101,11 @@ export default function ShiftsScreen({ initialView }: ShiftsScreenProps) {
   const onDutyPersonnel = useShiftsStore((state) => state.onDutyPersonnel);
   const loading = useShiftsStore((state) => state.loading);
   const errors = useShiftsStore((state) => state.errors);
+  const fetchedAt = useShiftsStore((state) => state.fetchedAt);
+  const zoneId = useDepartmentTimeZone();
+  const workspaceEnabled = useShiftsWorkspaceEnabled();
+  const { isPhone } = useFormFactor();
+  const focused = useIsFocused();
 
   const [view, setView] = useState<ShiftView>(() => initialView ?? (isShiftView(routeView) ? routeView : 'today'));
   const [query, setQuery] = useState('');
@@ -80,6 +119,10 @@ export default function ShiftsScreen({ initialView }: ShiftsScreenProps) {
   const [openShift, setOpenShift] = useState<ShiftResultData | null>(null);
   const [openTrade, setOpenTrade] = useState<ShiftTradeResultData | null>(null);
   const [sheetAction, setSheetAction] = useState<ShiftSheetAction | null>(null);
+  // Month grid or (Shifts.Workspace) the week agenda from the roster range; the week shown follows the picked day until paged.
+  const [calendarMode, setCalendarMode] = useState<CalendarMode>('month');
+  const [weekAnchor, setWeekAnchor] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Approvals exist only for supervisors (the server decides via IsSupervisor); On duty is for everyone.
   const isSupervisor = pendingApprovals?.IsSupervisor === true;
@@ -140,6 +183,19 @@ export default function ShiftsScreen({ initialView }: ShiftsScreenProps) {
     await Promise.all([loadShiftView(activeView, { bypassCache: true }, calendar), activeView === 'approvals' ? undefined : useShiftsStore.getState().fetchPendingApprovals()]);
   }, [activeView, calendar]);
 
+  // Pull to refresh shows its spinner until the reads answer (SF-34).
+  const pullToRefresh = useCallback(async () => {
+    setRefreshing(true);
+
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refresh]);
+
+  useRealtimeRefetch(SHIFT_REFRESH_EVENTS, () => loadShiftView(activeView, { bypassCache: true }, calendar), focused);
+
   // The page tab strip: pills that scroll on a phone, with edge chevrons while views are off-screen.
   const segments = useMemo<TabBarItem<ShiftView>[]>(() => {
     const list: { key: ShiftView; label: string; badge?: number }[] = [
@@ -181,7 +237,7 @@ export default function ShiftsScreen({ initialView }: ShiftsScreenProps) {
     setSheetAction(action);
   }, []);
 
-  const calendarMonth = useMemo(() => parseWallClock(calendar.range.start) ?? new Date(), [calendar.range.start]);
+  const calendarMonth = useMemo(() => parseWallClock(calendar.range.start) ?? departmentTodayDate(), [calendar.range.start]);
   const calendarShiftId = calendar.shiftId;
 
   const changeMonth = useCallback(
@@ -201,12 +257,19 @@ export default function ShiftsScreen({ initialView }: ShiftsScreenProps) {
     [remember]
   );
 
+  const openShiftDayById = useCallback((shiftDayId: string) => pushRoutePath(router, shiftRoutes.day(shiftDayId)), [router]);
+
+  const changeCalendarMode = useCallback((mode: CalendarMode) => {
+    setCalendarMode(mode);
+    setWeekAnchor(null);
+  }, []);
+
   const filterCalendar = useCallback((shiftId: string | null) => setCalendar((current) => ({ range: current.range, shiftId })), []);
 
   const viewShiftInCalendar = useCallback(
     (shiftId: string) => {
       // Keep the picked day; with none, pick today when the month on show holds it.
-      const today = toDateParam(new Date());
+      const today = departmentToday();
       const date = selectedDate ?? (today >= calendar.range.start && today <= calendar.range.end ? today : null);
 
       setOpenShift(null);
@@ -284,7 +347,7 @@ export default function ShiftsScreen({ initialView }: ShiftsScreenProps) {
               )
             }
             contentContainerStyle={styles.list}
-            refreshControl={<RefreshControl refreshing={false} onRefresh={() => void refresh()} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void pullToRefresh()} />}
             ListHeaderComponent={
               standingShifts.length > 0 ? (
                 <VStack className="mb-2">
@@ -316,7 +379,7 @@ export default function ShiftsScreen({ initialView }: ShiftsScreenProps) {
             keyExtractor={dayKey}
             renderItem={renderDay}
             contentContainerStyle={styles.list}
-            refreshControl={<RefreshControl refreshing={false} onRefresh={() => void refresh()} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void pullToRefresh()} />}
             ListHeaderComponent={
               <VStack space="xs" className="mb-2">
                 <Text size="sm" className="text-typography-600">
@@ -334,74 +397,162 @@ export default function ShiftsScreen({ initialView }: ShiftsScreenProps) {
         );
       }
 
-      case 'calendar':
+      case 'calendar': {
+        const todayKey = departmentToday(new Date(), zoneId);
+
+        const calendarHeader = (
+          <VStack space="sm">
+            <HStack className="items-center pr-4">
+              <ScrollRow style={styles.chipRow} contentContainerStyle={styles.chips} accessibilityLabel={t('shifts.calendar_view.filter_a11y')} testID="shifts-calendar-filters">
+                {chip('all', t('shifts.all_shifts'), calendarShiftId === null, () => filterCalendar(null), 'shifts-calendar-filter-all')}
+                {shifts.map((shift) => chip(shift.ShiftId, shift.Name, calendarShiftId === shift.ShiftId, () => filterCalendar(shift.ShiftId), `shifts-calendar-filter-${shift.ShiftId}`))}
+              </ScrollRow>
+              {calendarShiftId ? (
+                <Pressable
+                  onPress={() => setOpenShift(shifts.find((shift) => shift.ShiftId === calendarShiftId) ?? null)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('shifts.calendar_view.shift_info')}
+                  testID="shifts-calendar-shift-info"
+                  className="p-2"
+                >
+                  <RNView>
+                    <Info size={20} color={colors.primary} />
+                  </RNView>
+                </Pressable>
+              ) : null}
+            </HStack>
+            {workspaceEnabled ? (
+              <HStack className="px-4" accessibilityRole="tablist" accessibilityLabel={t('shifts.calendar_view.mode_a11y')} testID="shifts-calendar-mode">
+                {chip('month', t('shifts.calendar_view.mode_month'), calendarMode === 'month', () => changeCalendarMode('month'), 'shifts-calendar-mode-month')}
+                {chip('week', t('shifts.calendar_view.mode_week'), calendarMode === 'week', () => changeCalendarMode('week'), 'shifts-calendar-mode-week')}
+              </HStack>
+            ) : null}
+          </VStack>
+        );
+
+        if (workspaceEnabled && calendarMode === 'week') {
+          return (
+            <ShiftWeekAgenda
+              anchorDate={weekAnchor ?? selectedDate ?? todayKey}
+              weekStart={firstDayOfWeek(i18n.language)}
+              shiftId={calendarShiftId}
+              today={todayKey}
+              header={calendarHeader}
+              onWeekChange={setWeekAnchor}
+              onOpenShiftDay={openShiftDayById}
+            />
+          );
+        }
+
+        const calendarState = stateFor('calendar', lists.calendar.length === 0);
+
+        const monthGrid = (
+          <VStack space="sm">
+            {calendarHeader}
+            <ShiftCalendarView month={calendarMonth} days={lists.calendar} selectedDate={selectedDate} isLoading={loading.calendar === true} onMonthChange={changeMonth} onSelectDate={selectDate} />
+            {calendarState === 'error' ? <ZeroState isError heading={t('shifts.load_error')} description={t('errors.data.unknown')} onRetry={refresh} testID="shifts-calendar-error" /> : null}
+          </VStack>
+        );
+
+        const dayTitle = selectedDate ? (
+          <Text className="px-4 pb-2 font-semibold text-typography-900" accessibilityRole="header" testID="shifts-calendar-day-title">
+            {formatShiftLongDate(selectedDate, i18n.language)}
+          </Text>
+        ) : null;
+
+        const dayEmpty = (
+          <Text className="px-4 py-6 text-center text-typography-500" testID="shifts-calendar-empty">
+            {selectedDate ? t('shifts.empty.calendar_day') : t('shifts.calendar_view.select_day')}
+          </Text>
+        );
+
+        const dayCard = ({ item }: { item: ShiftDayResultData }) => (
+          <View className="px-4">
+            <ShiftDayCard shiftDay={item} onPress={openDayDetails} />
+          </View>
+        );
+
+        // Tablet and desktop: the month beside the picked day (split view); a phone stacks them in one list.
+        if (!isPhone) {
+          return (
+            <RNView style={styles.split} testID="shifts-calendar-split">
+              <ScrollView style={styles.splitMonth} contentContainerStyle={styles.calendar} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void pullToRefresh()} />}>
+                {monthGrid}
+              </ScrollView>
+              <FlatList
+                style={styles.splitDay}
+                data={daysForSelectedDate}
+                keyExtractor={dayKey}
+                renderItem={dayCard}
+                contentContainerStyle={styles.calendar}
+                ListHeaderComponent={dayTitle}
+                ListEmptyComponent={dayEmpty}
+                testID="shifts-calendar-list"
+              />
+            </RNView>
+          );
+        }
+
         return (
           <FlatList
             data={daysForSelectedDate}
             keyExtractor={dayKey}
-            renderItem={({ item }: { item: ShiftDayResultData }) => (
-              <View className="px-4">
-                <ShiftDayCard shiftDay={item} onPress={openDayDetails} />
-              </View>
-            )}
+            renderItem={dayCard}
             contentContainerStyle={styles.calendar}
-            refreshControl={<RefreshControl refreshing={false} onRefresh={() => void refresh()} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void pullToRefresh()} />}
             ListHeaderComponent={
               <VStack space="sm">
-                <HStack className="items-center pr-4">
-                  <ScrollRow style={styles.chipRow} contentContainerStyle={styles.chips} accessibilityLabel={t('shifts.calendar_view.filter_a11y')} testID="shifts-calendar-filters">
-                    {chip('all', t('shifts.all_shifts'), calendarShiftId === null, () => filterCalendar(null), 'shifts-calendar-filter-all')}
-                    {shifts.map((shift) => chip(shift.ShiftId, shift.Name, calendarShiftId === shift.ShiftId, () => filterCalendar(shift.ShiftId), `shifts-calendar-filter-${shift.ShiftId}`))}
-                  </ScrollRow>
-                  {calendarShiftId ? (
-                    <Pressable
-                      onPress={() => setOpenShift(shifts.find((shift) => shift.ShiftId === calendarShiftId) ?? null)}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('shifts.calendar_view.shift_info')}
-                      testID="shifts-calendar-shift-info"
-                      className="p-2"
-                    >
-                      <RNView>
-                        <Info size={20} color={colors.primary} />
-                      </RNView>
-                    </Pressable>
-                  ) : null}
-                </HStack>
-                <ShiftCalendarView month={calendarMonth} days={lists.calendar} selectedDate={selectedDate} isLoading={loading.calendar === true} onMonthChange={changeMonth} onSelectDate={selectDate} />
-                {selectedDate ? (
-                  <Text className="px-4 font-semibold text-typography-900" accessibilityRole="header">
-                    {formatShiftLongDate(selectedDate, i18n.language)}
-                  </Text>
-                ) : null}
+                {monthGrid}
+                {dayTitle}
               </VStack>
             }
-            ListEmptyComponent={
-              <Text className="px-4 py-6 text-center text-typography-500" testID="shifts-calendar-empty">
-                {selectedDate ? t('shifts.empty.calendar_day') : t('shifts.calendar_view.select_day')}
-              </Text>
-            }
+            ListEmptyComponent={dayEmpty}
             testID="shifts-calendar-list"
           />
         );
-      case 'trades':
-        return trades.length === 0 && openTrades.length === 0 && (loading.trades === true || loading.openTrades === true) ? (
-          <Loading text={t('shifts.loading')} />
-        ) : (
+      }
+
+      case 'trades': {
+        const noTrades = trades.length === 0 && openTrades.length === 0;
+
+        if (noTrades && (loading.trades === true || loading.openTrades === true)) return <Loading text={t('shifts.loading')} />;
+
+        if (noTrades && (stateFor('trades', true) === 'error' || stateFor('openTrades', true) === 'error')) return errorState;
+
+        return (
           <ShiftTradesList
             trades={trades}
             openTrades={openTrades}
             filter={tradesFilter}
             onFilterChange={setTradesFilter}
-            isLoading={false}
-            onRefresh={refresh}
+            isLoading={refreshing}
+            onRefresh={pullToRefresh}
             onAction={handleTradeAction}
             onOpenDetails={openTradeDetails}
           />
         );
-      case 'approvals':
-        return <ShiftApprovalsList signups={pendingSignups} trades={pendingTrades} isLoading={false} onRefresh={refresh} onAction={setSheetAction} onOpenTradeDetails={openTradeDetails} />;
-      case 'onduty':
-        return onDutyPersonnel.length === 0 && loading.onDuty === true ? <Loading text={t('shifts.loading')} /> : <ShiftOnDutyList personnel={onDutyPersonnel} isLoading={false} onRefresh={refresh} />;
+      }
+
+      case 'approvals': {
+        const state = stateFor('approvals', !pendingApprovals);
+
+        if (state === 'loading') return <Loading text={t('shifts.loading')} />;
+
+        if (state === 'error') return errorState;
+
+        return <ShiftApprovalsList signups={pendingSignups} trades={pendingTrades} isLoading={refreshing} onRefresh={pullToRefresh} onAction={setSheetAction} onOpenTradeDetails={openTradeDetails} />;
+      }
+
+      case 'onduty': {
+        const state = stateFor('onDuty', onDutyPersonnel.length === 0);
+
+        if (state === 'loading') return <Loading text={t('shifts.loading')} />;
+
+        if (state === 'error') return errorState;
+
+        return <ShiftOnDutyList personnel={onDutyPersonnel} isLoading={refreshing} onRefresh={pullToRefresh} />;
+      }
+
       case 'today':
       default: {
         const state = stateFor('today', lists.today.length === 0);
@@ -416,7 +567,7 @@ export default function ShiftsScreen({ initialView }: ShiftsScreenProps) {
             keyExtractor={dayKey}
             renderItem={renderDay}
             contentContainerStyle={styles.list}
-            refreshControl={<RefreshControl refreshing={false} onRefresh={() => void refresh()} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void pullToRefresh()} />}
             ListEmptyComponent={<ZeroState icon={CalendarDays} heading={t('shifts.no_shifts_today')} description={t('shifts.no_shifts_today_description')} onRetry={refresh} testID="shifts-today-empty" />}
             testID="shifts-today-list"
           />
@@ -445,6 +596,11 @@ export default function ShiftsScreen({ initialView }: ShiftsScreenProps) {
           </Input>
         </View>
       ) : null}
+      {activeView === 'calendar' && workspaceEnabled && calendarMode === 'week' ? null : (
+        <RNView style={styles.banner}>
+          <RosterStaleBanner readAt={fetchedAt[VIEW_SLICES[activeView]]} failed={!!errors[VIEW_SLICES[activeView]]} zoneId={zoneId} testID="shifts-stale" />
+        </RNView>
+      )}
       <View className="flex-1 pt-2">{content()}</View>
 
       <ShiftDetailsSheet shift={openShift} onClose={() => setOpenShift(null)} onViewCalendar={viewShiftInCalendar} onOpenDay={openDayDetails} />
@@ -457,6 +613,10 @@ export default function ShiftsScreen({ initialView }: ShiftsScreenProps) {
 const styles = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingBottom: 24 },
   calendar: { paddingBottom: 24 },
+  split: { flex: 1, flexDirection: 'row' },
+  splitMonth: { flex: 1, maxWidth: 520 },
+  splitDay: { flex: 1 },
+  banner: { paddingHorizontal: 16 },
   // The filter row fills what the info button leaves.
   chipRow: { flexGrow: 1, flexShrink: 1 },
   chips: { paddingLeft: 16, paddingRight: 8, paddingVertical: 4 },

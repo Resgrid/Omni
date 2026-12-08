@@ -298,6 +298,35 @@ export { MESSAGE_SEND_EVENT, MESSAGES_MAX_ROWS, MESSAGES_RETENTION_MS, messageSe
 export { type ShiftActionOutcome, type ShiftRefreshScope, type ShiftsState, toShiftOutcome, useShiftsStore } from './shifts/shifts-store';
 export { useWorkOrdersStore, WORK_ORDER_REPORT_EVENT, workOrderReportHandler, type WorkOrdersState } from './work-orders/work-orders-store';
 
+// Shifts SM4 availability and stand-by (Shifts.Availability); the member modules stay alphabetical across this break.
+export {
+  type AvailabilityDayRange,
+  availabilityFailureCode,
+  type AvailabilityFeatureStatus,
+  type AvailabilityState,
+  type AvailabilityWriteError,
+  type AvailabilityWriteOutcome,
+  toAvailabilityOutcome,
+  useAvailabilityStore,
+} from './availability';
+
+// Shifts SM4 labor rules (Shifts.LaborRules); the member modules stay alphabetical across this break.
+export { type LaborRulesState, useLaborRulesStore } from './labor-rules';
+
+// Shifts SM5 emergency recall with headcount (Shifts.Recall); the member modules stay alphabetical across this break.
+export {
+  RECALL_LIST_DAYS,
+  type RecallActionOutcome,
+  type RecallAnswerOutcome,
+  type RecallAnswerTarget,
+  type RecallFailureCode,
+  recallFailureCode,
+  type RecallsAvailability,
+  type RecallsState,
+  recallToken,
+  useRecallsStore,
+} from './recalls';
+
 // Workforce Pro supervisor review (shifts plan §11.5 SM11); the member modules stay alphabetical across this break.
 export {
   isReviewsReadOnlyError,
@@ -311,6 +340,28 @@ export {
   useReviewsStore,
   viewAfterDecision,
 } from './reviews';
+
+// Shifts SM3 rotations and positions (Shifts.Rotations); the member modules stay alphabetical across this break.
+export { type RotationActionOutcome, type RotationDayRange, type RotationFailureCode, rotationFailureCode, type RotationsAvailability, type RotationsState, useRotationsStore } from './rotations';
+
+// Shifts SM2 day board (ShiftBoard, Shifts.Workspace); the member modules stay alphabetical across this break.
+export { type ShiftBoardFailureCode, shiftBoardFailureCode, type ShiftBoardOutcome, type ShiftBoardState, toShiftBoardOutcome, useShiftBoardStore } from './shift-board';
+
+// Shifts SM4 coverage look-ahead (Shifts.Coverage); the member modules stay alphabetical across this break.
+export { COVERAGE_DEFAULT_DAYS, coverageDays, type ShiftCoverageState, type ShiftCoverageStatus, useShiftCoverageStore } from './shift-coverage';
+
+// Shifts SM1 resolved roster (GetRoster, GetRosterRange) for every app; the member modules stay alphabetical across this break.
+export {
+  rangeKey,
+  rosterKey,
+  segmentsRunningAt,
+  SHIFT_ROSTER_KEPT_WINDOWS,
+  type ShiftRosterAvailability,
+  type ShiftRosterRangeRequest,
+  type ShiftRosterState,
+  type ShiftRosterWindow,
+  useShiftRosterStore,
+} from './shift-roster';
 
 // Workforce Pro shift logs and handover (shifts plan §11.6 SM12); the member modules stay alphabetical across this break.
 export {
@@ -372,6 +423,58 @@ export {
   useTasksStore,
   withoutPrivateText,
 } from './tasks';
+
+// Shifts SM4 time off (free tier, Shifts.TimeOff); the member modules stay alphabetical across this break.
+export {
+  downloadTimeOffFile,
+  isTimeOffUnavailable,
+  TIME_OFF_UPLOAD_TIMEOUT_MS,
+  type TimeOffActionOutcome,
+  type TimeOffAvailability,
+  timeOffFailureCode,
+  type TimeOffFileUpload,
+  type TimeOffPreviewOutcome,
+  type TimeOffRange,
+  type TimeOffRefusalCode,
+  timeOffRefusalCode,
+  type TimeOffState,
+  toTimeOffOutcome,
+  useTimeOffStore,
+} from './time-off';
+
+// Workforce Pro SM7 time and pay (Workforce.Pro + Workforce.Timecards); the member modules stay alphabetical across this break.
+export {
+  isTimePayReadOnlyError,
+  isTimePayUnavailable,
+  type PunchCorrection,
+  type PunchRange,
+  punchRangeKey,
+  type TimecardBoardQuery,
+  type TimecardsAvailability,
+  type TimecardsState,
+  timePayErrorCode,
+  useTimecardsStore,
+} from './timecards';
+
+// Shifts SM4 trade ledger (Shifts.TradeLedger); the member modules stay alphabetical across this break.
+export { type TradeLedgerAvailability, type TradeLedgerFailure, tradeLedgerFailure, type TradeLedgerState, useTradeLedgerStore } from './trade-ledger';
+
+// Shifts SM5 vacancies and first-come callbacks (Shifts.Vacancies); the member modules stay alphabetical across this break.
+export {
+  type CampaignPreviewOutcome,
+  type OfferAnswer,
+  type OfferAnswerCode,
+  offerAnswerCode,
+  type OfferAnswerTarget,
+  offerToken,
+  useVacanciesStore,
+  type VacanciesAvailability,
+  type VacanciesState,
+  type VacancyActionOutcome,
+  type VacancyBoardFilter,
+  type VacancyFailureCode,
+  vacancyFailureCode,
+} from './vacancies';
 
 // Field modules
 export { type CalOesMarsState, selectMarsItemsForDeployment, useCalOesMarsStore } from './cal-oes-mars/cal-oes-mars-store';
@@ -510,3 +613,6 @@ export * from './dispatch-board';
 
 // The dispatcher desk (Dispatch): routed work, presence, breaks and coverage
 export * from './dispatcher-desk';
+
+// e-Sign in the apps (Signatures v4): pending steps, signing and declining them, signature points (online only)
+export * from './signatures';

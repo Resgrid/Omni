@@ -59,6 +59,8 @@ export interface RealtimeEventMap {
    * state only — the ETA is read through `Routing/GetActiveNavigations`, which applies the viewer's visibility).
    */
   unitNavigationUpdated: [id: string | null, payload: unknown, ...rest: unknown[]];
+  /** Two hub arguments: the shift day id and a payload with the shift id and the local day (no names): reload the roster on show. */
+  shiftRosterUpdated: [id: string | null, payload: unknown, ...rest: unknown[]];
 
   chatMessageReceived: ChatEventArgs;
   chatMessageEdited: ChatEventArgs;

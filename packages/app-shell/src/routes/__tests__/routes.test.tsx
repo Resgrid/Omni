@@ -97,7 +97,23 @@ describe('useHref', () => {
 describe('resolveNotificationRoute (deep links)', () => {
   it('maps push targets to declared routes', () => {
     const href = createHrefBuilders(
-      defineRoutes(['home', 'callDetail', 'chatChannel', 'chatbot', 'weatherAlertDetail', 'messageDetail', 'workOrderDetail', 'approveSignIn', 'unitConsole', 'recurringCallAlerts', 'dispatcherDesk'])
+      defineRoutes([
+        'home',
+        'callDetail',
+        'chatChannel',
+        'chatbot',
+        'weatherAlertDetail',
+        'messageDetail',
+        'workOrderDetail',
+        'approveSignIn',
+        'unitConsole',
+        'recurringCallAlerts',
+        'dispatcherDesk',
+        'timeOffDetail',
+        'shiftVacancies',
+        'shiftRecall',
+        'shiftDay',
+      ])
     );
 
     expect(resolveNotificationRoute({ kind: 'call', id: '42' }, href)).toBe('/call/42');
@@ -115,6 +131,13 @@ describe('resolveNotificationRoute (deep links)', () => {
     // Dispatcher desk work and break pushes (Dispatch) open the desk with the item / the breaks.
     expect(resolveNotificationRoute({ kind: 'deskItem', id: 'i-1' }, href)).toBe('/desk?itemId=i-1');
     expect(resolveNotificationRoute({ kind: 'deskBreak', id: 'b-1' }, href)).toBe('/desk?breakId=b-1');
+    // A time off request (waiting, escalated, decided or cancelled) opens its detail.
+    expect(resolveNotificationRoute({ kind: 'timeOff', id: '55' }, href)).toBe('/shifts/time-off/55');
+    // A shift vacancy offer and a recall (Shifts SM5) open My offers / My recalls with the answer token.
+    expect(resolveNotificationRoute({ kind: 'vacancyOffer', id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90' }, href)).toBe('/shifts/vacancies?token=a1b2c3d4e5f60718293a4b5c6d7e8f90');
+    expect(resolveNotificationRoute({ kind: 'recall', id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90' }, href)).toBe('/shifts/recall?token=a1b2c3d4e5f60718293a4b5c6d7e8f90');
+    // A shift notice (Shifts SM1, SH:) opens its shift day.
+    expect(resolveNotificationRoute({ kind: 'shiftDay', id: '123' }, href)).toBe('/shifts/day/123');
   });
 
   it('returns null (push modal fallback) when the variant has no screen for the target', () => {
@@ -125,6 +148,10 @@ describe('resolveNotificationRoute (deep links)', () => {
     expect(resolveNotificationRoute({ kind: 'unitStatusTimer', id: '12' }, getHrefBuilders())).toBeNull();
     expect(resolveNotificationRoute({ kind: 'recurringCallAlert', id: 'a-1' }, getHrefBuilders())).toBeNull();
     expect(resolveNotificationRoute({ kind: 'deskItem', id: 'i-1' }, getHrefBuilders())).toBeNull();
+    expect(resolveNotificationRoute({ kind: 'timeOff', id: '55' }, getHrefBuilders())).toBeNull();
+    expect(resolveNotificationRoute({ kind: 'vacancyOffer', id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90' }, getHrefBuilders())).toBeNull();
+    expect(resolveNotificationRoute({ kind: 'recall', id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90' }, getHrefBuilders())).toBeNull();
+    expect(resolveNotificationRoute({ kind: 'shiftDay', id: '123' }, getHrefBuilders())).toBeNull();
   });
 });
 

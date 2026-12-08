@@ -5,6 +5,38 @@
       "flags": ["Chat.System"]
     },
     {
+      "id": "time-off",
+      "flags": ["Shifts.TimeOff"]
+    },
+    {
+      "id": "trade-ledger",
+      "flags": ["Shifts.TradeLedger"]
+    },
+    {
+      "id": "callbacks",
+      "flags": ["Shifts.Vacancies"]
+    },
+    {
+      "id": "recall",
+      "flags": ["Shifts.Recall"]
+    },
+    {
+      "id": "crews",
+      "flags": ["Shifts.Rotations"]
+    },
+    {
+      "id": "availability",
+      "flags": ["Shifts.Availability"]
+    },
+    {
+      "id": "coverage",
+      "flags": ["Shifts.Coverage"]
+    },
+    {
+      "id": "timecards",
+      "flags": ["Workforce.Pro", "Workforce.Timecards"]
+    },
+    {
       "id": "tasks",
       "flags": ["Workforce.Pro", "Workforce.Tasks"]
     },
@@ -39,6 +71,10 @@
   ],
   "unit": [
     {
+      "id": "unit-crew",
+      "flags": ["Shifts.Workspace"]
+    },
+    {
       "id": "checklists",
       "flags": ["Checklists.System"]
     },
@@ -70,6 +106,14 @@
     }
   ],
   "dispatch": [
+    {
+      "id": "dispatcher-desk-rosters",
+      "flags": ["Shifts.Workspace"]
+    },
+    {
+      "id": "on-duty",
+      "flags": ["Shifts.Workspace"]
+    },
     {
       "id": "awaiting-resources",
       "flags": ["Dispatch.RunCards", "Dispatch.RunCardConditions"]

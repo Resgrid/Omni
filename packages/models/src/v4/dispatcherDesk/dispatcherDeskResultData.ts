@@ -266,6 +266,8 @@ export interface DispatcherDutyData {
   /** `ShiftDispatcherSource`. */
   Source: number;
   IsPending: boolean;
+  /** On approved time off or an off-duty leave of absence (Core 2026-12-06): listed as "Off", not on duty. Absent from older servers. */
+  OnLeave?: boolean;
   ShiftDispatcherId: string | null;
 }
 

@@ -135,7 +135,7 @@ beforeEach(() => {
 afterEach(() => useToastStore.getState().clearToasts());
 
 describe('shift log lib', () => {
-  const targets = { calls: true, units: true, checklists: true, tasks: true, workOrders: true };
+  const targets = { calls: true, units: true, checklists: true, tasks: true, workOrders: true, fireWatch: true };
 
   it('opens each activity line in its module’s screen when the app has one, else on the web', () => {
     expect(digestLineRoute({ Source: 'calls', Id: '991' }, targets)).toBe('/call/991');
@@ -146,6 +146,9 @@ describe('shift log lib', () => {
     expect(digestLineRoute({ Source: 'tasks-open', Id: 't1' }, { ...targets, tasks: false })).toBeNull();
     expect(digestLineRoute({ Source: 'work-orders-closed', Id: 'wo1' }, targets)).toBe('/work-orders/wo1');
     expect(digestLineRoute({ Source: 'training-sessions', Id: '5' }, targets)).toBeNull();
+    expect(digestLineRoute({ Source: 'fire-watches', Id: '0f4c7b1e-3333-4333-8333-333333333333' }, targets)).toBe('/fire-watches/0f4c7b1e-3333-4333-8333-333333333333');
+    expect(digestLineRoute({ Source: 'impairments', Id: '0f4c7b1e-4444-4444-8444-444444444444' }, targets)).toBe('/fire-watches/impairments/0f4c7b1e-4444-4444-8444-444444444444');
+    expect(digestLineRoute({ Source: 'impairments', Id: '0f4c7b1e-4444-4444-8444-444444444444' }, { ...targets, fireWatch: false })).toBeNull();
     expect(digestSourceKey('units-out-of-service')).toBe('shift_logs.source.units_out_of_service');
     expect(digestSourceKey('brand-new')).toBe('shift_logs.source.other');
     // A malformed escape in a server path makes the line unopenable here instead of failing the screen.

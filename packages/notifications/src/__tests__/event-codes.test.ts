@@ -27,6 +27,8 @@ describe('parseEventCode', () => {
     ['DB:7a2c2d10-4e5f-4a6b-8c9d-0123456789ab', 'deskBreak', '7a2c2d10-4e5f-4a6b-8c9d-0123456789ab', {}],
     ['W:9012', 'weatherAlert', '9012', {}],
     ['W15', 'weatherAlert', '15', {}],
+    ['TO:55', 'timeOff', '55', {}],
+    ['to:55', 'timeOff', '55', {}],
   ])('reads %s as %s %s', (eventCode, kind, id, extra) => {
     const parsed = parseEventCode(eventCode);
     expect(parsed.kind).toBe(kind);
@@ -63,6 +65,62 @@ describe('parseEventCode', () => {
     expect(parseEventCode('fim:imp-1')).toMatchObject({ kind: 'fireImpairment', target: { kind: 'fireImpairment', id: 'imp-1' }, critical: false });
     expect(parseEventCode('FW:../etc').target).toBeNull();
     expect(parseEventCode('F:1').kind).toBe('unknown');
+  });
+
+  it('routes time off requests (Shifts SM4) by their numeric id, and never as a chat DM', () => {
+    // Core sends TO:{timeOffRequestId} for a request waiting, escalated and decided / cancelled. The first character
+    // alone would read it as `t:` (a chat DM to channel 55).
+    expect(parseEventCode('TO:55')).toMatchObject({ kind: 'timeOff', target: { kind: 'timeOff', id: '55' }, critical: false });
+    expect(parseEventCode('TO:55').target?.chatType).toBeUndefined();
+
+    // Not a request id: no target, so no route (and never a chat).
+    for (const code of ['TO:abc', 'TO:0', 'TO:-1', 'TO:5.5', 'TO:55/1', 'TO:', 'TO:../55']) {
+      expect(parseEventCode(code).kind).toBe('timeOff');
+      expect(parseEventCode(code).target).toBeNull();
+    }
+
+    // The chat codes are unchanged.
+    expect(parseEventCode('t:55').target).toEqual({ kind: 'chat', id: '55', chatType: 'direct' });
+    expect(parseEventCode('T:55').target).toEqual({ kind: 'chat', id: '55', chatType: 'direct' });
+    // The colon-less legacy form is one letter + digits only, so TO55 is no code at all.
+    expect(parseEventCode('TO55').kind).toBe('unknown');
+  });
+
+  it('routes Shifts SM5 vacancy offers (VO:) and recalls (RC:) by their answer token, lowercased', () => {
+    const token = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+    expect(parseEventCode(`VO:${token}`)).toMatchObject({ kind: 'vacancyOffer', target: { kind: 'vacancyOffer', id: token }, category: 'notifications', critical: false });
+    expect(parseEventCode(`vo:${token.toUpperCase()}`).target).toEqual({ kind: 'vacancyOffer', id: token });
+    expect(parseEventCode(`RC:${token}`)).toMatchObject({ kind: 'recall', target: { kind: 'recall', id: token }, category: 'notifications', critical: false });
+
+    // RC is not RCA (a recurring call alert), nor R (no kind).
+    expect(parseEventCode('RCA:9b7c2d10-4e5f-4a6b-8c9d-0123456789ab').kind).toBe('recurringCallAlert');
+    expect(parseEventCode(`rc:${token}`).kind).toBe('recall');
+
+    // Not a token: no target, so no route.
+    for (const code of ['VO:abc', 'VO:', `VO:${token}0`, 'VO:../x', `RC:${token.slice(1)}`, 'RC:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz', 'RC:12']) {
+      expect(parseEventCode(code).kind).not.toBe('unknown');
+      expect(parseEventCode(code).target).toBeNull();
+    }
+
+    // V alone is no kind, and the colon-less form is never an offer.
+    expect(parseEventCode('V:1').kind).toBe('unknown');
+    expect(parseEventCode(`VO${token}`).kind).toBe('unknown');
+  });
+
+  it('routes Shifts SM1 shift notices (SH:) to the shift day by its numeric id', () => {
+    expect(parseEventCode('SH:123')).toMatchObject({ kind: 'shiftDay', prefix: 'sh', id: '123', target: { kind: 'shiftDay', id: '123' }, category: 'notifications', critical: false });
+    expect(parseEventCode('sh:7').target).toEqual({ kind: 'shiftDay', id: '7' });
+    expect(resolveNotificationTarget('SH:42')).toEqual({ kind: 'shiftDay', id: '42' });
+
+    // Not a shift day id: no target, so no route.
+    for (const code of ['SH:abc', 'SH:0', 'SH:-1', 'SH:5.5', 'SH:55/1', 'SH:', 'SH:../55']) {
+      expect(parseEventCode(code).kind).toBe('shiftDay');
+      expect(parseEventCode(code).target).toBeNull();
+    }
+
+    // S alone is no kind, and the colon-less form is never a shift notice.
+    expect(parseEventCode('S:1').kind).toBe('unknown');
+    expect(parseEventCode('SH123').kind).toBe('unknown');
   });
 
   it('falls back to the first character for unknown multi-letter prefixes', () => {

@@ -4,6 +4,9 @@ export * from './aiDestinations';
 // Enhanced AI destination advice (AiDestinations, M0323) sits above; the domains stay alphabetical across this break.
 export * from './auth';
 export * from './autofills';
+
+// Shifts SM4 availability and stand-by (shifts plan §4.3, §4.6); the domains stay alphabetical across this break.
+export * from './availability';
 export * from './awaitingResources';
 export * from './baseV4Request';
 export * from './calendar';
@@ -54,6 +57,9 @@ export * from './inventory';
 
 // Scan labels (Industrial ERT G5 M3); the domains stay alphabetical across this break.
 export * from './labels';
+
+// Shifts SM4 labor rules (shifts plan §4.12); the domains stay alphabetical across this break.
+export * from './laborRules';
 export * from './mapping';
 export * from './messages';
 export * from './notes';
@@ -68,26 +74,50 @@ export * from './personnelStatuses';
 export * from './protocolLibrary';
 export * from './records';
 
+// Shifts SM5 emergency recall and deployment poll (shifts plan §4.10); the domains stay alphabetical across this break.
+export * from './recalls';
+
 // Recurring call schedules, their calendar and alerts (Core M0319/M0320); the domains stay alphabetical across this break.
 export * from './recurringCalls';
 
 // Workforce Pro supervisor review (shifts plan §11.5, SM11); the domains stay alphabetical across this break.
 export * from './reviews';
 export * from './roles';
+
+// Shifts SM3 rotations and positions (shifts plan SM3); the domains stay alphabetical across this break.
+export * from './rotations';
 export * from './routes';
 export * from './routing';
 export * from './runcards';
 export * from './security';
 
+// Shifts SM2 roster board (shifts plan §5.3 Board); the domains stay alphabetical across this break.
+export * from './shiftBoard';
+
+// Shifts SM4 coverage look-ahead (shifts plan SM4); the domains stay alphabetical across this break.
+export * from './shiftCoverage';
+
 // Workforce Pro shift logs and handover (shifts plan §11.6, SM12); the domains stay alphabetical across this break.
 export * from './shiftLogs';
 export * from './shifts';
+
+// Shifts SM4 trade ledger (shifts plan SM4); the domains stay alphabetical across this break.
+export * from './shiftTradeLedger';
+
+// e-Sign signature points, steps and offline capture (Signatures v4); the domains stay alphabetical across this break.
+export * from './signatures';
 export * from './sso';
 export * from './statuses';
 
 // Workforce Pro Tasks (shifts plan §11.4, SM10a); the domains stay alphabetical across this break.
 export * from './tasks';
 export * from './templates';
+
+// Shifts SM4 time off (shifts plan §4.7); the domains stay alphabetical across this break.
+export * from './timeOff';
+
+// Workforce Pro SM7 time and pay (shifts plan §14); the domains stay alphabetical across this break.
+export * from './timePay';
 
 // Baseline training and the LMS learner (protocols-training-knowledge plan); the domains stay alphabetical across this break.
 export * from './training';
@@ -97,6 +127,9 @@ export * from './units';
 export * from './unitStatus';
 export * from './unitStatusAlerts';
 export * from './userDefinedFields';
+
+// Shifts SM5 vacancies and callbacks (shifts plan §4.10); the domains stay alphabetical across this break.
+export * from './vacancies';
 export * from './voice';
 export * from './weatherAlerts';
 export * from './workforce';

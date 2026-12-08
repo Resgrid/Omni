@@ -1,9 +1,9 @@
 import { CALLS_COLUMNS, defaultWidgetSettings, migrateLegacyWidgetSettings, normalizeColumnOrder, normalizeWidgetSettings, PERSONNEL_COLUMNS } from '../lib/widget-settings';
-import { dataSourcesFor, defaultWidgetSize, isWidgetType, WIDGET_DATA_SOURCES, WIDGET_LABEL_KEYS, WIDGET_TYPES } from '../lib/widget-types';
+import { dataSourcesFor, defaultWidgetSize, isWidgetType, isWidgetTypeAvailable, WIDGET_DATA_SOURCES, WIDGET_LABEL_KEYS, WIDGET_REQUIRED_FLAGS, WIDGET_TYPES, WidgetTypes } from '../lib/widget-types';
 
 describe('widget types', () => {
-  it('lists all 14 widget types with labels, sizes and data sources', () => {
-    expect(WIDGET_TYPES).toHaveLength(14);
+  it('lists all 15 widget types with labels, sizes and data sources', () => {
+    expect(WIDGET_TYPES).toHaveLength(15);
 
     for (const type of WIDGET_TYPES) {
       expect(WIDGET_LABEL_KEYS[type]).toMatch(/^widgets\./);
@@ -13,6 +13,35 @@ describe('widget types', () => {
 
     expect(isWidgetType('unit_alerts')).toBe(true);
     expect(isWidgetType('weather_radar')).toBe(false);
+  });
+
+  it('keeps every persisted widget value and appends new types last (saved boards store these strings)', () => {
+    expect(Object.values(WidgetTypes)).toEqual([
+      'personnel',
+      'units',
+      'calls',
+      'map',
+      'weather',
+      'notes',
+      'time',
+      'personnel_status_summary',
+      'personnel_staffing_summary',
+      'units_summary',
+      'calls_summary',
+      'weather_alerts',
+      'scheduled_calls',
+      'unit_alerts',
+      'shift_roster',
+    ]);
+    expect(WIDGET_TYPES.at(-1)).toBe('shift_roster');
+    expect(WIDGET_DATA_SOURCES.shift_roster).toEqual(['shiftRoster']);
+  });
+
+  it('gates the shift roster panel behind Shifts.Workspace and nothing else behind a flag', () => {
+    expect(WIDGET_REQUIRED_FLAGS).toEqual({ shift_roster: 'Shifts.Workspace' });
+    expect(isWidgetTypeAvailable('shift_roster', () => false)).toBe(false);
+    expect(isWidgetTypeAvailable('shift_roster', (key) => key === 'Shifts.Workspace')).toBe(true);
+    expect(WIDGET_TYPES.filter((type) => !isWidgetTypeAvailable(type, () => false))).toEqual(['shift_roster']);
   });
 
   it('unions the data the board needs', () => {

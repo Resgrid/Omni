@@ -46,6 +46,11 @@ export const KIND_SOUNDS: Readonly<Record<NotificationKind | 'unknown', Notifica
   deskBreak: 'modernnotification',
   fireWatch: 'modernnotification',
   fireImpairment: 'modernnotification',
+  timeOff: 'modernnotification',
+  vacancyOffer: 'modernnotification',
+  // An emergency recall names its sound type (the critical call sound); this is only the fallback for a push without one.
+  recall: 'modernnotification',
+  shiftDay: 'modernnotification',
   unknown: 'modernnotification',
 };
 

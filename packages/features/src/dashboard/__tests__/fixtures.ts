@@ -1,5 +1,16 @@
 import { securityStore } from '@resgrid/auth';
-import { useCallsStore, useCustomMapsStore, useMapMarkersStore, useMessagesStore, useNotesStore, usePersonnelStore, useUnitsStore, useUnitStatusAlertsStore, useWeatherAlertsStore } from '@resgrid/data';
+import {
+  useCallsStore,
+  useCustomMapsStore,
+  useMapMarkersStore,
+  useMessagesStore,
+  useNotesStore,
+  usePersonnelStore,
+  useShiftRosterStore,
+  useUnitsStore,
+  useUnitStatusAlertsStore,
+  useWeatherAlertsStore,
+} from '@resgrid/data';
 import { useDepartmentConfigStore } from '@resgrid/features/department-config';
 import type { DepartmentRightsResultData, GetConfigResultData } from '@resgrid/models';
 
@@ -38,6 +49,8 @@ export function stubDataStores() {
     fetchIndoorMap: noop(),
     fetchIndoorFloor: noop(),
     loadConfig: noop(),
+    fetchRange: jest.fn(async () => null),
+    fetchRoster: jest.fn(async () => null),
   };
 
   useCallsStore.setState({
@@ -87,6 +100,18 @@ export function stubDataStores() {
     fetchCustomMap: mocks.fetchCustomMap,
     fetchIndoorMap: mocks.fetchIndoorMap,
     fetchIndoorFloor: mocks.fetchIndoorFloor,
+  });
+  useShiftRosterStore.setState({
+    availability: 'unknown',
+    rosters: {},
+    ranges: {},
+    readAt: {},
+    failed: {},
+    loading: {},
+    errors: {},
+    fetchedAt: {},
+    fetchRange: mocks.fetchRange,
+    fetchRoster: mocks.fetchRoster,
   });
   useMapViewStore.getState().reset();
   useDepartmentConfigStore.setState({ config: null, isLoading: false, hasError: false, load: mocks.loadConfig });

@@ -64,6 +64,21 @@ export const NAVIGATION_ETA_MODULES: readonly FeatureModuleId[] = ['dispatch-con
 /** Whether an app with these modules shows live ETAs (and so subscribes `unitNavigationUpdated`). */
 export const showsNavigationEtas = (modules: readonly FeatureModuleId[]): boolean => modules.some((module) => NAVIGATION_ETA_MODULES.includes(module));
 
+/**
+ * A shift day's roster changed (Core EventingTypes 22, shifts plan SM1): the shift day id, then a payload with the shift id and the local
+ * day. Never names: screens that show a roster reload it.
+ */
+export const SHIFT_ROSTER_EVENTING_EVENTS = ['shiftRosterUpdated'] as const;
+
+/**
+ * Modules whose screens show shift rosters: Shifts (Responder), the dashboard's shift roster panel (BigBoard) and the unit crew view
+ * (Unit). The dispatcher desk's day rosters (Dispatch) come with `calls.dispatcherDesk`.
+ */
+export const SHIFT_ROSTER_MODULES: readonly FeatureModuleId[] = ['shifts', 'dashboard', 'unit-status'];
+
+/** Whether an app shows shift rosters (and so subscribes `shiftRosterUpdated`): a roster module, or the dispatcher desk. */
+export const showsShiftRosters = (modules: readonly FeatureModuleId[], dispatcherDesk: boolean = false): boolean => dispatcherDesk || modules.some((module) => SHIFT_ROSTER_MODULES.includes(module));
+
 export const ALL_EVENTING_EVENTS = [
   ...COMMON_EVENTING_EVENTS,
   ...DISPATCH_EVENTING_EVENTS,
@@ -71,6 +86,7 @@ export const ALL_EVENTING_EVENTS = [
   ...DISPATCHER_DESK_EVENTING_EVENTS,
   ...UNIT_STATUS_ALERT_EVENTING_EVENTS,
   ...NAVIGATION_EVENTING_EVENTS,
+  ...SHIFT_ROSTER_EVENTING_EVENTS,
 ] as const;
 export type EventingEventName = (typeof ALL_EVENTING_EVENTS)[number];
 
@@ -136,6 +152,7 @@ export interface RealtimeFeatures {
  * - `dispatcherDeskUpdated`, `dispatcherQueueUpdated`, `intakeConversationUpdated` — the dispatcher desk (`calls.dispatcherDesk`);
  * - `unitStatusAlertUpdated` — modules that show unit status timers ({@link UNIT_STATUS_ALERT_MODULES}: BigBoard, Dispatch, Unit);
  * - `unitNavigationUpdated` — modules that show live ETAs ({@link NAVIGATION_ETA_MODULES}: Dispatch, BigBoard);
+ * - `shiftRosterUpdated` — apps that show shift rosters ({@link SHIFT_ROSTER_MODULES} or the dispatcher desk: all but IC);
  * - chat events only with `realtime.chatHub`.
  */
 export function resolveRealtimeFeatures(variant: RealtimeVariantInput): RealtimeFeatures {
@@ -150,6 +167,8 @@ export function resolveRealtimeFeatures(variant: RealtimeVariantInput): Realtime
   if (capabilities.calls.dispatcherDesk) eventingEvents.push(...DISPATCHER_DESK_EVENTING_EVENTS);
   if (showsUnitStatusAlerts(modules)) eventingEvents.push('unitStatusAlertUpdated');
   if (showsNavigationEtas(modules)) eventingEvents.push('unitNavigationUpdated');
+
+  if (showsShiftRosters(modules, capabilities.calls.dispatcherDesk)) eventingEvents.push('shiftRosterUpdated');
 
   return {
     eventingEvents,

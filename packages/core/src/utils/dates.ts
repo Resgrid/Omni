@@ -337,3 +337,47 @@ export function formatUtcInDepartmentTime(input: unknown, zoneId: string | null 
 
   return date ? formatInTimeZone(date, zoneId, options, locale) || fallback : fallback;
 }
+
+const LOCAL_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+const padDay = (year: number, month: number, day: number): string => `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
+/**
+ * Today's date in a zone ("yyyy-MM-dd"): the department's day for department-local date queries and "today" highlights (never the device's
+ * date, which differs near midnight for a device in another zone). The device zone when the zone is unknown.
+ */
+export function zonedToday(zoneId: string | null | undefined, now: Date = new Date()): string {
+  const wall = toZonedWallClock(now, zoneId);
+
+  return padDay(wall.year, wall.month, wall.day);
+}
+
+/** The local date ("yyyy-MM-dd") an instant falls on in a zone; '' when the instant cannot be parsed. */
+export function zonedDateKey(input: Date | string | null | undefined, zoneId: string | null | undefined): string {
+  const date = parseApiUtcDate(input);
+
+  if (!date) return '';
+  const wall = toZonedWallClock(date, zoneId);
+
+  return padDay(wall.year, wall.month, wall.day);
+}
+
+/** A "yyyy-MM-dd" date moved by whole calendar days (no zone, no clock: DST never shifts it); the input back when it is not a date. */
+export function addLocalDays(day: string, days: number): string {
+  const match = LOCAL_DAY.exec(day);
+
+  if (!match) return day;
+  const moved = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + days));
+
+  return padDay(moved.getUTCFullYear(), moved.getUTCMonth() + 1, moved.getUTCDate());
+}
+
+/** Whole calendar days from `from` to `to` ("yyyy-MM-dd"; negative when `to` is earlier); NaN when either is not a date. */
+export function localDaysBetween(from: string, to: string): number {
+  const a = LOCAL_DAY.exec(from);
+  const b = LOCAL_DAY.exec(to);
+
+  if (!a || !b) return Number.NaN;
+
+  return Math.round((Date.UTC(Number(b[1]), Number(b[2]) - 1, Number(b[3])) - Date.UTC(Number(a[1]), Number(a[2]) - 1, Number(a[3]))) / 86_400_000);
+}

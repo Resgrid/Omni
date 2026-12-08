@@ -7,7 +7,21 @@ import { type DownloadableFile, FileList, type FileListProps } from './component
 import { ProtocolCard, type ProtocolCardProps } from './components/protocol-card';
 import { ProtocolContent, type ProtocolContentProps } from './components/protocol-content';
 import { isQuizComplete, QuizForm, type QuizFormProps, type QuizQuestionView, type QuizSubmission, toggleQuizKey } from './components/quiz-form';
+import { ReaderAppearanceButton, ReaderAppearanceSheet, type ReaderAppearanceSheetProps } from './components/reader-appearance-sheet';
+import { PROTOCOL_READER_STORE_NAME, type ReaderAppearanceState, type ReaderPresentation, useReaderAppearance, useReaderAppearanceStore } from './hooks/use-reader-appearance';
 import { acknowledgeOutcomeKey, acknowledgmentStatusKey, filterLibrary, groupSteps, isDocumentVersion, kindsInLibrary, protocolDisplayHtml, protocolKindKey, stepStateKey } from './lib/protocol-library';
+import {
+  DEFAULT_READER_APPEARANCE,
+  READER_NIGHT_PALETTE,
+  READER_TEXT_SCALE,
+  READER_TEXT_SIZES,
+  READER_THEMES,
+  type ReaderAppearance,
+  readerHtmlCss,
+  type ReaderTextSize,
+  readerTextStyle,
+  type ReaderTheme,
+} from './lib/reader-appearance';
 import { protocolsNav } from './nav';
 import { PROTOCOL_STEPS_CALL_DETAIL_TAB_ID, registerProtocolStepsCallDetailTab } from './register';
 import { protocolDetail, protocolList, protocolRoutes } from './routes';
@@ -23,6 +37,7 @@ export {
   bankQuizQuestions,
   CallProtocolSteps,
   type CallProtocolStepsProps,
+  DEFAULT_READER_APPEARANCE,
   type DownloadableFile,
   FileList,
   type FileListProps,
@@ -33,6 +48,7 @@ export {
   kindsInLibrary,
   nextStepState,
   owedAcknowledgments,
+  PROTOCOL_READER_STORE_NAME,
   PROTOCOL_STEPS_CALL_DETAIL_TAB_ID,
   ProtocolCard,
   type ProtocolCardProps,
@@ -51,9 +67,25 @@ export {
   type QuizFormProps,
   type QuizQuestionView,
   type QuizSubmission,
+  READER_NIGHT_PALETTE,
+  READER_TEXT_SCALE,
+  READER_TEXT_SIZES,
+  READER_THEMES,
+  type ReaderAppearance,
+  ReaderAppearanceButton,
+  ReaderAppearanceSheet,
+  type ReaderAppearanceSheetProps,
+  type ReaderAppearanceState,
+  readerHtmlCss,
+  type ReaderPresentation,
+  type ReaderTextSize,
+  readerTextStyle,
+  type ReaderTheme,
   registerProtocolStepsCallDetailTab,
   searchProtocols,
   stepStateKey,
   toggleQuizKey,
   trainingQuizQuestions,
+  useReaderAppearance,
+  useReaderAppearanceStore,
 };

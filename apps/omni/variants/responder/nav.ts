@@ -2,6 +2,7 @@ import { defineNav, defineRoutes, featureNav } from '@resgrid/app-shell';
 import { FeatureFlagKeys } from '@resgrid/auth';
 import { approveSignInNav } from '@resgrid/features/approve-sign-in/nav';
 import { authNavEntries } from '@resgrid/features/auth-ui/nav';
+import { availabilityNav } from '@resgrid/features/availability/nav';
 import { calendarNav } from '@resgrid/features/calendar/nav';
 import { callsNav } from '@resgrid/features/calls/nav';
 import { certificationsNav } from '@resgrid/features/certifications/nav';
@@ -19,14 +20,22 @@ import { notificationsNav } from '@resgrid/features/notifications/nav';
 import { offlineMapsNav } from '@resgrid/features/offline-maps/nav';
 import { operationsNav } from '@resgrid/features/operations/nav';
 import { protocolsNav } from '@resgrid/features/protocols/nav';
+import { recallNav } from '@resgrid/features/recall/nav';
 import { recordsNav } from '@resgrid/features/records/nav';
 import { reviewsNav } from '@resgrid/features/reviews/nav';
+import { rotationsNav } from '@resgrid/features/rotations/nav';
 import { scannerNav } from '@resgrid/features/scanner/nav';
 import { settingsNavEntries } from '@resgrid/features/settings/nav';
+import { coverageNav } from '@resgrid/features/shift-coverage/nav';
 import { shiftLogsNav } from '@resgrid/features/shift-logs/nav';
 import { shiftsNav } from '@resgrid/features/shifts/nav';
+import { signaturesNav } from '@resgrid/features/signatures/nav';
 import { tasksNav } from '@resgrid/features/tasks/nav';
+import { timeOffNav } from '@resgrid/features/time-off/nav';
+import { timecardsNav } from '@resgrid/features/timecards/nav';
+import { tradeLedgerNav } from '@resgrid/features/trade-ledger/nav';
 import { trainingNav } from '@resgrid/features/training/nav';
+import { vacanciesNav } from '@resgrid/features/vacancies/nav';
 import { weatherAlertsNav } from '@resgrid/features/weather-alerts/nav';
 import { workOrdersNav } from '@resgrid/features/work-orders/nav';
 
@@ -37,7 +46,7 @@ import variant from './variant';
 // per-variant route contract test (packages/app-shell) fails otherwise. Feature entries come from each feature's nav.ts
 // (imported directly so this file stays light); the menu follows the legacy Responder side menu, with chat beside
 // messages and no notifications entry (the app bar bell opens the inbox): home, messages, chat, contacts, map, notes,
-// protocols, calendar, shifts, tasks, my reviews, my crew's log, weather alerts, checklists, records, operations, work orders, certifications, training, fire watches,
+// protocols, calendar, shifts, time off, callbacks, recall, crews, availability, coverage, my timecard, tasks, my reviews, my crew's log, weather alerts, checklists, records, operations, work orders, certifications, training, fire watches,
 // inventory, scan a label, settings.
 // Personnel, units and calls are the member home's nested tabs (/home/*).
 
@@ -69,7 +78,26 @@ export const routes = defineRoutes([
   'calendar',
   'shifts',
   'shiftDay',
+  'shiftDayBoard',
   'shiftTrade',
+  'timeOff',
+  'timeOffNew',
+  'timeOffDetail',
+  'tradeLedger',
+  'tradeLedgerMember',
+  'shiftVacancies',
+  'shiftVacancyDetail',
+  'shiftRecall',
+  'shiftRecallNew',
+  'shiftRecallConsole',
+  'shiftCrews',
+  'shiftAvailability',
+  'shiftAvailabilityNew',
+  'shiftAvailabilityWindow',
+  'shiftCoverage',
+  'timecards',
+  'timecardDetail',
+  'timecardBank',
   'tasks',
   'taskNew',
   'taskBoard',
@@ -77,6 +105,8 @@ export const routes = defineRoutes([
   'reviews',
   'shiftLogs',
   'shiftLogDetail',
+  'signatures',
+  'signatureStep',
   'poiDetail',
   'weatherAlerts',
   'weatherAlertDetail',
@@ -141,9 +171,18 @@ export const nav = defineNav([
   ...featureNav(protocolsNav, 'sidebar', { order: 31 }),
   ...featureNav(calendarNav, 'sidebar', { order: 40 }),
   ...featureNav(shiftsNav, 'sidebar', { order: 41 }),
+  ...featureNav(timeOffNav, 'sidebar', { order: 41 }),
+  ...featureNav(tradeLedgerNav, 'sidebar', { order: 41 }),
+  ...featureNav(vacanciesNav, 'sidebar', { order: 41 }),
+  ...featureNav(recallNav, 'sidebar', { order: 41 }),
+  ...featureNav(rotationsNav, 'sidebar', { order: 41 }),
+  ...featureNav(availabilityNav, 'sidebar', { order: 41 }),
+  ...featureNav(coverageNav, 'sidebar', { order: 41 }),
+  ...featureNav(timecardsNav, 'sidebar', { order: 41 }),
   ...featureNav(tasksNav, 'sidebar', { order: 42 }),
   ...featureNav(reviewsNav, 'sidebar', { order: 43 }),
   ...featureNav(shiftLogsNav, 'sidebar', { order: 44 }),
+  ...featureNav(signaturesNav, 'sidebar', { order: 45 }),
   ...featureNav(weatherAlertsNav, { 'weather-alerts': 'sidebar' }, { order: 50 }),
   ...featureNav(checklistsNav, 'sidebar', { order: 60 }),
   ...featureNav(recordsNav, 'sidebar', { order: 61, overrides: { records: { requiresFlag: [FeatureFlagKeys.RecordsSystem, FeatureFlagKeys.RecordsFieldResponder] } } }),

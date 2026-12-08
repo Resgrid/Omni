@@ -2,6 +2,7 @@
 // so they hold in any machine zone; on a machine with a non-zero offset a local-time misparse fails them.
 
 import {
+  addLocalDays,
   formatDateForDisplay,
   formatInTimeZone,
   formatLocalDateString,
@@ -9,6 +10,7 @@ import {
   getDeviceTimeZone,
   getTimeZoneOffsetMinutes,
   hasTimeZoneDesignator,
+  localDaysBetween,
   parseApiUtcDate,
   parseDateISOString,
   parseUtcMs,
@@ -18,6 +20,8 @@ import {
   sortByUtcTime,
   toApiUtcString,
   toZonedWallClock,
+  zonedDateKey,
+  zonedToday,
   zonedWallClockToUtc,
 } from '../dates';
 
@@ -203,6 +207,42 @@ describe('department-local time', () => {
     expect(formatUtcInDepartmentTime('2026-07-15T17:30:00', 'Central Standard Time', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, 'en-US')).toBe('12:30');
     expect(formatUtcInDepartmentTime('', 'UTC', undefined, 'en-US', '--')).toBe('--');
     expect(formatInTimeZone(null, 'UTC')).toBe('');
+  });
+});
+
+describe('department-local dates (zonedToday, zonedDateKey, addLocalDays, localDaysBetween)', () => {
+  it("takes today from the department's zone, not the device (SF-17)", () => {
+    // 2026-12-08 04:30 UTC: still the 7th in Chicago, already the 8th in Berlin and Sydney.
+    const now = new Date('2026-12-08T04:30:00Z');
+    expect(zonedToday('America/Chicago', now)).toBe('2026-12-07');
+    expect(zonedToday('Central Standard Time', now)).toBe('2026-12-07');
+    expect(zonedToday('Europe/Berlin', now)).toBe('2026-12-08');
+    expect(zonedToday('Australia/Sydney', now)).toBe('2026-12-08');
+  });
+
+  it('keys an instant on its department-local date across midnight and DST', () => {
+    expect(zonedDateKey('2026-12-08T05:59:00Z', 'America/Chicago')).toBe('2026-12-07');
+    expect(zonedDateKey('2026-12-08T06:00:00Z', 'America/Chicago')).toBe('2026-12-08');
+    // Zone-less server instants are UTC.
+    expect(zonedDateKey('2026-12-08T06:00:00', 'America/Chicago')).toBe('2026-12-08');
+    // US spring forward (8 March 2026): 23:30 local on the 7th is 05:30 UTC on the 8th.
+    expect(zonedDateKey('2026-03-08T05:30:00Z', 'America/Chicago')).toBe('2026-03-07');
+    expect(zonedDateKey('2026-03-08T08:30:00Z', 'America/Chicago')).toBe('2026-03-08');
+    // Sydney DST ends on 5 April 2026 (UTC+11 → UTC+10).
+    expect(zonedDateKey('2026-04-04T13:30:00Z', 'Australia/Sydney')).toBe('2026-04-05');
+    expect(zonedDateKey('junk', 'America/Chicago')).toBe('');
+  });
+
+  it('moves local dates by calendar days without any clock (month, year and leap day)', () => {
+    expect(addLocalDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addLocalDays('2028-02-28', 1)).toBe('2028-02-29');
+    expect(addLocalDays('2026-03-08', -1)).toBe('2026-03-07');
+    expect(addLocalDays('2026-03-07', 30)).toBe('2026-04-06');
+    expect(addLocalDays('not a date', 3)).toBe('not a date');
+    expect(localDaysBetween('2026-12-07', '2026-12-09')).toBe(2);
+    expect(localDaysBetween('2026-03-07', '2026-03-09')).toBe(2);
+    expect(localDaysBetween('2026-12-09', '2026-12-07')).toBe(-2);
+    expect(Number.isNaN(localDaysBetween('x', '2026-12-07'))).toBe(true);
   });
 });
 

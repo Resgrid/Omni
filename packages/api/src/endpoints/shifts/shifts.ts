@@ -10,6 +10,9 @@ import type {
   RespondToShiftTradeInput,
   ReviewShiftSignupInput,
   ReviewShiftTradeInput,
+  RosterApiResult,
+  RosterRangeResultData,
+  RosterResultData,
   ShiftActionResult,
   ShiftDayResult,
   ShiftDaysResult,
@@ -33,6 +36,8 @@ export const shiftsEndpoints = defineEndpoints('shifts', {
   getOnDutyPersonnel: { method: 'GET', path: '/Shifts/GetOnDutyPersonnel' },
   getOpenShiftTrades: { method: 'GET', path: '/Shifts/GetOpenShiftTrades' },
   getPendingApprovals: { method: 'GET', path: '/Shifts/GetPendingApprovals' },
+  getRoster: { method: 'GET', path: '/Shifts/GetRoster', query: ['start', 'end'] },
+  getRosterRange: { method: 'GET', path: '/Shifts/GetRosterRange', query: ['start', 'end', 'shiftId', 'includeSeats'] },
   getShift: { method: 'GET', path: '/Shifts/GetShift', query: ['id', 'shiftId'] },
   getShiftDay: { method: 'GET', path: '/Shifts/GetShiftDay', query: ['id', 'shiftDayId'] },
   getShiftDayPersonnelOptions: { method: 'GET', path: '/Shifts/GetShiftDayPersonnelOptions', query: ['shiftDayId'] },
@@ -76,6 +81,26 @@ export const getOpenShiftTrades = (ctx: ApiContext, options?: RequestOptions): P
 
 /** Signups and trades waiting for approval in the groups the caller supervises. `GET /Shifts/GetPendingApprovals` — legacy: R. */
 export const getPendingApprovals = (ctx: ApiContext, options?: RequestOptions): Promise<PendingApprovalsResult> => request<PendingApprovalsResult>(ctx, E.getPendingApprovals, {}, options);
+
+/**
+ * The resolved roster for a window (Shifts SM1): one segment per member per shift day (and per static crew day when static crews count as
+ * on duty), with UTC instants and the department's zone. Department-local dates, at most 62 days, default today. A roster read failure is
+ * `Failure`, never an empty roster. `GET /Shifts/GetRoster`.
+ */
+export const getRoster = (ctx: ApiContext, params: { start?: string; end?: string } = {}, options?: RequestOptions): Promise<RosterApiResult<RosterResultData>> =>
+  request<RosterApiResult<RosterResultData>>(ctx, E.getRoster, { params }, options);
+
+/**
+ * Shift days with their roster and needs, one entry per department-local date (Shifts SM1, SF-31): every date in [start, end] is present,
+ * a shift day belongs to its own start date, segments are the resolver's (pending, Off, partial, holdover, early relief) and static crew
+ * segments are listed on the date they start. Seats only with `includeSeats` (≤ 14 days, Shifts.Rotations on). At most 62 days, default
+ * today; `Failure` on a bad range or a roster read failure. `GET /Shifts/GetRosterRange`.
+ */
+export const getRosterRange = (
+  ctx: ApiContext,
+  params: { start?: string; end?: string; shiftId?: number | string; includeSeats?: boolean } = {},
+  options?: RequestOptions
+): Promise<RosterApiResult<RosterRangeResultData>> => request<RosterApiResult<RosterRangeResultData>>(ctx, E.getRosterRange, { params }, options);
 
 /** Gets a single shift. `GET /Shifts/GetShift` — legacy: BDR. */
 export const getShift = (ctx: ApiContext, params: { id: number | string; shiftId?: number | string }, options?: RequestOptions): Promise<ShiftResult> => request<ShiftResult>(ctx, E.getShift, { params }, options);
