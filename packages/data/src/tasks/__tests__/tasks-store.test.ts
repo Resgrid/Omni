@@ -596,6 +596,35 @@ describe('tasks store: answers that land after a reset', () => {
     expect(api.getTask).not.toHaveBeenCalled();
   });
 
+  it('keeps a task created or commented on before a session change out of the next session, and reads nothing for it', async () => {
+    const signOut = async () => {
+      await reset();
+      runtime.setScope({ ...scopeA, userId: 'user-b' });
+    };
+
+    jest.mocked(api.createTask).mockImplementationOnce(async () => {
+      await signOut();
+
+      return ok(summary('new-3', { AudienceKind: 1, AudienceId: 'user-a' }));
+    });
+    await expect(useTasksStore.getState().createTask({ Title: 'Check SCBA cylinders' }, { requestId: 'req-late' })).resolves.toMatchObject({ outcome: 'sent' });
+
+    runtime.setScope(scopeA);
+    jest.mocked(api.commentOnTask).mockImplementationOnce(async () => {
+      await signOut();
+
+      return ok(detail(summary(), { Timeline: [{ Id: 'e9', Kind: DepartmentTaskEventKind.Commented, Step: 0, ActorUserId: 'user-a', Note: 'On my way', NoteRedacted: false, On: '2026-10-31T10:05:00' }] }));
+    });
+    await expect(useTasksStore.getState().comment('t1', 'On my way')).resolves.toMatchObject({ outcome: 'sent' });
+    await flush();
+
+    expect(useTasksStore.getState()).toMatchObject({ detailsById: {}, queued: {}, pendingComments: {} });
+    expect(useTasksStore.getState().lists.mine.items).toEqual([]);
+    expect(useTasksStore.getState().lists.created.items).toEqual([]);
+    expect(api.getMyTasks).not.toHaveBeenCalled();
+    expect(api.getTask).not.toHaveBeenCalled();
+  });
+
   it('keeps a queued step’s answer from an earlier session out of the next session’s rows', async () => {
     useTasksStore.setState({ detailsById: { t1: detail() } });
     const answer = deferred<ReturnType<typeof ok<DepartmentTaskSummary>>>();

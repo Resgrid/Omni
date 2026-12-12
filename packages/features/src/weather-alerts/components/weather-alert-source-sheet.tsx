@@ -86,7 +86,7 @@ export const WeatherAlertSourceSheet: React.FC<WeatherAlertSourceSheetProps> = (
                   testID={`weather-source-type-${option.value}`}
                   onPress={() => setSourceType(option.value)}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: sourceType === option.value }}
+                  accessibilityState={{ checked: sourceType === option.value }}
                   className={`mb-1 rounded-full px-3 py-1.5 ${sourceType === option.value ? 'bg-primary-500' : 'bg-background-100'}`}
                 >
                   <Text className={`text-sm ${sourceType === option.value ? 'text-typography-0' : 'text-typography-700'}`}>{t(option.key)}</Text>

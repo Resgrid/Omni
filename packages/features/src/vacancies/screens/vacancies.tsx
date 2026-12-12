@@ -1,6 +1,6 @@
 import { securityStore } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
-import { type OfferAnswerTarget, useVacanciesStore } from '@resgrid/data';
+import { type OfferAnswerTarget, offerBatchKey, useVacanciesStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { MyOfferData } from '@resgrid/models';
 import { SharedTabs, showToast, type TabItem, Text, useRouteTab, View } from '@resgrid/ui';
@@ -9,11 +9,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { ShiftChoiceChips } from '../components/choice-chips';
-import { type OfferAnswering, OfferCard, TokenOfferCard } from '../components/offer-card';
+import { BatchOfferGroup, type OfferAnswering, OfferCard, TokenOfferCard } from '../components/offer-card';
 import { VacanciesGate } from '../components/vacancies-gate';
 import { VacancyList } from '../components/vacancy-list';
 import { VacancyRow } from '../components/vacancy-row';
-import { labelOr, offerOutcomeKey, VACANCY_STATUS_FILTERS, vacancyStatusKey } from '../lib/vacancy-format';
+import { groupOffers, labelOr, offerOutcomeKey, VACANCY_STATUS_FILTERS, vacancyStatusKey } from '../lib/vacancy-format';
 import { readOfferTokenParam, type VacanciesTab, vacancyRoutes } from '../routes';
 
 const ALL_TABS: readonly VacanciesTab[] = ['offers', 'vacancies'];
@@ -67,6 +67,15 @@ function VacanciesContent() {
   const pushed = token && myOffers ? (myOffers.find((offer) => sameToken(offer, token)) ?? null) : null;
   // The pushed offer first, then the rest soonest first (as Core lists them).
   const offers = useMemo(() => (myOffers ? (pushed ? [pushed, ...myOffers.filter((offer) => offer !== pushed)] : myOffers) : []), [myOffers, pushed]);
+  // A Workforce Pro batch's seats share one card (pick one seat), where its first seat stands.
+  const groups = useMemo(() => groupOffers(offers), [offers]);
+  const pushedBatch = pushed ? offerBatchKey(pushed) : null;
+
+  // A push for one seat of a batch: read that batch's seats again so the member picks from every seat still open.
+  useEffect(() => {
+    if (pushedBatch) void useVacanciesStore.getState().fetchBatchOffers(pushedBatch);
+  }, [pushedBatch]);
+
   const showTokenCard = token !== null && myOffers !== null && pushed === null && answeredToken !== token;
 
   const answer = async (target: OfferAnswerTarget, key: AnswerKey, accept: boolean) => {
@@ -81,6 +90,8 @@ function VacanciesContent() {
   };
 
   const answeringFor = (key: AnswerKey): OfferAnswering => (answering?.key === key ? (answering.accept ? 'accept' : 'decline') : null);
+  const answeringSeat = answering && answering.key !== 'token' ? { offerId: answering.key, accept: answering.accept } : null;
+  const answerOffer = (target: MyOfferData, accept: boolean) => void answer({ offerId: target.VacancyOfferId }, target.VacancyOfferId, accept);
 
   const open = useCallback((staffingVacancyId: number) => pushRoutePath(router, vacancyRoutes.detail(staffingVacancyId)), [router]);
 
@@ -106,16 +117,27 @@ function VacanciesContent() {
       testID="vacancies-offers"
     >
       {showTokenCard && token ? <TokenOfferCard answering={answeringFor('token')} isDisabled={answering !== null} onAnswer={(accept) => void answer({ token }, 'token', accept)} /> : null}
-      {offers.map((offer) => (
-        <OfferCard
-          key={offer.VacancyOfferId}
-          offer={offer}
-          highlighted={offer === pushed}
-          answering={answeringFor(offer.VacancyOfferId)}
-          isDisabled={answering !== null}
-          onAnswer={(target, accept) => void answer({ offerId: target.VacancyOfferId }, target.VacancyOfferId, accept)}
-        />
-      ))}
+      {groups.map((group) =>
+        group.kind === 'single' ? (
+          <OfferCard
+            key={group.offer.VacancyOfferId}
+            offer={group.offer}
+            highlighted={group.offer === pushed}
+            answering={answeringFor(group.offer.VacancyOfferId)}
+            isDisabled={answering !== null}
+            onAnswer={answerOffer}
+          />
+        ) : (
+          <BatchOfferGroup
+            key={`batch-${group.batchKey}`}
+            offers={group.offers}
+            highlighted={pushed ? group.offers.includes(pushed) : false}
+            answering={answeringSeat}
+            isDisabled={answering !== null}
+            onAnswer={answerOffer}
+          />
+        )
+      )}
     </VacancyList>
   );
 
@@ -164,8 +186,10 @@ function VacanciesContent() {
 
 /**
  * Callbacks (Shifts SM5 vacancies, Responder; `/shifts/vacancies`): My offers (open seats offered to the member, Accept / Decline; the
- * first to accept gets the seat) and, for Manage Vacancies holders, the vacancies board filtered by status. A `VO:{token}` push opens it
- * with `?token=`: that offer comes first, or is answered by its token when it is not listed. Online only; hidden while Shifts.Vacancies is off.
+ * first to accept gets the seat, or list order on a Workforce Pro ranked callback; a posting takes a bid that list order awards when
+ * bidding closes; a batch's seats share one card where the member picks one seat) and, for Manage Vacancies holders, the vacancies
+ * board filtered by status. A `VO:{token}` push opens it with `?token=`: that offer comes first, or is answered by its token when it is
+ * not listed. Online only; hidden while Shifts.Vacancies is off.
  */
 export default function VacanciesScreen() {
   return (

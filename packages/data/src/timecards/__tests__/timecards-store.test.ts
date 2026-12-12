@@ -79,7 +79,7 @@ const detail = (overrides: Partial<WorkforceTimecardDetailView> = {}, revision =
   Events: [],
   PayCodes: [],
   Balances: [],
-  Money: { Currency: 'USD', GrossPay: 2400, PayComponents: 0, EmployerCost: 0, LoadedCost: 0, NeedsReview: false },
+  Money: { Currency: 'USD', EstimatedLaborCost: 2400, NeedsReview: false },
   IsOwn: true,
   CanEdit: true,
   CanSubmit: true,

@@ -263,9 +263,9 @@ describe('HostedVideoPlayer', () => {
     // SAFETY: a test double: it carries only the fields the code under test reads.
     useTrainingStore.setState({ getLessonPlaylist } as never);
     await render(<HostedVideoPlayer enrollmentId={5} lessonId={2} lessonCaptions={[]} resumeAt={0} onProgress={jest.fn()} />);
-    await waitFor(() => expect(screen.getByTestId('hosted-video-captions-en', hidden).props.accessibilityState).toMatchObject({ selected: true }));
+    await waitFor(() => expect(screen.getByTestId('hosted-video-captions-en', hidden).props.accessibilityState).toMatchObject({ checked: true }));
     await fireEvent.press(screen.getByTestId('hosted-video-captions-off', hidden));
-    expect(screen.getByTestId('hosted-video-captions-off', hidden).props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('hosted-video-captions-off', hidden).props.accessibilityState).toMatchObject({ checked: true });
 
     // The player fails, so the links are read again: a new playlist with the same tracks.
     Object.assign(mockPlayer, { status: 'error' });
@@ -273,7 +273,7 @@ describe('HostedVideoPlayer', () => {
       jest.advanceTimersByTime(1100);
     });
     await waitFor(() => expect(getLessonPlaylist).toHaveBeenCalledTimes(2));
-    expect(screen.getByTestId('hosted-video-captions-off', hidden).props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('hosted-video-captions-off', hidden).props.accessibilityState).toMatchObject({ checked: true });
   });
 
   it('waits for links that expire at an offset time instead of reading them again at once', async () => {

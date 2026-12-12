@@ -10,6 +10,9 @@ export * from './awaiting-resources';
 export * from './calendar';
 export * from './call-files';
 export * from './call-video-feeds';
+
+// Workforce Pro SM6 Hiring Assistant ranking lists, the member's own side; the domains stay alphabetical across this break.
+export * from './callback-lists';
 export * from './calls';
 export * from './certifications';
 export * from './chat';
@@ -70,6 +73,9 @@ export * from './routes';
 export * from './routing';
 export * from './run-cards';
 export * from './security';
+
+// Workforce Pro SM8 bids, the member's side (shifts plan §4.16); the domains stay alphabetical across this break.
+export * from './shift-bids';
 
 // Shifts SM2 roster board (shifts plan §5.3 Board); the domains stay alphabetical across this break.
 export * from './shift-board';

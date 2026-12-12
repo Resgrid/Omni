@@ -388,6 +388,10 @@ export class Outbox {
             continue;
           }
 
+          // The session changed during the pass (sign-out, another department): the rest of the earlier session's writes wait
+          // for its owner, never going out on the next session's sign-in.
+          if (!this.isCurrentSession(rowScope(current))) return await this.finishPass({ ...result, status: this.options.getScope() ? 'completed' : 'skipped-signed-out' });
+
           const outcome = await this.sendOne(current, handler);
           switch (outcome) {
             case 'sent':
@@ -466,6 +470,15 @@ export class Outbox {
       const response = await handler.send(event, { idempotencyKey: row.id, attempt });
       await this.db.delete(OUTBOX_TABLE, { id: row.id });
       logger.info({ message: 'Outbox event delivered', context: { id: row.id, type: row.type, attempt } });
+
+      if (!this.isCurrentSession(event.scope)) {
+        // Delivered after the session changed: the stores now hold the next session's data (or nobody's), and the wipe already
+        // cleared this session's. Its answer touches nothing.
+        logger.info({ message: 'Outbox event delivered after the session changed; local follow-up skipped', context: { id: row.id, type: row.type } });
+
+        return 'sent';
+      }
+
       if (handler.afterAck) {
         try {
           await handler.afterAck(event, response);
@@ -569,8 +582,27 @@ export class Outbox {
     );
   }
 
+  /**
+   * Whether `scope` is still the signed-in session. A send already out when the session changed (sign-out, another department)
+   * still settles; its handler's local follow-up (`afterAck`, `refresh`, `rollback`) must not reach the stores the next session
+   * holds. A dead-lettered event stays stored under its own scope, so its owner still sees it (and can discard it, which rolls
+   * back then) after signing back in.
+   */
+  private isCurrentSession(scope: OfflineScope): boolean {
+    const current = this.options.getScope();
+
+    return current !== null && isSameSession(current, scope);
+  }
+
   private async runRollback(handler: OutboxHandler, event: OutboxEvent, reason: RollbackReason): Promise<void> {
     if (!handler.rollback) return;
+
+    if (!this.isCurrentSession(event.scope)) {
+      getOfflineLogger().info({ message: 'Outbox rollback skipped: the session changed', context: { id: event.id, type: event.type, reason } });
+
+      return;
+    }
+
     try {
       await handler.rollback(event, reason);
     } catch (error) {

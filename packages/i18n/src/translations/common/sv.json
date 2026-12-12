@@ -6738,7 +6738,9 @@
       "bounced": "Inte levererat",
       "skipped": "Överhoppat",
       "withdrawn": "Återkallat",
-      "too_late": "För sent"
+      "too_late": "För sent",
+      "bid": "Bud lagt",
+      "not_awarded": "Inte tilldelad"
     },
     "skip": {
       "not_qualified": "Inte behörig för platsen",
@@ -6747,7 +6749,9 @@
       "conflict": "Redan schemalagd",
       "excluded": "Undantagen",
       "unavailable": "Angav ej tillgänglig",
-      "no_channel": "Kan inte nås"
+      "no_channel": "Kan inte nås",
+      "exempt": "Undantagen från listan",
+      "outranked_bid": "Rangordnad efter ett annat bud"
     },
     "reason": {
       "no_longer_needed": "Behövs inte längre",
@@ -6769,7 +6773,8 @@
       "conflict": "Du är schemalagd eller ledig under denna plats.",
       "network": "Ingen anslutning. Försök igen när du är online igen.",
       "unavailable": "Inkallningar är inte aktiverade för avdelningen.",
-      "unknown": "Något gick fel. Försök igen."
+      "unknown": "Något gick fel. Försök igen.",
+      "bid_recorded": "Ditt bud är lagt. Listans ordning tilldelar platsen när budgivningen stänger."
     },
     "error": {
       "disabled": "Inkallningar är inte aktiverade för avdelningen.",
@@ -6796,7 +6801,17 @@
     "push": {
       "type": "Passerbjudande",
       "view": "Visa erbjudande"
-    }
+    },
+    "bid_in": "Bud lagt",
+    "bid_in_help": "Ditt bud gäller tills budgivningen stänger. Sedan tilldelar listans ordning platsen.",
+    "bid_help": "Ett bud ger dig inte platsen än. Listans ordning tilldelar den när budgivningen stänger.",
+    "place_bid": "Lägg bud",
+    "bidding_closes": "Budgivningen stänger {{time}}",
+    "list_rank": "Din plats på listan: {{rank}}",
+    "batch_title": "Välj en av {{seats}} platser",
+    "batch_help": "Tar du en plats dras de andra tillbaka. Avböjer du avböjs alla.",
+    "take_seat": "Ta den här platsen",
+    "decline_all": "Avböj alla"
   },
   "recall": {
     "title": "Inkallning",
@@ -7093,11 +7108,11 @@
     "calculated_note": "Resgrid beräknar siffrorna enligt avdelningens löneregler; din avdelning bekräftar dem.",
     "protected_prompt": "Belopp, anteckningar och skäl är skyddade. Lås upp för att se dem.",
     "unlock": "Lås upp",
-    "pay": "Lön",
-    "gross_pay": "Bruttolön",
+    "cost_estimate": "Kostnadsuppskattning",
+    "estimated_labor_cost": "Uppskattad arbetskostnad",
     "base_rate": "Grundlön per timme",
-    "employer_cost": "Arbetsgivarkostnad",
-    "loaded_cost": "Total kostnad",
+    "estimate_note": "Timmar × timlön, en uppskattning för planering. Din avdelnings lönesystem beräknar lönen.",
+    "estimated_cost_short": "Uppsk. kostnad",
     "money_needs_review": "Några av siffrorna behöver granskas av din avdelning.",
     "totals": "Timmar",
     "total_hours": "Totalt",
@@ -7393,6 +7408,138 @@
       "OutsideGeofence": "Du är inte vid någon av avdelningens stämplingsplatser. Stämpla när du är där, eller be din chef att rätta din tid."
     },
     "approve_blocked_other": "En annan attestant behöver godkänna tidrapporten."
+  },
+  "shift_bids": {
+    "title": "Bud",
+    "my_rounds": "Mina budomgångar",
+    "round": "Budomgång",
+    "load_failed": "Det gick inte att läsa in buden",
+    "read_only": "Workforce Pro har gått ut. Buden kan visas men inte ändras förrän det förnyas.",
+    "grace_notice": "Betalningen för Workforce Pro är försenad. Buden är fortsatt tillgängliga under anståndsperioden.",
+    "none": "Du är inte med i någon budomgång just nu",
+    "none_help": "När du placeras i en budomgång visas den här, och du får besked när det är din tur.",
+    "your_turn_now": "Det är din tur att välja",
+    "your_turn_ends": "Din tur — slutar {{time}}",
+    "your_place": "Din plats: {{place}}",
+    "round_progress": "Klara: {{finished}} av {{bidders}} · Gjorda val: {{picks}}",
+    "wait_for_turn": "Du kan välja när det är din tur.",
+    "round_paused": "Omgången är pausad. Du kan välja när den återupptas och det är din tur.",
+    "round_scheduled": "Omgången har inte öppnat än. Du får besked när det är din tur.",
+    "round_over": "Omgången är slut.",
+    "place": "Din plats",
+    "ahead_of_you": "Före dig",
+    "now_bidding": "Väljer nu",
+    "picks_made": "Gjorda val",
+    "count_of": "{{count}} av {{total}}",
+    "deadline": "Sista dag",
+    "period": "Period",
+    "time_off_type": "Frånvarotyp",
+    "days_per_pick": "Dagar per val",
+    "days_range": "{{min}} till {{max}}",
+    "days_picked": "Valda dagar",
+    "applies_from": "Gäller från",
+    "pick_days": "Välj dina dagar",
+    "pick_days_action": "Välj dessa dagar",
+    "clear_selection": "Rensa",
+    "selection_hint": "Tryck på din första dag och sedan på din sista dag. Ett tryck väljer en enda dag.",
+    "selection": "Valt: {{range}} · Dagar: {{count}}",
+    "first_day": "Första dag",
+    "last_day": "Sista dagen",
+    "full": "Fullt",
+    "full_short": "Fullt",
+    "full_days": "Dessa dagar är fulla: {{days}}",
+    "places_left_count": "Platser kvar: {{count}}",
+    "places_left_help": "Siffran under varje dag är platserna kvar. En full dag kan inte väljas.",
+    "previous_month": "Föregående månad",
+    "next_month": "Nästa månad",
+    "choices": "Alternativ",
+    "option": "Alternativ",
+    "relief_group": "Avlösningsgrupp {{number}}",
+    "no_limit": "Ingen gräns",
+    "pick": "Välj",
+    "pick_option": "Välj {{name}}",
+    "your_picks": "Dina val",
+    "no_picks": "Inga val än",
+    "voided": "Makulerat",
+    "finish_turn": "Avsluta min tur",
+    "finish_confirm": "Val kvar: {{count}}. Avsluta din tur? Du kan inte välja igen i den här omgången.",
+    "pick_kind": {
+      "pass": "Tur avslutad",
+      "skip": "Överhoppad"
+    },
+    "done": {
+      "picked": "Ditt val har registrerats.",
+      "picked_with_warnings": "Ditt val har registrerats. Varningar för arbetstidsregler: {{count}}.",
+      "finished": "Din tur är avslutad."
+    },
+    "push": {
+      "type": "Bud",
+      "view": "Visa omgång"
+    },
+    "kind": {
+      "vacation": "Semester",
+      "shift_assignment": "Skifttilldelning",
+      "relief_day": "Avlösningsdag",
+      "position": "Befattning",
+      "other": "Budomgång"
+    },
+    "status": {
+      "draft": "Utkast",
+      "scheduled": "Schemalagd",
+      "running": "Pågår",
+      "paused": "Pausad",
+      "closed": "Stängd",
+      "cancelled": "Avbruten",
+      "other": "Okänd"
+    },
+    "state": {
+      "waiting": "Väntar",
+      "on_turn": "På tur",
+      "done": "Klar",
+      "skipped": "Överhoppad",
+      "other": "Okänd"
+    },
+    "reason": {
+      "member_finished": "avslutad av dig",
+      "picks_used": "alla val använda",
+      "timed_out": "turen gick ut",
+      "skipped_by_manager": "överhoppad av en chef",
+      "round_closed": "omgången stängd",
+      "not_a_member": "inte längre aktiv medlem",
+      "voided_by_manager": "makulerad av en chef",
+      "moved_to_end": "turen gick ut, flyttad sist",
+      "round_cancelled": "omgången avbruten",
+      "finished_by_manager": "avslutad av en chef"
+    },
+    "errors": {
+      "BidsUnavailable": "Bud är inte tillgängliga för den här organisationen.",
+      "WorkforceProRequired": "Workforce Pro är inte aktivt för den här organisationen, så buden kan inte ändras.",
+      "SeatRequired": "Du behöver en Workforce Pro-licens för att göra detta.",
+      "MembershipRequired": "Endast aktiva medlemmar i organisationen kan lägga bud.",
+      "NotFound": "Budomgången hittades inte, eller så är du inte med i den.",
+      "InvalidInput": "Vissa uppgifter är ogiltiga. Kontrollera ditt val och försök igen.",
+      "Conflict": "Någon annan ändrade omgången samtidigt. Den har lästs in igen; försök igen.",
+      "NotRunning": "Omgången pågår inte just nu. Den har lästs in igen.",
+      "NotYourTurn": "Det är inte din tur längre. Omgången har lästs in igen.",
+      "NoPicksLeft": "Du har inga val kvar i den här omgången.",
+      "OutsidePeriod": "De valda dagarna ligger utanför omgångens period.",
+      "TooShort": "Valet är kortare än omgången tillåter.",
+      "TooLong": "Valet är längre än omgången tillåter.",
+      "MemberLimitReached": "Valet skulle överskrida det högsta antalet dagar du kan välja i den här omgången.",
+      "SlotsFull": "En eller flera av de valda dagarna är redan fulla.",
+      "OptionFull": "Det alternativet har inga platser kvar.",
+      "OptionNotFound": "Det alternativet erbjuds inte i den här omgången.",
+      "Overlaps": "De valda dagarna överlappar redan bokad frånvaro.",
+      "InsufficientBalance": "Ledighetssaldot räcker inte för dessa dagar.",
+      "TimeOffRefused": "Frånvaron kunde inte bokas.",
+      "NotEligible": "Du kan inte ta det alternativet.",
+      "LaborRuleBlocked": "Valet bryter mot en arbetstidsregel och registrerades därför inte.",
+      "RosterRefused": "Schemaändringen kunde inte göras.",
+      "ReliefRefused": "Ändringen av avlösningsgrupp kunde inte göras.",
+      "network": "Ingen anslutning. Inget bekräftades; försök igen när du är online.",
+      "unknown": "Något gick fel. Försök igen.",
+      "Empty": "Välj din första dag."
+    }
   },
   "availability": {
     "title": "Tillgänglighet",
@@ -8358,5 +8505,55 @@
       "record": "Registrera signerat på papper",
       "recorded_by": "Signerat på papper av {{name}}, registrerat {{date}}."
     }
+  },
+  "callback_lists": {
+    "title": "Inkallningslistor",
+    "help": "Din egen plats på varje rangordningslista som avdelningen kallar in från. Bara du ser den.",
+    "my_lists": "Mina listor",
+    "history": "Erbjudandehistorik",
+    "no_lists": "Du finns inte på någon inkallningslista.",
+    "no_history": "Du har ännu inte fått några erbjudanden från en lista.",
+    "load_failed": "Inkallningslistorna kunde inte läsas in",
+    "of_total": "{{position}} av {{total}}",
+    "exempt": "Undantagen",
+    "not_ranked": "Inte rangordnad",
+    "tier": "Nivå {{tier}}",
+    "hours": "Timmar: {{hours}}",
+    "hours_this_period": "Timmar denna period: {{hours}}",
+    "period_started": "Perioden började {{date}}",
+    "voluntary": "Frivillig",
+    "mandatory": "Obligatorisk",
+    "style": {
+      "rotating": "Roterande",
+      "hours_based": "Minst timmar först",
+      "seniority": "Anställningstid",
+      "static": "Fast ordning"
+    },
+    "charge": {
+      "placed": "Placerad på listan",
+      "offered": "Erbjuden",
+      "accepted": "Accepterad",
+      "declined": "Avböjd",
+      "no_answer": "Inget svar",
+      "contact_error": "Kunde inte nås",
+      "forced_hire": "Tvingad inkallning",
+      "skipped": "Överhoppad",
+      "bypassed": "Förbigången",
+      "reset": "Listan återställd",
+      "manual_move": "Flyttad av en chef",
+      "removed": "Borttagen från listan",
+      "correction": "Rättelse"
+    },
+    "charges_title": "Min historik på den här listan",
+    "no_charges": "Inget har registrerats för dig på den här listan än.",
+    "moved_down": "Flyttad sist",
+    "voided": "Ogiltigförklarad",
+    "corrected": "Rättad",
+    "details_title": "Inkallningslista",
+    "not_on_list": "Du finns inte på den här listan.",
+    "offered_at_place": "Plats {{rank}} vid erbjudandet",
+    "manage_on_web": "Inkallningslistor skapas och hanteras på webbplatsen.",
+    "unnamed_list": "Namnlös lista",
+    "open_list": "Öppna {{name}}"
   }
 }

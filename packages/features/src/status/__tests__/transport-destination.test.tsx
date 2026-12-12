@@ -131,7 +131,7 @@ describe('StatusPicker transport destinations', () => {
     await fireEvent.press(screen.getByTestId('status-option-20', q));
     await fireEvent.press(screen.getByTestId('status-picker-next', q));
 
-    expect(screen.getByTestId('status-destination-poi-900', q).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('status-destination-poi-900', q).props.accessibilityState).toEqual({ checked: true });
     expect(screen.getByTestId('status-destination-poi-900-badge', q)).toHaveTextContent('status.assigned_to_call');
     expect(screen.queryByTestId('status-picker-transport-deviation', q)).toBeNull();
 
@@ -198,7 +198,7 @@ describe('StatusPicker transport destinations', () => {
     await fireEvent.press(screen.getByTestId('status-option-21', q));
     await fireEvent.press(screen.getByTestId('status-picker-next', q));
 
-    expect(screen.getByTestId('status-destination-poi-901', q).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('status-destination-poi-901', q).props.accessibilityState).toEqual({ checked: true });
     // Still not the call's hospital: the dispatcher keeps seeing that.
     expect(screen.getByTestId('status-picker-transport-deviation', q)).toHaveTextContent('status.transport_destination_differs:AZ Sint-Elisabeth Zottegem');
 

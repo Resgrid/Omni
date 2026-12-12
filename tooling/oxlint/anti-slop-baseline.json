@@ -4912,7 +4912,7 @@
     "anti-slop/no-runtime-typeof": 3,
     "anti-slop/no-unknown-parameters": 3,
     "anti-slop/no-unknown-returns": 2,
-    "anti-slop/require-readable-spacing": 108,
+    "anti-slop/require-readable-spacing": 106,
     "anti-slop/require-safety-comment-for-type-assertion": 10
   },
   "packages/offline/src/outbox/registry.ts": {
@@ -5281,9 +5281,6 @@
   },
   "packages/ui/src/portal/index.tsx": {
     "anti-slop/require-readable-spacing": 1
-  },
-  "packages/ui/src/pressable/index.tsx": {
-    "anti-slop/require-readable-spacing": 3
   },
   "packages/ui/src/progress-bar.tsx": {
     "anti-slop/require-readable-spacing": 1

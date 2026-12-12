@@ -209,7 +209,7 @@ const Composer: React.FC<{ item: DispatcherQueueItemData; canReply: boolean }> =
           <Pressable
             onPress={() => setMode('reply')}
             accessibilityRole="radio"
-            accessibilityState={{ selected: !asNote }}
+            accessibilityState={{ checked: !asNote }}
             className={`rounded-full px-3 py-1 ${!asNote ? 'bg-primary-500' : 'bg-background-100'}`}
             testID="desk-composer-reply"
           >
@@ -221,7 +221,7 @@ const Composer: React.FC<{ item: DispatcherQueueItemData; canReply: boolean }> =
         <Pressable
           onPress={() => setMode('note')}
           accessibilityRole="radio"
-          accessibilityState={{ selected: asNote }}
+          accessibilityState={{ checked: asNote }}
           className={`rounded-full px-3 py-1 ${asNote ? 'bg-warning-500' : 'bg-background-100'}`}
           testID="desk-composer-note"
         >

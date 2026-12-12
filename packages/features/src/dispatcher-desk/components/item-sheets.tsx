@@ -70,7 +70,7 @@ export const TransferItemSheet: React.FC<ItemSheetProps> = ({ item, isOpen, onCl
                 key={member.UserId}
                 onPress={() => setToUserId(member.UserId)}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: toUserId === member.UserId }}
+                accessibilityState={{ checked: toUserId === member.UserId }}
                 accessibilityLabel={member.Name ?? member.UserId}
                 className={`min-h-[48px] rounded-lg border px-3 py-2 ${toUserId === member.UserId ? 'border-primary-500 bg-primary-50' : 'border-outline-200'}`}
                 testID={`desk-transfer-${member.UserId}`}

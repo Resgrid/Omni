@@ -359,8 +359,7 @@ export const shiftLogEntryHandler = defineDataHandler<ShiftLogEntryPayload, Shif
 
     store.setQueued(event.id, null);
 
-    // The log (with its entry text) belongs to the session that wrote it, never to the one signed in after it.
-    if (detail && isDataSessionScope(event.scope)) store.applyDetail(detail);
+    if (detail) store.applyDetail(detail);
   },
   rollback: (event, reason) => {
     const store = useShiftLogsStore.getState();

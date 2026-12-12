@@ -1,4 +1,4 @@
-import { cancelVacancy, getMyOffers, getVacancies, getVacancy, openVacancy, previewCampaign, respondToOffer, startCampaign, stopCampaign } from '@resgrid/api';
+import { cancelVacancy, getBatchOffers, getMyOffers, getVacancies, getVacancy, openVacancy, previewCampaign, respondToOffer, startCampaign, stopCampaign } from '@resgrid/api';
 import {
   type CampaignPreviewData,
   type MyOfferData,
@@ -37,7 +37,7 @@ export type OfferAnswerCode = OfferResponseOutcomeCode | 'network' | 'unavailabl
 
 export interface OfferAnswer {
   outcome: OfferAnswerCode;
-  /** The seat is the member's (`filled`), or they declined. */
+  /** The seat is the member's (`filled`), they declined, or a Workforce Pro posting took their bid (`bid_recorded`). */
   answered: boolean;
   staffingVacancyId: number | null;
   /** The shift or seat, names only (for the message). */
@@ -98,7 +98,17 @@ const toActionOutcome = (result: VacancyApiResult<VacancyActionResultData | null
 const toOfferAnswer = (data: OfferResponseData | null | undefined): OfferAnswer => {
   const outcome = offerAnswerCode(data?.Outcome);
 
-  return { outcome, answered: outcome === 'filled' || outcome === 'declined', staffingVacancyId: data?.StaffingVacancyId ?? null, label: data?.Label?.trim() || null };
+  return { outcome, answered: outcome === 'filled' || outcome === 'declined' || outcome === 'bid_recorded', staffingVacancyId: data?.StaffingVacancyId ?? null, label: data?.Label?.trim() || null };
+};
+
+/** The batch key a Workforce Pro multi-vacancy offer carries, trimmed (null when the offer stands alone). */
+export const offerBatchKey = (offer: Pick<MyOfferData, 'BatchKey'>): string | null => offer.BatchKey?.trim() || null;
+
+/** My offers with one batch's seats replaced by what GetBatchOffers answered (soonest seat first, as GetMyOffers sends them). */
+const withBatch = (offers: MyOfferData[] | null, batchKey: string, seats: MyOfferData[]): MyOfferData[] => {
+  const rest = (offers ?? []).filter((offer) => offerBatchKey(offer) !== batchKey);
+
+  return [...rest, ...seats].sort((a, b) => Date.parse(a.StartsOnUtc) - Date.parse(b.StartsOnUtc) || a.VacancyOfferId - b.VacancyOfferId);
 };
 
 const failedAction = (error: VacancyFailureCode, knownId: number | null): VacancyActionOutcome => ({ success: false, error, staffingVacancyId: knownId, campaignId: null, status: null });
@@ -120,6 +130,11 @@ interface VacanciesData extends SliceMeta<VacanciesSlice> {
 
 export interface VacanciesState extends VacanciesData {
   fetchMyOffers: (options?: FetchOptions) => Promise<MyOfferData[] | null>;
+  /**
+   * Workforce Pro multi-vacancy callbacks: reads one batch's open seats again and puts them in My offers in place of what it held for
+   * the batch. Null when no answer came (a 404 is the batch gone or the Hiring Assistant off, never callbacks off: My offers says that).
+   */
+  fetchBatchOffers: (batchKey: string) => Promise<MyOfferData[] | null>;
   /** The manager board; the filter given becomes the board's filter (the last one when none is given). */
   fetchVacancies: (filter?: VacancyBoardFilter, options?: FetchOptions) => Promise<VacancyData[] | null>;
   fetchVacancy: (staffingVacancyId: number, options?: FetchOptions) => Promise<VacancyDetailData | null>;
@@ -212,6 +227,25 @@ export const useVacanciesStore = create<VacanciesState>()((set, get) => {
       if (!result.stale && result.error?.status === 404) markUnavailable();
 
       return get().myOffers;
+    },
+
+    fetchBatchOffers: async (batchKey) => {
+      const key = batchKey.trim();
+
+      if (!key) return null;
+      const generation = runner.generation();
+
+      try {
+        const seats = unwrapList(await getBatchOffers(ctx(), { batchKey: key })).filter((offer) => offerBatchKey(offer) === key);
+
+        // The session changed while the read was out: these seats belong to the earlier one.
+        if (generation !== runner.generation()) return null;
+        set((state) => ({ myOffers: withBatch(state.myOffers, key, seats) }));
+
+        return seats;
+      } catch {
+        return null;
+      }
     },
 
     fetchVacancies: async (filter, options) => {

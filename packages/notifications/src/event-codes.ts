@@ -25,9 +25,11 @@
  * | `RC:{token}`          | emergency recall / deployment poll       | recall              |
  * | `SH:{shiftDayId}`     | shift notice (roster, sign-up, trade,    | shiftDay            |
  * |                       | approval, reminder) for one shift day    |                     |
+ * | `BT:{roundId}`        | bid round opened / your turn started /   | bidTurn             |
+ * |                       | your turn ran out                        |                     |
  *
  * Parsing (Responder baseline): split on the FIRST ':' so an id containing one survives; whole multi-letter
- * prefixes (`nc`, `ct`, `nwo`, `na`, `rca`, `dq`, `db`, `fw`, `fim`, `to`, `vo`, `rc`, `sh`) win over the first character; otherwise the first character decides. The
+ * prefixes (`nc`, `ct`, `nwo`, `na`, `rca`, `dq`, `db`, `fw`, `fim`, `to`, `vo`, `rc`, `sh`, `bt`) win over the first character; otherwise the first character decides. The
  * colon-less legacy form is one type letter followed by digits only (`C1234`), so a multi-letter code that lost its
  * colon (`CT123`) is never read as a call. Every id must pass `isSafeRouteId` before it can become a target.
  */
@@ -54,7 +56,8 @@ export type NotificationKind =
   | 'timeOff'
   | 'vacancyOffer'
   | 'recall'
-  | 'shiftDay';
+  | 'shiftDay'
+  | 'bidTurn';
 
 /** Where a notification points. The variant maps it to a route (`resolveRoute`) — or to nothing when it lacks the screen. */
 export interface NotificationTarget {
@@ -113,6 +116,8 @@ export const WHOLE_PREFIX_KINDS: Readonly<Record<string, NotificationKind>> = {
   rc: 'recall',
   // Shifts SM1 notification policy (Core ShiftNotificationGate.PushCodePrefix): a shift notice about one shift day opens that day.
   sh: 'shiftDay',
+  // Workforce Pro SM8 bids (Core ShiftBids): a bid round opened, your turn started or ran out; it opens that round's turn screen.
+  bt: 'bidTurn',
 };
 
 /** First character of the code. */
@@ -142,6 +147,9 @@ export const isCriticalEventCode = (eventCode: string): boolean => eventCode.tri
 /** A Shifts SM5 answer token (`VO:` offers, `RC:` recalls). */
 const ANSWER_TOKEN = /^[0-9a-f]{32}$/i;
 
+/** A Workforce Pro bid round id (`BT:`), a Core Guid in its dashed form. */
+const ROUND_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const buildTarget = (kind: NotificationKind, prefix: string, id: string, options: ParseEventCodeOptions): NotificationTarget | null => {
   if (!isSafeRouteId(id)) return null;
 
@@ -153,6 +161,9 @@ const buildTarget = (kind: NotificationKind, prefix: string, id: string, options
 
   // An offer or recall answer token is 32 hex characters (Core lowercases it); the screens answer by it, so nothing else routes.
   if (kind === 'vacancyOffer' || kind === 'recall') return ANSWER_TOKEN.test(id) ? { kind, id: id.toLowerCase() } : null;
+
+  // A bid round id is a Guid (the turn screen reads it as one); Core lowercases it, so compare and route it lowercased.
+  if (kind === 'bidTurn') return ROUND_GUID.test(id) ? { kind, id: id.toLowerCase() } : null;
   if (kind === 'call') return prefix === 'nc' ? { kind, id, closed: true } : { kind, id };
   if (kind === 'chat') {
     let chatbot = false;

@@ -33,10 +33,10 @@ export interface TimecardViewProps {
 
 /**
  * One timecard as Core returns it, for the member (My timecard) and their supervisor (a card from the board): the period and state, the
- * protected-values prompt, pay once revealed, the totals, findings with overrides, the time lines with Add / Change / Take off while the
- * card is open to the caller, the pay lines, the comp-time election, balances and history, and Sign and submit / Approve / Return / Refresh
- * from the card's own flags. Every figure is Resgrid's calculation for the department to confirm; lock, payroll export and pay setup stay
- * on the website.
+ * protected-values prompt, the rate and estimated labor cost once revealed (hours × rate, never pay: the department's payroll system
+ * calculates pay), the totals, findings with overrides, the time lines with Add / Change / Take off while the card is open to the caller,
+ * the pay lines, the comp-time election, balances and history, and Sign and submit / Approve / Return / Refresh from the card's own flags.
+ * Every figure is Resgrid's calculation for the department to confirm; lock, payroll export and pay setup stay on the website.
  */
 export const TimecardView: React.FC<TimecardViewProps> = ({ detail, timeZone, onReload, onOpenBank, children }) => {
   const { t, i18n } = useTranslation();
@@ -46,7 +46,6 @@ export const TimecardView: React.FC<TimecardViewProps> = ({ detail, timeZone, on
   const cardId = card.Id;
   const readOnly = useTimecardsStore((state) => state.access?.ReadOnly === true);
   const approver = useTimecardsStore((state) => state.access?.CanApproveTimecards === true);
-  const managesPay = useTimecardsStore((state) => state.access?.CanManagePay === true);
   const { reveal, isRequesting } = useProtectedReveal(() => void onReload());
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [editing, setEditing] = useState<EntryEditing | null>(null);
@@ -201,7 +200,7 @@ export const TimecardView: React.FC<TimecardViewProps> = ({ detail, timeZone, on
         </HStack>
       ) : null}
 
-      {detail.Money ? <TimecardMoney money={detail.Money} showEmployerCost={managesPay} /> : null}
+      {detail.Money ? <TimecardMoney money={detail.Money} /> : null}
       <TimecardTotals card={card} />
       <TimecardFindings findings={detail.Findings ?? []} canOverride={canOverride} onOverride={(finding) => setPending({ kind: 'override', finding })} />
 

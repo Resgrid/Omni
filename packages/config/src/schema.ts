@@ -62,6 +62,9 @@ export const FEATURE_MODULES = [
   // Workforce Pro time and pay: my timecard, the time clock, balances and timecard approval (shifts plan §14 SM7; Workforce.Pro +
   // Workforce.Timecards at run time, the clock, balances and approval as TimePay/GetAccess says).
   'timecards',
+  // Workforce Pro bids and seniority, the member's side: my bid rounds and my turn (shifts plan §4.16 SM8; Workforce.Pro +
+  // Workforce.Bids at run time, ShiftBids/GetAccess Offered).
+  'shift-bids',
   // e-Sign in the apps: Signatures to sign and one request to sign or decline (Core Signatures v4; no flag, a 404 hides it at run time).
   'signatures',
   'approve-sign-in',

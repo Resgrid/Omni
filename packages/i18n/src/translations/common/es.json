@@ -6738,7 +6738,9 @@
       "bounced": "No entregada",
       "skipped": "Omitida",
       "withdrawn": "Retirada",
-      "too_late": "Demasiado tarde"
+      "too_late": "Demasiado tarde",
+      "bid": "Oferta presentada",
+      "not_awarded": "No adjudicada"
     },
     "skip": {
       "not_qualified": "No cualificado para el puesto",
@@ -6747,7 +6749,9 @@
       "conflict": "Ya asignado",
       "excluded": "Excluido",
       "unavailable": "Indicó no disponibilidad",
-      "no_channel": "No localizable"
+      "no_channel": "No localizable",
+      "exempt": "Exento de la lista",
+      "outranked_bid": "Superado por otra oferta"
     },
     "reason": {
       "no_longer_needed": "Ya no es necesaria",
@@ -6769,7 +6773,8 @@
       "conflict": "Está asignado o de permiso durante este puesto.",
       "network": "Sin conexión. Inténtalo de nuevo cuando vuelvas a estar en línea.",
       "unavailable": "Las llamadas de refuerzo no están activadas para este departamento.",
-      "unknown": "Algo salió mal. Inténtalo de nuevo."
+      "unknown": "Algo salió mal. Inténtalo de nuevo.",
+      "bid_recorded": "Su oferta está registrada. El orden de la lista adjudica el puesto cuando se cierran las ofertas."
     },
     "error": {
       "disabled": "Las llamadas de refuerzo no están activadas para este departamento.",
@@ -6796,7 +6801,17 @@
     "push": {
       "type": "Oferta de turno",
       "view": "Ver oferta"
-    }
+    },
+    "bid_in": "Oferta presentada",
+    "bid_in_help": "Su oferta se mantiene hasta que se cierran las ofertas. Después, el orden de la lista adjudica el puesto.",
+    "bid_help": "Presentar una oferta todavía no le asigna el puesto. El orden de la lista lo adjudica cuando se cierran las ofertas.",
+    "place_bid": "Presentar oferta",
+    "bidding_closes": "Las ofertas se cierran {{time}}",
+    "list_rank": "Su lugar en la lista: {{rank}}",
+    "batch_title": "Elija uno de {{seats}} puestos",
+    "batch_help": "Aceptar un puesto retira los demás. Rechazar los rechaza todos.",
+    "take_seat": "Tomar este puesto",
+    "decline_all": "Rechazar todos"
   },
   "recall": {
     "title": "Convocatoria",
@@ -7093,11 +7108,11 @@
     "calculated_note": "Resgrid calcula estas cifras con las reglas de pago de su departamento; su departamento las confirma.",
     "protected_prompt": "Los importes, notas y motivos están protegidos. Desbloquéelos para verlos.",
     "unlock": "Desbloquear",
-    "pay": "Pago",
-    "gross_pay": "Pago bruto",
+    "cost_estimate": "Estimación de costes",
+    "estimated_labor_cost": "Coste laboral estimado",
     "base_rate": "Tarifa base",
-    "employer_cost": "Coste para el empleador",
-    "loaded_cost": "Coste total",
+    "estimate_note": "Horas × tarifa, una estimación para la planificación. El sistema de nóminas de su departamento calcula el pago.",
+    "estimated_cost_short": "Coste est.",
     "money_needs_review": "Algunas de estas cifras requieren la revisión de su departamento.",
     "totals": "Horas",
     "total_hours": "Total",
@@ -7393,6 +7408,138 @@
       "OutsideGeofence": "No está en ninguno de los puntos de fichaje de su departamento. Fiche cuando llegue o pida a su supervisor que corrija su hora."
     },
     "approve_blocked_other": "Otro aprobador debe aprobar esta hoja de horas."
+  },
+  "shift_bids": {
+    "title": "Pujas",
+    "my_rounds": "Mis rondas de pujas",
+    "round": "Ronda de pujas",
+    "load_failed": "No se pudieron cargar las pujas",
+    "read_only": "Workforce Pro ha caducado. Las pujas se pueden ver, pero no cambiar hasta que se renueve.",
+    "grace_notice": "El pago de Workforce Pro está vencido. Las pujas siguen disponibles durante el periodo de gracia.",
+    "none": "Ahora mismo no está en ninguna ronda de pujas",
+    "none_help": "Cuando le incluyan en una ronda de pujas aparecerá aquí, y se le avisará cuando sea su turno.",
+    "your_turn_now": "Es su turno para pujar",
+    "your_turn_ends": "Su turno — termina {{time}}",
+    "your_place": "Su posición: {{place}}",
+    "round_progress": "Terminados: {{finished}} de {{bidders}} · Elecciones: {{picks}}",
+    "wait_for_turn": "Podrá elegir cuando sea su turno.",
+    "round_paused": "La ronda está en pausa. Podrá elegir cuando se reanude y sea su turno.",
+    "round_scheduled": "La ronda aún no se ha abierto. Se le avisará cuando sea su turno.",
+    "round_over": "La ronda ha terminado.",
+    "place": "Su posición",
+    "ahead_of_you": "Delante de usted",
+    "now_bidding": "Pujando ahora",
+    "picks_made": "Elecciones hechas",
+    "count_of": "{{count}} de {{total}}",
+    "deadline": "Fecha límite",
+    "period": "Periodo",
+    "time_off_type": "Tipo de ausencia",
+    "days_per_pick": "Días por elección",
+    "days_range": "{{min}} a {{max}}",
+    "days_picked": "Días elegidos",
+    "applies_from": "Se aplica desde",
+    "pick_days": "Elija sus días",
+    "pick_days_action": "Elegir estos días",
+    "clear_selection": "Borrar",
+    "selection_hint": "Toque su primer día y luego su último día. Un solo toque elige un único día.",
+    "selection": "Seleccionado: {{range}} · Días: {{count}}",
+    "first_day": "Primer día",
+    "last_day": "Último día",
+    "full": "Completo",
+    "full_short": "Lleno",
+    "full_days": "Estos días están completos: {{days}}",
+    "places_left_count": "Plazas libres: {{count}}",
+    "places_left_help": "El número bajo cada día indica las plazas libres. Un día completo no se puede elegir.",
+    "previous_month": "Mes anterior",
+    "next_month": "Mes siguiente",
+    "choices": "Opciones",
+    "option": "Opción",
+    "relief_group": "Grupo de relevo {{number}}",
+    "no_limit": "Sin límite",
+    "pick": "Elegir",
+    "pick_option": "Elegir {{name}}",
+    "your_picks": "Sus elecciones",
+    "no_picks": "Aún no hay elecciones",
+    "voided": "Anulada",
+    "finish_turn": "Terminar mi turno",
+    "finish_confirm": "Elecciones restantes: {{count}}. ¿Terminar su turno? No podrá volver a elegir en esta ronda.",
+    "pick_kind": {
+      "pass": "Turno terminado",
+      "skip": "Omitido"
+    },
+    "done": {
+      "picked": "Su elección se ha registrado.",
+      "picked_with_warnings": "Su elección se ha registrado. Avisos de normas laborales: {{count}}.",
+      "finished": "Su turno ha terminado."
+    },
+    "push": {
+      "type": "Pujas",
+      "view": "Ver ronda"
+    },
+    "kind": {
+      "vacation": "Vacaciones",
+      "shift_assignment": "Asignación de turno",
+      "relief_day": "Día de relevo",
+      "position": "Puesto",
+      "other": "Ronda de pujas"
+    },
+    "status": {
+      "draft": "Borrador",
+      "scheduled": "Programada",
+      "running": "En curso",
+      "paused": "En pausa",
+      "closed": "Cerrada",
+      "cancelled": "Cancelada",
+      "other": "Desconocido"
+    },
+    "state": {
+      "waiting": "En espera",
+      "on_turn": "En turno",
+      "done": "Terminado",
+      "skipped": "Omitido",
+      "other": "Desconocido"
+    },
+    "reason": {
+      "member_finished": "lo terminó usted",
+      "picks_used": "todas las elecciones usadas",
+      "timed_out": "el turno expiró",
+      "skipped_by_manager": "omitido por un responsable",
+      "round_closed": "ronda cerrada",
+      "not_a_member": "ya no es un miembro activo",
+      "voided_by_manager": "anulada por un responsable",
+      "moved_to_end": "el turno expiró, movido al final",
+      "round_cancelled": "ronda cancelada",
+      "finished_by_manager": "terminado por un responsable"
+    },
+    "errors": {
+      "BidsUnavailable": "Las pujas no están disponibles para este departamento.",
+      "WorkforceProRequired": "Workforce Pro no está activo para este departamento, así que las pujas no se pueden cambiar.",
+      "SeatRequired": "Necesita una licencia de Workforce Pro para hacer esto.",
+      "MembershipRequired": "Solo los miembros activos del departamento pueden pujar.",
+      "NotFound": "No se encontró esta ronda de pujas, o usted no participa en ella.",
+      "InvalidInput": "Algunos datos no son válidos. Revise su elección e inténtelo de nuevo.",
+      "Conflict": "Otra persona cambió esta ronda al mismo tiempo. Se ha vuelto a cargar; inténtelo de nuevo.",
+      "NotRunning": "La ronda no está en curso ahora mismo. Se ha vuelto a cargar.",
+      "NotYourTurn": "Ya no es su turno. La ronda se ha vuelto a cargar.",
+      "NoPicksLeft": "No le quedan elecciones en esta ronda.",
+      "OutsidePeriod": "Los días elegidos están fuera del periodo de la ronda.",
+      "TooShort": "La elección es más corta de lo que permite la ronda.",
+      "TooLong": "La elección es más larga de lo que permite la ronda.",
+      "MemberLimitReached": "Con esta elección superaría el máximo de días que puede elegir en esta ronda.",
+      "SlotsFull": "Uno o más de los días elegidos ya están completos.",
+      "OptionFull": "Esa opción no tiene plazas libres.",
+      "OptionNotFound": "Esa opción no se ofrece en esta ronda.",
+      "Overlaps": "Los días elegidos se solapan con una ausencia ya reservada.",
+      "InsufficientBalance": "No hay saldo de permiso suficiente para estos días.",
+      "TimeOffRefused": "No se pudo reservar la ausencia.",
+      "NotEligible": "No puede tomar esa opción.",
+      "LaborRuleBlocked": "Esta elección incumple una norma laboral, así que no se registró.",
+      "RosterRefused": "No se pudo hacer el cambio en el cuadrante.",
+      "ReliefRefused": "No se pudo hacer el cambio de grupo de relevo.",
+      "network": "Sin conexión. No se confirmó nada; inténtelo de nuevo cuando vuelva a estar en línea.",
+      "unknown": "Algo salió mal. Inténtelo de nuevo.",
+      "Empty": "Elija su primer día."
+    }
   },
   "availability": {
     "title": "Disponibilidad",
@@ -8358,5 +8505,55 @@
       "record": "Registrar firma en papel",
       "recorded_by": "Firmado en papel por {{name}}, registrado el {{date}}."
     }
+  },
+  "callback_lists": {
+    "title": "Listas de llamada",
+    "help": "Su propio lugar en cada lista de orden que usa el departamento para llamar. Solo usted lo ve.",
+    "my_lists": "Mis listas",
+    "history": "Historial de ofertas",
+    "no_lists": "No está en ninguna lista de llamada.",
+    "no_history": "Todavía no ha recibido ofertas de una lista.",
+    "load_failed": "No se pudieron cargar las listas de llamada",
+    "of_total": "{{position}} de {{total}}",
+    "exempt": "Exento",
+    "not_ranked": "Sin clasificar",
+    "tier": "Nivel {{tier}}",
+    "hours": "Horas: {{hours}}",
+    "hours_this_period": "Horas en este período: {{hours}}",
+    "period_started": "Período iniciado el {{date}}",
+    "voluntary": "Voluntario",
+    "mandatory": "Obligatorio",
+    "style": {
+      "rotating": "Rotativo",
+      "hours_based": "Menos horas primero",
+      "seniority": "Antigüedad",
+      "static": "Orden fijo"
+    },
+    "charge": {
+      "placed": "Incluido en la lista",
+      "offered": "Ofrecido",
+      "accepted": "Aceptado",
+      "declined": "Rechazado",
+      "no_answer": "Sin respuesta",
+      "contact_error": "No se pudo contactar",
+      "forced_hire": "Asignación obligatoria",
+      "skipped": "Omitido",
+      "bypassed": "Pasado por alto",
+      "reset": "Lista reiniciada",
+      "manual_move": "Movido por un responsable",
+      "removed": "Quitado de la lista",
+      "correction": "Corrección"
+    },
+    "charges_title": "Mi historial en esta lista",
+    "no_charges": "Todavía no se ha registrado nada para usted en esta lista.",
+    "moved_down": "Pasado al final",
+    "voided": "Anulado",
+    "corrected": "Corregido",
+    "details_title": "Lista de llamada",
+    "not_on_list": "No está en esta lista.",
+    "offered_at_place": "Lugar {{rank}} al ofrecerse",
+    "manage_on_web": "Las listas de llamada se configuran y gestionan en el sitio web.",
+    "unnamed_list": "Lista sin nombre",
+    "open_list": "Abrir {{name}}"
   }
 }

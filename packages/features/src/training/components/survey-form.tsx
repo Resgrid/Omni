@@ -49,7 +49,7 @@ export const SurveyForm: React.FC<SurveyFormProps> = ({ questions, onSubmit, isS
                   key={value}
                   onPress={() => set(question.Key, value)}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected }}
+                  accessibilityState={{ checked: selected }}
                   accessibilityLabel={option}
                   testID={`${testID}-choice-${question.Key}-${value}`}
                   className={`flex-row items-center rounded-lg border p-3 ${selected ? 'border-primary-500 bg-primary-50' : 'border-outline-200 bg-background-0'}`}

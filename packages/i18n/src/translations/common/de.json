@@ -6738,7 +6738,9 @@
       "bounced": "Nicht zugestellt",
       "skipped": "Übersprungen",
       "withdrawn": "Zurückgezogen",
-      "too_late": "Zu spät"
+      "too_late": "Zu spät",
+      "bid": "Gebot abgegeben",
+      "not_awarded": "Nicht zugeteilt"
     },
     "skip": {
       "not_qualified": "Für den Platz nicht qualifiziert",
@@ -6747,7 +6749,9 @@
       "conflict": "Bereits eingeteilt",
       "excluded": "Ausgeschlossen",
       "unavailable": "Als nicht verfügbar gemeldet",
-      "no_channel": "Nicht erreichbar"
+      "no_channel": "Nicht erreichbar",
+      "exempt": "Von der Liste befreit",
+      "outranked_bid": "Von einem anderen Gebot überholt"
     },
     "reason": {
       "no_longer_needed": "Nicht mehr benötigt",
@@ -6769,7 +6773,8 @@
       "conflict": "Sie sind während dieses Platzes eingeteilt oder abwesend.",
       "network": "Keine Verbindung. Versuchen Sie es erneut, wenn Sie wieder online sind.",
       "unavailable": "Rückrufe sind für diese Abteilung nicht aktiviert.",
-      "unknown": "Etwas ist schiefgelaufen. Versuchen Sie es erneut."
+      "unknown": "Etwas ist schiefgelaufen. Versuchen Sie es erneut.",
+      "bid_recorded": "Ihr Gebot ist eingegangen. Die Reihenfolge der Liste vergibt den Platz, wenn die Gebotsfrist endet."
     },
     "error": {
       "disabled": "Rückrufe sind für diese Abteilung nicht aktiviert.",
@@ -6796,7 +6801,17 @@
     "push": {
       "type": "Schichtangebot",
       "view": "Angebot ansehen"
-    }
+    },
+    "bid_in": "Gebot abgegeben",
+    "bid_in_help": "Ihr Gebot gilt, bis die Gebotsfrist endet. Danach vergibt die Reihenfolge der Liste den Platz.",
+    "bid_help": "Ein Gebot sichert den Platz noch nicht. Die Reihenfolge der Liste vergibt ihn, wenn die Gebotsfrist endet.",
+    "place_bid": "Gebot abgeben",
+    "bidding_closes": "Gebotsfrist endet {{time}}",
+    "list_rank": "Ihr Platz auf der Liste: {{rank}}",
+    "batch_title": "Wählen Sie einen von {{seats}} Plätzen",
+    "batch_help": "Wenn Sie einen Platz annehmen, werden die anderen zurückgezogen. Eine Ablehnung lehnt alle ab.",
+    "take_seat": "Diesen Platz nehmen",
+    "decline_all": "Alle ablehnen"
   },
   "recall": {
     "title": "Nachalarmierung",
@@ -7093,11 +7108,11 @@
     "calculated_note": "Resgrid berechnet diese Werte nach den Lohnregeln Ihrer Abteilung; Ihre Abteilung bestätigt sie.",
     "protected_prompt": "Lohnbeträge, Notizen und Begründungen sind geschützt. Entsperren Sie sie, um sie zu sehen.",
     "unlock": "Entsperren",
-    "pay": "Lohn",
-    "gross_pay": "Bruttolohn",
-    "base_rate": "Grundsatz",
-    "employer_cost": "Arbeitgeberkosten",
-    "loaded_cost": "Gesamtkosten",
+    "cost_estimate": "Kostenschätzung",
+    "estimated_labor_cost": "Geschätzte Personalkosten",
+    "base_rate": "Basissatz",
+    "estimate_note": "Stunden × Satz, eine Schätzung für die Planung. Das Lohnabrechnungssystem Ihrer Abteilung berechnet den Lohn.",
+    "estimated_cost_short": "Gesch. Kosten",
     "money_needs_review": "Einige dieser Werte muss Ihre Abteilung prüfen.",
     "totals": "Stunden",
     "total_hours": "Gesamt",
@@ -7393,6 +7408,138 @@
       "OutsideGeofence": "Sie sind an keinem Stempelort Ihrer Abteilung. Stempeln Sie, wenn Sie dort sind, oder bitten Sie Ihre Vorgesetzten, Ihre Zeit zu korrigieren."
     },
     "approve_blocked_other": "Ein anderer Genehmigender muss diesen Stundenzettel genehmigen."
+  },
+  "shift_bids": {
+    "title": "Gebote",
+    "my_rounds": "Meine Gebotsrunden",
+    "round": "Gebotsrunde",
+    "load_failed": "Gebote konnten nicht geladen werden",
+    "read_only": "Workforce Pro ist abgelaufen. Gebote können angesehen, aber bis zur Verlängerung nicht geändert werden.",
+    "grace_notice": "Die Zahlung für Workforce Pro ist überfällig. Gebote bleiben während der Kulanzfrist verfügbar.",
+    "none": "Sie sind derzeit in keiner Gebotsrunde",
+    "none_help": "Wenn Sie einer Gebotsrunde zugeordnet werden, erscheint sie hier, und Sie werden benachrichtigt, wenn Sie an der Reihe sind.",
+    "your_turn_now": "Sie sind mit Bieten an der Reihe",
+    "your_turn_ends": "Sie sind an der Reihe – endet {{time}}",
+    "your_place": "Ihr Platz: {{place}}",
+    "round_progress": "Fertig: {{finished}} von {{bidders}} · Auswahlen: {{picks}}",
+    "wait_for_turn": "Sie können wählen, wenn Sie an der Reihe sind.",
+    "round_paused": "Die Runde ist pausiert. Sie können wählen, wenn sie fortgesetzt wird und Sie an der Reihe sind.",
+    "round_scheduled": "Die Runde ist noch nicht geöffnet. Sie werden benachrichtigt, wenn Sie an der Reihe sind.",
+    "round_over": "Die Runde ist beendet.",
+    "place": "Ihr Platz",
+    "ahead_of_you": "Vor Ihnen",
+    "now_bidding": "Bietet gerade",
+    "picks_made": "Getroffene Auswahlen",
+    "count_of": "{{count}} von {{total}}",
+    "deadline": "Frist",
+    "period": "Zeitraum",
+    "time_off_type": "Abwesenheitsart",
+    "days_per_pick": "Tage pro Auswahl",
+    "days_range": "{{min}} bis {{max}}",
+    "days_picked": "Gewählte Tage",
+    "applies_from": "Gilt ab",
+    "pick_days": "Tage wählen",
+    "pick_days_action": "Diese Tage wählen",
+    "clear_selection": "Zurücksetzen",
+    "selection_hint": "Tippen Sie auf Ihren ersten und dann auf Ihren letzten Tag. Ein Tipp wählt einen einzelnen Tag.",
+    "selection": "Ausgewählt: {{range}} · Tage: {{count}}",
+    "first_day": "Erster Tag",
+    "last_day": "Letzter Tag",
+    "full": "Voll",
+    "full_short": "Voll",
+    "full_days": "Diese Tage sind voll: {{days}}",
+    "places_left_count": "Freie Plätze: {{count}}",
+    "places_left_help": "Die Zahl unter jedem Tag zeigt die freien Plätze. Ein voller Tag kann nicht gewählt werden.",
+    "previous_month": "Vorheriger Monat",
+    "next_month": "Nächster Monat",
+    "choices": "Auswahlmöglichkeiten",
+    "option": "Auswahl",
+    "relief_group": "Entlastungsgruppe {{number}}",
+    "no_limit": "Keine Begrenzung",
+    "pick": "Wählen",
+    "pick_option": "{{name}} wählen",
+    "your_picks": "Ihre Auswahlen",
+    "no_picks": "Noch keine Auswahl",
+    "voided": "Storniert",
+    "finish_turn": "Meinen Zug beenden",
+    "finish_confirm": "Verbleibende Auswahlen: {{count}}. Zug beenden? Sie können in dieser Runde nicht mehr wählen.",
+    "pick_kind": {
+      "pass": "Zug beendet",
+      "skip": "Übersprungen"
+    },
+    "done": {
+      "picked": "Ihre Auswahl wurde gespeichert.",
+      "picked_with_warnings": "Ihre Auswahl wurde gespeichert. Arbeitszeitregel-Warnungen: {{count}}.",
+      "finished": "Ihr Zug ist beendet."
+    },
+    "push": {
+      "type": "Gebote",
+      "view": "Runde ansehen"
+    },
+    "kind": {
+      "vacation": "Urlaub",
+      "shift_assignment": "Schichtzuweisung",
+      "relief_day": "Entlastungstag",
+      "position": "Position",
+      "other": "Gebotsrunde"
+    },
+    "status": {
+      "draft": "Entwurf",
+      "scheduled": "Geplant",
+      "running": "Läuft",
+      "paused": "Pausiert",
+      "closed": "Geschlossen",
+      "cancelled": "Abgebrochen",
+      "other": "Unbekannt"
+    },
+    "state": {
+      "waiting": "Wartet",
+      "on_turn": "An der Reihe",
+      "done": "Fertig",
+      "skipped": "Übersprungen",
+      "other": "Unbekannt"
+    },
+    "reason": {
+      "member_finished": "von Ihnen beendet",
+      "picks_used": "alle Auswahlen genutzt",
+      "timed_out": "Zug abgelaufen",
+      "skipped_by_manager": "von einer Führungskraft übersprungen",
+      "round_closed": "Runde geschlossen",
+      "not_a_member": "kein aktives Mitglied mehr",
+      "voided_by_manager": "von einer Führungskraft storniert",
+      "moved_to_end": "Zug abgelaufen, ans Ende verschoben",
+      "round_cancelled": "Runde abgebrochen",
+      "finished_by_manager": "von einer Führungskraft beendet"
+    },
+    "errors": {
+      "BidsUnavailable": "Gebote sind für diese Organisation nicht verfügbar.",
+      "WorkforceProRequired": "Workforce Pro ist für diese Organisation nicht aktiv, daher können Gebote nicht geändert werden.",
+      "SeatRequired": "Dafür benötigen Sie einen Workforce-Pro-Platz.",
+      "MembershipRequired": "Nur aktive Mitglieder der Organisation können bieten.",
+      "NotFound": "Diese Gebotsrunde wurde nicht gefunden, oder Sie nehmen nicht daran teil.",
+      "InvalidInput": "Einige Angaben sind ungültig. Prüfen Sie Ihre Auswahl und versuchen Sie es erneut.",
+      "Conflict": "Jemand anderes hat diese Runde gleichzeitig geändert. Sie wurde neu geladen; versuchen Sie es erneut.",
+      "NotRunning": "Die Runde läuft gerade nicht. Sie wurde neu geladen.",
+      "NotYourTurn": "Sie sind nicht mehr an der Reihe. Die Runde wurde neu geladen.",
+      "NoPicksLeft": "Sie haben in dieser Runde keine Auswahlen mehr.",
+      "OutsidePeriod": "Die gewählten Tage liegen außerhalb des Zeitraums der Runde.",
+      "TooShort": "Die Auswahl ist kürzer als in der Runde erlaubt.",
+      "TooLong": "Die Auswahl ist länger als in der Runde erlaubt.",
+      "MemberLimitReached": "Mit dieser Auswahl würden Sie die Höchstzahl an Tagen in dieser Runde überschreiten.",
+      "SlotsFull": "Mindestens einer der gewählten Tage ist bereits voll.",
+      "OptionFull": "Für diese Auswahl gibt es keine freien Plätze mehr.",
+      "OptionNotFound": "Diese Auswahl wird in dieser Runde nicht angeboten.",
+      "Overlaps": "Die gewählten Tage überschneiden sich mit bereits gebuchter Abwesenheit.",
+      "InsufficientBalance": "Das Urlaubsguthaben reicht für diese Tage nicht aus.",
+      "TimeOffRefused": "Die Abwesenheit konnte nicht gebucht werden.",
+      "NotEligible": "Sie können diese Auswahl nicht übernehmen.",
+      "LaborRuleBlocked": "Diese Auswahl verstößt gegen eine Arbeitszeitregel und wurde nicht gespeichert.",
+      "RosterRefused": "Die Dienstplanänderung konnte nicht vorgenommen werden.",
+      "ReliefRefused": "Die Änderung der Entlastungsgruppe konnte nicht vorgenommen werden.",
+      "network": "Keine Verbindung. Nichts wurde bestätigt; versuchen Sie es erneut, wenn Sie wieder online sind.",
+      "unknown": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+      "Empty": "Wählen Sie Ihren ersten Tag."
+    }
   },
   "availability": {
     "title": "Verfügbarkeit",
@@ -8358,5 +8505,55 @@
       "record": "Auf Papier unterschrieben erfassen",
       "recorded_by": "Auf Papier unterschrieben von {{name}}, erfasst am {{date}}."
     }
+  },
+  "callback_lists": {
+    "title": "Rückruflisten",
+    "help": "Ihr eigener Platz auf jeder Rangliste, nach der die Abteilung ruft. Nur Sie sehen ihn.",
+    "my_lists": "Meine Listen",
+    "history": "Angebotsverlauf",
+    "no_lists": "Sie stehen auf keiner Rückrufliste.",
+    "no_history": "Sie haben noch keine Angebote über eine Liste erhalten.",
+    "load_failed": "Rückruflisten konnten nicht geladen werden",
+    "of_total": "{{position}} von {{total}}",
+    "exempt": "Befreit",
+    "not_ranked": "Nicht eingereiht",
+    "tier": "Stufe {{tier}}",
+    "hours": "Stunden: {{hours}}",
+    "hours_this_period": "Stunden in diesem Zeitraum: {{hours}}",
+    "period_started": "Zeitraum begann am {{date}}",
+    "voluntary": "Freiwillig",
+    "mandatory": "Verpflichtend",
+    "style": {
+      "rotating": "Rotierend",
+      "hours_based": "Wenigste Stunden zuerst",
+      "seniority": "Dienstalter",
+      "static": "Feste Reihenfolge"
+    },
+    "charge": {
+      "placed": "Auf die Liste gesetzt",
+      "offered": "Angeboten",
+      "accepted": "Angenommen",
+      "declined": "Abgelehnt",
+      "no_answer": "Keine Antwort",
+      "contact_error": "Nicht erreichbar",
+      "forced_hire": "Pflichtdienst",
+      "skipped": "Übersprungen",
+      "bypassed": "Übergangen",
+      "reset": "Liste zurückgesetzt",
+      "manual_move": "Von einer Leitung verschoben",
+      "removed": "Von der Liste entfernt",
+      "correction": "Korrektur"
+    },
+    "charges_title": "Mein Verlauf auf dieser Liste",
+    "no_charges": "Für Sie wurde auf dieser Liste noch nichts erfasst.",
+    "moved_down": "Ans Ende gesetzt",
+    "voided": "Annulliert",
+    "corrected": "Korrigiert",
+    "details_title": "Rückrufliste",
+    "not_on_list": "Sie stehen nicht auf dieser Liste.",
+    "offered_at_place": "Platz {{rank}} beim Angebot",
+    "manage_on_web": "Rückruflisten werden auf der Website eingerichtet und verwaltet.",
+    "unnamed_list": "Unbenannte Liste",
+    "open_list": "{{name}} öffnen"
   }
 }

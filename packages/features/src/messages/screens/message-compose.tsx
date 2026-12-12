@@ -207,7 +207,7 @@ export default function MessageComposeScreen() {
                     key={value}
                     onPress={() => setType(value)}
                     accessibilityRole="radio"
-                    accessibilityState={{ selected: isSelected }}
+                    accessibilityState={{ checked: isSelected }}
                     testID={`compose-type-${value}`}
                     className={`rounded-full border px-3 py-1.5 ${isSelected ? 'border-primary-600 bg-primary-100' : 'border-outline-300 bg-background-0'}`}
                   >

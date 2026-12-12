@@ -1,6 +1,6 @@
 import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import type { OfferAnswerCode, VacancyFailureCode } from '@resgrid/data';
-import { VacancyCampaignStatus, VacancyCause, VacancyOfferStatus, VacancyReasonCode, VacancySkipReason, VacancySource, VacancyStatus } from '@resgrid/models';
+import { type MyOfferData, VacancyCampaignMode, VacancyCampaignStatus, VacancyCause, VacancyOfferStatus, VacancyReasonCode, VacancySkipReason, VacancySource, VacancyStatus } from '@resgrid/models';
 
 type BadgeAction = 'success' | 'info' | 'warning' | 'error' | 'muted';
 
@@ -48,6 +48,8 @@ const OFFER_STATUS = {
   [VacancyOfferStatus.Skipped]: 'skipped',
   [VacancyOfferStatus.Withdrawn]: 'withdrawn',
   [VacancyOfferStatus.TooLate]: 'too_late',
+  [VacancyOfferStatus.Bid]: 'bid',
+  [VacancyOfferStatus.NotAwarded]: 'not_awarded',
 } satisfies Readonly<Record<number, string>>;
 
 const SKIP = {
@@ -58,6 +60,8 @@ const SKIP = {
   [VacancySkipReason.Excluded]: 'excluded',
   [VacancySkipReason.Unavailable]: 'unavailable',
   [VacancySkipReason.NoChannel]: 'no_channel',
+  [VacancySkipReason.Exempt]: 'exempt',
+  [VacancySkipReason.OutrankedBid]: 'outranked_bid',
 } satisfies Readonly<Record<number, string>>;
 
 const REASON = {
@@ -129,13 +133,59 @@ const OUTCOME_KEYS: Readonly<Record<OfferAnswerCode, string>> = {
   not_found: 'vacancies.outcome.not_found',
   blocked: 'vacancies.outcome.blocked',
   conflict: 'vacancies.outcome.conflict',
+  bid_recorded: 'vacancies.outcome.bid_recorded',
   network: 'vacancies.outcome.network',
   unavailable: 'vacancies.outcome.unavailable',
   unknown: 'vacancies.outcome.unknown',
 };
 
-/** What the member reads after answering an offer: Core's outcome, no answer, callbacks off, or anything else. */
+/** What the member reads after answering an offer: Core's outcome (a posting's recorded bid too), no answer, callbacks off, or anything else. */
 export const offerOutcomeKey = (code: OfferAnswerCode): string => OUTCOME_KEYS[code];
+
+/**
+ * How a member answers an offer now: `answer` (Accept / Decline; the first valid accept, or the list order of a ranked callback, wins),
+ * `bid` (a Workforce Pro posting: accepting places a bid that list order awards when bidding closes) or `bid_in` (the bid stands until
+ * then; nothing to answer).
+ */
+export type OfferAnswerMode = 'answer' | 'bid' | 'bid_in';
+
+export const offerAnswerMode = (offer: Pick<MyOfferData, 'Status' | 'Mode'>): OfferAnswerMode => {
+  if (offer.Status === VacancyOfferStatus.Bid) return 'bid_in';
+
+  return offer.Mode === VacancyCampaignMode.Posting ? 'bid' : 'answer';
+};
+
+/** My offers as Core lists them, a Workforce Pro batch's seats together where its first seat stands (one card: pick one seat). */
+export type OfferGroup = { kind: 'single'; offer: MyOfferData } | { kind: 'batch'; batchKey: string; offers: MyOfferData[] };
+
+export const groupOffers = (offers: readonly MyOfferData[]): OfferGroup[] => {
+  const groups: OfferGroup[] = [];
+  const batches = new Map<string, { kind: 'batch'; batchKey: string; offers: MyOfferData[] }>();
+
+  for (const offer of offers) {
+    const batchKey = offer.BatchKey?.trim() || null;
+    const batch = batchKey ? batches.get(batchKey) : undefined;
+
+    if (batch) {
+      batch.offers.push(offer);
+    } else if (batchKey) {
+      const created = { kind: 'batch' as const, batchKey, offers: [offer] };
+
+      batches.set(batchKey, created);
+      groups.push(created);
+    } else {
+      groups.push({ kind: 'single', offer });
+    }
+  }
+
+  // A batch the member holds one seat of reads as a single offer (the others were answered or withdrawn).
+  return groups.map((group): OfferGroup => {
+    if (group.kind !== 'batch') return group;
+    const [first, ...rest] = group.offers;
+
+    return first && rest.length === 0 ? { kind: 'single', offer: first } : group;
+  });
+};
 
 const ERROR_KEYS: Readonly<Record<VacancyFailureCode, string>> = {
   disabled: 'vacancies.error.disabled',

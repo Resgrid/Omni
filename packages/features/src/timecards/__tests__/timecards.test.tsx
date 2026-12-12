@@ -5,6 +5,8 @@ import { featureFlagsStore } from '@resgrid/auth';
 import { parseVariantManifest, resetActiveVariantForTests, setActiveVariant } from '@resgrid/config';
 import { type DataLocationFix, type PunchCorrection, type PunchRange, useTimecardsStore } from '@resgrid/data';
 import {
+  PayCodeCategory,
+  PayLineKind,
   PayRuleKind,
   TimecardState,
   TimeEntrySource,
@@ -104,7 +106,7 @@ const detail = (overrides: Partial<WorkforceTimecardDetailView> = {}, state: num
   Events: [],
   PayCodes: [],
   Balances: [],
-  Money: { Currency: 'USD', GrossPay: 2400, PayComponents: 0, EmployerCost: 0, LoadedCost: 0, NeedsReview: false },
+  Money: { Currency: 'USD', EstimatedLaborCost: 2400, NeedsReview: false },
   IsOwn: true,
   CanEdit: true,
   CanSubmit: true,
@@ -506,8 +508,29 @@ describe('My timecard', () => {
     await render(<TimecardsScreen />);
     expect(screen.getByTestId('timecard-protected')).toBeTruthy();
     expect(screen.queryByText(/Covered Engine 2/)).toBeNull();
+    expect(screen.queryByTestId('timecard-money')).toBeNull();
     await fireEvent.press(screen.getByTestId('timecard-unlock'));
     expect(mockReveal).toHaveBeenCalled();
+  });
+
+  it('shows hours × rate only as an estimated labor cost, never pay components or employer cost, even to a pay setup manager', async () => {
+    useTimecardsStore.setState({
+      access: access({ CanManagePay: true, TimeClockEnabled: false, AccrualsEnabled: false }),
+      cardsById: {
+        'card-1': detail({
+          Money: { Currency: 'USD', BaseRate: 25, EstimatedLaborCost: 2400, NeedsReview: false },
+          Lines: [{ Date: '2026-12-02T00:00:00', PayCodeName: 'Regular', Category: PayCodeCategory.Regular, Kind: PayLineKind.Worked, Hours: 24, Rate: 25, EstimatedCost: 600 }],
+        }),
+      },
+    });
+    await render(<TimecardsScreen />);
+    expect(screen.getByTestId('timecard-money')).toHaveTextContent(/timecards.cost_estimate/);
+    expect(screen.getByTestId('timecard-estimated-labor-cost')).toHaveTextContent(/timecards.estimated_labor_cost.*\$2,400\.00/);
+    expect(screen.getByTestId('timecard-estimate-note')).toHaveTextContent('timecards.estimate_note');
+    expect(screen.getByTestId('timecard-pay-lines-cost-heading')).toHaveTextContent('timecards.estimated_cost_short');
+    expect(screen.getByTestId('timecard-pay-day-2026-12-02')).toHaveTextContent(/\$600\.00/);
+    expect(screen.queryByTestId('timecard-employer-cost')).toBeNull();
+    expect(screen.queryByTestId('timecard-loaded-cost')).toBeNull();
   });
 
   it('says why there is no card when the member holds no seat', async () => {

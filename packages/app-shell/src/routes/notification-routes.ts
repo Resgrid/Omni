@@ -54,6 +54,10 @@ export function resolveNotificationRoute(target: NotificationTarget, href: HrefB
       // A shift notice (roster change, sign-up decision, trade, approval waiting, day starting): that shift day. Null in variants
       // without Shifts, so the push modal shows the notice without "View".
       return href.shiftDay(target.id);
+    case 'bidTurn':
+      // A bid round opened, your turn started or your turn ran out: that round's turn screen (ShiftBidsGate sends a department without
+      // Workforce.Bids home). Null in variants without the screen, so the push modal shows the notice without "View".
+      return href.shiftBidTurn(target.id);
     case 'unitStatusTimer':
       // The unit's own status timer (a notification the app scheduled): its status console, where the crew updates it.
       return href.unitConsole();

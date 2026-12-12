@@ -123,6 +123,23 @@ describe('parseEventCode', () => {
     expect(parseEventCode('SH123').kind).toBe('unknown');
   });
 
+  it('routes Workforce Pro bid pushes (BT:) to the round by its Guid, lowercased', () => {
+    const roundId = '6f1c2a9e-0d4b-4e3a-9b7c-2f5d8e1a4c30';
+    expect(parseEventCode(`BT:${roundId}`)).toMatchObject({ kind: 'bidTurn', prefix: 'bt', id: roundId, target: { kind: 'bidTurn', id: roundId }, category: 'notifications', critical: false });
+    expect(parseEventCode(`bt:${roundId.toUpperCase()}`).target).toEqual({ kind: 'bidTurn', id: roundId });
+    expect(resolveNotificationTarget(`BT:${roundId}`)).toEqual({ kind: 'bidTurn', id: roundId });
+
+    // Not a round Guid: no target, so no route.
+    for (const code of ['BT:abc', 'BT:', 'BT:123', `BT:${roundId}0`, `BT:${roundId.replace(/-/g, '')}`, 'BT:../x', `BT:${roundId.slice(1)}`]) {
+      expect(parseEventCode(code).kind).toBe('bidTurn');
+      expect(parseEventCode(code).target).toBeNull();
+    }
+
+    // B alone is no kind, and the colon-less form is never a bid push.
+    expect(parseEventCode('B:1').kind).toBe('unknown');
+    expect(parseEventCode('BT123').kind).toBe('unknown');
+  });
+
   it('falls back to the first character for unknown multi-letter prefixes', () => {
     expect(parseEventCode('NX:5').kind).toBe('notification');
     expect(parseEventCode('MSG:5').kind).toBe('message');

@@ -29,6 +29,8 @@ export const MapControlButton: React.FC<MapControlButtonProps> = ({ icon: Icon, 
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected: active }}
+      // React Native Web drops accessibilityState; aria-pressed is what tells the web this toggle is on.
+      aria-pressed={active}
       onPress={onPress}
       style={StyleSheet.flatten([
         styles.button,
@@ -247,6 +249,8 @@ const LevelChip: React.FC<{ label: string; selected: boolean; onPress: () => voi
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
+      // React Native Web drops accessibilityState; aria-pressed is what tells the web this toggle is on.
+      aria-pressed={selected}
       style={StyleSheet.flatten([styles.chip, { backgroundColor: selected ? colors.primary : 'transparent', borderColor: selected ? colors.primary : colors.border }])}
       testID={testID}
     >

@@ -17,7 +17,7 @@ interface BoardRowProps {
   onOpen: (row: WorkforceTimecardBoardRow) => void;
 }
 
-/** One seated member on the board: hours, findings and state; a member with a card opens it (pay shows on the card, in its currency). */
+/** One seated member on the board: hours, findings and state; a member with a card opens it (the rate and cost estimate show on the card, in its currency). */
 const BoardRow: React.FC<BoardRowProps> = ({ row, onOpen }) => {
   const { t, i18n } = useTranslation();
   const colors = useThemeColors();

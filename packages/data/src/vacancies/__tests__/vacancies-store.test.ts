@@ -3,7 +3,7 @@ import type { CampaignPreviewData, MyOfferData, VacancyActionResultData, Vacancy
 import { defaultResetRegistry } from '@resgrid/offline';
 
 import { createDataTestRuntime, httpError, networkError, ok } from '../../__tests__/helpers';
-import { offerAnswerCode, offerToken, useVacanciesStore, vacancyFailureCode } from '../vacancies-store';
+import { offerAnswerCode, offerBatchKey, offerToken, useVacanciesStore, vacancyFailureCode } from '../vacancies-store';
 
 jest.mock('@resgrid/api', () => {
   const actual = jest.requireActual('@resgrid/api');
@@ -11,6 +11,7 @@ jest.mock('@resgrid/api', () => {
   return {
     ...actual,
     getMyOffers: jest.fn(),
+    getBatchOffers: jest.fn(),
     getVacancies: jest.fn(),
     getVacancy: jest.fn(),
     respondToOffer: jest.fn(),
@@ -133,6 +134,51 @@ describe('vacancies store: offers', () => {
     expect(vacancyFailureCode(null)).toBe('unknown');
     expect(offerToken(' vo:abc ')).toBe('abc');
     expect(offerToken('abc')).toBe('abc');
+  });
+});
+
+describe('vacancies store: Workforce Pro postings and batches', () => {
+  it('counts a recorded posting bid as answered, and reads my offers again', async () => {
+    jest.mocked(api.respondToOffer).mockResolvedValueOnce({ Data: { Outcome: 'bid_recorded', StaffingVacancyId: 31, Label: 'A Shift' }, Status: 'success' });
+    jest.mocked(api.getMyOffers).mockResolvedValue(ok([offer({ Status: 9, Mode: 2 })]));
+    expect(await useVacanciesStore.getState().respondToOffer({ offerId: 9 }, true)).toEqual({ outcome: 'bid_recorded', answered: true, staffingVacancyId: 31, label: 'A Shift' });
+    expect(offerAnswerCode('bid_recorded')).toBe('bid_recorded');
+    expect(useVacanciesStore.getState().myOffers).toEqual([expect.objectContaining({ Status: 9, Mode: 2 })]);
+  });
+
+  it("puts one batch's seats in place of what my offers held for it, soonest seat first", async () => {
+    const lone = offer({ VacancyOfferId: 1, StartsOnUtc: '2026-12-08T07:00:00Z' });
+    const seatA = offer({ VacancyOfferId: 2, StaffingVacancyId: 32, BatchKey: 'b-1', StartsOnUtc: '2026-12-09T07:00:00Z' });
+    const seatB = offer({ VacancyOfferId: 3, StaffingVacancyId: 33, BatchKey: 'b-1', StartsOnUtc: '2026-12-10T07:00:00Z' });
+    jest.mocked(api.getMyOffers).mockResolvedValueOnce(ok([lone, seatA]));
+    await useVacanciesStore.getState().fetchMyOffers();
+
+    // A seat the server says belongs to another batch is left out.
+    jest.mocked(api.getBatchOffers).mockResolvedValueOnce(ok([seatB, seatA, offer({ VacancyOfferId: 4, BatchKey: 'b-2' })]));
+    expect(await useVacanciesStore.getState().fetchBatchOffers(' b-1 ')).toHaveLength(2);
+    expect(api.getBatchOffers).toHaveBeenCalledWith(expect.anything(), { batchKey: 'b-1' });
+    expect(useVacanciesStore.getState().myOffers?.map((item) => item.VacancyOfferId)).toEqual([1, 2, 3]);
+
+    // The batch was answered (gone): its seats leave My offers; the lone offer stays.
+    jest.mocked(api.getBatchOffers).mockResolvedValueOnce(ok([]));
+    await useVacanciesStore.getState().fetchBatchOffers('b-1');
+    expect(useVacanciesStore.getState().myOffers?.map((item) => item.VacancyOfferId)).toEqual([1]);
+  });
+
+  it('keeps my offers (and callbacks on) when a batch read fails or answers 404', async () => {
+    jest.mocked(api.getMyOffers).mockResolvedValueOnce(ok([offer({ BatchKey: 'b-1' })]));
+    await useVacanciesStore.getState().fetchMyOffers();
+
+    jest.mocked(api.getBatchOffers).mockRejectedValueOnce(httpError(404));
+    expect(await useVacanciesStore.getState().fetchBatchOffers('b-1')).toBeNull();
+    jest.mocked(api.getBatchOffers).mockRejectedValueOnce(networkError());
+    expect(await useVacanciesStore.getState().fetchBatchOffers('b-1')).toBeNull();
+    expect(useVacanciesStore.getState()).toMatchObject({ availability: 'available', myOffers: [{ VacancyOfferId: 9 }] });
+
+    expect(await useVacanciesStore.getState().fetchBatchOffers('  ')).toBeNull();
+    expect(api.getBatchOffers).toHaveBeenCalledTimes(2);
+    expect(offerBatchKey({ BatchKey: ' b-1 ' })).toBe('b-1');
+    expect(offerBatchKey({ BatchKey: null })).toBeNull();
   });
 });
 

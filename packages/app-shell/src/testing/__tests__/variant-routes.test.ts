@@ -198,3 +198,15 @@ describe('Shifts SM5 push links', () => {
     expect(resolveNotificationRoute({ kind: 'recall', id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90' }, dispatch)).toBeNull();
   });
 });
+
+// Core's BT:{roundId} pushes (Workforce Pro SM8 bids): only the Responder variant has My bid rounds; the others show the push modal.
+describe('Workforce Pro bids push links', () => {
+  it("opens the round's turn screen in Responder, and the push modal where the variant has no bids screens", () => {
+    const roundId = '6f1c2a9e-0d4b-4e3a-9b7c-2f5d8e1a4c30';
+    expect(resolveNotificationRoute({ kind: 'bidTurn', id: roundId }, createHrefBuilders(loadVariantModules('responder').routes))).toBe(`/shift-bids/${roundId}`);
+
+    for (const variant of ['unit', 'ic', 'dispatch', 'bigboard'] as const) {
+      expect(resolveNotificationRoute({ kind: 'bidTurn', id: roundId }, createHrefBuilders(loadVariantModules(variant).routes))).toBeNull();
+    }
+  });
+});

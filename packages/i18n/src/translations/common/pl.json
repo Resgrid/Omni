@@ -6738,7 +6738,9 @@
       "bounced": "Nie dostarczono",
       "skipped": "Pominięta",
       "withdrawn": "Wycofana",
-      "too_late": "Za późno"
+      "too_late": "Za późno",
+      "bid": "Oferta złożona",
+      "not_awarded": "Nie przyznano"
     },
     "skip": {
       "not_qualified": "Brak kwalifikacji do miejsca",
@@ -6747,7 +6749,9 @@
       "conflict": "Już w grafiku",
       "excluded": "Wykluczony",
       "unavailable": "Zgłosił niedostępność",
-      "no_channel": "Nieosiągalny"
+      "no_channel": "Nieosiągalny",
+      "exempt": "Zwolniony z listy",
+      "outranked_bid": "Wyprzedzony przez inną ofertę"
     },
     "reason": {
       "no_longer_needed": "Już niepotrzebny",
@@ -6769,7 +6773,8 @@
       "conflict": "W tym czasie masz już zmianę lub urlop.",
       "network": "Brak połączenia. Spróbuj ponownie, gdy wrócisz do sieci.",
       "unavailable": "Wezwania nie są włączone dla tej jednostki.",
-      "unknown": "Coś poszło nie tak. Spróbuj ponownie."
+      "unknown": "Coś poszło nie tak. Spróbuj ponownie.",
+      "bid_recorded": "Twoja oferta została złożona. Kolejność na liście przydzieli miejsce po zamknięciu składania ofert."
     },
     "error": {
       "disabled": "Wezwania nie są włączone dla tej jednostki.",
@@ -6796,7 +6801,17 @@
     "push": {
       "type": "Oferta dyżuru",
       "view": "Zobacz ofertę"
-    }
+    },
+    "bid_in": "Oferta złożona",
+    "bid_in_help": "Twoja oferta obowiązuje do zamknięcia składania ofert. Potem miejsce przydziela kolejność na liście.",
+    "bid_help": "Złożenie oferty nie daje jeszcze miejsca. Kolejność na liście przydzieli je po zamknięciu składania ofert.",
+    "place_bid": "Złóż ofertę",
+    "bidding_closes": "Składanie ofert kończy się {{time}}",
+    "list_rank": "Twoje miejsce na liście: {{rank}}",
+    "batch_title": "Wybierz jedno z {{seats}} miejsc",
+    "batch_help": "Przyjęcie jednego miejsca wycofuje pozostałe. Odrzucenie odrzuca wszystkie.",
+    "take_seat": "Wybierz to miejsce",
+    "decline_all": "Odrzuć wszystkie"
   },
   "recall": {
     "title": "Wezwanie",
@@ -7093,11 +7108,11 @@
     "calculated_note": "Resgrid oblicza te wartości według zasad wynagradzania Twojej jednostki; Twoja jednostka je potwierdza.",
     "protected_prompt": "Kwoty, notatki i uzasadnienia są chronione. Odblokuj je, aby je zobaczyć.",
     "unlock": "Odblokuj",
-    "pay": "Wynagrodzenie",
-    "gross_pay": "Wynagrodzenie brutto",
+    "cost_estimate": "Szacunek kosztów",
+    "estimated_labor_cost": "Szacowany koszt pracy",
     "base_rate": "Stawka podstawowa",
-    "employer_cost": "Koszt pracodawcy",
-    "loaded_cost": "Koszt całkowity",
+    "estimate_note": "Godziny × stawka, szacunek do celów planowania. Wynagrodzenie oblicza system płacowy Twojej jednostki.",
+    "estimated_cost_short": "Szac. koszt",
     "money_needs_review": "Niektóre z tych wartości wymagają sprawdzenia przez Twoją jednostkę.",
     "totals": "Godziny",
     "total_hours": "Razem",
@@ -7393,6 +7408,138 @@
       "OutsideGeofence": "Nie jesteś w żadnym z miejsc odbić Twojej jednostki. Odbij się po dotarciu na miejsce albo poproś przełożonego o poprawienie czasu."
     },
     "approve_blocked_other": "Tę kartę musi zatwierdzić inny zatwierdzający."
+  },
+  "shift_bids": {
+    "title": "Licytacje",
+    "my_rounds": "Moje rundy licytacji",
+    "round": "Runda licytacji",
+    "load_failed": "Nie udało się wczytać licytacji",
+    "read_only": "Workforce Pro wygasł. Licytacje można przeglądać, ale nie zmieniać, dopóki nie zostanie odnowiony.",
+    "grace_notice": "Płatność za Workforce Pro jest zaległa. Licytacje pozostają dostępne w okresie karencji.",
+    "none": "Nie uczestniczysz teraz w żadnej rundzie licytacji",
+    "none_help": "Gdy zostaniesz dodany do rundy licytacji, pojawi się tutaj, a dostaniesz powiadomienie, gdy przyjdzie Twoja kolej.",
+    "your_turn_now": "Twoja kolej na wybór",
+    "your_turn_ends": "Twoja kolej — kończy się {{time}}",
+    "your_place": "Twoje miejsce: {{place}}",
+    "round_progress": "Zakończyło: {{finished}} z {{bidders}} · Dokonane wybory: {{picks}}",
+    "wait_for_turn": "Możesz wybierać, gdy przyjdzie Twoja kolej.",
+    "round_paused": "Runda jest wstrzymana. Możesz wybierać, gdy zostanie wznowiona i przyjdzie Twoja kolej.",
+    "round_scheduled": "Runda jeszcze się nie rozpoczęła. Dostaniesz powiadomienie, gdy przyjdzie Twoja kolej.",
+    "round_over": "Runda się zakończyła.",
+    "place": "Twoje miejsce",
+    "ahead_of_you": "Przed Tobą",
+    "now_bidding": "Teraz wybiera",
+    "picks_made": "Dokonane wybory",
+    "count_of": "{{count}} z {{total}}",
+    "deadline": "Termin",
+    "period": "Okres",
+    "time_off_type": "Rodzaj nieobecności",
+    "days_per_pick": "Dni na wybór",
+    "days_range": "od {{min}} do {{max}}",
+    "days_picked": "Wybrane dni",
+    "applies_from": "Obowiązuje od",
+    "pick_days": "Wybierz swoje dni",
+    "pick_days_action": "Wybierz te dni",
+    "clear_selection": "Wyczyść",
+    "selection_hint": "Dotknij pierwszego dnia, a potem ostatniego. Jedno dotknięcie wybiera jeden dzień.",
+    "selection": "Wybrano: {{range}} · Dni: {{count}}",
+    "first_day": "Pierwszy dzień",
+    "last_day": "Ostatni dzień",
+    "full": "Pełny",
+    "full_short": "Pełny",
+    "full_days": "Te dni są pełne: {{days}}",
+    "places_left_count": "Wolne miejsca: {{count}}",
+    "places_left_help": "Liczba pod każdym dniem to wolne miejsca. Pełnego dnia nie można wybrać.",
+    "previous_month": "Poprzedni miesiąc",
+    "next_month": "Następny miesiąc",
+    "choices": "Opcje",
+    "option": "Opcja",
+    "relief_group": "Grupa zmianowa {{number}}",
+    "no_limit": "Bez limitu",
+    "pick": "Wybierz",
+    "pick_option": "Wybierz {{name}}",
+    "your_picks": "Twoje wybory",
+    "no_picks": "Brak wyborów",
+    "voided": "Unieważniony",
+    "finish_turn": "Zakończ moją kolej",
+    "finish_confirm": "Pozostałe wybory: {{count}}. Zakończyć Twoją kolej? W tej rundzie nie będzie można już wybierać.",
+    "pick_kind": {
+      "pass": "Kolej zakończona",
+      "skip": "Pominięto"
+    },
+    "done": {
+      "picked": "Twój wybór został zapisany.",
+      "picked_with_warnings": "Twój wybór został zapisany. Ostrzeżenia dotyczące zasad pracy: {{count}}.",
+      "finished": "Twoja kolej się zakończyła."
+    },
+    "push": {
+      "type": "Licytacje",
+      "view": "Pokaż rundę"
+    },
+    "kind": {
+      "vacation": "Urlop",
+      "shift_assignment": "Przydział do zmiany",
+      "relief_day": "Dzień wolny",
+      "position": "Stanowisko",
+      "other": "Runda licytacji"
+    },
+    "status": {
+      "draft": "Szkic",
+      "scheduled": "Zaplanowana",
+      "running": "Trwa",
+      "paused": "Wstrzymana",
+      "closed": "Zamknięta",
+      "cancelled": "Anulowana",
+      "other": "Nieznany"
+    },
+    "state": {
+      "waiting": "Oczekuje",
+      "on_turn": "Jego kolej",
+      "done": "Zakończono",
+      "skipped": "Pominięto",
+      "other": "Nieznany"
+    },
+    "reason": {
+      "member_finished": "zakończone przez Ciebie",
+      "picks_used": "wykorzystano wszystkie wybory",
+      "timed_out": "czas kolejki minął",
+      "skipped_by_manager": "pominięte przez kierownika",
+      "round_closed": "runda zamknięta",
+      "not_a_member": "nie jest już aktywnym członkiem",
+      "voided_by_manager": "unieważnione przez kierownika",
+      "moved_to_end": "czas minął, przeniesiono na koniec",
+      "round_cancelled": "runda anulowana",
+      "finished_by_manager": "zakończone przez kierownika"
+    },
+    "errors": {
+      "BidsUnavailable": "Licytacje nie są dostępne dla tej jednostki.",
+      "WorkforceProRequired": "Workforce Pro nie jest aktywny w tej jednostce, więc licytacji nie można zmieniać.",
+      "SeatRequired": "Do tego potrzebujesz licencji Workforce Pro.",
+      "MembershipRequired": "Licytować mogą tylko aktywni członkowie jednostki.",
+      "NotFound": "Nie znaleziono tej rundy licytacji albo w niej nie uczestniczysz.",
+      "InvalidInput": "Niektóre dane są nieprawidłowe. Sprawdź swój wybór i spróbuj ponownie.",
+      "Conflict": "Ktoś inny zmienił tę rundę w tym samym czasie. Została wczytana ponownie; spróbuj jeszcze raz.",
+      "NotRunning": "Runda nie trwa w tej chwili. Została wczytana ponownie.",
+      "NotYourTurn": "To już nie Twoja kolej. Runda została wczytana ponownie.",
+      "NoPicksLeft": "Nie masz już wyborów w tej rundzie.",
+      "OutsidePeriod": "Wybrane dni są poza okresem rundy.",
+      "TooShort": "Wybór jest krótszy, niż pozwala runda.",
+      "TooLong": "Wybór jest dłuższy, niż pozwala runda.",
+      "MemberLimitReached": "Ten wybór przekroczyłby maksymalną liczbę dni, które możesz wybrać w tej rundzie.",
+      "SlotsFull": "Co najmniej jeden z wybranych dni jest już pełny.",
+      "OptionFull": "Ta opcja nie ma już wolnych miejsc.",
+      "OptionNotFound": "Ta opcja nie jest oferowana w tej rundzie.",
+      "Overlaps": "Wybrane dni nakładają się na już zarezerwowaną nieobecność.",
+      "InsufficientBalance": "Saldo urlopu nie wystarcza na te dni.",
+      "TimeOffRefused": "Nie udało się zarezerwować nieobecności.",
+      "NotEligible": "Nie możesz wybrać tej opcji.",
+      "LaborRuleBlocked": "Ten wybór narusza zasadę pracy, więc nie został zapisany.",
+      "RosterRefused": "Nie udało się zmienić grafiku.",
+      "ReliefRefused": "Nie udało się zmienić grupy zmianowej.",
+      "network": "Brak połączenia. Nic nie zostało potwierdzone; spróbuj ponownie po powrocie do sieci.",
+      "unknown": "Coś poszło nie tak. Spróbuj ponownie.",
+      "Empty": "Wybierz pierwszy dzień."
+    }
   },
   "availability": {
     "title": "Dostępność",
@@ -8358,5 +8505,55 @@
       "record": "Zapisz podpis na papierze",
       "recorded_by": "Podpisano na papierze przez {{name}}, zapisano {{date}}."
     }
+  },
+  "callback_lists": {
+    "title": "Listy wezwań",
+    "help": "Twoje własne miejsce na każdej liście kolejności, z której wzywa jednostka. Widzisz je tylko Ty.",
+    "my_lists": "Moje listy",
+    "history": "Historia ofert",
+    "no_lists": "Nie jesteś na żadnej liście wezwań.",
+    "no_history": "Nie otrzymano jeszcze dla Ciebie żadnej oferty z listy.",
+    "load_failed": "Nie udało się wczytać list wezwań",
+    "of_total": "{{position}} z {{total}}",
+    "exempt": "Zwolniony",
+    "not_ranked": "Bez miejsca",
+    "tier": "Poziom {{tier}}",
+    "hours": "Godziny: {{hours}}",
+    "hours_this_period": "Godziny w tym okresie: {{hours}}",
+    "period_started": "Okres rozpoczęty {{date}}",
+    "voluntary": "Dobrowolne",
+    "mandatory": "Obowiązkowe",
+    "style": {
+      "rotating": "Rotacyjna",
+      "hours_based": "Najmniej godzin najpierw",
+      "seniority": "Staż",
+      "static": "Stała kolejność"
+    },
+    "charge": {
+      "placed": "Dodano do listy",
+      "offered": "Zaoferowano",
+      "accepted": "Zaakceptowano",
+      "declined": "Odrzucono",
+      "no_answer": "Brak odpowiedzi",
+      "contact_error": "Brak kontaktu",
+      "forced_hire": "Przydział obowiązkowy",
+      "skipped": "Pominięto",
+      "bypassed": "Pominięto w kolejce",
+      "reset": "Lista wyzerowana",
+      "manual_move": "Przeniesiony przez przełożonego",
+      "removed": "Usunięto z listy",
+      "correction": "Korekta"
+    },
+    "charges_title": "Moja historia na tej liście",
+    "no_charges": "Na tej liście nic jeszcze dla Ciebie nie zapisano.",
+    "moved_down": "Przeniesiony na koniec",
+    "voided": "Unieważniono",
+    "corrected": "Poprawiono",
+    "details_title": "Lista wezwań",
+    "not_on_list": "Nie jesteś na tej liście.",
+    "offered_at_place": "Miejsce {{rank}} w chwili oferty",
+    "manage_on_web": "Listy wezwań konfiguruje się i prowadzi w serwisie internetowym.",
+    "unnamed_list": "Lista bez nazwy",
+    "open_list": "Otwórz {{name}}"
   }
 }

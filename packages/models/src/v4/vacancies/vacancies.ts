@@ -21,11 +21,14 @@ export const VacancyReasonCode = { None: 0, NoLongerNeeded: 1, CoveredAnotherWay
 /** `VacancyCampaignStatuses`. */
 export const VacancyCampaignStatus = { Running: 0, Filled: 1, Stopped: 2, Exhausted: 3, CapReached: 4, Expired: 5 } as const;
 
-/** `VacancyOfferStatuses`. */
-export const VacancyOfferStatus = { Queued: 0, Sent: 1, Accepted: 2, Declined: 3, NoAnswer: 4, Bounced: 5, Skipped: 6, Withdrawn: 7, TooLate: 8 } as const;
+/** `VacancyOfferStatuses` (Bid and NotAwarded: Workforce Pro SM6 overtime postings). */
+export const VacancyOfferStatus = { Queued: 0, Sent: 1, Accepted: 2, Declined: 3, NoAnswer: 4, Bounced: 5, Skipped: 6, Withdrawn: 7, TooLate: 8, Bid: 9, NotAwarded: 10 } as const;
 
 /** `VacancySkipReasons`: why a member was left out of a callback. */
-export const VacancySkipReason = { None: 0, NotQualified: 1, NotRested: 2, OnLeave: 3, Conflict: 4, Excluded: 5, Unavailable: 6, NoChannel: 7 } as const;
+export const VacancySkipReason = { None: 0, NotQualified: 1, NotRested: 2, OnLeave: 3, Conflict: 4, Excluded: 5, Unavailable: 6, NoChannel: 7, Exempt: 8, OutrankedBid: 9 } as const;
+
+/** `VacancyCampaignModes`: first valid accept (SM5), or Workforce Pro SM6 ranked (by list order) and posting (accepting records a bid). */
+export const VacancyCampaignMode = { FirstValidAccept: 0, Ranked: 1, Posting: 2 } as const;
 
 /** `OutreachChannels` flags (vacancy callbacks and recalls): push is always kept. */
 export const OutreachChannel = { None: 0, Push: 1, Sms: 2, Voice: 4, Email: 8 } as const;
@@ -33,8 +36,8 @@ export const OutreachChannel = { None: 0, Push: 1, Sms: 2, Voice: 4, Email: 8 } 
 /** `OutreachResponseChannels`: how an answer came in. */
 export const OutreachResponseChannel = { Push: 0, Sms: 1, Voice: 2, Web: 3, Omni: 4, Api: 5 } as const;
 
-/** `OfferResponseOutcomes` as the snake_case codes `RespondToOffer` sends. */
-export const OFFER_RESPONSE_OUTCOMES = ['filled', 'declined', 'too_late', 'expired', 'already_answered', 'not_found', 'blocked', 'conflict'] as const;
+/** `OfferResponseOutcomes` as the snake_case codes `RespondToOffer` sends (bid_recorded: a Workforce Pro posting took the bid). */
+export const OFFER_RESPONSE_OUTCOMES = ['filled', 'declined', 'too_late', 'expired', 'already_answered', 'not_found', 'blocked', 'conflict', 'bid_recorded'] as const;
 
 export type OfferResponseOutcomeCode = (typeof OFFER_RESPONSE_OUTCOMES)[number];
 
@@ -286,6 +289,16 @@ export interface MyOfferData {
   StartsOnUtc: string;
   EndsOnUtc: string;
   Cause: number;
+  /** `VacancyOfferStatus`: Sent (answer it) or Bid (a posting bid is in; list order awards the seat when bidding closes). */
+  Status?: number;
+  /** `VacancyCampaignMode` of the offer's callback. */
+  Mode?: number;
+  /** Workforce Pro multi-vacancy callbacks: the batch the offer belongs to (null when alone); accepting one seat withdraws the rest. */
+  BatchKey?: string | null;
+  /** Workforce Pro posting: when bidding closes. */
+  PostingClosesOnUtc?: string | null;
+  /** Workforce Pro ranked and posting offers: the member's own 1-based list place (never anyone else's). */
+  ListRank?: number | null;
 }
 
 /** `RespondToOffer`: by the offer id, or by the token a "VO:{token}" push carried (only the caller's own offer answers). */
@@ -295,7 +308,7 @@ export interface RespondToOfferInput {
   Accept: boolean;
 }
 
-/** The answer to an offer (`OfferResponseData`); `Status` is "success" only for filled and declined. */
+/** The answer to an offer (`OfferResponseData`); `Status` is "success" only for filled, declined and bid_recorded. */
 export interface OfferResponseData {
   /** `OfferResponseOutcomeCode`. */
   Outcome: string;

@@ -132,13 +132,13 @@ describe('a call with a free destination (Core M0322)', () => {
     await fireEvent.press(screen.getByTestId('status-option-20', q));
     await fireEvent.press(screen.getByTestId('status-picker-next', q));
 
-    expect(screen.getByTestId('status-destination-call-100', q).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('status-destination-call-100', q).props.accessibilityState).toEqual({ checked: true });
     expect(screen.getByTestId('status-picker-call-destination', q)).toHaveTextContent('status.call_assigned_destination:12 Harbour Rd');
     expect(screen.queryByTestId('status-picker-transport-deviation', q)).toBeNull();
 
     // No hospital is pre-selected: the POI tab offers them all, none picked.
     await fireEvent.press(screen.getByTestId('status-destination-tab-poi', q));
-    expect(screen.getByTestId('status-destination-poi-900', q).props.accessibilityState).toEqual({ selected: false });
+    expect(screen.getByTestId('status-destination-poi-900', q).props.accessibilityState).toEqual({ checked: false });
     await fireEvent.press(screen.getByTestId('status-destination-tab-call', q));
 
     await fireEvent.press(screen.getByTestId('status-picker-submit', q));
@@ -206,7 +206,7 @@ describe('UnitStatusSheet on behalf (Dispatch, unit detail)', () => {
 
     await fireEvent.press(screen.getByTestId('status-option-20', q));
     await fireEvent.press(screen.getByTestId('unit-status-sheet-next', q));
-    expect(screen.getByTestId('status-destination-poi-900', q).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('status-destination-poi-900', q).props.accessibilityState).toEqual({ checked: true });
   });
 
   it("defaults to the call the unit is working, so a transport status pre-selects that call's hospital for the dispatcher", async () => {
@@ -218,7 +218,7 @@ describe('UnitStatusSheet on behalf (Dispatch, unit detail)', () => {
 
     await fireEvent.press(screen.getByTestId('status-option-20', q));
     await fireEvent.press(screen.getByTestId('unit-status-sheet-next', q));
-    expect(screen.getByTestId('status-destination-poi-900', q).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('status-destination-poi-900', q).props.accessibilityState).toEqual({ checked: true });
 
     await fireEvent.press(screen.getByTestId('unit-status-sheet-submit', q));
     await waitFor(() => expect(saveUnitStatus).toHaveBeenCalledWith(expect.objectContaining({ unitId: 'u5', respondingTo: '900', respondingToType: 3 })));

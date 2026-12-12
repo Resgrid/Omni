@@ -49,7 +49,7 @@ export const PersonPicker: React.FC<PersonPickerProps> = ({ people, selectedUser
                 key={person.userId}
                 onPress={() => onSelect(person.userId)}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: isSelected }}
+                accessibilityState={{ checked: isSelected }}
                 accessibilityLabel={person.name}
                 className={`rounded-lg border px-3 py-2 ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-outline-100'}`}
                 testID={`${testID}-${person.userId}`}

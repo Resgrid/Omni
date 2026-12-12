@@ -6738,7 +6738,9 @@
       "bounced": "Non distribuée",
       "skipped": "Ignorée",
       "withdrawn": "Retirée",
-      "too_late": "Trop tard"
+      "too_late": "Trop tard",
+      "bid": "Offre déposée",
+      "not_awarded": "Non attribuée"
     },
     "skip": {
       "not_qualified": "Non qualifié pour le poste",
@@ -6747,7 +6749,9 @@
       "conflict": "Déjà planifié",
       "excluded": "Exclu",
       "unavailable": "Déclaré indisponible",
-      "no_channel": "Injoignable"
+      "no_channel": "Injoignable",
+      "exempt": "Exempté de la liste",
+      "outranked_bid": "Devancé par une autre offre"
     },
     "reason": {
       "no_longer_needed": "Plus nécessaire",
@@ -6769,7 +6773,8 @@
       "conflict": "Vous êtes planifié ou en congé pendant ce poste.",
       "network": "Pas de connexion. Réessayez lorsque vous serez de nouveau en ligne.",
       "unavailable": "Les rappels ne sont pas activés pour ce service.",
-      "unknown": "Une erreur s'est produite. Réessayez."
+      "unknown": "Une erreur s'est produite. Réessayez.",
+      "bid_recorded": "Votre offre est enregistrée. L'ordre de la liste attribue le poste à la clôture des offres."
     },
     "error": {
       "disabled": "Les rappels ne sont pas activés pour ce service.",
@@ -6796,7 +6801,17 @@
     "push": {
       "type": "Offre de garde",
       "view": "Voir l'offre"
-    }
+    },
+    "bid_in": "Offre déposée",
+    "bid_in_help": "Votre offre tient jusqu'à la clôture des offres. L'ordre de la liste attribue ensuite le poste.",
+    "bid_help": "Déposer une offre ne vous donne pas encore le poste. L'ordre de la liste l'attribue à la clôture des offres.",
+    "place_bid": "Déposer une offre",
+    "bidding_closes": "Clôture des offres {{time}}",
+    "list_rank": "Votre place sur la liste : {{rank}}",
+    "batch_title": "Choisissez un poste parmi {{seats}}",
+    "batch_help": "Prendre un poste retire les autres. Refuser les refuse tous.",
+    "take_seat": "Prendre ce poste",
+    "decline_all": "Tout refuser"
   },
   "recall": {
     "title": "Rappel",
@@ -7093,11 +7108,11 @@
     "calculated_note": "Resgrid calcule ces chiffres selon les règles de paie de votre service ; votre service les confirme.",
     "protected_prompt": "Les montants, notes et motifs sont protégés. Déverrouillez-les pour les voir.",
     "unlock": "Déverrouiller",
-    "pay": "Paie",
-    "gross_pay": "Salaire brut",
+    "cost_estimate": "Estimation des coûts",
+    "estimated_labor_cost": "Coût de main-d’œuvre estimé",
     "base_rate": "Taux de base",
-    "employer_cost": "Coût employeur",
-    "loaded_cost": "Coût complet",
+    "estimate_note": "Heures × taux, une estimation pour la planification. Le système de paie de votre service calcule la rémunération.",
+    "estimated_cost_short": "Coût est.",
     "money_needs_review": "Certains de ces chiffres doivent être vérifiés par votre service.",
     "totals": "Heures",
     "total_hours": "Total",
@@ -7393,6 +7408,138 @@
       "OutsideGeofence": "Vous n'êtes sur aucun site de pointage de votre service. Pointez une fois sur place ou demandez à votre responsable de corriger votre temps."
     },
     "approve_blocked_other": "Un autre approbateur doit approuver cette feuille de temps."
+  },
+  "shift_bids": {
+    "title": "Enchères",
+    "my_rounds": "Mes tours d'enchères",
+    "round": "Tour d'enchères",
+    "load_failed": "Les enchères n’ont pas pu être chargées",
+    "read_only": "Workforce Pro a expiré. Les enchères peuvent être consultées mais pas modifiées jusqu’à son renouvellement.",
+    "grace_notice": "Le paiement de Workforce Pro est en retard. Les enchères restent disponibles pendant la période de grâce.",
+    "none": "Vous ne participez à aucun tour d'enchères pour le moment",
+    "none_help": "Quand vous êtes placé dans un tour d'enchères, il apparaît ici et vous êtes prévenu quand c’est votre tour.",
+    "your_turn_now": "C’est à vous de choisir",
+    "your_turn_ends": "Votre tour — se termine {{time}}",
+    "your_place": "Votre rang : {{place}}",
+    "round_progress": "Terminé : {{finished}} sur {{bidders}} · Choix faits : {{picks}}",
+    "wait_for_turn": "Vous pourrez choisir quand ce sera votre tour.",
+    "round_paused": "Le tour est en pause. Vous pourrez choisir quand il reprendra et que ce sera votre tour.",
+    "round_scheduled": "Le tour n’est pas encore ouvert. Vous serez prévenu quand ce sera votre tour.",
+    "round_over": "Le tour est terminé.",
+    "place": "Votre rang",
+    "ahead_of_you": "Avant vous",
+    "now_bidding": "Choisit en ce moment",
+    "picks_made": "Choix faits",
+    "count_of": "{{count}} sur {{total}}",
+    "deadline": "Date limite",
+    "period": "Période",
+    "time_off_type": "Type d'absence",
+    "days_per_pick": "Jours par choix",
+    "days_range": "{{min}} à {{max}}",
+    "days_picked": "Jours choisis",
+    "applies_from": "S'applique à partir du",
+    "pick_days": "Choisissez vos jours",
+    "pick_days_action": "Choisir ces jours",
+    "clear_selection": "Effacer",
+    "selection_hint": "Touchez votre premier jour, puis votre dernier jour. Une seule touche choisit un seul jour.",
+    "selection": "Sélection : {{range}} · Jours : {{count}}",
+    "first_day": "Premier jour",
+    "last_day": "Dernier jour",
+    "full": "Complet",
+    "full_short": "Complet",
+    "full_days": "Ces jours sont complets : {{days}}",
+    "places_left_count": "Places restantes : {{count}}",
+    "places_left_help": "Le nombre sous chaque jour indique les places restantes. Un jour complet ne peut pas être choisi.",
+    "previous_month": "Mois précédent",
+    "next_month": "Mois suivant",
+    "choices": "Choix proposés",
+    "option": "Choix",
+    "relief_group": "Groupe de relève {{number}}",
+    "no_limit": "Sans limite",
+    "pick": "Choisir",
+    "pick_option": "Choisir {{name}}",
+    "your_picks": "Vos choix",
+    "no_picks": "Aucun choix pour le moment",
+    "voided": "Annulé",
+    "finish_turn": "Terminer mon tour",
+    "finish_confirm": "Choix restants : {{count}}. Terminer votre tour ? Vous ne pourrez plus choisir dans ce tour.",
+    "pick_kind": {
+      "pass": "Tour terminé",
+      "skip": "Passé"
+    },
+    "done": {
+      "picked": "Votre choix a été enregistré.",
+      "picked_with_warnings": "Votre choix a été enregistré. Avertissements de règles de travail : {{count}}.",
+      "finished": "Votre tour est terminé."
+    },
+    "push": {
+      "type": "Enchères",
+      "view": "Voir le tour"
+    },
+    "kind": {
+      "vacation": "Congés",
+      "shift_assignment": "Affectation d'équipe",
+      "relief_day": "Jour de relève",
+      "position": "Poste",
+      "other": "Tour d'enchères"
+    },
+    "status": {
+      "draft": "Brouillon",
+      "scheduled": "Planifié",
+      "running": "En cours",
+      "paused": "En pause",
+      "closed": "Clôturé",
+      "cancelled": "Annulé",
+      "other": "Inconnu"
+    },
+    "state": {
+      "waiting": "En attente",
+      "on_turn": "À son tour",
+      "done": "Terminé",
+      "skipped": "Passé",
+      "other": "Inconnu"
+    },
+    "reason": {
+      "member_finished": "terminé par vous",
+      "picks_used": "tous les choix utilisés",
+      "timed_out": "tour expiré",
+      "skipped_by_manager": "passé par un responsable",
+      "round_closed": "tour clôturé",
+      "not_a_member": "n’est plus membre actif",
+      "voided_by_manager": "annulé par un responsable",
+      "moved_to_end": "tour expiré, déplacé à la fin",
+      "round_cancelled": "tour annulé",
+      "finished_by_manager": "terminé par un responsable"
+    },
+    "errors": {
+      "BidsUnavailable": "Les enchères ne sont pas disponibles pour ce service.",
+      "WorkforceProRequired": "Workforce Pro n’est pas actif pour ce service, les enchères ne peuvent donc pas être modifiées.",
+      "SeatRequired": "Vous avez besoin d’une licence Workforce Pro pour faire cela.",
+      "MembershipRequired": "Seuls les membres actifs du service peuvent participer.",
+      "NotFound": "Ce tour d'enchères est introuvable, ou vous n’y participez pas.",
+      "InvalidInput": "Certaines informations ne sont pas valides. Vérifiez votre choix et réessayez.",
+      "Conflict": "Quelqu’un d’autre a modifié ce tour en même temps. Il a été rechargé ; réessayez.",
+      "NotRunning": "Le tour n’est pas en cours pour le moment. Il a été rechargé.",
+      "NotYourTurn": "Ce n’est plus votre tour. Le tour a été rechargé.",
+      "NoPicksLeft": "Il ne vous reste aucun choix dans ce tour.",
+      "OutsidePeriod": "Les jours choisis sont en dehors de la période du tour.",
+      "TooShort": "Le choix est plus court que ce que permet le tour.",
+      "TooLong": "Le choix est plus long que ce que permet le tour.",
+      "MemberLimitReached": "Ce choix dépasserait le nombre maximal de jours que vous pouvez choisir dans ce tour.",
+      "SlotsFull": "Un ou plusieurs des jours choisis sont déjà complets.",
+      "OptionFull": "Ce choix n’a plus de places.",
+      "OptionNotFound": "Ce choix n’est pas proposé dans ce tour.",
+      "Overlaps": "Les jours choisis chevauchent une absence déjà réservée.",
+      "InsufficientBalance": "Le solde de congés est insuffisant pour ces jours.",
+      "TimeOffRefused": "L’absence n’a pas pu être réservée.",
+      "NotEligible": "Vous ne pouvez pas prendre ce choix.",
+      "LaborRuleBlocked": "Ce choix enfreint une règle de travail, il n’a donc pas été enregistré.",
+      "RosterRefused": "La modification du planning n’a pas pu être faite.",
+      "ReliefRefused": "La modification du groupe de relève n’a pas pu être faite.",
+      "network": "Pas de connexion. Rien n’a été confirmé ; réessayez une fois en ligne.",
+      "unknown": "Une erreur s’est produite. Veuillez réessayer.",
+      "Empty": "Choisissez votre premier jour."
+    }
   },
   "availability": {
     "title": "Disponibilités",
@@ -8358,5 +8505,55 @@
       "record": "Enregistrer la signature sur papier",
       "recorded_by": "Signé sur papier par {{name}}, enregistré le {{date}}."
     }
+  },
+  "callback_lists": {
+    "title": "Listes de rappel",
+    "help": "Votre propre place sur chaque liste de classement utilisée par le service. Vous seul la voyez.",
+    "my_lists": "Mes listes",
+    "history": "Historique des offres",
+    "no_lists": "Vous n'êtes sur aucune liste de rappel.",
+    "no_history": "Aucune offre ne vous est encore parvenue d'une liste.",
+    "load_failed": "Impossible de charger les listes de rappel",
+    "of_total": "{{position}} sur {{total}}",
+    "exempt": "Exempté",
+    "not_ranked": "Non classé",
+    "tier": "Niveau {{tier}}",
+    "hours": "Heures : {{hours}}",
+    "hours_this_period": "Heures sur cette période : {{hours}}",
+    "period_started": "Période commencée le {{date}}",
+    "voluntary": "Volontaire",
+    "mandatory": "Obligatoire",
+    "style": {
+      "rotating": "Rotation",
+      "hours_based": "Moins d'heures d'abord",
+      "seniority": "Ancienneté",
+      "static": "Ordre fixe"
+    },
+    "charge": {
+      "placed": "Placé sur la liste",
+      "offered": "Proposé",
+      "accepted": "Accepté",
+      "declined": "Refusé",
+      "no_answer": "Pas de réponse",
+      "contact_error": "Injoignable",
+      "forced_hire": "Affectation obligatoire",
+      "skipped": "Ignoré",
+      "bypassed": "Écarté",
+      "reset": "Liste réinitialisée",
+      "manual_move": "Déplacé par un responsable",
+      "removed": "Retiré de la liste",
+      "correction": "Correction"
+    },
+    "charges_title": "Mon historique sur cette liste",
+    "no_charges": "Rien n'a encore été enregistré pour vous sur cette liste.",
+    "moved_down": "Placé en fin de liste",
+    "voided": "Annulé",
+    "corrected": "Corrigé",
+    "details_title": "Liste de rappel",
+    "not_on_list": "Vous n'êtes pas sur cette liste.",
+    "offered_at_place": "Place {{rank}} lors de l'offre",
+    "manage_on_web": "Les listes de rappel se configurent et se gèrent sur le site web.",
+    "unnamed_list": "Liste sans nom",
+    "open_list": "Ouvrir {{name}}"
   }
 }

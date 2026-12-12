@@ -4,7 +4,25 @@ import { useIsOnline } from '@resgrid/features/calls/hooks/use-connectivity';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import type { SignatureStepData } from '@resgrid/models';
-import { Badge, BadgeText, Button, ButtonSpinner, ButtonText, HStack, Loading, ScreenHeader, ScrollView, showToast, Text, Textarea, TextareaInput, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
+import {
+  Badge,
+  BadgeText,
+  Button,
+  ButtonSpinner,
+  ButtonText,
+  HStack,
+  KeyboardAwareScrollView,
+  Loading,
+  ScreenHeader,
+  showToast,
+  Text,
+  Textarea,
+  TextareaInput,
+  useThemeColors,
+  View,
+  VStack,
+  ZeroState,
+} from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fingerprint, PenLine } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
@@ -123,7 +141,8 @@ export default function SignatureStepScreen({ requestId: requestIdProp }: Signat
   return (
     <View style={styles.fill} className="bg-background-50" testID="signature-step-screen">
       <ScreenHeader title={t('signatures.step_title')} onBack={back} />
-      <ScrollView contentContainerStyle={styles.content}>
+      {/* The decline reason sits at the bottom of the page: the keyboard must never cover it (docs/subsystems/keyboard.md). */}
+      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View className="mb-3 rounded-xl border border-outline-200 bg-background-0 p-4" testID="signature-subject">
           <Text className="text-base font-semibold text-typography-900" accessibilityRole="header">
             {step.Title || t('signatures.untitled')}
@@ -238,7 +257,7 @@ export default function SignatureStepScreen({ requestId: requestIdProp }: Signat
           </VStack>
         ) : null}
         {subject?.SealedDocumentId ? <SealedCopyNote /> : null}
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </View>
   );
 }

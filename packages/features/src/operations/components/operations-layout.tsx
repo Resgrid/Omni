@@ -25,7 +25,7 @@ export function Segments<V extends string>({ options, value, onChange, accessibi
             key={option.value}
             onPress={() => onChange(option.value)}
             accessibilityRole="radio"
-            accessibilityState={{ selected }}
+            accessibilityState={{ checked: selected }}
             accessibilityLabel={option.label}
             testID={option.testID}
             className={`mr-2 rounded-full border px-3 py-1.5 ${selected ? 'border-primary-600 bg-primary-600' : 'border-outline-300 bg-background-0'}`}

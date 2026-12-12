@@ -130,7 +130,7 @@ export const PoiAvailabilitySheet: React.FC<PoiAvailabilitySheetProps> = ({ isOp
                   key={value}
                   onPress={() => setStatus(value)}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: status === value }}
+                  accessibilityState={{ checked: status === value }}
                   testID={`poi-availability-status-${value}`}
                   className={`mb-2 rounded-lg px-3 py-2 ${status === value ? 'bg-primary-500' : 'bg-background-100'}`}
                 >
@@ -177,7 +177,7 @@ export const PoiAvailabilitySheet: React.FC<PoiAvailabilitySheetProps> = ({ isOp
                       key={choice ?? 'never'}
                       onPress={() => setExpiresIn(choice)}
                       accessibilityRole="radio"
-                      accessibilityState={{ selected: expiresIn === choice }}
+                      accessibilityState={{ checked: expiresIn === choice }}
                       testID={`poi-availability-expires-${choice ?? 'never'}`}
                       className={`mb-2 rounded-full px-3 py-1.5 ${expiresIn === choice ? 'bg-primary-500' : 'bg-background-100'}`}
                     >

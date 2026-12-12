@@ -139,5 +139,20 @@
   "vacancies.error.network": "No connection. Try again when you are back online.",
   "vacancies.error.unknown": "Something went wrong. Try again.",
   "vacancies.push.type": "Shift offer",
-  "vacancies.push.view": "View offer"
+  "vacancies.push.view": "View offer",
+  "vacancies.offer_status.bid": "Bid in",
+  "vacancies.offer_status.not_awarded": "Not awarded",
+  "vacancies.skip.exempt": "Exempt from the list",
+  "vacancies.skip.outranked_bid": "Outranked by another bid",
+  "vacancies.outcome.bid_recorded": "Your bid is in. List order awards the seat when bidding closes.",
+  "vacancies.bid_in": "Bid in",
+  "vacancies.bid_in_help": "Your bid stands until bidding closes. List order then awards the seat.",
+  "vacancies.bid_help": "Placing a bid does not take the seat yet. List order awards it when bidding closes.",
+  "vacancies.place_bid": "Place bid",
+  "vacancies.bidding_closes": "Bidding closes {{time}}",
+  "vacancies.list_rank": "Your place on the list: {{rank}}",
+  "vacancies.batch_title": "Pick one of {{seats}} seats",
+  "vacancies.batch_help": "Taking one seat withdraws the others. Declining declines them all.",
+  "vacancies.take_seat": "Take this seat",
+  "vacancies.decline_all": "Decline all"
 }

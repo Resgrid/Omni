@@ -3,7 +3,7 @@ import type { CallResultData, NewCallInput, SaveCallResult } from '@resgrid/mode
 
 import { assertV4Success, unwrapItem } from '../core/envelope';
 import { defineIdempotentDataHandler } from '../core/outbox';
-import { dataNow, getDataApiContext, getDataLogger } from '../core/runtime';
+import { dataNow, getDataApiContext, getDataLogger, isDataSessionScope } from '../core/runtime';
 import { CALL_CREATE_EVENT, type CallCreatePayload, useCallsStore } from './calls-store';
 
 /** Another call at the same location logged within this window of the queued call is a possible duplicate. */
@@ -60,6 +60,9 @@ export const callCreateHandler = defineIdempotentDataHandler<CallCreatePayload, 
       }
     }
     const duplicateCallIds = callId ? await findPossibleDuplicates(callId, event.createdAt) : [];
+
+    // The session changed while the call was read back (the outbox checked before this ran): the store is the next session's.
+    if (!isDataSessionScope(event.scope)) return;
     useCallsStore.getState().replaceQueuedCall(event.id, serverCall, {
       localId: event.id,
       callId,

@@ -324,7 +324,7 @@ describe('member inventory screens', () => {
       useInventoryStore.setState({ myIssuances: [issuance('iss-1', { Revision: 5 })] });
     });
     await fireEvent.press(screen.getByTestId('inventory-gear-return-iss-1'));
-    expect(screen.getByTestId('inventory-return-location-loc-2', hidden).props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('inventory-return-location-loc-2', hidden).props.accessibilityState).toMatchObject({ checked: true });
     await fireEvent.press(screen.getByTestId('inventory-action-submit', hidden));
 
     await waitFor(() => expect(store.returnIssuance).toHaveBeenCalledTimes(2));
@@ -336,7 +336,7 @@ describe('member inventory screens', () => {
   it('keeps an open return as entered when the locations list refreshes, and defaults to where the gear came from', async () => {
     await render(<InventoryHomeScreen />);
     await fireEvent.press(screen.getByTestId('inventory-gear-return-iss-1'));
-    expect(screen.getByTestId('inventory-return-location-loc-1', hidden).props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('inventory-return-location-loc-1', hidden).props.accessibilityState).toMatchObject({ checked: true });
 
     await fireEvent.press(screen.getByTestId('inventory-return-location-loc-2', hidden));
     await fireEvent.changeText(screen.getByTestId('inventory-action-note', hidden), 'Strap frayed');
@@ -358,7 +358,7 @@ describe('member inventory screens', () => {
     await act(async () => {
       useInventoryStore.setState({ locations: [location('loc-9', 'Station 9')] });
     });
-    expect(screen.getByTestId('inventory-return-location-loc-9', hidden).props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('inventory-return-location-loc-9', hidden).props.accessibilityState).toMatchObject({ checked: true });
   });
 
   it('reaches every return destination by search when there are more than the sheet lists', async () => {

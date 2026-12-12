@@ -6738,7 +6738,9 @@
       "bounced": "Not delivered",
       "skipped": "Skipped",
       "withdrawn": "Withdrawn",
-      "too_late": "Too late"
+      "too_late": "Too late",
+      "bid": "Bid in",
+      "not_awarded": "Not awarded"
     },
     "skip": {
       "not_qualified": "Not qualified for the seat",
@@ -6747,7 +6749,9 @@
       "conflict": "Already rostered",
       "excluded": "Excluded",
       "unavailable": "Said unavailable",
-      "no_channel": "Cannot be reached"
+      "no_channel": "Cannot be reached",
+      "exempt": "Exempt from the list",
+      "outranked_bid": "Outranked by another bid"
     },
     "reason": {
       "no_longer_needed": "No longer needed",
@@ -6769,7 +6773,8 @@
       "conflict": "You are rostered or on leave during this seat.",
       "network": "No connection. Try again when you are back online.",
       "unavailable": "Callbacks are not turned on for this department.",
-      "unknown": "Something went wrong. Try again."
+      "unknown": "Something went wrong. Try again.",
+      "bid_recorded": "Your bid is in. List order awards the seat when bidding closes."
     },
     "error": {
       "disabled": "Callbacks are not turned on for this department.",
@@ -6796,7 +6801,17 @@
     "push": {
       "type": "Shift offer",
       "view": "View offer"
-    }
+    },
+    "bid_in": "Bid in",
+    "bid_in_help": "Your bid stands until bidding closes. List order then awards the seat.",
+    "bid_help": "Placing a bid does not take the seat yet. List order awards it when bidding closes.",
+    "place_bid": "Place bid",
+    "bidding_closes": "Bidding closes {{time}}",
+    "list_rank": "Your place on the list: {{rank}}",
+    "batch_title": "Pick one of {{seats}} seats",
+    "batch_help": "Taking one seat withdraws the others. Declining declines them all.",
+    "take_seat": "Take this seat",
+    "decline_all": "Decline all"
   },
   "recall": {
     "title": "Recall",
@@ -7093,11 +7108,11 @@
     "calculated_note": "Resgrid calculates these figures from your department's pay rules; your department confirms them.",
     "protected_prompt": "Pay amounts, notes and reasons are protected. Unlock to see them.",
     "unlock": "Unlock",
-    "pay": "Pay",
-    "gross_pay": "Gross pay",
+    "cost_estimate": "Cost estimate",
+    "estimated_labor_cost": "Estimated labor cost",
     "base_rate": "Base rate",
-    "employer_cost": "Employer cost",
-    "loaded_cost": "Loaded cost",
+    "estimate_note": "Hours × rate, an estimate for planning. Your department's payroll system calculates pay.",
+    "estimated_cost_short": "Est. cost",
     "money_needs_review": "Some of these figures need your department's review.",
     "totals": "Hours",
     "total_hours": "Total",
@@ -7393,6 +7408,138 @@
       "OutsideGeofence": "You are not at one of your department's punch sites. Punch when you get there, or ask your supervisor to correct your time."
     },
     "approve_blocked_other": "Another approver needs to approve this timecard."
+  },
+  "shift_bids": {
+    "title": "Bids",
+    "my_rounds": "My bid rounds",
+    "round": "Bid round",
+    "load_failed": "Bids could not be loaded",
+    "read_only": "Workforce Pro has lapsed. Bids can be viewed but not changed until it is renewed.",
+    "grace_notice": "The Workforce Pro payment is past due. Bids stay available during the grace period.",
+    "none": "You are not in any bid rounds right now",
+    "none_help": "When you are placed in a bid round it shows here, and you are told when it is your turn.",
+    "your_turn_now": "It is your turn to bid",
+    "your_turn_ends": "Your turn — ends {{time}}",
+    "your_place": "Your place: {{place}}",
+    "round_progress": "Done: {{finished}} of {{bidders}} · Picks made: {{picks}}",
+    "wait_for_turn": "You can pick when it is your turn.",
+    "round_paused": "The round is paused. You can pick when it resumes and it is your turn.",
+    "round_scheduled": "The round has not opened yet. You will be told when it is your turn.",
+    "round_over": "The round is over.",
+    "place": "Your place",
+    "ahead_of_you": "Ahead of you",
+    "now_bidding": "Now bidding",
+    "picks_made": "Picks made",
+    "count_of": "{{count}} of {{total}}",
+    "deadline": "Deadline",
+    "period": "Period",
+    "time_off_type": "Time off type",
+    "days_per_pick": "Days per pick",
+    "days_range": "{{min}} to {{max}}",
+    "days_picked": "Days picked",
+    "applies_from": "Applies from",
+    "pick_days": "Pick your days",
+    "pick_days_action": "Pick these days",
+    "clear_selection": "Clear",
+    "selection_hint": "Tap your first day, then your last day. One tap picks a single day.",
+    "selection": "Selected: {{range}} · Days: {{count}}",
+    "first_day": "First day",
+    "last_day": "Last day",
+    "full": "Full",
+    "full_short": "Full",
+    "full_days": "These days are full: {{days}}",
+    "places_left_count": "Places left: {{count}}",
+    "places_left_help": "The number under each day is the places left. A full day cannot be picked.",
+    "previous_month": "Previous month",
+    "next_month": "Next month",
+    "choices": "Choices",
+    "option": "Choice",
+    "relief_group": "Relief group {{number}}",
+    "no_limit": "No limit",
+    "pick": "Pick",
+    "pick_option": "Pick {{name}}",
+    "your_picks": "Your picks",
+    "no_picks": "No picks yet",
+    "voided": "Voided",
+    "finish_turn": "Finish my turn",
+    "finish_confirm": "Picks left: {{count}}. Finish your turn? You cannot pick again in this round.",
+    "pick_kind": {
+      "pass": "Finished turn",
+      "skip": "Skipped"
+    },
+    "done": {
+      "picked": "Your pick was recorded.",
+      "picked_with_warnings": "Your pick was recorded. Labor rule warnings: {{count}}.",
+      "finished": "Your turn is finished."
+    },
+    "push": {
+      "type": "Bids",
+      "view": "View round"
+    },
+    "kind": {
+      "vacation": "Vacation",
+      "shift_assignment": "Shift assignment",
+      "relief_day": "Relief day",
+      "position": "Position",
+      "other": "Bid round"
+    },
+    "status": {
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "running": "Running",
+      "paused": "Paused",
+      "closed": "Closed",
+      "cancelled": "Cancelled",
+      "other": "Unknown"
+    },
+    "state": {
+      "waiting": "Waiting",
+      "on_turn": "On turn",
+      "done": "Done",
+      "skipped": "Skipped",
+      "other": "Unknown"
+    },
+    "reason": {
+      "member_finished": "you finished",
+      "picks_used": "all picks used",
+      "timed_out": "turn timed out",
+      "skipped_by_manager": "skipped by a manager",
+      "round_closed": "round closed",
+      "not_a_member": "no longer an active member",
+      "voided_by_manager": "voided by a manager",
+      "moved_to_end": "turn timed out, moved to the end",
+      "round_cancelled": "round cancelled",
+      "finished_by_manager": "finished by a manager"
+    },
+    "errors": {
+      "BidsUnavailable": "Bids are not available for this department.",
+      "WorkforceProRequired": "Workforce Pro is not active for this department, so bids cannot be changed.",
+      "SeatRequired": "You need a Workforce Pro seat to do this.",
+      "MembershipRequired": "Only active members of the department can bid.",
+      "NotFound": "This bid round could not be found, or you are not in it.",
+      "InvalidInput": "Some of the details are not valid. Check your pick and try again.",
+      "Conflict": "Someone else changed this round at the same time. It has been reloaded; try again.",
+      "NotRunning": "The round is not running right now. It has been reloaded.",
+      "NotYourTurn": "It is not your turn any more. The round has been reloaded.",
+      "NoPicksLeft": "You have no picks left in this round.",
+      "OutsidePeriod": "The days picked are outside the round's period.",
+      "TooShort": "The pick is shorter than the round allows.",
+      "TooLong": "The pick is longer than the round allows.",
+      "MemberLimitReached": "This pick would go over the most days you can pick in this round.",
+      "SlotsFull": "One or more of the days picked is already full.",
+      "OptionFull": "That choice has no places left.",
+      "OptionNotFound": "That choice is not offered in this round.",
+      "Overlaps": "The days picked overlap time off already booked.",
+      "InsufficientBalance": "There is not enough leave balance for these days.",
+      "TimeOffRefused": "The time off could not be booked.",
+      "NotEligible": "You cannot take that choice.",
+      "LaborRuleBlocked": "This pick breaks a labor rule, so it was not recorded.",
+      "RosterRefused": "The roster change could not be made.",
+      "ReliefRefused": "The relief group change could not be made.",
+      "network": "No connection. Nothing was confirmed; try again when you are back online.",
+      "unknown": "Something went wrong. Please try again.",
+      "Empty": "Pick your first day."
+    }
   },
   "availability": {
     "title": "Availability",
@@ -8358,5 +8505,55 @@
       "record": "Record signed on paper",
       "recorded_by": "Signed on paper by {{name}}, recorded {{date}}."
     }
+  },
+  "callback_lists": {
+    "title": "Callback lists",
+    "help": "Your own place on each ranking list the department calls from. Only you see it.",
+    "my_lists": "My lists",
+    "history": "Offer history",
+    "no_lists": "You are not on any callback list.",
+    "no_history": "No offers have come to you from a list yet.",
+    "load_failed": "Callback lists could not be loaded",
+    "of_total": "{{position}} of {{total}}",
+    "exempt": "Exempt",
+    "not_ranked": "Not ranked",
+    "tier": "Tier {{tier}}",
+    "hours": "Hours: {{hours}}",
+    "hours_this_period": "Hours this period: {{hours}}",
+    "period_started": "Period started {{date}}",
+    "voluntary": "Voluntary",
+    "mandatory": "Mandatory",
+    "style": {
+      "rotating": "Rotating",
+      "hours_based": "Fewest hours first",
+      "seniority": "Seniority",
+      "static": "Fixed order"
+    },
+    "charge": {
+      "placed": "Placed on the list",
+      "offered": "Offered",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "no_answer": "No answer",
+      "contact_error": "Could not be reached",
+      "forced_hire": "Forced hire",
+      "skipped": "Skipped",
+      "bypassed": "Passed over",
+      "reset": "List reset",
+      "manual_move": "Moved by a manager",
+      "removed": "Removed from the list",
+      "correction": "Correction"
+    },
+    "charges_title": "My history on this list",
+    "no_charges": "Nothing has been recorded for you on this list yet.",
+    "moved_down": "Moved to the bottom",
+    "voided": "Voided",
+    "corrected": "Corrected",
+    "details_title": "Callback list",
+    "not_on_list": "You are not on this list.",
+    "offered_at_place": "Place {{rank}} when offered",
+    "manage_on_web": "Callback lists are set up and run on the website.",
+    "unnamed_list": "Unnamed list",
+    "open_list": "Open {{name}}"
   }
 }

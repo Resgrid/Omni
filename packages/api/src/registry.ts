@@ -6,6 +6,7 @@ import { awaitingResourcesEndpoints } from './endpoints/awaiting-resources/await
 import { calendarEndpoints } from './endpoints/calendar/calendar';
 import { callFilesEndpoints } from './endpoints/call-files/call-files';
 import { callVideoFeedsEndpoints } from './endpoints/call-video-feeds/call-video-feeds';
+import { callbackListsEndpoints } from './endpoints/callback-lists/callback-lists';
 import { callsEndpoints } from './endpoints/calls/calls';
 import { certificationsEndpoints } from './endpoints/certifications/certifications';
 import { chatEndpoints } from './endpoints/chat/chat';
@@ -47,6 +48,7 @@ import { routesEndpoints } from './endpoints/routes/routes';
 import { routingEndpoints } from './endpoints/routing/routing';
 import { runCardsEndpoints } from './endpoints/run-cards/run-cards';
 import { securityEndpoints } from './endpoints/security/security';
+import { shiftBidsEndpoints } from './endpoints/shift-bids/shift-bids';
 import { shiftBoardEndpoints } from './endpoints/shift-board/shift-board';
 import { shiftCoverageEndpoints } from './endpoints/shift-coverage/shift-coverage';
 import { shiftLogsEndpoints } from './endpoints/shift-logs/shift-logs';
@@ -75,6 +77,7 @@ export const endpointDomains = {
   calendar: calendarEndpoints,
   'call-files': callFilesEndpoints,
   'call-video-feeds': callVideoFeedsEndpoints,
+  'callback-lists': callbackListsEndpoints,
   calls: callsEndpoints,
   certifications: certificationsEndpoints,
   chat: chatEndpoints,
@@ -116,6 +119,7 @@ export const endpointDomains = {
   routing: routingEndpoints,
   'run-cards': runCardsEndpoints,
   security: securityEndpoints,
+  'shift-bids': shiftBidsEndpoints,
   'shift-board': shiftBoardEndpoints,
   'shift-coverage': shiftCoverageEndpoints,
   'shift-logs': shiftLogsEndpoints,

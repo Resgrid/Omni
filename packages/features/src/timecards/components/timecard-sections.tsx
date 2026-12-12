@@ -95,23 +95,25 @@ export const TimecardTotals: React.FC<TimecardTotalsProps> = ({ card }) => {
 
 export interface TimecardMoneyProps {
   money: WorkforceTimecardMoney;
-  /** Employer cost lines (pay setup managers). */
-  showEmployerCost: boolean;
 }
 
-/** Gross pay and, for pay setup managers, the employer cost: shown only once revealed (the server sends no money otherwise). */
-export const TimecardMoney: React.FC<TimecardMoneyProps> = ({ money, showEmployerCost }) => {
+/**
+ * The estimated labor cost (hours × rate over the card's lines) and the base rate: shown only once revealed (the server sends no money
+ * otherwise). An estimate for planning, never pay: the department's payroll system calculates pay.
+ */
+export const TimecardMoney: React.FC<TimecardMoneyProps> = ({ money }) => {
   const { t, i18n } = useTranslation();
   const amount = (value: number | null | undefined) => formatMoney(value, money.Currency, i18n.language);
 
   return (
-    <TimecardSection title={t('timecards.pay')} testID="timecard-money">
+    <TimecardSection title={t('timecards.cost_estimate')} testID="timecard-money">
       <HStack className="flex-wrap">
-        <Figure label={t('timecards.gross_pay')} value={amount(money.GrossPay)} testID="timecard-gross-pay" />
+        <Figure label={t('timecards.estimated_labor_cost')} value={amount(money.EstimatedLaborCost)} testID="timecard-estimated-labor-cost" />
         {money.BaseRate !== null && money.BaseRate !== undefined ? <Figure label={t('timecards.base_rate')} value={amount(money.BaseRate)} testID="timecard-base-rate" /> : null}
-        {showEmployerCost ? <Figure label={t('timecards.employer_cost')} value={amount(money.EmployerCost)} testID="timecard-employer-cost" /> : null}
-        {showEmployerCost ? <Figure label={t('timecards.loaded_cost')} value={amount(money.LoadedCost)} testID="timecard-loaded-cost" /> : null}
       </HStack>
+      <Text size="xs" className="text-typography-500" testID="timecard-estimate-note">
+        {t('timecards.estimate_note')}
+      </Text>
       {money.NeedsReview ? (
         <Text size="sm" className="text-warning-700" testID="timecard-money-review">
           {t('timecards.money_needs_review')}
@@ -263,15 +265,29 @@ export interface TimecardPayLinesProps {
   currency: string | null;
 }
 
-/** How the hours were paid: each day's split by pay code (regular, overtime, leave, premiums), with the amount once revealed. */
+/**
+ * How the hours were paid: each day's split by pay code (regular, overtime, leave, premiums), with each line's estimated cost (hours × rate)
+ * once revealed under an "Est. cost" heading.
+ */
 export const TimecardPayLines: React.FC<TimecardPayLinesProps> = ({ lines, currency }) => {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
 
   if (lines.length === 0) return null;
+  const hasCost = lines.some((line) => line.EstimatedCost !== null && line.EstimatedCost !== undefined);
 
   return (
-    <TimecardSection title={t('timecards.pay_lines')} testID="timecard-pay-lines">
+    <TimecardSection
+      title={t('timecards.pay_lines')}
+      action={
+        hasCost ? (
+          <Text size="xs" className="w-24 text-right text-typography-500" testID="timecard-pay-lines-cost-heading">
+            {t('timecards.estimated_cost_short')}
+          </Text>
+        ) : null
+      }
+      testID="timecard-pay-lines"
+    >
       {groupByDate(lines, (line) => line.Date).map(([date, rows]) => (
         <VStack key={date} space="xs" className="border-t border-outline-50 pt-2" testID={`timecard-pay-day-${date}`}>
           <Text size="xs" className="font-semibold uppercase text-typography-500">
@@ -285,9 +301,9 @@ export const TimecardPayLines: React.FC<TimecardPayLinesProps> = ({ lines, curre
               <Text size="sm" className="text-typography-900">
                 {line.Units && line.Units > 0 ? t('timecards.units_value', { units: formatHours(line.Units, locale) }) : t('timecards.hours_value', { hours: formatHours(line.Hours, locale) })}
               </Text>
-              {line.Amount !== null && line.Amount !== undefined ? (
+              {line.EstimatedCost !== null && line.EstimatedCost !== undefined ? (
                 <Text size="sm" className="w-24 text-right text-typography-700">
-                  {formatMoney(line.Amount, currency, locale)}
+                  {formatMoney(line.EstimatedCost, currency, locale)}
                 </Text>
               ) : null}
             </HStack>

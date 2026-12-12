@@ -103,7 +103,7 @@ const DestinationRow: React.FC<{
       testID={testID}
       onPress={onPress}
       accessibilityRole="radio"
-      accessibilityState={{ selected: isSelected }}
+      accessibilityState={{ checked: isSelected }}
       className={`mb-2 rounded-lg border px-3 py-2.5 ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-outline-200 bg-background-0'}`}
     >
       <HStack space="sm" className="items-center">

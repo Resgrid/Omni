@@ -33,7 +33,7 @@ export function OptionChips<V extends string | number>({ options, selected, onTo
         key={String(option.value)}
         onPress={() => onToggle(option.value)}
         accessibilityRole={mode === 'single' ? 'radio' : 'checkbox'}
-        accessibilityState={mode === 'single' ? { selected: isSelected } : { checked: isSelected }}
+        accessibilityState={{ checked: isSelected }}
         accessibilityLabel={option.label}
         testID={`${testID}-${String(option.value)}`}
         className={`${scroll ? '' : 'mb-2 '}mr-2 flex-row items-center rounded-full border px-3 py-1.5 ${isSelected ? 'border-primary-600 bg-primary-100' : 'border-outline-300 bg-background-0'}`}

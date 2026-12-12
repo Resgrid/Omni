@@ -576,6 +576,100 @@ describe.each(engines())('Outbox (%s)', (_engine, openDb) => {
     });
   });
 
+  describe('a late answer after the session changed', () => {
+    // A send already out when the member signs out or switches department still settles. Its handler's local follow-up would
+    // write the earlier session's rows into (or start reads for) the stores the next session holds.
+    let handler: ReturnType<typeof createTestHandler> & { refresh: jest.Mock };
+
+    /** The send answers only once the test changed the session. */
+    const answerAfter = (next: OfflineScope | null, settle: () => Promise<{ ok: boolean }>): void => {
+      handler.send.mockImplementationOnce(async () => {
+        scope = next;
+
+        return settle();
+      });
+    };
+
+    beforeEach(async () => {
+      handler = { ...createTestHandler('status.set'), refresh: jest.fn() };
+      registry.register(handler);
+      await outbox.enqueue({ type: 'status.set', payload: { s: 1 } });
+    });
+
+    it.each([
+      ['another member signed in', scopeB],
+      ['another department', { ...scopeA, departmentId: 2 }],
+      ['nobody signed in', null],
+    ])('is delivered, but runs neither afterAck nor refresh (%s)', async (_label, next) => {
+      answerAfter(next, async () => ({ ok: true }));
+
+      await expect(outbox.drain()).resolves.toMatchObject({ sent: ['evt-1'] });
+      await flush();
+
+      expect(await rows()).toHaveLength(0);
+      expect(handler.afterAck).not.toHaveBeenCalled();
+      expect(handler.refresh).not.toHaveBeenCalled();
+      expect(handler.rollback).not.toHaveBeenCalled();
+    });
+
+    it('settles as usual when its own member signed back in before the answer', async () => {
+      answerAfter({ ...scopeA, unitId: 11 }, async () => ({ ok: true }));
+
+      await outbox.drain();
+      await flush();
+
+      expect(handler.afterAck).toHaveBeenCalledTimes(1);
+      expect(handler.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('dead-letters a refusal without rolling back, and keeps it for its owner, who can discard it', async () => {
+      answerAfter(scopeB, () => Promise.reject(httpError(402)));
+
+      await expect(outbox.drain()).resolves.toMatchObject({ dead: ['evt-1'] });
+
+      expect(handler.rollback).not.toHaveBeenCalled();
+      expect((await rows())[0]).toMatchObject({ id: 'evt-1', state: 'dead', scopeUserId: 'user-a' });
+      expect(outbox.getSnapshot().counts).toMatchObject({ held: 1, dead: 0 });
+
+      scope = scopeA;
+      await outbox.refresh();
+      expect(outbox.getSnapshot().counts.dead).toBe(1);
+      expect(await outbox.discard('evt-1', { confirmed: true })).toBe(true);
+      expect(handler.rollback).toHaveBeenCalledWith(expect.objectContaining({ id: 'evt-1' }), 'discarded');
+    });
+
+    it('does not roll back a write that ran out of retries after the session changed', async () => {
+      registry.register({ ...handler, maxAttempts: 1 });
+      answerAfter(null, () => Promise.reject(httpError(503)));
+
+      await expect(outbox.drain()).resolves.toMatchObject({ dead: ['evt-1'] });
+
+      expect(handler.rollback).not.toHaveBeenCalled();
+    });
+
+    it("stops the pass: the earlier session's next write never goes out on the next session's sign-in", async () => {
+      await outbox.enqueue({ type: 'status.set', payload: { s: 2 } });
+      answerAfter(scopeB, async () => ({ ok: true }));
+
+      await expect(outbox.drain()).resolves.toMatchObject({ status: 'completed', sent: ['evt-1'] });
+
+      expect(handler.send).toHaveBeenCalledTimes(1);
+      expect((await rows()).map((row) => row.id)).toEqual(['evt-2']);
+
+      scope = scopeA;
+      await expect(outbox.drain()).resolves.toMatchObject({ sent: ['evt-2'] });
+      expect(handler.afterAck).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops the pass as signed out when nobody signed in', async () => {
+      await outbox.enqueue({ type: 'status.set', payload: { s: 2 } });
+      answerAfter(null, async () => ({ ok: true }));
+
+      await expect(outbox.drain()).resolves.toMatchObject({ status: 'skipped-signed-out', sent: ['evt-1'] });
+      expect(handler.send).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('requiresOnlineAuth (never silently replayed)', () => {
     it('waits for an explicit user confirmation, then sends exactly once', async () => {
       const handler = createTestHandler('records.finalize');

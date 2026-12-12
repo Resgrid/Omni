@@ -4,8 +4,10 @@
 // protected (ADP catalog 42): revealed only with the grant header, `Withheld` otherwise; money only for the member themself and pay setup
 // managers. A refusal is ProblemDetails `{ status, type: "time_pay_<Code>", code }`: 404 PayUnavailable hides the module, 402
 // WorkforceProRequired is read only after a lapse, 403 SeatRequired / PermissionRequired, 409 Conflict (a stale Revision: read again).
-// "Resgrid calculates; your department confirms": every figure is a calculation for the department to review. Enum values are ints on the
-// wire, append only and never renumbered (Core `WorkforcePayEnums.cs`).
+// "Resgrid calculates; your department confirms": every figure is a calculation for the department to review. Resgrid never calculates
+// pay: it sends hours (or units) per pay code at their rate to the department's payroll system, which works out withholdings, taxes,
+// deductions, benefits and net pay; hours × rate is only ever an estimated labor cost. Enum values are ints on the wire, append only and
+// never renumbered (Core `WorkforcePayEnums.cs`).
 
 /** Open → Submitted (member signs) → Approved (supervisor) → Locked (payroll lock) → Exported. Returned and reopened cards go back to Open. */
 export const TimecardState = { Open: 0, Submitted: 1, Approved: 2, Locked: 3, Exported: 4 } as const;
@@ -291,7 +293,8 @@ export interface WorkforcePayLineView {
   EntryId?: string | null;
   /** Money: the member themself and pay setup managers only. */
   Rate?: number | null;
-  Amount?: number | null;
+  /** Hours (or units) × rate: an estimate for planning, never pay (the department's payroll system calculates pay). */
+  EstimatedCost?: number | null;
 }
 
 /** A compliance finding or calculation note on a card. */
@@ -340,15 +343,16 @@ export interface WorkforceTimecardEventView {
   Reason?: string | null;
 }
 
-/** Gross pay and the employer's loaded cost, as calculated (the member themself and pay setup managers only). */
+/**
+ * The card's rate and its estimated labor cost (the member themself and pay setup managers only). An estimate for planning, never pay: no
+ * pay components, employer cost or loaded cost; the department's payroll system calculates pay from the hours per pay code at their rate.
+ */
 export interface WorkforceTimecardMoney {
   Currency: string;
   BaseRate?: number | null;
   RateSource?: string | null;
-  GrossPay: number;
-  PayComponents: number;
-  EmployerCost: number;
-  LoadedCost: number;
+  /** Hours (or units) × rate summed over the card's lines. */
+  EstimatedLaborCost: number;
   NeedsReview: boolean;
   ReviewReasons?: string[];
 }
@@ -412,7 +416,8 @@ export interface WorkforceTimecardBoardRow {
   OtherHours: number;
   FindingCount: number;
   BlockingCount: number;
-  GrossPay?: number | null;
+  /** Hours × rate over the card's lines, an estimate (never pay); null without a card or when money is not the caller's to see. */
+  EstimatedLaborCost?: number | null;
   Revision: number;
 }
 

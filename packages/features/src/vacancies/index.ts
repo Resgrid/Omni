@@ -6,7 +6,7 @@
 // Re-exported through one statement.
 import { CampaignPreviewSheet, type CampaignPreviewSheetProps } from './components/campaign-preview-sheet';
 import { ShiftChoiceChips, type ShiftChoiceChipsProps, type ShiftChoiceOption } from './components/choice-chips';
-import { type OfferAnswering, OfferCard, type OfferCardProps, TokenOfferCard, type TokenOfferCardProps } from './components/offer-card';
+import { BatchOfferGroup, type BatchOfferGroupProps, type OfferAnswering, OfferCard, type OfferCardProps, TokenOfferCard, type TokenOfferCardProps } from './components/offer-card';
 import { ReasonSheet, type ReasonSheetProps, type VacancyReasonAction } from './components/reason-sheet';
 import { ShiftDayVacancyAction, type ShiftDayVacancyActionProps } from './components/shift-day-vacancy';
 import { VacanciesGate, type VacanciesGateProps } from './components/vacancies-gate';
@@ -17,7 +17,11 @@ import {
   campaignStatusKey,
   formatVacancyMoment,
   formatVacancyWindow,
+  groupOffers,
   labelOr,
+  type OfferAnswerMode,
+  offerAnswerMode,
+  type OfferGroup,
   offerOutcomeKey,
   offerStatusKey,
   reasonCodeKey,
@@ -39,16 +43,22 @@ import VacanciesScreen from './screens/vacancies';
 import VacancyDetailScreen, { type VacancyDetailScreenProps } from './screens/vacancy-detail';
 
 export {
+  BatchOfferGroup,
+  type BatchOfferGroupProps,
   CampaignPreviewSheet,
   type CampaignPreviewSheetProps,
   campaignStatusKey,
   formatVacancyMoment,
   formatVacancyWindow,
+  groupOffers,
   labelOr,
   OFFER_TOKEN,
   type OfferAnswering,
+  type OfferAnswerMode,
+  offerAnswerMode,
   OfferCard,
   type OfferCardProps,
+  type OfferGroup,
   offerOutcomeKey,
   offerStatusKey,
   readOfferTokenParam,

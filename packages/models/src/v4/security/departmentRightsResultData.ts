@@ -78,6 +78,19 @@ export class DepartmentRightsResultData {
    * without it. Undefined from servers that predate it.
    */
   public CanManageVacancies?: boolean;
+  /**
+   * Workforce Pro SM6: the Hiring Assistant is offered (Workforce.Pro and Workforce.HiringAssistant on) and, separately, licensed (the
+   * add-on is in force; lists are read-only when it lapses). Undefined from servers that predate them.
+   */
+  public HiringAssistantOffered?: boolean;
+  public HiringAssistantLicensed?: boolean;
+  /**
+   * Workforce Pro SM6: the user may read (and, holding a seat while licensed, change) the department's ranking lists (Manage Callback
+   * Lists 153 or a department admin). Navigation only: every member reads their own place without them, and the server checks every
+   * call. Undefined from servers that predate them.
+   */
+  public CanViewCallbackLists?: boolean;
+  public CanManageCallbackLists?: boolean;
   public Groups: GroupRightResultData[] = []; // Group Rights
 }
 

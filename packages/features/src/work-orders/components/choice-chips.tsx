@@ -25,7 +25,7 @@ export const WorkOrderChoiceChips: React.FC<WorkOrderChoiceChipsProps> = ({ opti
           key={option.value || '__none'}
           onPress={() => onChange(option.value)}
           accessibilityRole="radio"
-          accessibilityState={{ selected: isSelected }}
+          accessibilityState={{ checked: isSelected }}
           accessibilityLabel={option.label}
           testID={`${testID}-${option.value || 'none'}`}
           className={`mb-2 mr-2 rounded-full border px-3 py-1.5 ${isSelected ? 'border-primary-600 bg-primary-100' : 'border-outline-300 bg-background-0'}`}

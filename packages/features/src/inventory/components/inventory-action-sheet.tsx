@@ -241,7 +241,7 @@ export const InventoryActionSheet: React.FC<InventoryActionSheetProps> = ({ acti
                       onPress={() => setTargetLocation(location.Id)}
                       disabled={frozen}
                       accessibilityRole="radio"
-                      accessibilityState={{ selected, disabled: frozen }}
+                      accessibilityState={{ checked: selected, disabled: frozen }}
                       className={`rounded-lg border px-3 py-3 ${selected ? 'border-primary-500 bg-primary-50' : 'border-outline-200'}`}
                       testID={`inventory-return-location-${location.Id}`}
                     >

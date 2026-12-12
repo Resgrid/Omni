@@ -113,6 +113,7 @@ describe('resolveNotificationRoute (deep links)', () => {
         'shiftVacancies',
         'shiftRecall',
         'shiftDay',
+        'shiftBidTurn',
       ])
     );
 
@@ -138,6 +139,8 @@ describe('resolveNotificationRoute (deep links)', () => {
     expect(resolveNotificationRoute({ kind: 'recall', id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90' }, href)).toBe('/shifts/recall?token=a1b2c3d4e5f60718293a4b5c6d7e8f90');
     // A shift notice (Shifts SM1, SH:) opens its shift day.
     expect(resolveNotificationRoute({ kind: 'shiftDay', id: '123' }, href)).toBe('/shifts/day/123');
+    // A bid round push (Workforce Pro SM8, BT:) opens that round's turn screen.
+    expect(resolveNotificationRoute({ kind: 'bidTurn', id: '6f1c2a9e-0d4b-4e3a-9b7c-2f5d8e1a4c30' }, href)).toBe('/shift-bids/6f1c2a9e-0d4b-4e3a-9b7c-2f5d8e1a4c30');
   });
 
   it('returns null (push modal fallback) when the variant has no screen for the target', () => {
@@ -152,6 +155,7 @@ describe('resolveNotificationRoute (deep links)', () => {
     expect(resolveNotificationRoute({ kind: 'vacancyOffer', id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90' }, getHrefBuilders())).toBeNull();
     expect(resolveNotificationRoute({ kind: 'recall', id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90' }, getHrefBuilders())).toBeNull();
     expect(resolveNotificationRoute({ kind: 'shiftDay', id: '123' }, getHrefBuilders())).toBeNull();
+    expect(resolveNotificationRoute({ kind: 'bidTurn', id: '6f1c2a9e-0d4b-4e3a-9b7c-2f5d8e1a4c30' }, getHrefBuilders())).toBeNull();
   });
 });
 

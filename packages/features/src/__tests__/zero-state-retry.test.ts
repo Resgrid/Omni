@@ -10,6 +10,7 @@ const FEATURES = path.resolve(__dirname, '..');
 
 const NO_REFETCH = {
   'awaiting-resources/screens/awaiting-resources.tsx#awaiting-resources-disabled': 'the department has not turned the feature on',
+  'callback-lists/screens/callback-list-detail.tsx#callback-list-detail-invalid': 'the route carries no list id',
   'calls/screens/call-detail.tsx#call-detail-invalid': 'the route carries no call id',
   'calls/screens/call-edit.tsx#call-edit-invalid': 'the route carries no call id',
   'calls/screens/call-form.tsx#call-form-edit-not-allowed': 'the person may not edit this call',
@@ -65,6 +66,7 @@ const NO_REFETCH = {
   'recurring-calls/screens/recurring-call-form.tsx#recurring-call-form-not-allowed': 'the person may not create or change this schedule',
   'recurring-calls/screens/recurring-calls-calendar.tsx#recurring-calls-calendar-disabled': 'the app has no recurring calls',
   'recurring-calls/screens/recurring-calls.tsx#recurring-calls-disabled': 'the app has no recurring calls',
+  'shift-bids/screens/bid-turn.tsx#shift-bid-turn-invalid': 'the route carries no round id',
   'shift-board/screens/shift-day-board.tsx#shift-day-board-invalid': 'the route carries no shift day id',
   'shift-logs/screens/shift-log-detail.tsx#shift-log-invalid': 'the route carries no shift log id',
   'shift-roster/screens/unit-crew-screen.tsx#unit-crew-no-unit': 'no active unit is selected',

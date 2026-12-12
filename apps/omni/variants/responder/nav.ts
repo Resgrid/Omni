@@ -4,6 +4,7 @@ import { approveSignInNav } from '@resgrid/features/approve-sign-in/nav';
 import { authNavEntries } from '@resgrid/features/auth-ui/nav';
 import { availabilityNav } from '@resgrid/features/availability/nav';
 import { calendarNav } from '@resgrid/features/calendar/nav';
+import { callbackListsNav } from '@resgrid/features/callback-lists/nav';
 import { callsNav } from '@resgrid/features/calls/nav';
 import { certificationsNav } from '@resgrid/features/certifications/nav';
 import { chatNav } from '@resgrid/features/chat/nav';
@@ -26,6 +27,7 @@ import { reviewsNav } from '@resgrid/features/reviews/nav';
 import { rotationsNav } from '@resgrid/features/rotations/nav';
 import { scannerNav } from '@resgrid/features/scanner/nav';
 import { settingsNavEntries } from '@resgrid/features/settings/nav';
+import { shiftBidsNav } from '@resgrid/features/shift-bids/nav';
 import { coverageNav } from '@resgrid/features/shift-coverage/nav';
 import { shiftLogsNav } from '@resgrid/features/shift-logs/nav';
 import { shiftsNav } from '@resgrid/features/shifts/nav';
@@ -46,7 +48,7 @@ import variant from './variant';
 // per-variant route contract test (packages/app-shell) fails otherwise. Feature entries come from each feature's nav.ts
 // (imported directly so this file stays light); the menu follows the legacy Responder side menu, with chat beside
 // messages and no notifications entry (the app bar bell opens the inbox): home, messages, chat, contacts, map, notes,
-// protocols, calendar, shifts, time off, callbacks, recall, crews, availability, coverage, my timecard, tasks, my reviews, my crew's log, weather alerts, checklists, records, operations, work orders, certifications, training, fire watches,
+// protocols, calendar, shifts, time off, callbacks, callback lists, recall, crews, availability, coverage, my timecard, bids, tasks, my reviews, my crew's log, weather alerts, checklists, records, operations, work orders, certifications, training, fire watches,
 // inventory, scan a label, settings.
 // Personnel, units and calls are the member home's nested tabs (/home/*).
 
@@ -87,6 +89,8 @@ export const routes = defineRoutes([
   'tradeLedgerMember',
   'shiftVacancies',
   'shiftVacancyDetail',
+  'shiftCallbackLists',
+  'shiftCallbackListDetail',
   'shiftRecall',
   'shiftRecallNew',
   'shiftRecallConsole',
@@ -98,6 +102,8 @@ export const routes = defineRoutes([
   'timecards',
   'timecardDetail',
   'timecardBank',
+  'shiftBids',
+  'shiftBidTurn',
   'tasks',
   'taskNew',
   'taskBoard',
@@ -174,11 +180,13 @@ export const nav = defineNav([
   ...featureNav(timeOffNav, 'sidebar', { order: 41 }),
   ...featureNav(tradeLedgerNav, 'sidebar', { order: 41 }),
   ...featureNav(vacanciesNav, 'sidebar', { order: 41 }),
+  ...featureNav(callbackListsNav, 'sidebar', { order: 41 }),
   ...featureNav(recallNav, 'sidebar', { order: 41 }),
   ...featureNav(rotationsNav, 'sidebar', { order: 41 }),
   ...featureNav(availabilityNav, 'sidebar', { order: 41 }),
   ...featureNav(coverageNav, 'sidebar', { order: 41 }),
   ...featureNav(timecardsNav, 'sidebar', { order: 41 }),
+  ...featureNav(shiftBidsNav, 'sidebar', { order: 41 }),
   ...featureNav(tasksNav, 'sidebar', { order: 42 }),
   ...featureNav(reviewsNav, 'sidebar', { order: 43 }),
   ...featureNav(shiftLogsNav, 'sidebar', { order: 44 }),

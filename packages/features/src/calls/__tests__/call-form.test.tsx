@@ -250,11 +250,11 @@ describe('CallFormScreen: create', () => {
     const priority = (Id: number, Name: string, IsDefault: boolean) => ({ Id, DepartmentId: 1, Name, Color: '', Sort: Id, IsDeleted: false, IsDefault, Tone: 0 });
     useCallsStore.setState({ callPriorities: [priority(1, 'Low', true), priority(2, 'High', false)] });
     await render(<CallFormScreen mode="create" />);
-    expect(screen.getByTestId('call-form-priority-1').props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('call-form-priority-1').props.accessibilityState).toEqual({ checked: true });
 
     await fireEvent.press(screen.getByTestId('call-form-priority-2'));
     await act(async () => useCallsStore.setState({ callPriorities: [priority(1, 'Low', true), priority(2, 'High', false)] }));
-    expect(screen.getByTestId('call-form-priority-2').props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('call-form-priority-2').props.accessibilityState).toEqual({ checked: true });
   });
 
   it('corrects a rejected queued call opened from Pending sync', async () => {
@@ -276,7 +276,7 @@ describe('CallFormScreen: create', () => {
     await fireEvent.press(screen.getByTestId('call-form-templates'));
     await fireEvent.press(screen.getByTestId('call-template-t1', hidden));
     expect(screen.getByTestId('call-form-name').props.value).toBe('Structure Fire');
-    expect(screen.getByTestId('call-form-priority-3').props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('call-form-priority-3').props.accessibilityState).toEqual({ checked: true });
   });
 
   it('offers pending/scheduling with calls.queues, drops "Everyone" for a pending call and then shows the pending queue', async () => {

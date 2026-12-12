@@ -75,6 +75,18 @@ export const FeatureFlagKeys = {
   /** Leave and comp-time banks (Core `Workforce.Accruals`, child of `Workforce.Timecards`); the apps follow GetAccess `AccrualsEnabled`. */
   WorkforceAccruals: 'Workforce.Accruals',
   /**
+   * Workforce Pro SM8 bids and seniority (Core `Workforce.Bids`, child of `Workforce.Pro`, seeded off): My bid rounds and the turn screen
+   * (vacation days, shifts, positions or relief groups picked in seniority order). Any member placed in a round bids; ShiftBids/GetAccess
+   * says not offered while it is off. Running rounds and the seniority list are web only.
+   */
+  WorkforceBids: 'Workforce.Bids',
+  /**
+   * Workforce Pro SM6 Hiring Assistant (Core `Workforce.HiringAssistant`, child of `Workforce.Pro`, seeded off): ranked and posting
+   * callbacks, multi-vacancy batches and forced hire, with My callback lists (the member's own place and offer history). Every
+   * CallbackLists endpoint answers 404 while it is off. The lists themselves are managed on the web.
+   */
+  WorkforceHiringAssistant: 'Workforce.HiringAssistant',
+  /**
    * Shifts SM4 time off (Core `Shifts.TimeOff`, free tier): My time off, requests, Who's off and the approval queue. Every TimeOff
    * endpoint answers 404 while it is off.
    */

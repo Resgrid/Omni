@@ -17,6 +17,10 @@
       "flags": ["Shifts.Vacancies"]
     },
     {
+      "id": "callback-lists",
+      "flags": ["Workforce.Pro", "Workforce.HiringAssistant"]
+    },
+    {
       "id": "recall",
       "flags": ["Shifts.Recall"]
     },
@@ -35,6 +39,10 @@
     {
       "id": "timecards",
       "flags": ["Workforce.Pro", "Workforce.Timecards"]
+    },
+    {
+      "id": "shift-bids",
+      "flags": ["Workforce.Pro", "Workforce.Bids"]
     },
     {
       "id": "tasks",

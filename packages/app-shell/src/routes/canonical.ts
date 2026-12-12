@@ -134,6 +134,10 @@ export const CANONICAL_ROUTES = {
   // Shifts SM5 callbacks (Shifts.Vacancies at run time): my offers and the vacancies board (`?token=` from a VO: push), one vacancy.
   shiftVacancies: route('/shifts/vacancies', [], { module: 'shifts' }),
   shiftVacancyDetail: route('/shifts/vacancies/[id]', ['id'], { module: 'shifts' }),
+  // Workforce Pro SM6 Hiring Assistant (Workforce.Pro + Workforce.HiringAssistant at run time): my place on each ranking list with my
+  // offer history, and one list's own charge history.
+  shiftCallbackLists: route('/shifts/callback-lists', [], { module: 'shifts' }),
+  shiftCallbackListDetail: route('/shifts/callback-lists/[id]', ['id'], { module: 'shifts' }),
   // Shifts SM5 emergency recall (Shifts.Recall at run time): my recalls and the recall list (`?token=` from an RC: push), start, console.
   shiftRecall: route('/shifts/recall', [], { module: 'shifts' }),
   shiftRecallNew: route('/shifts/recall/new', [], { module: 'shifts' }),
@@ -203,6 +207,10 @@ export const CANONICAL_ROUTES = {
   timecards: route('/timecards', [], { module: 'timecards' }),
   timecardDetail: route('/timecards/[id]', ['id'], { module: 'timecards' }),
   timecardBank: route('/timecards/bank/[id]', ['id'], { module: 'timecards' }),
+  // Workforce Pro bids and seniority, the member's side (shifts plan §4.16 SM8; Workforce.Pro + Workforce.Bids at run time): My bid
+  // rounds and one round's turn (the `BT:{roundId}` push opens it).
+  shiftBids: route('/shift-bids', [], { module: 'shift-bids' }),
+  shiftBidTurn: route('/shift-bids/[id]', ['id'], { module: 'shift-bids' }),
   // e-Sign in the apps: Signatures to sign and one request (Core Signatures v4; a server without the API answers 404 and the list says so).
   signatures: route('/signatures', [], { module: 'signatures' }),
   signatureStep: route('/signatures/[id]', ['id'], { module: 'signatures' }),

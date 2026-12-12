@@ -146,6 +146,8 @@ export const DateTimeField = ({ value, onChange, label, mode = 'date', disabled 
       accessibilityRole="button"
       accessibilityLabel={text}
       accessibilityState={{ selected: chosen }}
+      // React Native Web drops accessibilityState; aria-pressed is what tells the web this toggle is on.
+      aria-pressed={chosen}
       onPress={onPress}
       className={
         chosen
@@ -342,6 +344,7 @@ export const DateTimeField = ({ value, onChange, label, mode = 'date', disabled 
                                 accessibilityRole="button"
                                 accessibilityLabel={date.toLocaleDateString(locale, { dateStyle: 'full' })}
                                 accessibilityState={{ selected: chosen }}
+                                aria-pressed={chosen}
                                 onPress={() => setDraft(date)}
                                 className="min-h-11 items-center justify-center"
                               >

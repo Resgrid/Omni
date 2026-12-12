@@ -310,6 +310,9 @@ export {
   useAvailabilityStore,
 } from './availability';
 
+// Workforce Pro SM6 Hiring Assistant ranking lists, the member's own side; the member modules stay alphabetical across this break.
+export { CALLBACK_HISTORY_TAKE, type CallbackListsAvailability, type CallbackListsState, useCallbackListsStore } from './callback-lists';
+
 // Shifts SM4 labor rules (Shifts.LaborRules); the member modules stay alphabetical across this break.
 export { type LaborRulesState, useLaborRulesStore } from './labor-rules';
 
@@ -343,6 +346,22 @@ export {
 
 // Shifts SM3 rotations and positions (Shifts.Rotations); the member modules stay alphabetical across this break.
 export { type RotationActionOutcome, type RotationDayRange, type RotationFailureCode, rotationFailureCode, type RotationsAvailability, type RotationsState, useRotationsStore } from './rotations';
+
+// Workforce Pro SM8 bids, the member's side (Workforce.Pro + Workforce.Bids); the member modules stay alphabetical across this break.
+export {
+  type BidChoice,
+  isShiftBidsReadOnlyError,
+  isShiftBidsUnavailable,
+  SHIFT_BID_SERVER_CODES,
+  type ShiftBidActionOutcome,
+  type ShiftBidErrorCode,
+  shiftBidErrorCode,
+  type ShiftBidsAvailability,
+  type ShiftBidServerCode,
+  type ShiftBidsState,
+  toBidLocalDay,
+  useShiftBidsStore,
+} from './shift-bids';
 
 // Shifts SM2 day board (ShiftBoard, Shifts.Workspace); the member modules stay alphabetical across this break.
 export { type ShiftBoardFailureCode, shiftBoardFailureCode, type ShiftBoardOutcome, type ShiftBoardState, toShiftBoardOutcome, useShiftBoardStore } from './shift-board';
@@ -466,6 +485,7 @@ export {
   type OfferAnswerCode,
   offerAnswerCode,
   type OfferAnswerTarget,
+  offerBatchKey,
   offerToken,
   useVacanciesStore,
   type VacanciesAvailability,

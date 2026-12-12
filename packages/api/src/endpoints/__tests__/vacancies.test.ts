@@ -42,4 +42,13 @@ describe('Shifts vacancies and callbacks (Vacancies v4)', () => {
     await api.respondToOffer(ctx, { Token: 'abc123', Accept: false });
     expect(body(lastRequest(adapter))).toEqual({ Token: 'abc123', Accept: false });
   });
+
+  it("reads one Workforce Pro batch's seats by its key (encoded)", async () => {
+    const { ctx, adapter } = createTestContext();
+
+    await api.getBatchOffers(ctx, { batchKey: 'b-7f' });
+    expect(lastRequest(adapter)).toMatchObject({ method: 'get', url: '/Vacancies/GetBatchOffers?batchKey=b-7f' });
+    await api.getBatchOffers(ctx, { batchKey: 'a b&c' });
+    expect(lastRequest(adapter).url).toBe('/Vacancies/GetBatchOffers?batchKey=a+b%26c');
+  });
 });

@@ -111,6 +111,27 @@ describe('Button', () => {
     expect(screen.getByTestId('own').props.hitSlop).toBe(12);
   });
 
+  // React Native Web drops accessibilityState: aria-pressed is how the web hears that a toggle button is down.
+  it('passes a selected state on as aria-pressed, and none without one', async () => {
+    await render(
+      <>
+        <Button testID="edit" accessibilityState={{ selected: true }}>
+          <ButtonText>Edit</ButtonText>
+        </Button>
+        <Button testID="mine" accessibilityState={{ selected: false }}>
+          <ButtonText>Mine</ButtonText>
+        </Button>
+        <Button testID="plain">
+          <ButtonText>Plain</ButtonText>
+        </Button>
+      </>
+    );
+
+    expect(screen.getByTestId('edit').props['aria-pressed']).toBe(true);
+    expect(screen.getByTestId('mine').props['aria-pressed']).toBe(false);
+    expect(screen.getByTestId('plain').props['aria-pressed']).toBeUndefined();
+  });
+
   it('never draws a button label below 12 px (text-xs)', async () => {
     await render(
       <Button size="xs">

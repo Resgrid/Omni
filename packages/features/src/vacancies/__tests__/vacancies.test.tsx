@@ -10,6 +10,7 @@ import {
   type MyOfferData,
   OFFER_RESPONSE_OUTCOMES,
   VACANCY_ERRORS,
+  VacancyCampaignMode,
   VacancyCampaignStatus,
   VacancyCause,
   type VacancyData,
@@ -34,7 +35,9 @@ import strings from '../i18n.en.json';
 import {
   campaignStatusKey,
   formatVacancyWindow,
+  groupOffers,
   labelOr,
+  offerAnswerMode,
   offerOutcomeKey,
   offerStatusKey,
   reasonCodeKey,
@@ -114,6 +117,7 @@ const outcome = (overrides: Partial<VacancyActionOutcome> = {}): VacancyActionOu
 
 const store = {
   fetchMyOffers: jest.fn(async () => null),
+  fetchBatchOffers: jest.fn(async () => null),
   fetchVacancies: jest.fn(async () => null),
   fetchVacancy: jest.fn(async () => null),
   respondToOffer: jest.fn(async () => answer()),
@@ -473,5 +477,81 @@ describe('Open vacancy on a shift day', () => {
     await render(<ShiftDayScreen />);
     expect(screen.getByTestId('shift-day-details')).toBeTruthy();
     expect(screen.getByTestId('shift-day-vacancy')).toBeTruthy();
+  });
+});
+
+describe('Workforce Pro postings and batches', () => {
+  it('reads how an offer is answered from its status and callback mode', () => {
+    expect(offerAnswerMode({ Status: VacancyOfferStatus.Sent, Mode: VacancyCampaignMode.FirstValidAccept })).toBe('answer');
+    expect(offerAnswerMode({ Status: VacancyOfferStatus.Sent, Mode: VacancyCampaignMode.Ranked })).toBe('answer');
+    expect(offerAnswerMode({ Status: VacancyOfferStatus.Sent, Mode: VacancyCampaignMode.Posting })).toBe('bid');
+    expect(offerAnswerMode({ Status: VacancyOfferStatus.Bid, Mode: VacancyCampaignMode.Posting })).toBe('bid_in');
+    // A server that predates the fields: a first-come offer.
+    expect(offerAnswerMode({})).toBe('answer');
+  });
+
+  it("groups a batch's seats where its first seat stands, and a batch's last open seat as a lone offer", () => {
+    const groups = groupOffers([offer(1, { BatchKey: 'b-1' }), offer(2), offer(3, { BatchKey: ' b-1 ' }), offer(4, { BatchKey: 'b-2' })]);
+    expect(groups.map((group) => (group.kind === 'batch' ? `batch:${group.offers.map((item) => item.VacancyOfferId).join('+')}` : `single:${group.offer.VacancyOfferId}`))).toEqual(['batch:1+3', 'single:2', 'single:4']);
+  });
+
+  it('places a bid on a posting, shows when bidding closes and the own list place, and says the bid is in', async () => {
+    store.respondToOffer.mockResolvedValueOnce(answer({ outcome: 'bid_recorded', answered: true }));
+    useVacanciesStore.setState({
+      myOffers: [offer(1, { Status: VacancyOfferStatus.Sent, Mode: VacancyCampaignMode.Posting, PostingClosesOnUtc: '2030-12-07T20:00:00Z', ListRank: 4 })],
+    });
+    await render(<VacanciesScreen />);
+    expect(screen.getByTestId('vacancies-offer-1-closes')).toHaveTextContent(/^vacancies\.bidding_closes:/);
+    expect(screen.getByTestId('vacancies-offer-1-rank')).toHaveTextContent('vacancies.list_rank:4');
+    expect(screen.getByTestId('vacancies-offer-1-bid-help')).toHaveTextContent('vacancies.bid_help');
+    expect(screen.queryByTestId('vacancies-offer-1-expires')).toBeNull();
+    expect(screen.getByTestId('vacancies-offer-1-accept')).toHaveTextContent('vacancies.place_bid');
+
+    await fireEvent.press(screen.getByTestId('vacancies-offer-1-accept'));
+    await waitFor(() => expect(store.respondToOffer).toHaveBeenCalledWith({ offerId: 1 }, true));
+    expect(toasts()).toContain('success:vacancies.outcome.bid_recorded');
+  });
+
+  it('shows a bid that is in with nothing left to answer', async () => {
+    useVacanciesStore.setState({ myOffers: [offer(1, { Status: VacancyOfferStatus.Bid, Mode: VacancyCampaignMode.Posting, PostingClosesOnUtc: '2030-12-07T20:00:00Z' })] });
+    await render(<VacanciesScreen />);
+    expect(screen.getByTestId('vacancies-offer-1-bid-in')).toHaveTextContent('vacancies.bid_in');
+    expect(screen.getByTestId('vacancies-offer-1-bid-help')).toHaveTextContent('vacancies.bid_in_help');
+    expect(screen.getByTestId('vacancies-offer-1-closes')).toBeTruthy();
+    expect(screen.queryByTestId('vacancies-offer-1-accept')).toBeNull();
+    expect(screen.queryByTestId('vacancies-offer-1-decline')).toBeNull();
+  });
+
+  it("puts a batch's seats in one card: take one seat, or decline them all", async () => {
+    useVacanciesStore.setState({ myOffers: [offer(1, { BatchKey: 'b-1' }), offer(2), offer(3, { BatchKey: 'b-1' })] });
+    await render(<VacanciesScreen />);
+    expect(screen.getByTestId('vacancies-batch-1-help')).toHaveTextContent('vacancies.batch_help');
+    expect(screen.getByText('vacancies.batch_title:2')).toBeTruthy();
+    expect(screen.queryByTestId('vacancies-offer-1-decline')).toBeNull();
+    expect(screen.getByTestId('vacancies-offer-3-accept')).toHaveTextContent('vacancies.take_seat');
+    // The lone offer keeps its own card and both answers.
+    expect(screen.getByTestId('vacancies-offer-2-decline')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('vacancies-offer-3-accept'));
+    await waitFor(() => expect(store.respondToOffer).toHaveBeenCalledWith({ offerId: 3 }, true));
+
+    await fireEvent.press(screen.getByTestId('vacancies-batch-1-decline'));
+    await waitFor(() => expect(store.respondToOffer).toHaveBeenLastCalledWith({ offerId: 1 }, false));
+  });
+
+  it('reads the batch of the seat a push named again, and only then', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ token: offer(3).Token });
+    useVacanciesStore.setState({ myOffers: [offer(1, { BatchKey: 'b-1' }), offer(3, { BatchKey: 'b-1' })] });
+    await render(<VacanciesScreen />);
+    expect(store.fetchBatchOffers).toHaveBeenCalledWith('b-1');
+    // The pushed seat leads, so its batch card comes first and is named for it.
+    expect(screen.getAllByTestId(/^vacancies-(batch|offer)-\d+$/)[0]?.props.testID).toBe('vacancies-batch-3');
+  });
+
+  it('reads no batch for a push that named a lone offer', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ token: offer(2).Token });
+    useVacanciesStore.setState({ myOffers: [offer(2)] });
+    await render(<VacanciesScreen />);
+    expect(store.fetchBatchOffers).not.toHaveBeenCalled();
   });
 });

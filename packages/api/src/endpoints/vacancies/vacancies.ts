@@ -31,6 +31,7 @@ export const vacanciesEndpoints = defineEndpoints('vacancies', {
   startCampaign: { method: 'POST', path: '/Vacancies/StartCampaign', body: 'json' },
   stopCampaign: { method: 'POST', path: '/Vacancies/StopCampaign', body: 'json' },
   getMyOffers: { method: 'GET', path: '/Vacancies/GetMyOffers' },
+  getBatchOffers: { method: 'GET', path: '/Vacancies/GetBatchOffers', query: ['batchKey'] },
   respondToOffer: { method: 'POST', path: '/Vacancies/RespondToOffer', body: 'json' },
 });
 
@@ -81,6 +82,13 @@ export const stopCampaign = (ctx: ApiContext, body: VacancyReasonInput, options?
 
 /** The caller's open offers with their vacancies, soonest seat first (with the caller's own token). `GET /Vacancies/GetMyOffers`. */
 export const getMyOffers = (ctx: ApiContext, options?: RequestOptions): VacanciesResult<MyOfferData[]> => request<VacancyApiResult<MyOfferData[]>>(ctx, E.getMyOffers, {}, options);
+
+/**
+ * Workforce Pro SM6: the caller's open offers in one multi-vacancy batch (one per seat; accepting one withdraws the rest, declining one
+ * declines them all). Answers 404 while the Hiring Assistant is off. `GET /Vacancies/GetBatchOffers`.
+ */
+export const getBatchOffers = (ctx: ApiContext, params: { batchKey: string }, options?: RequestOptions): VacanciesResult<MyOfferData[]> =>
+  request<VacancyApiResult<MyOfferData[]>>(ctx, E.getBatchOffers, { params }, options);
 
 /** Answers one of the caller's offers by id, or by a "VO:{token}" push's token (the caller's own only). `POST /Vacancies/RespondToOffer`. */
 export const respondToOffer = (ctx: ApiContext, body: RespondToOfferInput, options?: RequestOptions): VacanciesResult<OfferResponseData> =>

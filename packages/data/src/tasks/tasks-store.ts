@@ -984,12 +984,9 @@ export const taskCreateHandler = defineDataHandler<Omit<TaskCreateInput, 'Reques
   },
   afterAck: (event, result) => {
     useTasksStore.getState().setQueued(event.id, null);
-
-    // The task belongs to the session that created it, never to the one signed in after it.
-    if (isDataSessionScope(event.scope)) applyCreated(unwrapItem(result));
+    applyCreated(unwrapItem(result));
   },
-  refresh: async (event) => {
-    if (!isDataSessionScope(event.scope)) return;
+  refresh: async () => {
     const store = useTasksStore.getState();
 
     await Promise.allSettled([store.fetchLane('mine', { bypassCache: true }), store.fetchLane('created', { bypassCache: true })]);
@@ -1048,9 +1045,9 @@ export const taskStepHandler = defineDataHandler<TaskStepPayload, DepartmentTask
 
     store.setQueued(event.id, null);
 
-    if (summary && isDataSessionScope(event.scope)) store.applySummary(summary);
+    if (summary) store.applySummary(summary);
   },
-  refresh: (event) => (isDataSessionScope(event.scope) ? refreshTask(event.payload.taskId) : Promise.resolve()),
+  refresh: (event) => refreshTask(event.payload.taskId),
   rollback: (event, reason) => {
     const store = useTasksStore.getState();
     const queued = store.queued[event.id];
@@ -1058,7 +1055,7 @@ export const taskStepHandler = defineDataHandler<TaskStepPayload, DepartmentTask
     store.revertStep(event.id);
     store.setQueued(event.id, reason === 'discarded' || !queued ? null : { ...queued, previous: undefined, previousCan: undefined, restoreTo: undefined, restoreCan: undefined, state: 'rejected' });
 
-    if (isDataSessionScope(event.scope)) void store.fetchTask(event.payload.taskId, { bypassCache: true });
+    void store.fetchTask(event.payload.taskId, { bypassCache: true });
   },
 });
 
@@ -1093,8 +1090,7 @@ export const taskCommentHandler = defineDataHandler<TaskCommentPayload, Departme
 
     store.setQueued(event.id, null);
 
-    // The task's timeline (with its comments) belongs to the session that wrote it.
-    if (detail && isDataSessionScope(event.scope)) store.applyDetail(detail);
+    if (detail) store.applyDetail(detail);
   },
   rollback: (event, reason) => {
     const store = useTasksStore.getState();

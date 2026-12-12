@@ -164,7 +164,7 @@ export const ServerUrlSheet: React.FC<ServerUrlSheetProps> = ({ isOpen, onClose,
                   key={row.value}
                   onPress={() => choose(row.value)}
                   accessibilityRole="radio"
-                  accessibilityState={{ checked: isSelected, selected: isSelected }}
+                  accessibilityState={{ checked: isSelected }}
                   accessibilityLabel={row.label}
                   testID={`server-option-${row.value}`}
                   className={`rounded-lg border px-3 py-2 ${isSelected ? 'border-primary-600 bg-background-100' : 'border-outline-200'}`}

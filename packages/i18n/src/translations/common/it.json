@@ -6738,7 +6738,9 @@
       "bounced": "Non recapitata",
       "skipped": "Esclusa",
       "withdrawn": "Ritirata",
-      "too_late": "Troppo tardi"
+      "too_late": "Troppo tardi",
+      "bid": "Offerta inviata",
+      "not_awarded": "Non assegnata"
     },
     "skip": {
       "not_qualified": "Non qualificato per il posto",
@@ -6747,7 +6749,9 @@
       "conflict": "Già in turno",
       "excluded": "Escluso",
       "unavailable": "Si è detto non disponibile",
-      "no_channel": "Non raggiungibile"
+      "no_channel": "Non raggiungibile",
+      "exempt": "Esentato dalla lista",
+      "outranked_bid": "Superato da un'altra offerta"
     },
     "reason": {
       "no_longer_needed": "Non più necessario",
@@ -6769,7 +6773,8 @@
       "conflict": "Sei in turno o in permesso durante questo posto.",
       "network": "Nessuna connessione. Riprova quando tornerai online.",
       "unavailable": "I richiami non sono attivi per questo dipartimento.",
-      "unknown": "Qualcosa è andato storto. Riprova."
+      "unknown": "Qualcosa è andato storto. Riprova.",
+      "bid_recorded": "La tua offerta è registrata. L'ordine della lista assegna il posto alla chiusura delle offerte."
     },
     "error": {
       "disabled": "I richiami non sono attivi per questo dipartimento.",
@@ -6796,7 +6801,17 @@
     "push": {
       "type": "Offerta di turno",
       "view": "Vedi offerta"
-    }
+    },
+    "bid_in": "Offerta inviata",
+    "bid_in_help": "La tua offerta resta valida fino alla chiusura delle offerte. Poi l'ordine della lista assegna il posto.",
+    "bid_help": "Inviare un'offerta non ti assegna ancora il posto. L'ordine della lista lo assegna alla chiusura delle offerte.",
+    "place_bid": "Invia offerta",
+    "bidding_closes": "Le offerte chiudono {{time}}",
+    "list_rank": "La tua posizione nella lista: {{rank}}",
+    "batch_title": "Scegli uno di {{seats}} posti",
+    "batch_help": "Accettare un posto ritira gli altri. Rifiutare li rifiuta tutti.",
+    "take_seat": "Prendi questo posto",
+    "decline_all": "Rifiuta tutti"
   },
   "recall": {
     "title": "Richiamo",
@@ -7093,11 +7108,11 @@
     "calculated_note": "Resgrid calcola questi valori con le regole retributive del tuo dipartimento; il tuo dipartimento li conferma.",
     "protected_prompt": "Importi, note e motivazioni sono protetti. Sbloccali per vederli.",
     "unlock": "Sblocca",
-    "pay": "Retribuzione",
-    "gross_pay": "Retribuzione lorda",
+    "cost_estimate": "Stima dei costi",
+    "estimated_labor_cost": "Costo del lavoro stimato",
     "base_rate": "Tariffa base",
-    "employer_cost": "Costo per il datore di lavoro",
-    "loaded_cost": "Costo complessivo",
+    "estimate_note": "Ore × tariffa, una stima per la pianificazione. Il sistema paghe del tuo dipartimento calcola la retribuzione.",
+    "estimated_cost_short": "Costo stim.",
     "money_needs_review": "Alcuni di questi valori devono essere verificati dal tuo dipartimento.",
     "totals": "Ore",
     "total_hours": "Totale",
@@ -7393,6 +7408,138 @@
       "OutsideGeofence": "Non ti trovi in nessuno dei punti di timbratura del tuo dipartimento. Timbra quando arrivi oppure chiedi al tuo supervisore di correggere il tuo orario."
     },
     "approve_blocked_other": "Un altro approvatore deve approvare questo foglio ore."
+  },
+  "shift_bids": {
+    "title": "Offerte",
+    "my_rounds": "I miei turni di offerta",
+    "round": "Turno di offerta",
+    "load_failed": "Impossibile caricare le offerte",
+    "read_only": "Workforce Pro è scaduto. Le offerte si possono vedere ma non modificare finché non viene rinnovato.",
+    "grace_notice": "Il pagamento di Workforce Pro è scaduto. Le offerte restano disponibili durante il periodo di tolleranza.",
+    "none": "Al momento non partecipi a nessun turno di offerta",
+    "none_help": "Quando vieni inserito in un turno di offerta compare qui, e ricevi un avviso quando tocca a te.",
+    "your_turn_now": "Tocca a te scegliere",
+    "your_turn_ends": "Tocca a te — termina {{time}}",
+    "your_place": "La tua posizione: {{place}}",
+    "round_progress": "Completati: {{finished}} su {{bidders}} · Scelte fatte: {{picks}}",
+    "wait_for_turn": "Potrai scegliere quando sarà il tuo turno.",
+    "round_paused": "Il turno di offerta è in pausa. Potrai scegliere quando riprende e tocca a te.",
+    "round_scheduled": "Il turno di offerta non è ancora aperto. Riceverai un avviso quando tocca a te.",
+    "round_over": "Il turno di offerta è terminato.",
+    "place": "La tua posizione",
+    "ahead_of_you": "Davanti a te",
+    "now_bidding": "Sta scegliendo ora",
+    "picks_made": "Scelte fatte",
+    "count_of": "{{count}} su {{total}}",
+    "deadline": "Scadenza",
+    "period": "Periodo",
+    "time_off_type": "Tipo di assenza",
+    "days_per_pick": "Giorni per scelta",
+    "days_range": "da {{min}} a {{max}}",
+    "days_picked": "Giorni scelti",
+    "applies_from": "Valido dal",
+    "pick_days": "Scegli i tuoi giorni",
+    "pick_days_action": "Scegli questi giorni",
+    "clear_selection": "Cancella",
+    "selection_hint": "Tocca il primo giorno, poi l’ultimo. Un solo tocco sceglie un singolo giorno.",
+    "selection": "Selezionato: {{range}} · Giorni: {{count}}",
+    "first_day": "Primo giorno",
+    "last_day": "Ultimo giorno",
+    "full": "Completo",
+    "full_short": "Pieno",
+    "full_days": "Questi giorni sono completi: {{days}}",
+    "places_left_count": "Posti liberi: {{count}}",
+    "places_left_help": "Il numero sotto ogni giorno indica i posti liberi. Un giorno completo non si può scegliere.",
+    "previous_month": "Mese precedente",
+    "next_month": "Mese successivo",
+    "choices": "Opzioni",
+    "option": "Opzione",
+    "relief_group": "Gruppo di riposo {{number}}",
+    "no_limit": "Nessun limite",
+    "pick": "Scegli",
+    "pick_option": "Scegli {{name}}",
+    "your_picks": "Le tue scelte",
+    "no_picks": "Nessuna scelta ancora",
+    "voided": "Annullata",
+    "finish_turn": "Termina il mio turno",
+    "finish_confirm": "Scelte rimaste: {{count}}. Terminare il tuo turno? Non potrai più scegliere in questo turno di offerta.",
+    "pick_kind": {
+      "pass": "Turno terminato",
+      "skip": "Saltato"
+    },
+    "done": {
+      "picked": "La tua scelta è stata registrata.",
+      "picked_with_warnings": "La tua scelta è stata registrata. Avvisi sulle regole di lavoro: {{count}}.",
+      "finished": "Il tuo turno è terminato."
+    },
+    "push": {
+      "type": "Offerte",
+      "view": "Vedi turno"
+    },
+    "kind": {
+      "vacation": "Ferie",
+      "shift_assignment": "Assegnazione al turno",
+      "relief_day": "Giorno di riposo",
+      "position": "Posizione",
+      "other": "Turno di offerta"
+    },
+    "status": {
+      "draft": "Bozza",
+      "scheduled": "Programmato",
+      "running": "In corso",
+      "paused": "In pausa",
+      "closed": "Chiuso",
+      "cancelled": "Annullato",
+      "other": "Sconosciuto"
+    },
+    "state": {
+      "waiting": "In attesa",
+      "on_turn": "Di turno",
+      "done": "Completato",
+      "skipped": "Saltato",
+      "other": "Sconosciuto"
+    },
+    "reason": {
+      "member_finished": "terminato da te",
+      "picks_used": "tutte le scelte usate",
+      "timed_out": "tempo del turno scaduto",
+      "skipped_by_manager": "saltato da un responsabile",
+      "round_closed": "turno di offerta chiuso",
+      "not_a_member": "non più membro attivo",
+      "voided_by_manager": "annullata da un responsabile",
+      "moved_to_end": "tempo scaduto, spostato in fondo",
+      "round_cancelled": "turno di offerta annullato",
+      "finished_by_manager": "terminato da un responsabile"
+    },
+    "errors": {
+      "BidsUnavailable": "Le offerte non sono disponibili per questo dipartimento.",
+      "WorkforceProRequired": "Workforce Pro non è attivo per questo dipartimento, quindi le offerte non si possono modificare.",
+      "SeatRequired": "Per farlo ti serve una licenza Workforce Pro.",
+      "MembershipRequired": "Solo i membri attivi del dipartimento possono partecipare.",
+      "NotFound": "Questo turno di offerta non è stato trovato, oppure non ne fai parte.",
+      "InvalidInput": "Alcuni dati non sono validi. Controlla la scelta e riprova.",
+      "Conflict": "Qualcun altro ha modificato questo turno di offerta nello stesso momento. È stato ricaricato; riprova.",
+      "NotRunning": "Il turno di offerta non è in corso in questo momento. È stato ricaricato.",
+      "NotYourTurn": "Non è più il tuo turno. Il turno di offerta è stato ricaricato.",
+      "NoPicksLeft": "Non ti restano scelte in questo turno di offerta.",
+      "OutsidePeriod": "I giorni scelti sono fuori dal periodo del turno di offerta.",
+      "TooShort": "La scelta è più corta di quanto consentito.",
+      "TooLong": "La scelta è più lunga di quanto consentito.",
+      "MemberLimitReached": "Questa scelta supererebbe il numero massimo di giorni che puoi scegliere in questo turno di offerta.",
+      "SlotsFull": "Uno o più dei giorni scelti sono già completi.",
+      "OptionFull": "Quell’opzione non ha più posti liberi.",
+      "OptionNotFound": "Quell’opzione non è offerta in questo turno di offerta.",
+      "Overlaps": "I giorni scelti si sovrappongono ad assenze già prenotate.",
+      "InsufficientBalance": "Il saldo ferie non basta per questi giorni.",
+      "TimeOffRefused": "Non è stato possibile prenotare l’assenza.",
+      "NotEligible": "Non puoi prendere quell’opzione.",
+      "LaborRuleBlocked": "Questa scelta viola una regola di lavoro, quindi non è stata registrata.",
+      "RosterRefused": "Non è stato possibile modificare il turno di servizio.",
+      "ReliefRefused": "Non è stato possibile modificare il gruppo di riposo.",
+      "network": "Nessuna connessione. Nulla è stato confermato; riprova quando sei di nuovo online.",
+      "unknown": "Qualcosa è andato storto. Riprova.",
+      "Empty": "Scegli il primo giorno."
+    }
   },
   "availability": {
     "title": "Disponibilità",
@@ -8358,5 +8505,55 @@
       "record": "Registra firma su carta",
       "recorded_by": "Firmato su carta da {{name}}, registrato il {{date}}."
     }
+  },
+  "callback_lists": {
+    "title": "Liste di richiamo",
+    "help": "La tua posizione in ogni lista di priorità usata dal dipartimento per le chiamate. Solo tu la vedi.",
+    "my_lists": "Le mie liste",
+    "history": "Cronologia delle offerte",
+    "no_lists": "Non sei in nessuna lista di richiamo.",
+    "no_history": "Non hai ancora ricevuto offerte da una lista.",
+    "load_failed": "Impossibile caricare le liste di richiamo",
+    "of_total": "{{position}} di {{total}}",
+    "exempt": "Esentato",
+    "not_ranked": "Non in graduatoria",
+    "tier": "Livello {{tier}}",
+    "hours": "Ore: {{hours}}",
+    "hours_this_period": "Ore in questo periodo: {{hours}}",
+    "period_started": "Periodo iniziato il {{date}}",
+    "voluntary": "Volontario",
+    "mandatory": "Obbligatorio",
+    "style": {
+      "rotating": "A rotazione",
+      "hours_based": "Meno ore prima",
+      "seniority": "Anzianità",
+      "static": "Ordine fisso"
+    },
+    "charge": {
+      "placed": "Inserito nella lista",
+      "offered": "Offerto",
+      "accepted": "Accettato",
+      "declined": "Rifiutato",
+      "no_answer": "Nessuna risposta",
+      "contact_error": "Non raggiungibile",
+      "forced_hire": "Assegnazione obbligatoria",
+      "skipped": "Saltato",
+      "bypassed": "Scavalcato",
+      "reset": "Lista azzerata",
+      "manual_move": "Spostato da un responsabile",
+      "removed": "Rimosso dalla lista",
+      "correction": "Correzione"
+    },
+    "charges_title": "La mia cronologia in questa lista",
+    "no_charges": "Non è ancora stato registrato nulla per te in questa lista.",
+    "moved_down": "Spostato in fondo",
+    "voided": "Annullato",
+    "corrected": "Corretto",
+    "details_title": "Lista di richiamo",
+    "not_on_list": "Non sei in questa lista.",
+    "offered_at_place": "Posizione {{rank}} al momento dell'offerta",
+    "manage_on_web": "Le liste di richiamo si configurano e si gestiscono sul sito web.",
+    "unnamed_list": "Lista senza nome",
+    "open_list": "Apri {{name}}"
   }
 }

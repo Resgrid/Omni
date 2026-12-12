@@ -127,7 +127,25 @@
       "maintenanceMode": true
     }
   },
-  "modules": ["member-home", "calendar", "shifts", "messages", "staffing", "work-orders", "certifications", "training", "approve-sign-in", "inventory", "fire-watch", "tasks", "reviews", "shift-logs", "timecards", "signatures"],
+  "modules": [
+    "member-home",
+    "calendar",
+    "shifts",
+    "messages",
+    "staffing",
+    "work-orders",
+    "certifications",
+    "training",
+    "approve-sign-in",
+    "inventory",
+    "fire-watch",
+    "tasks",
+    "reviews",
+    "shift-logs",
+    "timecards",
+    "shift-bids",
+    "signatures"
+  ],
   "native": {
     "modules": [
       "background-location",

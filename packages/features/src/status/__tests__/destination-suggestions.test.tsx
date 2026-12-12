@@ -142,7 +142,7 @@ describe('status destination suggestions', () => {
     await fireEvent.press(screen.getByTestId('status-picker-next', q));
 
     await waitFor(() => expect(fetchSuggestedDestinations).toHaveBeenCalledWith(expect.objectContaining({ latitude: 50.8, longitude: 3.8, callId: '100', unitId: '7' }), expect.anything()));
-    await waitFor(() => expect(screen.getByTestId('status-destination-poi-2', q).props.accessibilityState).toEqual({ selected: true }));
+    await waitFor(() => expect(screen.getByTestId('status-destination-poi-2', q).props.accessibilityState).toEqual({ checked: true }));
     expect(screen.getByTestId('status-destination-poi-2-suggested', q)).toHaveTextContent('pois.suggestions.suggested');
     expect(screen.getByTestId('status-destination-poi-1-missing', q)).toHaveTextContent('pois.suggestions.missing:Burn Center');
     expect(screen.getByTestId('status-destination-poi-3-down', q)).toHaveTextContent('pois.suggestions.down:Burn Center');
@@ -164,7 +164,7 @@ describe('status destination suggestions', () => {
     await openDestinations(20);
 
     await waitFor(() => expect(screen.getByTestId('status-picker-destination-missing', q)).toHaveTextContent('status.destination_missing:Near general,Burn Center'));
-    expect(screen.getByTestId('status-destination-poi-1', q).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('status-destination-poi-1', q).props.accessibilityState).toEqual({ checked: true });
 
     await fireEvent.press(screen.getByTestId('status-destination-poi-3', q));
 
@@ -183,7 +183,7 @@ describe('status destination suggestions', () => {
 
     await waitFor(() => expect(fetchSuggestedDestinations).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByTestId('status-destination-poi-2-suggested', q)).toBeTruthy());
-    expect(screen.getByTestId('status-destination-poi-2', q).props.accessibilityState).toEqual({ selected: false });
+    expect(screen.getByTestId('status-destination-poi-2', q).props.accessibilityState).toEqual({ checked: false });
 
     await fireEvent.press(screen.getByTestId('status-picker-submit', q));
     await waitFor(() => expect(onSubmitStatus).toHaveBeenCalledWith(expect.objectContaining({ respondingTo: '100', respondingToType: 2 })));
@@ -194,7 +194,7 @@ describe('status destination suggestions', () => {
     await renderPicker();
 
     await openDestinations(30);
-    await waitFor(() => expect(screen.getByTestId('status-destination-poi-2', q).props.accessibilityState).toEqual({ selected: true }));
+    await waitFor(() => expect(screen.getByTestId('status-destination-poi-2', q).props.accessibilityState).toEqual({ checked: true }));
 
     await fireEvent.press(screen.getByTestId('status-picker-back', q));
     await openDestinations(31);
@@ -202,7 +202,7 @@ describe('status destination suggestions', () => {
     await waitFor(() => expect(fetchSuggestedDestinations).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByTestId('status-destination-poi-2-suggested', q)).toBeTruthy());
 
-    expect(screen.getByTestId('status-destination-poi-2', q).props.accessibilityState).toEqual({ selected: false });
+    expect(screen.getByTestId('status-destination-poi-2', q).props.accessibilityState).toEqual({ checked: false });
     expect(screen.getByTestId('status-picker-summary', q)).toHaveTextContent(/#100 Call 100/);
   });
 
@@ -216,8 +216,8 @@ describe('status destination suggestions', () => {
     await fireEvent.press(screen.getByTestId('status-destination-tab-poi', q));
     await waitFor(() => expect(screen.getByTestId('status-destination-poi-2-suggested', q)).toBeTruthy());
 
-    expect(screen.getByTestId('status-destination-poi-2', q).props.accessibilityState).toEqual({ selected: false });
-    expect(screen.getByTestId('status-destination-none', q).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('status-destination-poi-2', q).props.accessibilityState).toEqual({ checked: false });
+    expect(screen.getByTestId('status-destination-none', q).props.accessibilityState).toEqual({ checked: true });
   });
 
   it('never saves a hold to a suggestion the crew did not see', async () => {
@@ -275,7 +275,7 @@ describe('status destination suggestions', () => {
 
     await act(async () => answerWith(ANSWER));
 
-    await waitFor(() => expect(screen.getByTestId('status-destination-poi-2', q).props.accessibilityState).toEqual({ selected: true }));
+    await waitFor(() => expect(screen.getByTestId('status-destination-poi-2', q).props.accessibilityState).toEqual({ checked: true }));
     expect(screen.queryByTestId('status-picker-awaiting-suggestion', q)).toBeNull();
 
     await fireEvent.press(screen.getByTestId('status-picker-submit', q));
@@ -321,7 +321,7 @@ describe('status destination suggestions', () => {
 
     await openDestinations(20);
     expect(screen.queryByTestId('status-picker-awaiting-suggestion', q)).toBeNull();
-    expect(screen.getByTestId('status-destination-call-100', q).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('status-destination-call-100', q).props.accessibilityState).toEqual({ checked: true });
 
     await fireEvent.press(screen.getByTestId('status-picker-submit', q));
     await waitFor(() => expect(onSubmitStatus).toHaveBeenCalledWith(expect.objectContaining({ respondingTo: '100', respondingToType: 2 })));

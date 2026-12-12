@@ -202,7 +202,7 @@ describe('POI availability on screen', () => {
 
     await render(<PoiAvailabilitySheet isOpen onClose={jest.fn()} poi={expiring} />);
 
-    expect(screen.getByTestId('poi-availability-expires-keep', q).props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('poi-availability-expires-keep', q).props.accessibilityState).toMatchObject({ checked: true });
     // Checked by the capability's own case ("CATH" stored, "cath" offered): pressing it clears it.
     await fireEvent.press(screen.getByTestId('poi-availability-capability-cath', q));
     await fireEvent.press(screen.getByTestId('poi-availability-save', q));
@@ -217,7 +217,7 @@ describe('POI availability on screen', () => {
     usePoisStore.setState({ setPoiAvailability });
 
     await render(<PoiAvailabilitySheet isOpen onClose={jest.fn()} poi={expiring} />);
-    expect(screen.getByTestId('poi-availability-expires-keep', q).props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('poi-availability-expires-keep', q).props.accessibilityState).toMatchObject({ checked: true });
     const now = jest.spyOn(Date, 'now').mockReturnValue(expiresAt + 1000);
 
     try {

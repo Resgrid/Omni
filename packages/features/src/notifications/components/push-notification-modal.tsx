@@ -12,6 +12,7 @@ import {
   CloudLightning,
   Coffee,
   Flame,
+  Gavel,
   Headset,
   KeyRound,
   Mail,
@@ -48,6 +49,7 @@ const ICONS: Record<ModalKind, React.ComponentType<{ size?: number; color?: stri
   vacancyOffer: CalendarPlus,
   recall: Siren,
   shiftDay: CalendarClock,
+  bidTurn: Gavel,
   unknown: Bell,
 };
 
@@ -71,6 +73,7 @@ const COLORS: Record<ModalKind, string> = {
   vacancyOffer: '#7C3AED',
   recall: '#DC2626',
   shiftDay: '#2563EB',
+  bidTurn: '#4F46E5',
   unknown: '#6B7280',
 };
 
@@ -94,6 +97,7 @@ const TYPE_KEYS: Record<ModalKind, string> = {
   vacancyOffer: 'vacancies.push.type',
   recall: 'recall.push.type',
   shiftDay: 'push_notifications.types.shift',
+  bidTurn: 'shift_bids.push.type',
   unknown: 'push_notifications.types.notification',
 };
 
@@ -115,6 +119,7 @@ const VIEW_KEYS: Partial<Record<NotificationKind, string>> = {
   vacancyOffer: 'vacancies.push.view',
   recall: 'recall.push.view',
   shiftDay: 'push_notifications.view_shift_day',
+  bidTurn: 'shift_bids.push.view',
 };
 
 /** Whether this variant has a screen for the target (the variant's deep-link resolver decides; absent routes stay hidden). */

@@ -94,7 +94,7 @@ export const LinkedCallModal: React.FC<{ isOpen: boolean; onClose: () => void; s
               onClose();
             }}
             accessibilityRole="radio"
-            accessibilityState={{ selected: call.CallId === selectedCallId }}
+            accessibilityState={{ checked: call.CallId === selectedCallId }}
             accessibilityLabel={`#${call.Number} ${name}`}
             testID={`linked-call-${call.CallId}`}
             className={`mb-1 rounded-md px-2 py-2 ${call.CallId === selectedCallId ? 'bg-primary-50' : ''}`}
