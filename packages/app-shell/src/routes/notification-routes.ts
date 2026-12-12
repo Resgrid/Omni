@@ -30,6 +30,8 @@ export function resolveNotificationRoute(target: NotificationTarget, href: HrefB
     case 'deskItem':
       // Dispatcher desk work (Dispatch, `calls.dispatcherDesk`): the desk with the item picked (opened on a phone).
       return href.build('dispatcherDesk', {}, { itemId: target.id });
+    case 'deskIntakeReview':
+      return href.build('dispatcherDeskIntakeReview', { id: target.id });
     case 'deskBreak':
       // A break reminder or "break over": the desk's breaks screen.
       return href.build('dispatcherDesk', {}, { breakId: target.id });

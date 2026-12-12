@@ -15,6 +15,7 @@
  * | `W:{alertId}`         | weather alert                            | weatherAlert        |
  * | `RCA:{alertId}`       | recurring call alert (Dispatch)          | recurringCallAlert  |
  * | `DQ:{itemId}`         | dispatcher desk work (Dispatch)          | deskItem            |
+ * | `DR:{reviewId}`      | private dispatch intake review (Dispatch)       | deskIntakeReview |
  * | `DB:{breakId}`        | dispatcher break reminder / over         | deskBreak           |
  * | `FW:{watchId}`        | fire watch (assigned, handover, missed,  | fireWatch           |
  * |                       | escalation, issue found)                 |                     |
@@ -51,6 +52,7 @@ export type NotificationKind =
   | 'recurringCallAlert'
   | 'deskItem'
   | 'deskBreak'
+  | 'deskIntakeReview'
   | 'fireWatch'
   | 'fireImpairment'
   | 'timeOff'
@@ -103,6 +105,7 @@ export const WHOLE_PREFIX_KINDS: Readonly<Record<string, NotificationKind>> = {
   // Core M0324 dispatcher desk, sent only to the Dispatch app's desk subscriber: work routed to you / your break.
   dq: 'deskItem',
   db: 'deskBreak',
+  dr: 'deskIntakeReview',
   // Industrial ERT G3 (Readiness Pro): fire watch alerts and an impairment over its threshold (F is an ordinary notification).
   fw: 'fireWatch',
   fim: 'fireImpairment',

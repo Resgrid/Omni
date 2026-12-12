@@ -16,6 +16,6 @@ describe('Workforce Pro Hiring Assistant ranking lists, the member side (Callbac
   });
 
   it('defines only the member routes (the list managers stay on the website)', () => {
-    expect(Object.keys(api.callbackListsEndpoints).sort()).toEqual(['getAccess', 'getMyLists', 'getMyOfferHistory']);
+    expect(Object.keys(api.callbackListsEndpoints).sort()).toEqual(['getCallbackListAccess', 'getMyCallbackLists', 'getMyOfferHistory']);
   });
 });

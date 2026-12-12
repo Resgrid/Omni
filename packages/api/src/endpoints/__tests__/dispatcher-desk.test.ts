@@ -6,6 +6,48 @@ import * as api from '../../index';
 const body = (config: { data?: unknown }) => JSON.parse(String(config.data));
 
 describe('dispatcher desk (DispatcherDesk v4)', () => {
+  it('uses the claim reference to read and complete a supervisor review', async () => {
+    const { ctx, adapter } = createTestContext();
+    const id = '5f1c2d10-4e5f-4a6b-8c9d-0123456789ab';
+
+    await api.getDispatcherIntakeReview(ctx, id);
+    expect(lastRequest(adapter)).toMatchObject({ method: 'get', url: '/DispatcherDesk/IntakeReview?reviewId=' + id });
+    await api.completeDispatcherIntakeReview(ctx, id);
+    expect(lastRequest(adapter)).toMatchObject({ method: 'post', url: '/DispatcherDesk/CompleteIntakeReview' });
+    expect(body(lastRequest(adapter))).toEqual({ ReviewId: id });
+  });
+
+  it('binds translated replies, location consent and playback controls to the current desk item', async () => {
+    const { ctx, adapter } = createTestContext();
+
+    await api.previewHostedSmsReply(ctx, 'q-1', 'Use gate A');
+    expect(lastRequest(adapter)).toMatchObject({ method: 'post', url: '/HostedDispatchSms/PreviewReply' });
+    expect(body(lastRequest(adapter))).toEqual({ ItemId: 'q-1', Text: 'Use gate A', ConfirmedNoImmediateThreat: true });
+    await api.sendHostedSmsReply(ctx, 'q-1', 'draft');
+    expect(body(lastRequest(adapter))).toEqual({ ItemId: 'q-1', Id: 'draft', ConfirmedNoImmediateThreat: true });
+    await api.getHostedSmsReplyStatus(ctx, 'q-1', 'draft');
+    expect(lastRequest(adapter).url).toBe('/HostedDispatchSms/ReplyStatus?itemId=q-1&id=draft');
+
+    await api.changeReporterLocation(ctx, 'request', { ItemId: 'q-1', Revision: 2, Language: 'es', Permission: true });
+    expect(lastRequest(adapter)).toMatchObject({ method: 'post', url: '/ReporterLocation/Request' });
+    expect(body(lastRequest(adapter))).toEqual({ ItemId: 'q-1', Revision: 2, Language: 'es', Permission: true });
+    await api.getReporterLocation(ctx, 'q-1');
+    expect(lastRequest(adapter).url).toBe('/ReporterLocation/Status?itemId=q-1');
+
+    await api.getVoiceReplyPlayback(ctx, 'q-1');
+    expect(lastRequest(adapter).url).toBe('/HostedDispatchVoiceReplies/Playback?itemId=q-1');
+    await api.cancelVoiceReplyPlayback(ctx, 'q-1', 'clip');
+    expect(lastRequest(adapter)).toMatchObject({ method: 'post', url: '/HostedDispatchVoiceReplies/Cancel' });
+    expect(body(lastRequest(adapter))).toEqual({ ItemId: 'q-1', Id: 'clip' });
+  });
+
+  it('requests recording withdrawal for the active item without confirming a handoff', async () => {
+    const { ctx, adapter } = createTestContext();
+    await api.changeVoiceHandoff(ctx, 'q-1', 'stopRecording');
+    expect(lastRequest(adapter)).toMatchObject({ method: 'post', url: '/PrivateVoiceHandoff/StopRecording' });
+    expect(body(lastRequest(adapter))).toEqual({ ItemId: 'q-1', AudioConfirmed: false });
+  });
+
   it('reads the board, the queue, one item by query id, coverage, breaks, rosters, stats and config', async () => {
     const { ctx, adapter } = createTestContext();
     await api.getDispatcherDesk(ctx);

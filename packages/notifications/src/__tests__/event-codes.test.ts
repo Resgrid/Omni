@@ -24,6 +24,7 @@ describe('parseEventCode', () => {
     ['NA:approval-1', 'signInApproval', 'approval-1', {}],
     ['RCA:9b7c2d10-4e5f-4a6b-8c9d-0123456789ab', 'recurringCallAlert', '9b7c2d10-4e5f-4a6b-8c9d-0123456789ab', {}],
     ['DQ:5f1c2d10-4e5f-4a6b-8c9d-0123456789ab', 'deskItem', '5f1c2d10-4e5f-4a6b-8c9d-0123456789ab', {}],
+    ['DR:5f1c2d10-4e5f-4a6b-8c9d-0123456789ab', 'deskIntakeReview', '5f1c2d10-4e5f-4a6b-8c9d-0123456789ab', {}],
     ['DB:7a2c2d10-4e5f-4a6b-8c9d-0123456789ab', 'deskBreak', '7a2c2d10-4e5f-4a6b-8c9d-0123456789ab', {}],
     ['W:9012', 'weatherAlert', '9012', {}],
     ['W15', 'weatherAlert', '15', {}],

@@ -357,7 +357,7 @@ Omni keeps GitHub Actions for every build output ("emit"). Goal: every variant's
 
 Wall clock ≈ 100 min per app, bounded by Android. Six native builds per app per master push, of which two (dev clients) are developer tools. Every master push of every repo pays this, so five apps ≈ 30 native builds per round of identical changes.
 
-Signing follows Responder, IC, Dispatch and BigBoard, not Unit: `eas build --local` downloads the credentials stored on EAS, so no keystore, certificate or provisioning profile lives in GitHub (§15 #19). What to keep from Unit/IC: the job split (mobile/web/docker/electron/release), build secrets decoded to `$RUNNER_TEMP` and removed in an `always()` step, Gradle worker cap, disk cleanup on Android runners, node_modules cache keyed on lockfile + patches, Firebase App Distribution for testers, Changerawr notes, GitHub Release with assets.
+Signing follows Responder, IC, Dispatch and BigBoard, not Unit: `eas build --local` downloads the credentials stored on EAS, so no keystore, certificate or provisioning profile lives in GitHub (§15 #19). What to keep from Unit/IC: the job split (mobile/web/docker/electron/release), build secrets decoded to `$RUNNER_TEMP` and removed in an `always()` step, Gradle worker cap, disk cleanup on Android runners, node_modules cache keyed on lockfile + patches, Firebase App Distribution for testers, private Resgrid release receipts, GitHub Releases with assets.
 
 #### 6.6.2 Principles
 
@@ -395,7 +395,7 @@ Stage 3  release per variant (ubuntu, ~3 min)
          GitHub Release <variant>-v<version> (prerelease for internal) with all assets + SHA256SUMS + fingerprints;
            notes: build summary, description of the pull request merged as the commit, commits since the last tag
            (cut at a whole line to GitHub's and Firebase's size limits, with a link to the full text)
-         Firebase App Distribution (APK → Android testers; iOS testers use TestFlight) · Changerawr notes
+         Firebase App Distribution (APK → Android testers; iOS testers use TestFlight) · private Resgrid release receipts
          Electron update feed: latest*.yml per variant/channel to object storage (generic provider)
 ```
 

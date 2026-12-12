@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const { computeVariantVersion, variantsDir } = require('@resgrid/config-plugins');
+const { versionFromEnv, variantsDir } = require('@resgrid/config-plugins');
 
 const { resolveUpdateFeedUrl } = require('../src/core/update-feed');
 const { artifactPrefixFor } = require('../src/core/variant-config');
@@ -121,7 +121,7 @@ function runtimeDependencyNames() {
  * node_modules come from out/runtime-modules (scripts/lib/runtime-modules.js).
  */
 function createAppPackageJson(manifest, runNumber = 0) {
-  const { electronVersion } = computeVariantVersion(manifest, runNumber);
+  const { electronVersion } = versionFromEnv(manifest, runNumber);
   return {
     name: manifest.identity.slug,
     productName: manifest.identity.electron.productName,
@@ -152,7 +152,7 @@ function createAppPackageJson(manifest, runNumber = 0) {
  */
 function createBuilderConfig({ manifest, runNumber = 0, channel = 'production', env = process.env, electronVersion = installedElectronVersion(), appDir = APP_STAGE_DIR, modulesDir = MODULES_STAGE_DIR }) {
   const electron = manifest.identity.electron;
-  const { version, electronVersion: appVersion } = computeVariantVersion(manifest, runNumber);
+  const { version, electronVersion: appVersion } = versionFromEnv(manifest, runNumber);
   const names = artifactNames(manifest, version);
   const icons = variantIcons(manifest);
   const feedUrl = resolveUpdateFeedUrl(env.UPDATE_BASE_URL, manifest.id, channel);

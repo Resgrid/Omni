@@ -7,7 +7,7 @@ const path = require('path');
 const { buildClientEnv } = require('./client-env');
 const { usage } = require('./usage-strings');
 const { loadVariant } = require('./variants');
-const { computeVariantVersion } = require('./versioning');
+const { versionFromEnv } = require('./versioning');
 
 // A package specifier, never an absolute path: the expo config is hashed into the fingerprint runtime version, and a path
 // naming the checkout gives every machine and the EAS build directory a different runtime (eas build --local then fails
@@ -50,7 +50,7 @@ function createAppConfig({ variant, appEnv, runNumber, projectRoot, env = proces
   const { identity, native, capabilities: caps } = m;
   const name = identity.name;
   const has = (mod) => native.modules.includes(mod);
-  const versionInfo = computeVariantVersion(m, runNumber);
+  const versionInfo = versionFromEnv(m, runNumber, env);
   const assets = `./variants/${variant}/assets`;
   const lowerSchemes = [...new Set(identity.schemes.map((s) => s.toLowerCase()))];
   const iosBundleIdentifier = withEnvSuffix(identity.ios.bundleIdentifier, appEnv);
@@ -260,6 +260,7 @@ function createAppConfig({ variant, appEnv, runNumber, projectRoot, env = proces
       variant,
       appEnv,
       version: versionInfo,
+      releaseVersion: env.RELEASE_OTA_VERSION || versionInfo.version,
       env: buildClientEnv(m, appEnv, env),
       router: { root: `./variants/${variant}/app` },
       location: { background: backgroundLocation, transmission: caps.location.transmission },

@@ -6,10 +6,13 @@ import { Platform } from 'react-native';
  * there; use `isElectron()` for desktop-only behaviour.
  */
 
-/** The bridge the Electron preload script exposes as `window.electronAPI` (SSO, desktop push, notifications). */
+/** The bridge the Electron preload script exposes as `window.electronAPI` (SSO, desktop push, notifications, updates). */
 export interface ElectronBridge {
   platform?: string;
   isElectron?: boolean;
+  getUpdateStatus?: () => Promise<{ downloaded?: boolean; available?: boolean; version?: string } | null>;
+  installUpdate?: () => Promise<void>;
+  onUpdateDownloaded?: (cb: (info: { version?: string }) => void) => () => void;
   [method: string]: unknown;
 }
 

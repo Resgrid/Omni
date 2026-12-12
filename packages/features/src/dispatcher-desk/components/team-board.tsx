@@ -6,12 +6,13 @@ import { type DispatcherDeskMemberData, DispatcherDutyMode } from '@resgrid/mode
 import { Button, ButtonSpinner, ButtonText, HStack, Text, useThemeColors, VStack } from '@resgrid/ui';
 import type { LucideIcon } from 'lucide-react-native';
 import { Monitor, Smartphone, Tablet } from 'lucide-react-native';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { useDeskActions } from '../hooks/use-desk-actions';
 import { useDispatcherDeskView } from '../hooks/use-dispatcher-desk';
 import { breakTypeLabelKey, deviceLabelKey } from '../lib/desk-format';
+import { DispatcherLanguageSheet } from './language-sheets';
 import { StateChip } from './state-chip';
 
 const TIME: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
@@ -45,15 +46,29 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ onPlanBreaks, testID = 'de
   const actions = useDeskActions();
   const busyKeys = useDispatcherDeskStore((state) => state.busyKeys);
   const members = useMemo(() => sortTeam(desk?.Members ?? []), [desk?.Members]);
+  const [languageEditor, setLanguageEditor] = useState<string | null>(null);
   const canSupervise = me?.CanSupervise === true;
 
   if (!desk) return null;
 
   return (
     <VStack space="sm" testID={testID}>
+      {languageEditor ? <DispatcherLanguageSheet userId={languageEditor} onClose={() => setLanguageEditor(null)} /> : null}
       <Text size="sm" className={desk.BelowMinimum ? 'font-semibold text-error-700' : 'text-typography-600'} testID={`${testID}-summary`}>
         {t('dispatcher_desk.team.summary', { available: desk.AvailableCount, onBreak: desk.OnBreakCount, onDuty: desk.OnDutyCount, minimum: desk.MinimumAvailable })}
       </Text>
+      {desk.LanguageCoverageKnown === false ? <Text size="sm">{t('dispatcher_desk.languages.coverage_unavailable')}</Text> : null}
+      {desk.LanguageCoverage?.map((entry) => (
+        <Text size="sm" key={entry.Language}>
+          {entry.Language} ·{' '}
+          {t('dispatcher_desk.languages.coverage_counts', {
+            spoken: entry.AvailableSpoken,
+            written: entry.AvailableWritten,
+            scheduledSpoken: entry.ScheduledSpoken,
+            scheduledWritten: entry.ScheduledWritten,
+          })}
+        </Text>
+      ))}
       {members.length === 0 ? (
         <Text size="sm" className="text-typography-500">
           {t('dispatcher_desk.team.empty')}
@@ -95,6 +110,21 @@ export const TeamBoard: React.FC<TeamBoardProps> = ({ onPlanBreaks, testID = 'de
               {t('dispatcher_desk.team.holding', { count: member.ActiveItemCount, capacity: member.Capacity })}
               {member.OfferedItemCount > 0 ? ` · ${t('dispatcher_desk.team.offered', { count: member.OfferedItemCount })}` : ''}
             </Text>
+            {(member.SpokenLanguages?.length ?? 0) > 0 ? (
+              <Text size="xs" className="text-typography-600">
+                {t('dispatcher_desk.languages.spoken')} · {member.SpokenLanguages?.join(', ')}
+              </Text>
+            ) : null}
+            {(member.WrittenLanguages?.length ?? 0) > 0 ? (
+              <Text size="xs" className="text-typography-600">
+                {t('dispatcher_desk.languages.written')} · {member.WrittenLanguages?.join(', ')}
+              </Text>
+            ) : null}
+            {desk.CanManageLanguageProfiles && !isMe ? (
+              <Button size="sm" variant="outline" className="mt-2 self-start" onPress={() => setLanguageEditor(member.UserId)} testID={`${testID}-${member.UserId}-languages`}>
+                <ButtonText>{t('dispatcher_desk.languages.edit')}</ButtonText>
+              </Button>
+            ) : null}
             {member.NextBreak && !isOnBreak(member) ? (
               <Text size="xs" className="text-typography-600">
                 {t('dispatcher_desk.team.next_break', {

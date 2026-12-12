@@ -109,6 +109,7 @@ describe('resolveNotificationRoute (deep links)', () => {
         'unitConsole',
         'recurringCallAlerts',
         'dispatcherDesk',
+        'dispatcherDeskIntakeReview',
         'timeOffDetail',
         'shiftVacancies',
         'shiftRecall',
@@ -132,6 +133,7 @@ describe('resolveNotificationRoute (deep links)', () => {
     // Dispatcher desk work and break pushes (Dispatch) open the desk with the item / the breaks.
     expect(resolveNotificationRoute({ kind: 'deskItem', id: 'i-1' }, href)).toBe('/desk?itemId=i-1');
     expect(resolveNotificationRoute({ kind: 'deskBreak', id: 'b-1' }, href)).toBe('/desk?breakId=b-1');
+    expect(resolveNotificationRoute({ kind: 'deskIntakeReview', id: 'r-1' }, href)).toBe('/desk/intake-review/r-1');
     // A time off request (waiting, escalated, decided or cancelled) opens its detail.
     expect(resolveNotificationRoute({ kind: 'timeOff', id: '55' }, href)).toBe('/shifts/time-off/55');
     // A shift vacancy offer and a recall (Shifts SM5) open My offers / My recalls with the answer token.
@@ -151,6 +153,7 @@ describe('resolveNotificationRoute (deep links)', () => {
     expect(resolveNotificationRoute({ kind: 'unitStatusTimer', id: '12' }, getHrefBuilders())).toBeNull();
     expect(resolveNotificationRoute({ kind: 'recurringCallAlert', id: 'a-1' }, getHrefBuilders())).toBeNull();
     expect(resolveNotificationRoute({ kind: 'deskItem', id: 'i-1' }, getHrefBuilders())).toBeNull();
+    expect(resolveNotificationRoute({ kind: 'deskIntakeReview', id: 'r-1' }, getHrefBuilders())).toBeNull();
     expect(resolveNotificationRoute({ kind: 'timeOff', id: '55' }, getHrefBuilders())).toBeNull();
     expect(resolveNotificationRoute({ kind: 'vacancyOffer', id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90' }, getHrefBuilders())).toBeNull();
     expect(resolveNotificationRoute({ kind: 'recall', id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90' }, getHrefBuilders())).toBeNull();

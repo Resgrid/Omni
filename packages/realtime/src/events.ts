@@ -41,7 +41,7 @@ export const RECURRING_CALL_EVENTING_EVENTS = ['recurringCallAlertsUpdated'] as 
  * thread (Core M0325, EventingTypes 21: the call id, then `{ conversationId, state, handler }`), which the desk shows on the
  * item linked to it. Ids and states only, never message content: consumers reload the desk or the item.
  */
-export const DISPATCHER_DESK_EVENTING_EVENTS = ['dispatcherDeskUpdated', 'dispatcherQueueUpdated', 'intakeConversationUpdated'] as const;
+export const DISPATCHER_DESK_EVENTING_EVENTS = ['dispatcherDeskUpdated', 'dispatcherQueueUpdated', 'intakeConversationUpdated', 'dispatcherCaptionReady'] as const;
 
 /** Unit status timer acknowledgements (one unit acknowledged, muted or cleared). */
 export const UNIT_STATUS_ALERT_EVENTING_EVENTS = ['unitStatusAlertUpdated'] as const;

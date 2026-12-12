@@ -21,12 +21,28 @@ export function computeVariantVersion(manifest: Pick<VariantManifest, 'versionin
   if (!Number.isInteger(runNumber) || runNumber < 0) {
     throw new Error(`Invalid release run number: ${runNumber}`);
   }
+
   const { major, buildNumberBase, tagPrefix } = manifest.versioning;
   const version = `${major}.${runNumber}`;
+
   return {
     version,
     buildNumber: buildNumberBase + runNumber,
     electronVersion: `${major}.${runNumber}.0`,
     tag: `${tagPrefix}${version}`,
   };
+}
+
+/** Calendar versions are reserved per Omni variant in BackOffice. */
+export function calendarVersion(manifest: Pick<VariantManifest, 'versioning'>, release: string, attempt = 0): VariantVersion {
+  const match = /^(20\d\d)\.(1[0-2]|[1-9])\.([1-9]\d?)$/.exec(release);
+
+  if (!match || !Number.isInteger(attempt) || attempt < 0 || attempt > 99) {
+    throw new Error('Use a reserved YYYY.M.N release version and an attempt from 0 through 99.');
+  }
+
+  const [, year, month, sequence] = match.map(Number);
+  const buildNumber = (year * 10000 + month * 100 + sequence) * 100 + attempt;
+
+  return { version: release, buildNumber, electronVersion: release, tag: manifest.versioning.tagPrefix + release };
 }

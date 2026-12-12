@@ -41,6 +41,7 @@ describe('resolveRealtimeFeatures (per-variant event sets)', () => {
       'dispatcherDeskUpdated',
       'dispatcherQueueUpdated',
       'intakeConversationUpdated',
+      'dispatcherCaptionReady',
       'unitStatusAlertUpdated',
       'unitNavigationUpdated',
       'shiftRosterUpdated',

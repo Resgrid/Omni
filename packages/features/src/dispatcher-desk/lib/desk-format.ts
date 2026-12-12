@@ -201,11 +201,18 @@ const WARNING_KEYS = new Map<string, string>([
   ['WorkReturnedToQueue', 'dispatcher_desk.warnings.work_returned'],
   ['StartedLate', 'dispatcher_desk.warnings.started_late'],
   ['StartedEarly', 'dispatcher_desk.warnings.started_early'],
+  ['LastLanguageMatch', 'dispatcher_desk.warnings.last_language_match'],
 ]);
 
 /** One line per warning a desk action noticed (coverage, overlap, early or late start). */
 export const describeWarning = (warning: DispatcherDeskWarningData, t: Translate): string =>
-  t(WARNING_KEYS.get(warning.Kind) ?? 'dispatcher_desk.warnings.generic', { available: warning.Available ?? 0, minimum: warning.Minimum ?? 0, minutes: Math.abs(warning.Minutes ?? 0) });
+  warning.Kind === 'LastLanguageMatch'
+    ? t('dispatcher_desk.warnings.last_language_match', { languages: (warning.Languages ?? []).join(', ') })
+    : t(WARNING_KEYS.get(warning.Kind) ?? 'dispatcher_desk.warnings.generic', {
+        available: warning.Available ?? 0,
+        minimum: warning.Minimum ?? 0,
+        minutes: Math.abs(warning.Minutes ?? 0),
+      });
 
 /** "4:05" or "1:02:05" for a duration in milliseconds (never negative). */
 export const formatCountdown = (ms: number): string => {

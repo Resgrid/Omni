@@ -20,7 +20,7 @@ import { parseEnv } from 'node:util';
 import { easCliVersion } from './ci/lib.mjs';
 
 const require = createRequire(import.meta.url);
-const { VARIANT_IDS, CLIENT_ENV_DEFAULTS, buildClientEnv, computeVariantVersion, loadVariant, runNumberFromEnv } = require('@resgrid/config-plugins');
+const { VARIANT_IDS, CLIENT_ENV_DEFAULTS, buildClientEnv, versionFromEnv, loadVariant, runNumberFromEnv } = require('@resgrid/config-plugins');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const APP_ENV = 'internal';
@@ -71,7 +71,7 @@ if (defaulted.length) {
   console.warn(`Left on the defaults: ${defaulted.join(', ')}.${api}`);
 }
 
-const { version } = computeVariantVersion(manifest, runNumberFromEnv(env));
+const { version } = versionFromEnv(manifest, runNumberFromEnv(env), env);
 const output = path.join(root, 'dist', 'ios-adhoc', `${manifest.identity.name.replace(/\s+/g, '')}-${version}-ios-adhoc.ipa`);
 fs.mkdirSync(path.dirname(output), { recursive: true });
 

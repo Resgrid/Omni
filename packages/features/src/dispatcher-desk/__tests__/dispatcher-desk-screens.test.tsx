@@ -1,7 +1,17 @@
 import '../../calls/__tests__/test-setup';
 
 import { type DeskActionOutcome, useDispatcherDeskStore } from '@resgrid/data';
-import { DispatcherBreakState, DispatcherDisplayState, DispatcherQueueItemKind, DispatcherQueueItemOutcome, DispatcherQueueItemState, IntakeMessageAuthor, IntakeThreadHandler, IntakeThreadState } from '@resgrid/models';
+import {
+  DispatcherBreakState,
+  DispatcherDisplayState,
+  DispatcherQueueItemKind,
+  DispatcherQueueItemOutcome,
+  DispatcherQueueItemState,
+  HostedSmsLanguageStatus,
+  IntakeMessageAuthor,
+  IntakeThreadHandler,
+  IntakeThreadState,
+} from '@resgrid/models';
 import { notificationSoundService, onPushTokenRegistered, registerAlertSuppressor } from '@resgrid/notifications';
 import { useToastStore } from '@resgrid/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -14,6 +24,7 @@ import { DeskStatusBar } from '../components/desk-status-bar';
 import { DispatcherDeskHost } from '../components/dispatcher-desk-host';
 import { DeskItemDetail } from '../components/item-detail';
 import { CompleteItemSheet } from '../components/item-sheets';
+import { PrivateVoiceHandoffPanel } from '../components/private-voice-handoff-panel';
 import { SignInSheet } from '../components/sign-in-sheet';
 import { TakeBreakSheet } from '../components/take-break-sheet';
 import { TeamBoard } from '../components/team-board';
@@ -47,6 +58,7 @@ const actions = {
   release: jest.fn(async () => ok()),
   endBreak: jest.fn(async () => ok()),
   complete: jest.fn(async () => ok()),
+  transfer: jest.fn(async () => ok()),
   startBreak: jest.fn(async () => ok()),
   setAway: jest.fn(async () => ok()),
   setAvailable: jest.fn(async () => ok()),
@@ -454,6 +466,44 @@ describe('item detail', () => {
     });
   };
 
+  it('shows the original and translation only after an explicit safe-use confirmation', async () => {
+    const id = 'translated-text';
+    stageHeldThread(id);
+    const detail = useDispatcherDeskStore.getState().items[id];
+    const thread = detail.IntakeConversation!;
+    let consented = true;
+    const translate = jest.fn(async () => ({ MessageId: 'm1', Original: ' Nivel quince ', Translation: 'Level fifteen', From: 'es' as const, To: 'en' as const }));
+    useDispatcherDeskStore.setState({
+      items: {
+        [id]: {
+          ...detail,
+          CanSetReporterLanguage: true,
+          IntakeConversation: {
+            ...thread,
+            Messages: [{ MessageId: 'm1', Direction: 1, Author: IntakeMessageAuthor.Participant, AuthorUserId: null, AuthorName: null, Text: 'Nivel quince', Status: 1, CreatedOn: '2026-11-19T20:00:00Z' }],
+          },
+        },
+      },
+      hostedSmsTranslate: translate,
+      hostedSmsStatus: async () => (consented ? { Status: HostedSmsLanguageStatus.Consented, ReporterLanguage: 'es' } : { Status: HostedSmsLanguageStatus.OriginalOnly, ReporterLanguage: null }),
+      hostedSmsChange: async () => {
+        consented = false;
+
+        return true;
+      },
+    });
+    await render(<DeskItemDetail itemId={id} />);
+    await fireEvent.press(await screen.findByText('dispatcher_desk.hosted_sms.translate'));
+    expect(translate).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('dispatcher_desk.hosted_sms.confirm_safe'));
+    expect(translate).toHaveBeenCalledWith(id, 'm1', 'en');
+    expect(await screen.findByText('Level fifteen')).toBeTruthy();
+    expect(screen.getByText('Nivel quince')).toBeTruthy();
+    await fireEvent.press(screen.getByText('dispatcher_desk.hosted_sms.stop'));
+    expect(screen.queryByText('Level fifteen')).toBeNull();
+    expect(screen.getByText('Nivel quince')).toBeTruthy();
+  });
+
   it('reads an intake thread again after a reply the carrier refused, and keeps the draft', async () => {
     stageHeldThread('t3');
     actions.sendMessage.mockResolvedValueOnce(refused('ChannelUnavailable'));
@@ -481,6 +531,16 @@ describe('item detail', () => {
     await render(<DeskItemDetail itemId="w1" />);
 
     expect(screen.getByTestId('desk-item-transfer')).toBeTruthy();
+  });
+
+  it('hides queue reassignment for a connected private voice route', async () => {
+    const working = item('voice1', { Kind: DispatcherQueueItemKind.Voice, State: DispatcherQueueItemState.Accepted, AssignedUserId: 'me', CanReassign: false });
+    setDesk({ ...supervisorBoard(), Queue: [working] });
+
+    await render(<DeskItemDetail itemId="voice1" />);
+
+    expect(screen.getByTestId('desk-item-detail-state')).toBeTruthy();
+    expect(screen.queryByTestId('desk-item-transfer')).toBeNull();
   });
 
   it('offers a supervisor nothing to hand over on finished work', async () => {
@@ -553,6 +613,27 @@ describe('take a break', () => {
     await fireEvent.press(screen.getByTestId('desk-break-submit'));
     expect(actions.startBreak).toHaveBeenCalledWith({ DispatcherBreakId: 'b1', BreakType: null, DurationMinutes: null, ReturnWork: false });
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('private voice recording', () => {
+  it('offers withdrawal even when there is no available handoff', async () => {
+    const status = { Available: false, Invited: false, CanConfirm: false };
+
+    const voiceHandoffStatus = jest
+      .fn()
+      .mockResolvedValueOnce({ ...status, RecordingStatus: 'recording' })
+      .mockResolvedValue({ ...status, RecordingStatus: 'stopped' });
+
+    const changeVoiceHandoff = jest.fn().mockResolvedValue(true);
+    useDispatcherDeskStore.setState({ voiceHandoffStatus, changeVoiceHandoff, fetchItem: jest.fn().mockResolvedValue(null) });
+
+    await render(<PrivateVoiceHandoffPanel itemId="q-1" />);
+    await fireEvent.press(await screen.findByText('dispatcher_desk.handoff.recording.stop'));
+
+    expect(changeVoiceHandoff).toHaveBeenCalledWith('q-1', 'stopRecording');
+    expect(await screen.findByText('dispatcher_desk.handoff.recording.stopped')).toBeTruthy();
+    expect(screen.queryByText('dispatcher_desk.handoff.recording.stop')).toBeNull();
   });
 });
 
@@ -636,5 +717,216 @@ describe('breaks screen', () => {
 
     await fireEvent.press(screen.getByTestId('desk-coverage-timeline-name-u-2'));
     expect(screen.getByText('dispatcher_desk.plan.title_for:Sam', hidden)).toBeTruthy();
+  });
+});
+
+describe('dispatcher language profiles', () => {
+  it('saves spoken and written languages independently', async () => {
+    const me = member('me', { SpokenLanguages: [], WrittenLanguages: [] });
+    setDesk(board({ Me: me }));
+    const save = jest.fn(async () => ({ UserId: 'me', Revision: 2, SpokenLanguages: ['es'], WrittenLanguages: ['en'] }));
+    useDispatcherDeskStore.setState({
+      loadLanguageSettings: jest.fn(async () => ({
+        Profile: { UserId: 'me', Revision: 1, SpokenLanguages: [], WrittenLanguages: [] },
+        Languages: [
+          { Tag: 'en', Name: 'English', NativeName: 'English' },
+          { Tag: 'es', Name: 'Spanish', NativeName: 'Español' },
+        ],
+      })),
+      saveLanguageSettings: save,
+    });
+
+    await render(<DispatcherDeskScreen />);
+    await fireEvent.press(screen.getByTestId('desk-my-languages'));
+    await fireEvent.press(await screen.findByTestId('desk-spoken-languages-es'));
+    await fireEvent.press(screen.getByTestId('desk-written-languages-en'));
+    await fireEvent.press(screen.getByTestId('desk-languages-save'));
+
+    expect(save).toHaveBeenCalledWith({ ExpectedRevision: 1, SpokenLanguages: ['es'], WrittenLanguages: ['en'] });
+  });
+
+  it('shows the matching colleague only for the current assignment and item version', async () => {
+    const held = item('v-language', {
+      Kind: DispatcherQueueItemKind.Voice,
+      State: DispatcherQueueItemState.Accepted,
+      AssignedUserId: 'me',
+      ReporterLanguage: 'es',
+      Version: 3,
+    });
+
+    setDesk(board({ Queue: [held] }));
+    useDispatcherDeskStore.setState({
+      items: {
+        'v-language': {
+          Item: held,
+          Events: [],
+          Messages: [],
+          CanReply: false,
+          CanConnectVoice: true,
+          CanSetReporterLanguage: true,
+          AvailableLanguageDispatcherName: 'Dispatcher 3',
+        },
+      },
+    });
+    await render(<DeskItemDetail itemId="v-language" />);
+    expect(screen.getByTestId('desk-language-match-available')).toBeTruthy();
+    expect(actions.transfer).not.toHaveBeenCalled();
+
+    await act(() => refreshBoard(board({ Queue: [{ ...held, Version: 4, AssignedUserId: 'another-dispatcher' }] })));
+    expect(screen.queryByTestId('desk-language-match-available')).toBeNull();
+  });
+
+  it('allows dismissing an available language match with Keep this call', async () => {
+    const held = item('v-dismiss', {
+      Kind: DispatcherQueueItemKind.Text,
+      State: DispatcherQueueItemState.Accepted,
+      AssignedUserId: 'me',
+      ReporterLanguage: 'es',
+      Version: 2,
+    });
+
+    const dismiss = jest.fn(async () => ({ ok: true, refusal: null, error: null, warnings: [], result: null }));
+
+    setDesk(board({ Queue: [held] }));
+    useDispatcherDeskStore.setState({
+      dismissLanguageMatch: dismiss,
+      items: {
+        'v-dismiss': {
+          Item: held,
+          Events: [],
+          Messages: [],
+          CanReply: true,
+          CanConnectVoice: false,
+          CanSetReporterLanguage: true,
+          AvailableLanguageDispatcherName: 'Carlos',
+          AvailableLanguageDispatchers: [{ UserId: 'u-carlos', Name: 'Carlos', MatchWeight: 2, SpokenLanguages: ['es'], WrittenLanguages: ['es'] }],
+        },
+      },
+    });
+
+    await render(<DeskItemDetail itemId="v-dismiss" />);
+    expect(screen.getByTestId('desk-language-match-transfer')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('desk-language-match-dismiss'));
+    expect(dismiss).toHaveBeenCalledWith('v-dismiss');
+  });
+
+  it('renders private voice handoff and stop recording even before reporter language is set', async () => {
+    const held = item('v-no-lang', {
+      Kind: DispatcherQueueItemKind.Voice,
+      State: DispatcherQueueItemState.Accepted,
+      AssignedUserId: 'me',
+      CanReassign: false,
+      ReporterLanguage: null,
+      Version: 1,
+    });
+
+    setDesk(board({ Queue: [held] }));
+    useDispatcherDeskStore.setState({
+      voiceHandoffStatus: jest.fn(async () => ({ Available: false, Invited: false, CanConfirm: false, RecordingStatus: 'recording' as const })),
+      items: {
+        'v-no-lang': {
+          Item: held,
+          Events: [],
+          Messages: [],
+          CanReply: false,
+          CanConnectVoice: true,
+          CanSetReporterLanguage: true,
+        },
+      },
+    });
+
+    await render(<DeskItemDetail itemId="v-no-lang" />);
+    expect(await screen.findByTestId('desk-live-handoff')).toBeTruthy();
+    expect(screen.getByText('dispatcher_desk.handoff.recording.stop')).toBeTruthy();
+  });
+
+  it('shows language skills and mismatch warning in the transfer sheet', async () => {
+    const held = item('t-lang-transfer', {
+      Kind: DispatcherQueueItemKind.Text,
+      State: DispatcherQueueItemState.Accepted,
+      AssignedUserId: 'me',
+      ReporterLanguage: 'es',
+    });
+
+    const englishOnly = member('u-en', { Name: 'Alex', WrittenLanguages: ['en'], SpokenLanguages: ['en'] });
+    const spanishMatch = member('u-es', { Name: 'Sofia', WrittenLanguages: ['en', 'es'], SpokenLanguages: ['en', 'es'] });
+
+    setDesk(board({ Queue: [held], Members: [member('me'), englishOnly, spanishMatch] }));
+    useDispatcherDeskStore.setState({
+      items: {
+        't-lang-transfer': { Item: held, Events: [], Messages: [], CanReply: true, CanConnectVoice: false },
+      },
+    });
+
+    await render(<DeskItemDetail itemId="t-lang-transfer" />);
+    await fireEvent.press(screen.getByTestId('desk-item-transfer'));
+    expect(await screen.findByTestId('desk-transfer-languages-u-es')).toBeTruthy();
+    expect(screen.getByTestId('desk-transfer-match-u-es')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('desk-transfer-u-en'));
+    expect(screen.getByTestId('desk-transfer-language-warning')).toBeTruthy();
+  });
+
+  it('shows segment count, encoding, recipient, and conflict warnings on hosted SMS reply preview', async () => {
+    const id = 'sms-preview-warnings';
+
+    const held = item(id, {
+      Kind: DispatcherQueueItemKind.Text,
+      State: DispatcherQueueItemState.Accepted,
+      AssignedUserId: 'me',
+      IntakeConversationId: `conv-${id}`,
+      ReporterLanguage: 'es',
+    });
+
+    setDesk(board({ Queue: [held] }));
+    useDispatcherDeskStore.setState({
+      hostedSmsStatus: async () => ({ Status: HostedSmsLanguageStatus.Consented, ReporterLanguage: 'es' }),
+      hostedSmsReplyPreview: async () => ({
+        Id: 'reply-1',
+        Original: 'Engine E-4 do not enter Gate 3',
+        Translation: 'Unidad entra puerta 5',
+        SmsText: 'Unidad entra puerta 5',
+        To: 'es',
+        ExpiresOnUtc: '2026-12-12T12:02:00Z',
+        EstimatedSegments: 2,
+        Encoding: 'UCS-2',
+        Recipient: '+15305550199',
+        Channel: 'sms',
+        ConflictWarnings: ['Number or measurement mismatch: 3', 'Negation polarity may have changed between source and translation. Verify before sending.'],
+      }),
+      items: {
+        [id]: {
+          Item: held,
+          Events: [],
+          Messages: [],
+          CanReply: true,
+          CanConnectVoice: false,
+          CanSetReporterLanguage: true,
+          IntakeConversation: {
+            IntakeConversationId: `conv-${id}`,
+            State: 1,
+            Handler: 3,
+            AssignedUserId: 'me',
+            AssignedUserName: 'Me',
+            OptedOut: false,
+            ParticipantName: 'Caller',
+            ReplyFromAddress: '+15550001111',
+            StartedOn: '2026-12-12T12:00:00Z',
+            ClosedOn: null,
+            CloseReason: null,
+            Messages: [],
+          },
+        },
+      },
+    });
+
+    await render(<DeskItemDetail itemId={id} />);
+    await fireEvent.changeText(await screen.findByPlaceholderText('dispatcher_desk.hosted_sms.reply_input'), 'Engine E-4 do not enter Gate 3');
+    await fireEvent.press(screen.getByText('□ dispatcher_desk.voice_reply.acknowledge'));
+    await fireEvent.press(screen.getByText('dispatcher_desk.hosted_sms.reply_preview'));
+
+    expect(await screen.findByTestId('hosted-sms-reply-recipient')).toBeTruthy();
+    expect(screen.getByTestId('hosted-sms-reply-meta')).toBeTruthy();
+    expect(screen.getByTestId('hosted-sms-conflict-warnings')).toBeTruthy();
   });
 });

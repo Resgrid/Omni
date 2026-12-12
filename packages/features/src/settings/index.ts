@@ -54,3 +54,6 @@ export {
 // Registry entries
 export { settingsNavEntries } from './nav';
 export { type SettingsRouteName, settingsRoutes } from './routes';
+
+// Release notes
+export { StartupReleaseNotes } from './sections/whats-new-section';

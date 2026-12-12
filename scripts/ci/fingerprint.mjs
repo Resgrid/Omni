@@ -136,7 +136,14 @@ async function check(args) {
 
   if (found.skipped.length) console.log(`::warning::${variant}: ${found.skipped.join(', ')} have no binaries running this runtime and will not receive this update.`);
 
-  setOutputs({ ok: String(ok), previous_release: found.release ?? '', run_number: runNumber });
+  const calendar = /^20\d\d\.(1[0-2]|[1-9])\.[1-9]\d?$/.test(found.record?.version ?? '');
+  setOutputs({
+    ok: String(ok),
+    previous_release: found.release ?? '',
+    run_number: runNumber,
+    release_version: calendar ? found.record.version : '',
+    build_attempt: calendar ? String(found.record.buildNumber % 100) : '0',
+  });
 
   if (!ok) {
     console.error(

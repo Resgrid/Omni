@@ -1085,9 +1085,6 @@
   "packages/config-plugins/src/variants.js": {
     "anti-slop/require-readable-spacing": 6
   },
-  "packages/config-plugins/src/versioning.js": {
-    "anti-slop/require-readable-spacing": 5
-  },
   "packages/config-plugins/src/web-splash.js": {
     "anti-slop/require-readable-spacing": 7
   },
@@ -1102,9 +1099,6 @@
   },
   "packages/config/src/schema.ts": {
     "anti-slop/no-unknown-parameters": 1
-  },
-  "packages/config/src/versioning.ts": {
-    "anti-slop/require-readable-spacing": 2
   },
   "packages/core/src/analytics/__tests__/analytics-service.test.ts": {
     "anti-slop/no-unsafe-dictionary-type": 1,
@@ -1157,11 +1151,10 @@
   "packages/core/src/env/env.ts": {
     "anti-slop/no-chained-type-assertions": 1,
     "anti-slop/no-known-value-widening": 2,
-    "anti-slop/no-runtime-typeof": 12,
+    "anti-slop/no-runtime-typeof": 4,
     "anti-slop/no-unknown-parameters": 6,
     "anti-slop/no-unknown-returns": 1,
     "anti-slop/no-unsafe-dictionary-type": 1,
-    "anti-slop/require-readable-spacing": 12,
     "anti-slop/require-safety-comment-for-type-assertion": 6
   },
   "packages/core/src/index.ts": {
@@ -5736,9 +5729,6 @@
   "scripts/i18n-check.mjs": {
     "anti-slop/no-runtime-typeof": 1,
     "anti-slop/require-readable-spacing": 7
-  },
-  "scripts/release-plan.mjs": {
-    "anti-slop/require-readable-spacing": 10
   },
   "scripts/run-native.mjs": {
     "anti-slop/no-array-filter-map": 1,

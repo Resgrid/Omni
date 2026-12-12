@@ -216,6 +216,8 @@ export interface DispatcherDeskWarningData {
   Minimum: number | null;
   /** Minutes early or late (StartedEarly / StartedLate). */
   Minutes: number | null;
+  /** Languages whose available coverage dropped to zero (LastLanguageMatch). */
+  Languages?: string[];
 }
 
 /** One entry of a break plan: type and minutes. */
@@ -324,6 +326,8 @@ export interface DispatcherDeskMemberData {
   OverdueMinutes: number;
   /** The caller may supervise other dispatchers (end their breaks, reassign their work). */
   CanSupervise: boolean;
+  SpokenLanguages?: string[];
+  WrittenLanguages?: string[];
 }
 
 /** A routed piece of work: a pending or scheduled call, a text, email or chat conversation, a held phone call. */
@@ -348,6 +352,9 @@ export interface DispatcherQueueItemData {
   Preview: string | null;
   AssignedUserId: string | null;
   AssignedUserName: string | null;
+  PendingTransferUserId?: string | null;
+  PendingTransferUserName?: string | null;
+  PendingTransferExpiresOn?: string | null;
   OfferedOn: string | null;
   OfferExpiresOn: string | null;
   OfferAttempts: number;
@@ -372,6 +379,9 @@ export interface DispatcherQueueItemData {
    * without intake.
    */
   IntakeConversationId?: string | null;
+  Version?: number;
+  ReporterLanguage?: string | null;
+  CanReassign?: boolean;
 }
 
 /** One step in an item's history. */
@@ -400,8 +410,24 @@ export interface DispatcherConversationMessageData {
   Error: string | null;
 }
 
+export interface DispatcherLanguageCandidateData {
+  UserId: string;
+  Name: string | null;
+  MatchWeight: number;
+  SpokenLanguages: string[];
+  WrittenLanguages: string[];
+}
+
 /** An item with its history and conversation (`GET DispatcherDesk/GetItem`). */
 export interface DispatcherQueueItemDetailData {
+  CanSetReporterLanguage?: boolean;
+  AvailableLanguageDispatcherName?: string | null;
+  AvailableLanguageDispatchers?: DispatcherLanguageCandidateData[];
+  CanUseHostedSmsTranslation?: boolean;
+  CanUseLiveCaptions?: boolean;
+  CanUseSpokenReplies?: boolean;
+  CanRequestReporterLocation?: boolean;
+  UnavailableReasons?: string[];
   Item: DispatcherQueueItemData | null;
   Events: DispatcherQueueEventData[];
   Messages: DispatcherConversationMessageData[];
@@ -452,6 +478,9 @@ export interface DispatcherIntakeMessageData {
 
 /** `GET DispatcherDesk/GetDesk`: the whole board. */
 export interface DispatcherDeskResultData {
+  LanguageCoverageKnown?: boolean | null;
+  LanguageCoverage?: DispatcherLanguageCoverage[] | null;
+  CanManageLanguageProfiles?: boolean;
   Enabled: boolean;
   GeneratedOn: string | null;
   Config: DispatcherDeskConfigData | null;
@@ -699,4 +728,274 @@ export interface ShiftDayDispatcherInput {
   UserId?: string | null;
   IsSupervisor?: boolean;
   Note?: string | null;
+}
+
+export interface DispatcherLanguageOption {
+  Tag: string;
+  Name: string;
+  NativeName: string;
+}
+
+export interface DispatcherLanguageProfile {
+  UserId: string;
+  Revision: number;
+  SpokenLanguages: string[];
+  WrittenLanguages: string[];
+  ConfirmedOnUtc?: string | null;
+  ConfirmedByUserId?: string | null;
+}
+
+export interface DispatcherLanguageSettings {
+  ShiftOverride?: DispatcherShiftLanguageOverride | null;
+  ShiftEndsOnUtc?: string | null;
+  Profile: DispatcherLanguageProfile;
+  Languages: DispatcherLanguageOption[];
+}
+
+export interface DispatcherLanguageCoverage {
+  Language: string;
+  AvailableSpoken: number;
+  AvailableWritten: number;
+  ScheduledSpoken: number;
+  ScheduledWritten: number;
+}
+
+export interface DispatcherShiftLanguageOverride {
+  ShiftDayId: number;
+  Revision: number;
+  UnavailableSpoken: string[];
+  UnavailableWritten: string[];
+}
+
+export interface DispatcherShiftLanguageInput {
+  UserId?: string;
+  ShiftDayId: number;
+  ExpectedRevision: number;
+  UnavailableSpoken: string[];
+  UnavailableWritten: string[];
+}
+
+export interface DispatcherLanguageSettingsInput {
+  UserId?: string;
+  ExpectedRevision: number;
+  SpokenLanguages: string[];
+  WrittenLanguages: string[];
+}
+
+export interface DispatcherReporterLanguageInput {
+  ItemId: string;
+  ExpectedVersion: number;
+  Language: string | null;
+}
+
+export enum HostedSmsLanguageStatus {
+  Unavailable,
+  OperatorReview,
+  ReporterNoticeRequired,
+  AwaitingReporter,
+  Consented,
+  OriginalOnly,
+}
+
+export interface HostedSmsLanguageState {
+  Status: HostedSmsLanguageStatus;
+  ReporterLanguage: 'en' | 'es' | null;
+}
+
+export interface HostedSmsOperatorReview {
+  Challenge: string;
+  Notice: { Text: string; Locale: string; Acknowledgments: { Key: string; Text: string }[] };
+}
+
+export interface HostedSmsTranslation {
+  MessageId: string;
+  Original: string;
+  Translation: string;
+  From: 'en' | 'es';
+  To: 'en' | 'es';
+}
+
+export interface PrivateVoiceHandoffStatus {
+  Available: boolean;
+  Invited: boolean;
+  CanConfirm: boolean;
+  RecordingStatus?: 'starting' | 'recording' | 'stopping' | 'stopped' | null;
+}
+
+export type PrivateVoiceHandoffAction = 'invite' | 'confirm' | 'cancel' | 'stopRecording';
+
+export interface GuidedVoiceAnswer {
+  Key: string;
+  Label: string;
+  Original: string | null;
+  Translation: string | null;
+  SelectedLabel: string | null;
+  Field?: string;
+  Value?: string;
+  Outcome?: 'Answered' | 'Confirmed' | 'Unknown' | 'Skipped' | 'TimedOut' | 'Invalid' | 'RecognitionFailed' | 'Unconfirmed';
+}
+
+export interface GuidedVoiceReport {
+  CallId: number;
+  Language: string;
+  DispatcherLanguage: string;
+  Answers: GuidedVoiceAnswer[];
+  Incomplete: boolean;
+}
+
+export interface HostedVoiceReplyPreview {
+  Id: string;
+  Translation: string;
+  ExpiresOnUtc: string;
+}
+
+export interface HostedLiveCaption {
+  Index: number;
+  StartSeconds: number;
+  Original: string;
+  Translation: string | null;
+  Confidence: number;
+}
+
+export interface HostedLiveCaptionStatus {
+  Notice: string | null;
+  Active: boolean;
+  Ended: boolean;
+  Captions: HostedLiveCaption[];
+  SessionId?: string;
+  Revision?: number;
+  HasMore?: boolean;
+  Provisional?: HostedLiveCaption | null;
+  RenderReceipt?: string | null;
+}
+
+export interface HostedSmsReplyPreview {
+  Id: string;
+  Original: string;
+  Translation: string;
+  SmsText: string;
+  To: 'en' | 'es';
+  ExpiresOnUtc: string;
+  EstimatedSegments?: number;
+  Encoding?: string;
+  Recipient?: string | null;
+  Channel?: string | null;
+  ConflictWarnings?: string[] | null;
+}
+
+export enum HostedSmsReplyStatus {
+  Pending,
+  CarrierAccepted,
+  Refused,
+  Unconfirmed,
+  Delivered,
+  DeliveryFailed,
+}
+
+export enum ReporterLocationStatus {
+  Ready,
+  Sending,
+  CarrierAccepted,
+  DeliveryUnconfirmed,
+  Submitted,
+  Declined,
+  Expired,
+  Revoked,
+  Reviewed,
+  Dismissed,
+  Delivered,
+  DeliveryFailed,
+  Applied,
+}
+
+export enum ReporterLocationRelevance {
+  Unknown,
+  AtIncident,
+  Elsewhere,
+}
+
+export interface ReporterLocationObservation {
+  Latitude: number | null;
+  Longitude: number | null;
+  AccuracyMeters: number | null;
+  DeviceTime: string | null;
+  Landmark: string | null;
+  Relevance: ReporterLocationRelevance;
+  SuggestedIncidentLatitude: number | null;
+  SuggestedIncidentLongitude: number | null;
+  SiteCode?: string | null;
+}
+
+export interface ReporterSitePoint {
+  Label: string;
+  Latitude: number;
+  Longitude: number;
+}
+
+export interface ReporterSiteMatch {
+  DirectoryRevision: number;
+  Site: {
+    Code: string;
+    Label: string;
+    Incident: ReporterSitePoint;
+    Entrance: ReporterSitePoint | null;
+    MeetingPoint: ReporterSitePoint | null;
+    AccessChange?: { EntranceClosed: boolean; EscortContact?: string; Instructions?: string } | null;
+  };
+}
+
+export interface ReporterLocationState {
+  Status: ReporterLocationStatus;
+  ExpiresOnUtc: string | null;
+  Observation: ReporterLocationObservation | null;
+  CanApplyIncidentPoint?: boolean;
+  SiteMatch?: ReporterSiteMatch | null;
+  SubmittedOnUtc: string | null;
+  ReviewNote: string | null;
+  Revision: number;
+}
+
+export interface ReporterLocationInput {
+  ItemId: string;
+  Revision: number;
+  Permission?: boolean;
+  Language?: 'en' | 'es';
+  Accept?: boolean;
+  Reason?: string;
+}
+
+export enum HostedVoicePlaybackState {
+  Preparing = 1,
+  Requested,
+  Playing,
+  Completed,
+  Failed,
+  Cancelled,
+  InterruptionUnconfirmed,
+  Unconfirmed,
+  ConnectionEnded,
+  Interrupted,
+}
+
+export interface HostedVoicePlaybackStatus {
+  Id: string;
+  State: HostedVoicePlaybackState;
+  CanCancel: boolean;
+}
+
+/** Supervisor-only receipt. The report itself remains in the authorized call or Desk view. */
+export interface DispatcherIntakeReview {
+  ReviewId: string;
+  Channel: number;
+  ReceivedOnUtc: string;
+  EscalatedOnUtc: string | null;
+  ReviewedOnUtc: string | null;
+  IsOpen: boolean;
+  CanClose: boolean;
+  CallId: number | null;
+  DeskItemId: string | null;
+}
+
+export interface DispatcherIntakeReviewResult extends BaseV4Request {
+  Data: DispatcherIntakeReview | null;
 }

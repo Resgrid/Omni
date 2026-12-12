@@ -34,7 +34,7 @@ Optional. Without these the step is skipped or uses defaults:
 - [ ] `GOOGLE_SERVICE_INFO_PLIST_BASE64`: the legacy apps shipped no iOS Firebase file.
 - [ ] `SENTRY_AUTH_TOKEN`: source-map upload.
 - [ ] `FIREBASE_SERVICE_ACCOUNT_JSON_BASE64` (or `FIREBASE_TOKEN`) and `FIREBASE_ANDROID_APP_ID`: send the APK to Firebase App Distribution testers. `pnpm setup:app-distribution` sets both for every app: it creates a service account `omni-app-distribution` with only the Firebase App Distribution Admin role in each app's Firebase project (`scripts/setup-app-distribution.mjs`, try `--dry-run` first).
-- [ ] `CHANGERAWR_API_URL`, `CHANGERAWR_API_KEY`: public release notes.
+- [ ] `RESGRID_RELEASE_NOTES_URL` repository variable and `RESGRID_RELEASE_PRODUCER_TOKEN` environment secret for private build receipts.
 - [ ] `ELECTRON_FEED_ACCESS_KEY_ID`, `ELECTRON_FEED_SECRET_ACCESS_KEY`: Electron update feed (with the `ELECTRON_*` variables).
 - [ ] Desktop signing:
   - Windows: `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD`, or Azure Trusted Signing with `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` and the variables `AZURE_TRUSTED_SIGNING_ENDPOINT`, `AZURE_TRUSTED_SIGNING_ACCOUNT`, `AZURE_TRUSTED_SIGNING_PROFILE` and `WIN_PUBLISHER_NAME`.
@@ -127,7 +127,7 @@ One command per native emit opens `eas credentials` for an app, with the eas-cli
 | `FIREBASE_SERVICE_ACCOUNT_JSON_BASE64`                           | Service account for Firebase App Distribution. Preferred over `FIREBASE_TOKEN` (deprecated CLI token)          |
 | `FIREBASE_TOKEN`                                                 | Fallback CLI token                                                                                             |
 | `FIREBASE_ANDROID_APP_ID`                                        | Firebase app id that receives the APK. iOS testers use TestFlight                                              |
-| `CHANGERAWR_API_URL`, `CHANGERAWR_API_KEY`                       | Release notes. The step is skipped when either is missing                                                      |
+| `RESGRID_RELEASE_PRODUCER_TOKEN` | Scoped CI receipt credential. `RESGRID_RELEASE_NOTES_URL` is the author API intake URL. |
 | `DOCKER_USERNAME`, `DOCKER_PASSWORD`                             | Docker Hub push to `resgridllc/<variant>`. Without them CI pushes to GHCR only. Usually an organisation secret |
 | `ELECTRON_FEED_ACCESS_KEY_ID`, `ELECTRON_FEED_SECRET_ACCESS_KEY` | Credentials for the S3-compatible bucket that hosts the Electron update feed                                   |
 

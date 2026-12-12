@@ -64,6 +64,9 @@ export * from './recalls';
 // Recurring calls (Core M0319/M0320); the domains stay alphabetical across this break.
 export * from './recurring-calls';
 
+// Release notes and What's New; the domains stay alphabetical across this break.
+export * from './release-notes';
+
 // Workforce Pro supervisor review (shifts plan §11.5); the domains stay alphabetical across this break.
 export * from './reviews';
 

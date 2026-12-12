@@ -8,7 +8,7 @@ import { DispatcherMessageDeliveryState, DispatcherMessageDirection, type Dispat
 import { Button, ButtonSpinner, ButtonText, HStack, Input, InputField, KeyboardAwareScrollView, Loading, Pressable, Text, Textarea, TextareaInput, useThemeColors, useToast, VStack, ZeroState } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
-import { ArrowRightLeft, CheckCircle2, ChevronDown, ChevronRight, ExternalLink, FilePlus2, Link2, Phone, PhoneCall, Send, StickyNote, Undo2 } from 'lucide-react-native';
+import { ArrowRightLeft, CheckCircle2, ChevronDown, ChevronRight, ExternalLink, FilePlus2, Languages, Link2, Phone, PhoneCall, Send, StickyNote, Undo2 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { type GestureResponderEvent, StyleSheet, View } from 'react-native';
 
@@ -31,8 +31,16 @@ import {
 } from '../lib/desk-format';
 import { dispatcherDeskRoutes } from '../routes';
 import { DeskPill } from './desk-pill';
+import { GuidedVoiceReportPanel } from './guided-voice-report';
+import { HostedSmsPanel } from './hosted-sms-panel';
+import { IntakeEvidencePanel } from './intake-evidence-panel';
 import { IntakeThread } from './intake-thread';
 import { CompleteItemSheet, TransferItemSheet } from './item-sheets';
+import { ReporterLanguageSheet } from './language-sheets';
+import { PrivateVoiceCaptionsPanel } from './private-voice-captions-panel';
+import { PrivateVoiceHandoffPanel } from './private-voice-handoff-panel';
+import { PrivateVoiceReplyPanel } from './private-voice-reply-panel';
+import { ReporterLocationPanel } from './reporter-location-panel';
 
 const TIME: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
 
@@ -126,13 +134,21 @@ const CallPanel: React.FC<{ item: DispatcherQueueItemData; canWork: boolean; onD
 };
 
 /** A text, email or chat conversation: inbound, outbound (with delivery) and notes, oldest first. */
-const ConversationThread: React.FC<{ detail: DispatcherQueueItemDetailData | null }> = ({ detail }) => {
+const ConversationThread: React.FC<{ detail: DispatcherQueueItemDetailData | null; canUseLanguage: boolean }> = ({ detail, canUseLanguage }) => {
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const messages = detail?.Messages ?? [];
 
   // A text to the department's private inbound dispatch number: the thread lives in intake (its texts are call notes); desk notes join it.
-  if (detail?.IntakeConversation) return <IntakeThread thread={detail.IntakeConversation} notes={messages} />;
+  if (detail?.IntakeConversation) {
+    const thread = detail.IntakeConversation;
+
+    return canUseLanguage && detail.Item && detail.CanReply && !thread.OptedOut ? (
+      <HostedSmsPanel key={thread.IntakeConversationId} itemId={detail.Item.DispatcherQueueItemId} thread={thread} notes={messages} />
+    ) : (
+      <IntakeThread thread={thread} notes={messages} />
+    );
+  }
 
   if (messages.length === 0) {
     return (
@@ -175,6 +191,12 @@ const ConversationThread: React.FC<{ detail: DispatcherQueueItemDetailData | nul
   );
 };
 
+const manualPhrases = [
+  ['Where is help needed? Please give the building, floor and nearest landmark.', '¿Dónde se necesita ayuda? Indique el edificio, el piso y el punto de referencia más cercano.'],
+  ['Which entrance should responders use?', '¿Por qué entrada debe ingresar el personal de respuesta?'],
+  ['Please repeat the location and any equipment number.', 'Repita la ubicación y el número de equipo, si corresponde.'],
+];
+
 /** The reply / note box under a held conversation. */
 const Composer: React.FC<{ item: DispatcherQueueItemData; canReply: boolean }> = ({ item, canReply }) => {
   const { t } = useTranslation();
@@ -183,6 +205,7 @@ const Composer: React.FC<{ item: DispatcherQueueItemData; canReply: boolean }> =
   const busy = useDispatcherDeskStore((state) => state.busyKeys.includes(deskItemKey(item.DispatcherQueueItemId)));
   const [mode, setMode] = useState<'reply' | 'note'>(canReply ? 'reply' : 'note');
   const [body, setBody] = useState('');
+  const [showPhrases, setShowPhrases] = useState(false);
   const asNote = mode === 'note' || !canReply;
 
   const submit = async () => {
@@ -230,6 +253,37 @@ const Composer: React.FC<{ item: DispatcherQueueItemData; canReply: boolean }> =
           </Text>
         </Pressable>
       </HStack>
+      {!asNote && item.IntakeConversationId ? (
+        <VStack space="xs" className="mb-2">
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: showPhrases }} onPress={() => setShowPhrases((shown) => !shown)}>
+            <Text size="sm">{t('dispatcher_desk.intake.manual_phrases')}</Text>
+          </Pressable>
+          {showPhrases
+            ? manualPhrases.map(([english, spanish]) => {
+                const primary = item.ReporterLanguage?.toLowerCase().startsWith('es') ? spanish : english;
+                const secondary = primary === spanish ? english : spanish;
+
+                return (
+                  <HStack key={english} space="sm" className="flex-wrap">
+                    {[primary, secondary].map((phrase) => (
+                      <Button
+                        key={phrase}
+                        variant="outline"
+                        isDisabled={busy || !!body.trim()}
+                        onPress={() => {
+                          setBody(phrase);
+                          setShowPhrases(false);
+                        }}
+                      >
+                        <ButtonText>{phrase}</ButtonText>
+                      </Button>
+                    ))}
+                  </HStack>
+                );
+              })
+            : null}
+        </VStack>
+      ) : null}
       <HStack space="sm" className="items-end">
         <Textarea size="md" className="flex-1">
           <TextareaInput
@@ -367,9 +421,17 @@ export const DeskItemDetail: React.FC<DeskItemDetailProps> = ({ itemId, onLeave,
   const pendingCallId = useDispatcherDeskStore((state) => state.pendingCallLinks[itemId] ?? null);
   const actions = useDeskActions();
   const now = useNow(30000);
-  const [sheet, setSheet] = useState<'transfer' | 'complete' | null>(null);
+  const [sheet, setSheet] = useState<'transfer' | 'complete' | 'language' | null>(null);
   const item = queue.find((entry) => entry.DispatcherQueueItemId === itemId) ?? detail?.Item ?? recent.find((entry) => entry.DispatcherQueueItemId === itemId) ?? null;
   const userId = me?.UserId ?? null;
+  const deskUpdate = useDispatcherDeskStore((state) => state.desk?.GeneratedOn);
+  const watchAvailability = item?.ReporterLanguage != null && isHeldBy(item, userId);
+
+  useEffect(() => {
+    if (watchAvailability && deskUpdate) {
+      void useDispatcherDeskStore.getState().fetchItem(itemId, { bypassCache: true });
+    }
+  }, [deskUpdate, itemId, watchAvailability]);
 
   useEffect(() => {
     void useDispatcherDeskStore.getState().fetchItem(itemId, { bypassCache: true });
@@ -391,10 +453,12 @@ export const DeskItemDetail: React.FC<DeskItemDetailProps> = ({ itemId, onLeave,
   }
 
   const Icon = kindIcon(item.Kind);
-  const offered = isOfferedTo(item, userId);
+  const pendingTransferTarget = Boolean(userId && item.PendingTransferUserId && item.PendingTransferUserId.toLowerCase() === userId.toLowerCase());
+  const offered = isOfferedTo(item, userId) || pendingTransferTarget;
   const held = isHeldBy(item, userId);
   const waiting = isWaitingInQueue(item);
   const canSupervise = me?.CanSupervise === true;
+  const canUseConversationLanguage = held && detail?.CanSetReporterLanguage === true && detail?.CanUseHostedSmsTranslation !== false;
   const store = () => useDispatcherDeskStore.getState();
   const leaveAfter = (run: Promise<{ ok: boolean }>) => void run.then((outcome) => (outcome.ok ? onLeave?.() : undefined));
 
@@ -481,7 +545,7 @@ export const DeskItemDetail: React.FC<DeskItemDetailProps> = ({ itemId, onLeave,
             />
           ) : null}
           {/* A supervisor hands over someone else's open work; completed or abandoned work keeps its last holder but has nothing to hand over. */}
-          {held || (canSupervise && isOpenDeskItem(item) && !waiting && !offered && item.AssignedUserId) ? (
+          {item.CanReassign !== false && (held || (canSupervise && isOpenDeskItem(item) && !waiting && !offered && item.AssignedUserId)) ? (
             <ItemAction label={t('dispatcher_desk.item.transfer')} icon={ArrowRightLeft} isBusy={busy} onPress={() => setSheet('transfer')} testID="desk-item-transfer" />
           ) : null}
         </HStack>
@@ -497,13 +561,63 @@ export const DeskItemDetail: React.FC<DeskItemDetailProps> = ({ itemId, onLeave,
             }
           />
         ) : null}
+        {held && item.PendingTransferUserName ? (
+          <Text size="sm" className="mb-3 rounded-lg border border-info-300 bg-info-50 px-3 py-2 text-info-800" testID="desk-item-pending-transfer">
+            {t('dispatcher_desk.languages.pending_transfer', { name: item.PendingTransferUserName })}
+          </Text>
+        ) : null}
+        {held && detail?.CanRequestReporterLocation !== false && ((item.CallId != null && detail?.CanSetReporterLanguage === true) || (isVoiceItem(item) && item.CanReassign === false)) ? (
+          <ReporterLocationPanel key={`location-${itemId}`} itemId={itemId} initialLanguage={item.ReporterLanguage === 'es' ? 'es' : 'en'} />
+        ) : null}
+        {held && detail?.CanSetReporterLanguage ? (
+          <VStack space="xs" className="mb-3">
+            <ItemAction
+              label={t('dispatcher_desk.languages.reporter') + (item.ReporterLanguage ? ` · ${item.ReporterLanguage}` : '')}
+              icon={Languages}
+              onPress={() => setSheet('language')}
+              testID="desk-item-reporter-language"
+            />
+            {((detail.AvailableLanguageDispatchers && detail.AvailableLanguageDispatchers.length > 0) || detail.AvailableLanguageDispatcherName) && detail.Item?.Version === item.Version ? (
+              <VStack space="xs" className="rounded-lg border border-info-300 bg-info-50 px-3 py-2" testID="desk-language-match-available">
+                <Text accessibilityLiveRegion="polite" className="text-info-800">
+                  {t('dispatcher_desk.languages.available', {
+                    name:
+                      detail.AvailableLanguageDispatchers && detail.AvailableLanguageDispatchers.length > 0
+                        ? detail.AvailableLanguageDispatchers.map((candidate) => candidate.Name ?? candidate.UserId).join(', ')
+                        : (detail.AvailableLanguageDispatcherName ?? ''),
+                  })}
+                </Text>
+                <HStack space="sm" className="flex-wrap">
+                  {item.CanReassign !== false ? (
+                    <Button size="sm" variant="solid" action="primary" isDisabled={busy} onPress={() => setSheet('transfer')} testID="desk-language-match-transfer">
+                      <ButtonText>{t('dispatcher_desk.languages.request_transfer')}</ButtonText>
+                    </Button>
+                  ) : null}
+                  <Button size="sm" variant="outline" isDisabled={busy} onPress={() => void actions.run(() => store().dismissLanguageMatch(itemId))} testID="desk-language-match-dismiss">
+                    <ButtonText>{t('dispatcher_desk.languages.keep_call')}</ButtonText>
+                  </Button>
+                </HStack>
+              </VStack>
+            ) : null}
+          </VStack>
+        ) : null}
+        {held && isVoiceItem(item) && item.CanReassign === false ? <PrivateVoiceHandoffPanel key={`handoff-${itemId}`} itemId={itemId} version={item.Version} /> : null}
+        {held && isVoiceItem(item) && item.CanReassign === false && item.ReporterLanguage ? (
+          <>
+            {detail?.CanUseLiveCaptions !== false ? <PrivateVoiceCaptionsPanel key={`captions-${itemId}`} itemId={itemId} version={item.Version} /> : null}
+            {detail?.CanUseSpokenReplies !== false ? <PrivateVoiceReplyPanel key={`reply-${itemId}`} itemId={itemId} version={item.Version} /> : null}
+          </>
+        ) : null}
+        {held && item.CallId != null ? <GuidedVoiceReportPanel key={`guided-${itemId}`} itemId={itemId} callId={item.CallId} /> : null}
+        {item.CallId != null ? <IntakeEvidencePanel key={`evidence-${itemId}:${item.CallId}:${held}`} callId={item.CallId} canWriteBrief={held} /> : null}
         {isVoiceItem(item) ? <VoicePanel item={item} detail={detail} canWork={held} /> : null}
-        {isConversationItem(item) ? <ConversationThread detail={detail} /> : null}
+        {isConversationItem(item) ? <ConversationThread detail={detail} canUseLanguage={canUseConversationLanguage} /> : null}
         <ItemHistory detail={detail} />
       </KeyboardAwareScrollView>
 
       {isConversationItem(item) && held ? <Composer item={item} canReply={detail?.CanReply !== false} /> : null}
 
+      {sheet === 'language' && held ? <ReporterLanguageSheet item={item} onClose={() => setSheet(null)} /> : null}
       <TransferItemSheet item={item} isOpen={sheet === 'transfer'} onClose={() => setSheet(null)} onDone={onLeave} />
       <CompleteItemSheet item={item} isOpen={sheet === 'complete'} onClose={() => setSheet(null)} onDone={onLeave} />
     </View>

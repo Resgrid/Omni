@@ -6,9 +6,6 @@
 #                           publishes nothing to users: no Electron update feed and no Docker `latest`. The factory reads
 #                           the release; store uploads (TestFlight, Play) are done by hand through the factory, never
 #                           from GitHub Actions.
-#   push tag <variant>-v* → that variant, channel production, published like a dispatch run (Electron feed, Docker
-#                           `latest`). The tag is only a trigger: the release itself is named <variant>-v<major>.<M> from
-#                           this run's number (tags created here with GITHUB_TOKEN do not re-trigger workflows).
 #   workflow_dispatch     → chosen variants / targets / channel
 #
 # Every run builds native binaries and none publishes an EAS (expo-updates) update: updates are for critical and
@@ -19,7 +16,7 @@
 # Stage 1  web · android · ios                              AAB + sideload APK (two builds), one App Store IPA; EAS-managed signing;
 #                                                           a CycloneDX SBOM per store package (<AAB|IPA>.cdx.json)
 # Stage 2  docker · electron                                both consume the web-<variant> artifact; nothing rebuilds the app
-# Stage 3  release (per variant)                            GitHub Release + SHA256SUMS + fingerprints.json, Firebase, Changerawr, Electron feed
+# Stage 3  release (per variant)                            GitHub Release + SHA256SUMS + fingerprints.json, Firebase, private release receipts, Electron feed
 #
 # No store credentials and no store writes here (omni-plan §15 #20): the AAB and IPA are uploaded by hand through the factory.
 #
@@ -29,7 +26,6 @@ name: Release
 on:
   push:
     branches: [master]
-    tags: ['*-v*']
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -41,7 +37,17 @@ on:
       variants:
         description: 'Variants: all, or comma-separated (responder,unit,ic,dispatch,bigboard)'
         type: string
-        default: all
+        default: ''
+      version:
+        description: 'Reserved calendar version for a single variant'
+        type: string
+      versions:
+        description: 'JSON map of selected variants to reserved calendar versions'
+        type: string
+      attempt:
+        description: 'Reserved build attempt, increased manually for each store upload'
+        type: number
+        default: 0
       targets:
         description: 'Targets: all, or comma-separated (ios,android,web,docker,electron)'
         type: string
@@ -90,6 +96,8 @@ jobs:
       docker: ${{ steps.plan.outputs.docker }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/setup-workspace
 
       - name: Resolve trigger
@@ -105,9 +113,11 @@ jobs:
           set -euo pipefail
           merge_build=false
           if [ "$EVENT" = workflow_dispatch ]; then
-            variants="${IN_VARIANTS:-all}"; targets="${IN_TARGETS:-all}"; channel="${IN_CHANNEL:-internal}"
-          elif [ "$REF_TYPE" = tag ]; then
-            variants="${REF_NAME%%-v*}"; targets=all; channel=production
+            variants="${IN_VARIANTS:-}"; targets="${IN_TARGETS:-all}"; channel="${IN_CHANNEL:-internal}"
+            if [ -z "$variants" ]; then
+              if [ "$channel" = production ]; then echo "::error::Select the exact variant(s) to release."; exit 1; fi
+              variants=all
+            fi
           else
             # A merge into master: production-channel store binaries, nothing published to users. Every merge gives
             # Firebase testers a new APK and the factory a release candidate.
@@ -129,7 +139,11 @@ jobs:
           RUN: ${{ steps.trigger.outputs.run_number }}
           VARIANTS: ${{ steps.trigger.outputs.variants }}
           TARGETS: ${{ steps.trigger.outputs.targets }}
-        run: node scripts/release-plan.mjs --run "$RUN" --variants "$VARIANTS" --targets "$TARGETS"
+          VERSION: ${{ inputs.version }}
+          VERSIONS: ${{ inputs.versions }}
+          ATTEMPT: ${{ inputs.attempt || '0' }}
+          PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.channel == 'production' }}
+        run: node scripts/release-plan.mjs --run "$RUN" --variants "$VARIANTS" --targets "$TARGETS" --version "$VERSION" --versions "$VERSIONS" --attempt "$ATTEMPT" --publish "$PUBLISH"
 
       - name: Targets
         id: targets
@@ -182,6 +196,8 @@ jobs:
     # therefore of the fingerprint.
     env:
       RELEASE_RUN_NUMBER: ${{ needs.plan.outputs.run_number }}
+      RELEASE_VERSION: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant].calendar && fromJSON(needs.plan.outputs.versions)[matrix.variant].version || '' }}
+      RELEASE_BUILD_ATTEMPT: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant].attempt }}
       BASE_API_URL: ${{ secrets.BASE_API_URL }}
       LOGGING_KEY: ${{ secrets.LOGGING_KEY }}
       APP_KEY: ${{ secrets.APP_KEY }}
@@ -233,6 +249,8 @@ jobs:
     # Baked defaults for Electron; Docker overrides them at runtime (window.__ENV__ merged over the build env).
     env:
       RELEASE_RUN_NUMBER: ${{ needs.plan.outputs.run_number }}
+      RELEASE_VERSION: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant].calendar && fromJSON(needs.plan.outputs.versions)[matrix.variant].version || '' }}
+      RELEASE_BUILD_ATTEMPT: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant].attempt }}
       BASE_API_URL: ${{ secrets.BASE_API_URL }}
       LOGGING_KEY: ${{ secrets.LOGGING_KEY }}
       APP_KEY: ${{ secrets.APP_KEY }}
@@ -272,6 +290,8 @@ jobs:
         variant: ${{ fromJSON(needs.plan.outputs.variants) }}
     env:
       RELEASE_RUN_NUMBER: ${{ needs.plan.outputs.run_number }}
+      RELEASE_VERSION: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant].calendar && fromJSON(needs.plan.outputs.versions)[matrix.variant].version || '' }}
+      RELEASE_BUILD_ATTEMPT: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant].attempt }}
       BASE_API_URL: ${{ secrets.BASE_API_URL }}
       LOGGING_KEY: ${{ secrets.LOGGING_KEY }}
       APP_KEY: ${{ secrets.APP_KEY }}
@@ -422,6 +442,8 @@ jobs:
         variant: ${{ fromJSON(needs.plan.outputs.variants) }}
     env:
       RELEASE_RUN_NUMBER: ${{ needs.plan.outputs.run_number }}
+      RELEASE_VERSION: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant].calendar && fromJSON(needs.plan.outputs.versions)[matrix.variant].version || '' }}
+      RELEASE_BUILD_ATTEMPT: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant].attempt }}
       BASE_API_URL: ${{ secrets.BASE_API_URL }}
       LOGGING_KEY: ${{ secrets.LOGGING_KEY }}
       APP_KEY: ${{ secrets.APP_KEY }}
@@ -620,6 +642,8 @@ jobs:
     env:
       APP_VARIANT: ${{ matrix.variant }}
       RELEASE_RUN_NUMBER: ${{ needs.plan.outputs.run_number }}
+      RELEASE_VERSION: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant].calendar && fromJSON(needs.plan.outputs.versions)[matrix.variant].version || '' }}
+      RELEASE_BUILD_ATTEMPT: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant].attempt }}
       RELEASE_CHANNEL: ${{ needs.plan.outputs.channel }}
       # Feed root; apps/desktop appends /updates/<variant>/<channel>/ (generic provider, plan §6.6.5). Empty = no auto-update.
       UPDATE_BASE_URL: ${{ vars.ELECTRON_UPDATE_BASE_URL }}
@@ -827,19 +851,17 @@ jobs:
             fi
           } > RELEASE_NOTES.md
           if [ -s pr-summary.md ]; then full='the pull request linked above has the full description'; else full="all commits: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}"; fi
-          node scripts/ci/fit-notes.mjs --in RELEASE_NOTES.md --out RELEASE_NOTES.github.md --max-bytes 125000 --note "_Shortened to fit GitHub's release notes limit; ${full}._"
-          node scripts/ci/fit-notes.mjs --in RELEASE_NOTES.md --out RELEASE_NOTES.firebase.md --max-bytes 65536 \
-            --note "Shortened to fit Firebase App Distribution's limit. Full release notes: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          printf 'Build %s. See the Resgrid Changelog for published changes.\n' "$VERSION" > RELEASE_NOTES.firebase.md
           cat release-summary.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: GitHub Release
-        if: steps.assemble.outputs.has_assets == 'true'
+        if: steps.assemble.outputs.has_assets == 'true' && needs.plan.outputs.merge_build != 'true'
         uses: ncipollo/release-action@v1
         with:
           tag: ${{ env.TAG }}
           commit: ${{ github.sha }}
           name: ${{ env.PRODUCT_NAME }} ${{ env.VERSION }}
-          bodyFile: RELEASE_NOTES.github.md
+          body: See the Resgrid Changelog at https://resgrid.com/changelog?product=omni
           artifacts: release/*
           prerelease: ${{ needs.plan.outputs.channel != 'production' }}
           makeLatest: false
@@ -868,21 +890,34 @@ jobs:
           # Android testers only: iOS testers get the App Store build through TestFlight.
           if [ -n "$APK" ] && [ -n "$FIREBASE_ANDROID_APP_ID" ]; then distribute "$APK" "$FIREBASE_ANDROID_APP_ID"; fi
 
-      # The public changelog follows releases to users, not merge builds.
-      - name: Changerawr release notes
-        if: needs.plan.outputs.merge_build != 'true'
+      - name: Save private CI receipt
+        if: always() && steps.assemble.outputs.has_assets == 'true'
         env:
-          CHANGERAWR_API_URL: ${{ secrets.CHANGERAWR_API_URL }}
-          CHANGERAWR_API_KEY: ${{ secrets.CHANGERAWR_API_KEY }}
+          JOB_STATUS: ${{ job.status }}
         run: |
-          set -euo pipefail
-          if [ -z "$CHANGERAWR_API_URL" ] || [ -z "$CHANGERAWR_API_KEY" ]; then
-            echo "::notice::Changerawr not configured; skipping."; exit 0
-          fi
-          payload="$(jq -n --arg version "$VERSION" --arg title "${PRODUCT_NAME} ${VERSION}" --rawfile notes RELEASE_NOTES.md '{version: $version, title: $title, content: $notes}')"
-          code="$(curl -sS -o "$RUNNER_TEMP/changerawr.out" -w '%{http_code}' -X POST "$CHANGERAWR_API_URL" \
-            -H 'Content-Type: application/json' -H "Authorization: Bearer ${CHANGERAWR_API_KEY}" -d "$payload" || echo 000)"
-          if [ "$code" -ge 200 ] && [ "$code" -lt 300 ]; then echo "Changerawr: HTTP $code"; else echo "::warning::Changerawr returned HTTP $code"; fi
+          receipt_status="succeeded"
+          if [ "$JOB_STATUS" != "success" ]; then receipt_status="failed"; fi
+          python3 scripts/ci/release-artifacts.py
+          python3 scripts/ci/release-changes.py
+          python3 scripts/release-notes/github-receipt.py --product omni --build "$VERSION" --job "release-$VARIANT" \
+            --status "$receipt_status" --notes RELEASE_NOTES.md --artifacts release-artifacts.json \
+            --change-inventory release-changes.json --output release-build.json
+
+      - name: Submit private CI receipt
+        if: always() && steps.assemble.outputs.has_assets == 'true' && vars.RESGRID_RELEASE_NOTES_URL != ''
+        env:
+          RESGRID_RELEASE_NOTES_URL: ${{ vars.RESGRID_RELEASE_NOTES_URL }}
+          RESGRID_RELEASE_PRODUCER_TOKEN: ${{ secrets.RESGRID_RELEASE_PRODUCER_TOKEN }}
+        run: python3 scripts/release-notes/submit-build.py release-build.json
+
+      - name: Retain receipt for replay
+        if: (failure() || vars.RESGRID_RELEASE_NOTES_URL == '') && steps.assemble.outputs.has_assets == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-receipt-${{ matrix.variant }}
+          path: release-build.json
+          if-no-files-found: ignore
+          retention-days: 14
 
       # Installers and blockmaps first, latest*.yml last: clients never see a manifest that points at missing files.
       # A merge build attaches the installers but publishes no feed: desktop apps would install it on their own.

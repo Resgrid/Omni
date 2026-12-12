@@ -1,38 +1,78 @@
 import {
   acceptDispatcherItem,
+  acknowledgeVoiceCaptionRender,
   addDispatcherNote,
   assignDispatcherToDay,
   callBackDispatcherCaller,
   cancelDispatcherBreak,
+  cancelVoiceReplyPlayback,
+  changeHostedSms,
+  changeReporterLocation,
+  changeVoiceCaptions,
+  changeVoiceHandoff,
+  completeDispatcherIntakeReview,
   completeDispatcherItem,
   connectDispatcherVoice,
   declineDispatcherItem,
+  dismissDispatcherLanguageMatch,
   type DispatcherCoverageQuery,
   endDispatcherBreak,
   type EndedSessionRequest,
   getDispatcherCoverage,
   getDispatcherDesk,
+  getDispatcherIntakeReview,
+  getDispatcherLanguageSettings,
   getDispatcherQueueItem,
+  getGuidedVoiceReport,
+  getHostedSmsReplyStatus,
+  getHostedSmsStatus,
+  getIntakeEvidence,
+  getIntakeEvidenceAudio,
+  getReporterLocation,
   getShiftDispatchers,
+  getSiteHandoffBrief,
+  getVoiceCaptionStatus,
+  getVoiceHandoffStatus,
+  getVoiceReplyNotice,
+  getVoiceReplyPlayback,
+  type IntakeEvidenceCursor,
+  type IntakeEvidenceEntry,
+  type IntakeEvidenceFilter,
+  type IntakeEvidencePage,
+  type IntakeEvidenceReview,
   linkDispatcherItemCall,
   planDispatcherBreaks,
+  postIntakeEvidenceReview,
+  previewHostedSmsReply,
+  previewVoiceReply,
   registerDispatcherDeskDevice,
   releaseDispatcherItem,
   removeDispatcherFromDay,
+  reviewHostedSms,
   saveDispatcherBreak,
+  saveDispatcherLanguageSettings,
+  saveDispatcherShiftLanguage,
   sendDispatcherDeskHeartbeat,
   sendDispatcherMessage,
+  sendHostedSmsReply,
   setDispatcherAvailable,
   setDispatcherAway,
   setDispatcherCallbackNumber,
+  setDispatcherReporterLanguage,
   signInToDispatcherDesk,
   signOffDispatcherDesk,
   signupToDispatchForDay,
+  type SiteHandoffBrief,
+  type SiteHandoffInput,
+  speakVoiceReply,
   startDispatcherBreak,
+  stopVoiceReplies,
   transferDispatcherItem,
+  translateHostedSms,
   unregisterDispatcherDeskDevice,
   unregisterDispatcherDeskDeviceForEndedSession,
   withdrawFromDispatchDay,
+  writeSiteHandoffBrief,
 } from '@resgrid/api';
 import type {
   DispatcherBreakData,
@@ -44,11 +84,31 @@ import type {
   DispatcherDeskResultData,
   DispatcherDeskWarningData,
   DispatcherDeviceInput,
+  DispatcherIntakeReview,
+  DispatcherLanguageProfile,
+  DispatcherLanguageSettings,
+  DispatcherLanguageSettingsInput,
   DispatcherQueueItemData,
   DispatcherQueueItemDetailData,
+  DispatcherReporterLanguageInput,
   DispatcherSaveBreakInput,
+  DispatcherShiftLanguageInput,
+  DispatcherShiftLanguageOverride,
   DispatcherSignInInput,
   DispatcherStartBreakInput,
+  GuidedVoiceReport,
+  HostedLiveCaptionStatus,
+  HostedSmsLanguageState,
+  HostedSmsOperatorReview,
+  HostedSmsReplyPreview,
+  HostedSmsReplyStatus,
+  HostedSmsTranslation,
+  HostedVoicePlaybackStatus,
+  HostedVoiceReplyPreview,
+  PrivateVoiceHandoffAction,
+  PrivateVoiceHandoffStatus,
+  ReporterLocationInput,
+  ReporterLocationState,
   ShiftDayDispatcherInput,
   ShiftDispatchersResultData,
 } from '@resgrid/models';
@@ -136,6 +196,39 @@ export interface DispatcherDeskState extends DispatcherDeskData {
   fetchItem: (itemId: string, options?: FetchOptions) => Promise<void>;
   fetchCoverage: (query?: DispatcherCoverageQuery, options?: FetchOptions) => Promise<void>;
   fetchShiftDispatchers: (shiftId: number, shiftDayId?: number | null, options?: FetchOptions) => Promise<void>;
+
+  voiceCaptionStatus: (id: string, locale: string, sessionId?: string, afterRevision?: number) => Promise<HostedLiveCaptionStatus | null>;
+  voiceCaptionRendered: (id: string, receipt: string) => Promise<void>;
+  voiceCaptionChange: (id: string, locale: string, start: boolean) => Promise<boolean>;
+  voiceReplyNotice: (id: string, locale: string) => Promise<string | null>;
+  voiceReplyPreview: (id: string, text: string, locale: string) => Promise<HostedVoiceReplyPreview | null>;
+  voiceReplySpeak: (id: string, draftId: string) => Promise<boolean>;
+  voiceReplyStop: (id: string) => Promise<boolean>;
+  voiceHandoffStatus: (id: string) => Promise<PrivateVoiceHandoffStatus | null>;
+  changeVoiceHandoff: (id: string, action: PrivateVoiceHandoffAction) => Promise<boolean>;
+  intakeReview: (id: string, complete?: boolean) => Promise<DispatcherIntakeReview | null>;
+  intakeEvidence: (callId: number, channel?: string, cursor?: IntakeEvidenceCursor, filter?: IntakeEvidenceFilter) => Promise<IntakeEvidencePage>;
+  reviewIntakeEvidence: (callId: number, input: IntakeEvidenceReview) => Promise<void>;
+  intakeEvidenceAudio: (callId: number, entry: IntakeEvidenceEntry, signal: AbortSignal) => Promise<ArrayBuffer>;
+  siteHandoffBrief: (callId: number) => Promise<SiteHandoffBrief>;
+  saveSiteHandoffBrief: (callId: number, input: SiteHandoffInput) => Promise<void>;
+  guidedVoiceReport: (id: string) => Promise<GuidedVoiceReport | null>;
+  hostedSmsStatus: (id: string) => Promise<HostedSmsLanguageState | null>;
+  hostedSmsReview: (id: string, locale: string) => Promise<HostedSmsOperatorReview | null>;
+  hostedSmsChange: (id: string, action: 'request' | 'original' | 'acknowledge', acknowledgment?: { Challenge: string; Keys: string[] }) => Promise<boolean>;
+  hostedSmsReplyPreview: (id: string, text: string) => Promise<HostedSmsReplyPreview | null>;
+  hostedSmsReplyStatus: (id: string, replyId: string) => Promise<{ Status: HostedSmsReplyStatus } | null>;
+  hostedSmsReplySend: (id: string, replyId: string) => Promise<{ Status: HostedSmsReplyStatus } | null>;
+  locationStatus: (id: string) => Promise<ReporterLocationState | null>;
+  locationChange: (action: 'request' | 'revoke' | 'review' | 'apply', input: ReporterLocationInput) => Promise<ReporterLocationState | null>;
+  voicePlayback: (id: string, replyId?: string) => Promise<HostedVoicePlaybackStatus | null>;
+  voiceCancelPlayback: (id: string, replyId: string) => Promise<HostedVoicePlaybackStatus | null>;
+  hostedSmsTranslate: (id: string, messageId: string, target: 'en' | 'es') => Promise<HostedSmsTranslation | null>;
+  loadLanguageSettings: (userId?: string) => Promise<DispatcherLanguageSettings | null>;
+  saveLanguageSettings: (input: DispatcherLanguageSettingsInput) => Promise<DispatcherLanguageProfile | null>;
+  saveShiftLanguages: (input: DispatcherShiftLanguageInput) => Promise<DispatcherShiftLanguageOverride | null>;
+  setReporterLanguage: (input: DispatcherReporterLanguageInput) => Promise<DeskActionOutcome>;
+  dismissLanguageMatch: (itemId: string) => Promise<DeskActionOutcome>;
 
   signIn: (input: DispatcherSignInInput) => Promise<DeskActionOutcome>;
   signOff: () => Promise<DeskActionOutcome>;
@@ -459,6 +552,202 @@ export const useDispatcherDeskStore = create<DispatcherDeskState>()(
             (detail, state) => (detail ? { items: { ...state.items, [itemId]: { ...detail, Events: detail.Events ?? [], Messages: detail.Messages ?? [] } } } : {}),
             { flightKey: `item:${itemId}`, raceKey: `item:${itemId}`, trailing: options?.bypassCache === true }
           );
+        },
+
+        voiceCaptionStatus: async (id, locale, sessionId, afterRevision) => {
+          const generation = runner.generation();
+          const status = await getVoiceCaptionStatus(ctx(), id, locale, sessionId, afterRevision);
+
+          return generation === runner.generation() ? status : null;
+        },
+        voiceCaptionRendered: async (id, receipt) => {
+          await acknowledgeVoiceCaptionRender(ctx(), id, receipt);
+        },
+        voiceCaptionChange: async (id, locale, start) => {
+          const generation = runner.generation();
+          await changeVoiceCaptions(ctx(), id, locale, start);
+
+          return generation === runner.generation();
+        },
+        voiceReplyNotice: async (id, locale) => {
+          const generation = runner.generation();
+          const notice = await getVoiceReplyNotice(ctx(), id, locale);
+
+          return generation === runner.generation() ? notice.Text : null;
+        },
+        voiceReplyPreview: async (id, text, locale) => {
+          const generation = runner.generation();
+          const preview = await previewVoiceReply(ctx(), id, text, locale);
+
+          return generation === runner.generation() ? preview : null;
+        },
+        voiceReplySpeak: async (id, draftId) => {
+          const generation = runner.generation();
+          await speakVoiceReply(ctx(), id, draftId);
+
+          return generation === runner.generation();
+        },
+        voiceReplyStop: async (id) => {
+          const generation = runner.generation();
+          await stopVoiceReplies(ctx(), id);
+
+          return generation === runner.generation();
+        },
+        voiceHandoffStatus: async (id) => {
+          const generation = runner.generation();
+          const status = await getVoiceHandoffStatus(ctx(), id);
+
+          return generation === runner.generation() ? status : null;
+        },
+        changeVoiceHandoff: async (id, action) => {
+          const generation = runner.generation();
+          await changeVoiceHandoff(ctx(), id, action);
+
+          return generation === runner.generation();
+        },
+        intakeReview: async (id, complete = false) => {
+          const generation = runner.generation();
+
+          if (complete) await completeDispatcherIntakeReview(ctx(), id);
+
+          if (generation !== runner.generation()) return null;
+
+          const result = await getDispatcherIntakeReview(ctx(), id);
+
+          return generation === runner.generation() ? result.Data : null;
+        },
+        intakeEvidence: (callId, channel, cursor, filter) => getIntakeEvidence(ctx(), callId, channel, cursor, filter),
+
+        reviewIntakeEvidence: (callId, input) => postIntakeEvidenceReview(ctx(), callId, input),
+
+        intakeEvidenceAudio: (callId, entry, signal) => getIntakeEvidenceAudio(ctx(), callId, entry, signal),
+
+        siteHandoffBrief: (callId) => getSiteHandoffBrief(ctx(), callId),
+
+        saveSiteHandoffBrief: (callId, input) => writeSiteHandoffBrief(ctx(), callId, input),
+
+        guidedVoiceReport: async (id) => {
+          const generation = runner.generation();
+          const result = await getGuidedVoiceReport(ctx(), id);
+
+          return generation === runner.generation() ? result : null;
+        },
+        hostedSmsStatus: async (id) => {
+          const generation = runner.generation();
+          const result = await getHostedSmsStatus(ctx(), id);
+
+          return generation === runner.generation() ? result : null;
+        },
+        hostedSmsReview: async (id, locale) => {
+          const generation = runner.generation();
+          const result = await reviewHostedSms(ctx(), id, locale);
+
+          return generation === runner.generation() ? result : null;
+        },
+        hostedSmsChange: async (id, action, acknowledgment) => {
+          const generation = runner.generation();
+          await changeHostedSms(ctx(), id, action, acknowledgment);
+
+          return generation === runner.generation();
+        },
+        hostedSmsReplyPreview: async (id, text) => {
+          const generation = runner.generation();
+          const result = await previewHostedSmsReply(ctx(), id, text);
+
+          return generation === runner.generation() ? result : null;
+        },
+        hostedSmsReplyStatus: async (id, replyId) => {
+          const generation = runner.generation();
+          const result = await getHostedSmsReplyStatus(ctx(), id, replyId);
+
+          return generation === runner.generation() ? result : null;
+        },
+        hostedSmsReplySend: async (id, replyId) => {
+          const generation = runner.generation();
+          const result = await sendHostedSmsReply(ctx(), id, replyId);
+
+          if (generation !== runner.generation()) return null;
+          void get().fetchItem(id, { bypassCache: true });
+
+          return result;
+        },
+        locationStatus: async (id) => {
+          const generation = runner.generation();
+          const result = await getReporterLocation(ctx(), id);
+
+          return generation === runner.generation() ? result : null;
+        },
+        locationChange: async (action, input) => {
+          const generation = runner.generation();
+          const result = await changeReporterLocation(ctx(), action, input);
+
+          return generation === runner.generation() ? result : null;
+        },
+        voicePlayback: async (id, replyId) => {
+          const generation = runner.generation();
+          const result = await getVoiceReplyPlayback(ctx(), id, replyId);
+
+          return generation === runner.generation() ? result : null;
+        },
+        voiceCancelPlayback: async (id, replyId) => {
+          const generation = runner.generation();
+          const result = await cancelVoiceReplyPlayback(ctx(), id, replyId);
+
+          return generation === runner.generation() ? result : null;
+        },
+        hostedSmsTranslate: async (id, messageId, target) => {
+          const generation = runner.generation();
+          const result = await translateHostedSms(ctx(), id, messageId, target);
+
+          return generation === runner.generation() ? result : null;
+        },
+
+        loadLanguageSettings: async (userId) => {
+          const generation = runner.generation();
+          const result = await getDispatcherLanguageSettings(ctx(), { userId });
+
+          return generation === runner.generation() ? result : null;
+        },
+
+        saveLanguageSettings: async (input) => {
+          const generation = runner.generation();
+          const result = await saveDispatcherLanguageSettings(ctx(), input);
+
+          if (generation !== runner.generation()) return null;
+          void get().fetchDesk({ bypassCache: true });
+
+          return result;
+        },
+        saveShiftLanguages: async (input) => {
+          const generation = runner.generation();
+          const result = await saveDispatcherShiftLanguage(ctx(), input);
+
+          if (generation !== runner.generation()) return null;
+          void get().fetchDesk({ bypassCache: true });
+
+          return result;
+        },
+
+        setReporterLanguage: (input) => runAction(deskItemKey(input.ItemId), 'setReporterLanguage', () => setDispatcherReporterLanguage(ctx(), input), input.ItemId),
+        dismissLanguageMatch: async (itemId) => {
+          const outcome = await runAction(deskItemKey(itemId), 'dismissLanguageMatch', () => dismissDispatcherLanguageMatch(ctx(), { ItemId: itemId }), itemId);
+
+          if (outcome.ok) {
+            set((state) => {
+              const existing = state.items[itemId];
+
+              return existing
+                ? {
+                    items: {
+                      ...state.items,
+                      [itemId]: { ...existing, AvailableLanguageDispatcherName: null, AvailableLanguageDispatchers: [] },
+                    },
+                  }
+                : {};
+            });
+          }
+
+          return outcome;
         },
 
         fetchCoverage: async (query, options) => {

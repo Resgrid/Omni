@@ -6,7 +6,7 @@
 export { type AuthenticatedApiContext, type AuthenticatedApiContextOptions, authHeaders, createAuthenticatedApiContext, handleAuthRejection } from './context/authenticated-api-context';
 export { type AuthRuntime, initAuth, type InitAuthOptions } from './init-auth';
 export { setAuthApiContext } from './runtime/api-context';
-export type { DeviceLabelProvider, DeviceLabels } from './runtime/device-info';
+export { type DeviceLabelProvider, type DeviceLabels, expoDeviceLabels } from './runtime/device-info';
 export { setAuthLogger } from './runtime/logger';
 export { type ApiCacheScopeTarget, type AuthServices, setAuthServices } from './runtime/services';
 export { type AuthStorageBinding, bindAuthStorage } from './runtime/storage';

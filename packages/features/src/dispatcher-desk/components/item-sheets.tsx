@@ -1,7 +1,7 @@
 import { deskItemKey, useDispatcherDeskStore } from '@resgrid/data';
 import { OptionChips } from '@resgrid/features/calls';
 import { useTranslation } from '@resgrid/i18n';
-import { type DispatcherCompleteInput, DispatcherDisplayState, type DispatcherQueueItemData } from '@resgrid/models';
+import { type DispatcherCompleteInput, type DispatcherDeskMemberData, DispatcherDisplayState, type DispatcherQueueItemData, DispatcherQueueItemKind } from '@resgrid/models';
 import { Button, ButtonText, CustomBottomSheet, HStack, Pressable, Switch, Text, Textarea, TextareaInput, VStack } from '@resgrid/ui';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -11,6 +11,26 @@ import { useDispatcherDeskView } from '../hooks/use-dispatcher-desk';
 import { useResetOnOpen } from '../hooks/use-reset-on-open';
 import { completeOutcomesFor, defaultCompleteOutcome, outcomeLabelKey } from '../lib/desk-format';
 import { StateChip } from './state-chip';
+
+const matchesReporterLanguage = (member: DispatcherDeskMemberData, item: DispatcherQueueItemData): boolean => {
+  const requested = item.ReporterLanguage?.trim().toLowerCase();
+
+  if (!requested) return false;
+  const requestedBase = requested.split('-')[0];
+
+  const skills =
+    item.Kind === DispatcherQueueItemKind.Voice
+      ? (member.SpokenLanguages ?? [])
+      : item.Kind === DispatcherQueueItemKind.Text
+        ? (member.WrittenLanguages ?? [])
+        : [...(member.SpokenLanguages ?? []), ...(member.WrittenLanguages ?? [])];
+
+  return skills.some((tag) => {
+    const normalized = tag.trim().toLowerCase();
+
+    return normalized === requested || normalized === requestedBase || normalized.split('-')[0] === requestedBase;
+  });
+};
 
 export interface ItemSheetProps {
   item: DispatcherQueueItemData;
@@ -31,10 +51,16 @@ export const TransferItemSheet: React.FC<ItemSheetProps> = ({ item, isOpen, onCl
   const [toUserId, setToUserId] = useState<string | null>(null);
   const [note, setNote] = useState('');
 
-  const candidates = useMemo(
-    () => (desk?.Members ?? []).filter((member) => member.IsSignedIn && member.UserId !== item.AssignedUserId && member.UserId !== me?.UserId && member.DisplayState !== DispatcherDisplayState.OnBreak),
-    [desk?.Members, item.AssignedUserId, me?.UserId]
-  );
+  const candidates = useMemo(() => {
+    const eligible = (desk?.Members ?? []).filter((member) => member.IsSignedIn && member.UserId !== item.AssignedUserId && member.UserId !== me?.UserId && member.DisplayState !== DispatcherDisplayState.OnBreak);
+
+    if (!item.ReporterLanguage) return eligible;
+
+    return [...eligible].sort((a, b) => Number(matchesReporterLanguage(b, item)) - Number(matchesReporterLanguage(a, item)));
+  }, [desk?.Members, item, me?.UserId]);
+
+  const selectedCandidate = useMemo(() => candidates.find((member) => member.UserId === toUserId) ?? null, [candidates, toUserId]);
+  const selectedLanguageMismatch = Boolean(item.ReporterLanguage && selectedCandidate && !matchesReporterLanguage(selectedCandidate, item));
 
   useEffect(() => {
     if (isOpen) {
@@ -65,29 +91,51 @@ export const TransferItemSheet: React.FC<ItemSheetProps> = ({ item, isOpen, onCl
           </Text>
         ) : (
           <VStack space="xs" className="mb-3">
-            {candidates.map((member) => (
-              <Pressable
-                key={member.UserId}
-                onPress={() => setToUserId(member.UserId)}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: toUserId === member.UserId }}
-                accessibilityLabel={member.Name ?? member.UserId}
-                className={`min-h-[48px] rounded-lg border px-3 py-2 ${toUserId === member.UserId ? 'border-primary-500 bg-primary-50' : 'border-outline-200'}`}
-                testID={`desk-transfer-${member.UserId}`}
-              >
-                <HStack className="items-center justify-between">
-                  <Text className="mr-2 shrink font-medium text-typography-900" numberOfLines={1}>
-                    {member.Name ?? member.UserId}
+            {candidates.map((member) => {
+              const matched = matchesReporterLanguage(member, item);
+              const spoken = member.SpokenLanguages?.length ? `${t('dispatcher_desk.languages.spoken')}: ${member.SpokenLanguages.join(', ')}` : null;
+              const written = member.WrittenLanguages?.length ? `${t('dispatcher_desk.languages.written')}: ${member.WrittenLanguages.join(', ')}` : null;
+              const languageSummary = [spoken, written].filter(Boolean).join(' · ');
+
+              return (
+                <Pressable
+                  key={member.UserId}
+                  onPress={() => setToUserId(member.UserId)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: toUserId === member.UserId }}
+                  accessibilityLabel={member.Name ?? member.UserId}
+                  className={`min-h-[48px] rounded-lg border px-3 py-2 ${toUserId === member.UserId ? 'border-primary-500 bg-primary-50' : 'border-outline-200'}`}
+                  testID={`desk-transfer-${member.UserId}`}
+                >
+                  <HStack className="items-center justify-between">
+                    <Text className="mr-2 shrink font-medium text-typography-900" numberOfLines={1}>
+                      {member.Name ?? member.UserId}
+                    </Text>
+                    <StateChip member={member} />
+                  </HStack>
+                  <Text size="xs" className="text-typography-500">
+                    {t('dispatcher_desk.team.holding', { count: member.ActiveItemCount, capacity: member.Capacity })}
                   </Text>
-                  <StateChip member={member} />
-                </HStack>
-                <Text size="xs" className="text-typography-500">
-                  {t('dispatcher_desk.team.holding', { count: member.ActiveItemCount, capacity: member.Capacity })}
-                </Text>
-              </Pressable>
-            ))}
+                  {languageSummary ? (
+                    <Text size="xs" className="mt-0.5 text-typography-600" testID={`desk-transfer-languages-${member.UserId}`}>
+                      {languageSummary}
+                    </Text>
+                  ) : null}
+                  {matched && item.ReporterLanguage ? (
+                    <Text size="xs" className="mt-0.5 font-semibold text-success-700" testID={`desk-transfer-match-${member.UserId}`}>
+                      {t('dispatcher_desk.transfer.language_match', { language: item.ReporterLanguage })}
+                    </Text>
+                  ) : null}
+                </Pressable>
+              );
+            })}
           </VStack>
         )}
+        {selectedLanguageMismatch && selectedCandidate && item.ReporterLanguage ? (
+          <Text size="sm" accessibilityRole="alert" className="mb-3 rounded-lg border border-warning-300 bg-background-warning px-3 py-2 text-warning-800" testID="desk-transfer-language-warning">
+            {t('dispatcher_desk.transfer.language_mismatch', { name: selectedCandidate.Name ?? selectedCandidate.UserId, language: item.ReporterLanguage })}
+          </Text>
+        ) : null}
         <Text size="sm" className="mb-1 font-medium text-typography-700">
           {`${t('dispatcher_desk.transfer.note')} (${t('common.optional')})`}
         </Text>

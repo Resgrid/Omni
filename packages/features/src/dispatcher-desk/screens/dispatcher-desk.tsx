@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { DeskItemDetail } from '../components/item-detail';
+import { DispatcherLanguageSheet } from '../components/language-sheets';
 import { PlanBreakSheet, type PlanBreakTarget } from '../components/plan-break-sheet';
 import { QueueItemRow } from '../components/queue-item-row';
 import { TeamBoard } from '../components/team-board';
@@ -70,6 +71,7 @@ export default function DispatcherDeskScreen({ showHeader = true }: DispatcherDe
   const [tab, setTab] = useState<DeskTab>('mine');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [editLanguages, setEditLanguages] = useState(false);
   const [planTarget, setPlanTarget] = useState<PlanBreakTarget | null>(null);
   const split = !isPhone;
   const userId = me?.UserId ?? null;
@@ -172,6 +174,14 @@ export default function DispatcherDeskScreen({ showHeader = true }: DispatcherDe
     </HStack>
   ) : null;
 
+  const languages = Array.isArray(me?.SpokenLanguages) ? (
+    <Button variant="outline" size="sm" className="mb-2 self-start" onPress={() => setEditLanguages(true)} testID="desk-my-languages">
+      <ButtonText>{t('dispatcher_desk.languages.mine')}</ButtonText>
+    </Button>
+  ) : null;
+
+  const languageSheet = editLanguages ? <DispatcherLanguageSheet onClose={() => setEditLanguages(false)} /> : null;
+
   const signInPrompt = isSignedIn ? null : (
     <View className="mb-3 rounded-xl border border-info-300 bg-info-50 p-3" testID="desk-sign-in-prompt">
       <Text className="font-semibold text-info-800">{t('dispatcher_desk.sign_in.prompt_title')}</Text>
@@ -219,6 +229,8 @@ export default function DispatcherDeskScreen({ showHeader = true }: DispatcherDe
       <View className="flex-1 bg-background-50 px-4 pt-4" testID="dispatcher-desk-screen">
         {header}
         {signInPrompt}
+        {languages}
+        {languageSheet}
         <BottomAnchoredKeyboardView>
           <HStack className="flex-1">
             <View style={styles.listPane} className="mr-4" testID="desk-list-pane">
@@ -246,6 +258,8 @@ export default function DispatcherDeskScreen({ showHeader = true }: DispatcherDe
     <View className="flex-1 bg-background-50 px-4 pt-4" testID="dispatcher-desk-screen">
       {header}
       {signInPrompt}
+      {languages}
+      {languageSheet}
       {tabBar}
       <View className="mt-2 flex-1">
         {tab === 'team' ? (

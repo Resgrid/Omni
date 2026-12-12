@@ -387,7 +387,7 @@ describe('browser microphone prompt (web, Electron)', () => {
     expect(useLiveKitStore.getState().isConnecting).toBe(true);
     await jest.advanceTimersByTimeAsync(1);
 
-    await expect(join).resolves.toMatchObject({ ok: false, error: { code: 'timeout', roomName: 'Fireground' } });
+    await expect(join).resolves.toMatchObject({ ok: false, error: { code: 'timeout', message: 'microphone permission timed out after 60s', roomName: 'Fireground' } });
     expect(useLiveKitStore.getState()).toMatchObject({ isConnecting: false, lastError: { code: 'timeout' } });
     expect(FakeRoom.instances).toHaveLength(0);
   });

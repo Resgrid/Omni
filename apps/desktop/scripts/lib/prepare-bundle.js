@@ -6,7 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const { computeVariantVersion, loadVariant, variantsDir } = require('@resgrid/config-plugins');
+const { versionFromEnv, loadVariant, variantsDir } = require('@resgrid/config-plugins');
 
 const { createVariantConfig } = require('../../src/core/variant-config');
 
@@ -43,7 +43,7 @@ function directorySize(dir) {
  */
 function prepareBundle({ variant, bundleDir, webDir = defaultWebDir(variant), runNumber = 0, channel = 'production', updateBaseUrl = null, log = console }) {
   const manifest = loadVariant(variant);
-  const { electronVersion } = computeVariantVersion(manifest, runNumber);
+  const { electronVersion } = versionFromEnv(manifest, runNumber);
   const config = createVariantConfig(manifest, { version: electronVersion, channel, updateBaseUrl });
 
   let webSource = null;

@@ -53,6 +53,7 @@ export const routes = defineRoutes([
   'recurringCallEdit',
   'recurringCallAlerts',
   'dispatcherDesk',
+  'dispatcherDeskIntakeReview',
   'dispatcherDeskItem',
   'dispatcherDeskItemCall',
   'dispatcherDeskBreaks',

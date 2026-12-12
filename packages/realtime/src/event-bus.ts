@@ -49,6 +49,8 @@ export interface RealtimeEventMap {
   recurringCallAlertsUpdated: IdEventArgs;
   /** The dispatcher's user id, then the payload `{ userId, state }`: reload the desk. */
   dispatcherDeskUpdated: IdEventArgs;
+  /** Targeted refresh only. Caption content is retrieved through the authorized API. */
+  dispatcherCaptionReady: [];
   /** The routed item's id, then the payload `{ itemId, state, assignedUserId, kind }`: reload the desk (and that item). */
   dispatcherQueueUpdated: IdEventArgs;
   /** The call id of an intake text thread, then `{ conversationId, state, handler }`: reload the desk item linked to it. */

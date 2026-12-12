@@ -42,6 +42,7 @@ import { protocolsEndpoints } from './endpoints/protocols/protocols';
 import { recallsEndpoints } from './endpoints/recalls/recalls';
 import { recordsEndpoints } from './endpoints/records/records';
 import { recurringCallsEndpoints } from './endpoints/recurring-calls/recurring-calls';
+import { releaseNotesEndpoints } from './endpoints/release-notes/release-notes';
 import { reviewsEndpoints } from './endpoints/reviews/reviews';
 import { rotationsEndpoints } from './endpoints/rotations/rotations';
 import { routesEndpoints } from './endpoints/routes/routes';
@@ -113,6 +114,7 @@ export const endpointDomains = {
   recalls: recallsEndpoints,
   records: recordsEndpoints,
   'recurring-calls': recurringCallsEndpoints,
+  'release-notes': releaseNotesEndpoints,
   reviews: reviewsEndpoints,
   rotations: rotationsEndpoints,
   routes: routesEndpoints,

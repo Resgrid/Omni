@@ -2,6 +2,7 @@ import { type ApiCachePolicy, getConfig } from '@resgrid/api';
 import {
   clientHeaders,
   enforceAppAccess,
+  expoDeviceLabels,
   FeatureFlagKeys,
   getActiveDepartmentId,
   getBaseApiUrl,
@@ -17,7 +18,7 @@ import {
   useAuthStore,
 } from '@resgrid/auth';
 import { getActiveVariant, type VariantManifest } from '@resgrid/config';
-import { analyticsService, getEnv, initSentry, logger, setSentryUser } from '@resgrid/core';
+import { analyticsService, getAppVersionInfo, getEnv, initSentry, logger, setSentryUser } from '@resgrid/core';
 import { configureData, refreshDataWorkingSet } from '@resgrid/data';
 import { getCurrentLanguage, initI18n, isSupportedLanguage, LEGACY_LANGUAGE_STORAGE_KEY, loadLanguage } from '@resgrid/i18n';
 import { configureLocation, type LocationSettings } from '@resgrid/location';
@@ -309,6 +310,11 @@ export function createStartupSteps(config: AppShellConfig): InitStep[] {
           logger,
           setTelemetryUser,
           isMobileApp: env.IS_MOBILE_APP,
+          deviceLabels: () => {
+            const base = expoDeviceLabels();
+
+            return { ...base, appVersion: getAppVersionInfo()?.version ?? base.appVersion };
+          },
           apiCache: createApiCacheBridge(offline.apiCache),
           cachePolicy: cachePolicyFor(manifest),
         });

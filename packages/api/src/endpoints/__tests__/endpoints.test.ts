@@ -292,6 +292,24 @@ describe('inbox, records, images', () => {
   });
 });
 
+describe('release notes', () => {
+  it('queries releases, details, whats-new and posts read receipts', async () => {
+    const { ctx, adapter } = createTestContext();
+    await api.getReleaseNotes(ctx, { product: 'omni', variant: 'responder', cursor: 'c1', take: 10 });
+    expect(lastRequest(adapter).url).toBe('/ReleaseNotes/GetReleases?product=omni&variant=responder&cursor=c1&take=10');
+
+    await api.getReleaseNote(ctx, { product: 'omni', variant: 'responder', version: '2026.12.2' });
+    expect(lastRequest(adapter).url).toBe('/ReleaseNotes/GetRelease?product=omni&variant=responder&version=2026.12.2');
+
+    await api.getWhatsNewReleases(ctx, { product: 'omni', variant: 'responder', installedVersion: '2026.12.1' });
+    expect(lastRequest(adapter).url).toBe('/ReleaseNotes/GetWhatsNew?product=omni&variant=responder&installedVersion=2026.12.1');
+
+    await api.markReleaseNotesRead(ctx, { version: '2026.12.2', generation: 5 });
+    expect(lastRequest(adapter)).toMatchObject({ method: 'post', url: '/ReleaseNotes/MarkRead' });
+    expect(body(lastRequest(adapter))).toEqual({ version: '2026.12.2', generation: 5 });
+  });
+});
+
 describe('package surface', () => {
   it('exports every domain function from the package root without name collisions', () => {
     const root = path.resolve(__dirname, '..');

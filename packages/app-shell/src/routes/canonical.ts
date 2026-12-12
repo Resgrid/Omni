@@ -233,6 +233,7 @@ export const CANONICAL_ROUTES = {
   // Dispatch: the dispatcher desk — the queue (`?itemId=` opens an item, `?breakId=` the breaks), one item, a call created
   // from an item's conversation, and the breaks with the team's coverage timeline.
   dispatcherDesk: route('/desk', [], dispatcherDesk),
+  dispatcherDeskIntakeReview: route('/desk/intake-review/[id]', ['id'], dispatcherDesk),
   dispatcherDeskItem: route('/desk/item/[id]', ['id'], dispatcherDesk),
   dispatcherDeskItemCall: route('/desk/item/[id]/call', ['id'], dispatcherDesk),
   dispatcherDeskBreaks: route('/desk/breaks', [], dispatcherDesk),
