@@ -189,9 +189,6 @@
     "anti-slop/require-readable-spacing": 5,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
-  "apps/omni/e2e/maestro/run-maestro.mjs": {
-    "anti-slop/require-readable-spacing": 9
-  },
   "apps/omni/e2e/support/electron-app.ts": {
     "anti-slop/require-readable-spacing": 18,
     "anti-slop/require-safety-comment-for-type-assertion": 1
