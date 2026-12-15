@@ -2,6 +2,7 @@
 import './test-setup';
 
 import { ApiError } from '@resgrid/api';
+import { getBaseApiUrl } from '@resgrid/auth';
 import { createMemoryKvBackend, DurableKv, scopeKey } from '@resgrid/offline';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
@@ -65,6 +66,45 @@ describe('Release notes (Settings & Startup)', () => {
     expect(isAllowedReleaseUrl('https://evil.example/phish')).toBe(false);
     expect(isAllowedReleaseUrl('https://github.com/other/repo/releases/tag/v1')).toBe(false);
     expect(isAllowedReleaseUrl('http://docs.resgrid.com/insecure')).toBe(false);
+  });
+
+  it('allows links and media from the server the app talks to now (a self-hosted one), not the build’s default only', async () => {
+    jest.mocked(getBaseApiUrl).mockReturnValue('https://rg.example.org/api/v4');
+
+    try {
+      mockGetWhatsNewReleases.mockResolvedValueOnce({ Data: { Generation: 7, Releases: [], NextBeforeVersion: null, UpdateAvailable: null } });
+      const release = { Version: '2026.12.2', Title: 'December update', Variant: 'responder', Unread: false, SummaryHtml: '<p>Summary</p>' };
+      mockGetReleaseNotes.mockResolvedValueOnce({ Data: { Generation: 7, NextBeforeVersion: null, UpdateAvailable: null, Releases: [{ ...release, Items: [] }] } });
+      mockGetReleaseNote.mockResolvedValueOnce({
+        Data: {
+          Generation: 7,
+          NextBeforeVersion: null,
+          UpdateAvailable: null,
+          Releases: [
+            {
+              ...release,
+              Items: [{ Key: 'i1', Category: 'New', Title: 'Faster sync', BodyHtml: '<p>Done</p>', DocsUrl: 'https://rg.example.org/docs/sync', LessonUrl: 'https://evil.example/lesson' }],
+            },
+          ],
+        },
+      });
+
+      await render(<WhatsNewSection />);
+      await waitFor(() => expect(screen.getByTestId('settings-whats-new-row')).toBeTruthy());
+      await act(async () => {
+        fireEvent.press(screen.getByTestId('settings-whats-new-row'));
+      });
+      await waitFor(() => expect(screen.getByText('December update')).toBeTruthy());
+      await act(async () => {
+        fireEvent.press(screen.getByText('December update'));
+      });
+
+      await waitFor(() => expect(screen.getByText('release_notes.open_docs')).toBeTruthy());
+      expect(screen.queryByText('release_notes.open_lesson')).toBeNull();
+      expect(isAllowedReleaseUrl('https://rg.example.org/docs/sync')).toBe(false);
+    } finally {
+      jest.mocked(getBaseApiUrl).mockReturnValue('https://api.resgrid.com/api/v4');
+    }
   });
 
   it('hides the What’s New section when an older server returns 404', async () => {

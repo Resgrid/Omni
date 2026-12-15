@@ -487,7 +487,8 @@ export class Outbox {
         }
       }
 
-      if (handler.refresh) this.startRefresh(handler, event, response);
+      // afterAck can await (a created call reads itself back): a session change meanwhile starts no refresh for the session that left.
+      if (handler.refresh && this.isCurrentSession(event.scope)) this.startRefresh(handler, event, response);
 
       return 'sent';
     } catch (error) {

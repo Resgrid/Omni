@@ -2,7 +2,7 @@ import { addLocalDays, parseApiUtcDate, zonedDateKey } from '@resgrid/core/utils
 import { segmentsRunningAt, type ShiftRosterWindow } from '@resgrid/data';
 import { type RosterSegmentResultData, RosterSegmentSource } from '@resgrid/models';
 
-import { sortSegmentsByName } from './roster-format';
+import { shownRosterSegments, sortSegmentsByName } from './roster-format';
 
 // Dispatch's "On duty" (Shifts SM2 §5.4 Dispatch): who is on now from the resolved roster, every source (standing roster, sign-ups, trades,
 // static crews, holdovers…), grouped by the shift or crew they are on, and who still starts later today. Department-local dates (SF-17).
@@ -22,9 +22,6 @@ export interface OnDutyGroup {
   segments: RosterSegmentResultData[];
 }
 
-/** Hidden members stay off the lists (as on the personnel list). */
-const shown = (segments: readonly RosterSegmentResultData[]): RosterSegmentResultData[] => segments.filter((segment) => !segment.IsHiddenMember);
-
 const groupOf = (segment: RosterSegmentResultData): Pick<OnDutyGroup, 'key' | 'kind' | 'label'> => {
   if (segment.ShiftId) return { key: `shift:${segment.ShiftId}`, kind: 'shift', label: segment.ShiftName?.trim() || null };
 
@@ -40,7 +37,7 @@ const KIND_ORDER: Record<OnDutyGroup['kind'], number> = { shift: 0, crew: 1, oth
 export const groupOnDutyNow = (segments: readonly RosterSegmentResultData[], nowMs: number): OnDutyGroup[] => {
   const groups = new Map<string, OnDutyGroup>();
 
-  for (const segment of segmentsRunningAt(shown(segments), nowMs)) {
+  for (const segment of segmentsRunningAt(shownRosterSegments(segments), nowMs)) {
     const group = groupOf(segment);
     const entry = groups.get(group.key) ?? { ...group, segments: [] };
 
@@ -55,7 +52,7 @@ export const groupOnDutyNow = (segments: readonly RosterSegmentResultData[], now
 
 /** Who starts later today (department-local date), not yet on: by start time, then name. */
 export const startingLaterToday = (segments: readonly RosterSegmentResultData[], nowMs: number, today: string, zoneId: string | null | undefined): RosterSegmentResultData[] =>
-  shown(segments)
+  shownRosterSegments(segments)
     .filter((segment) => {
       const start = parseApiUtcDate(segment.StartsOnUtc)?.getTime();
 

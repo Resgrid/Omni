@@ -277,6 +277,9 @@ export const useTimecardsStore = create<TimecardsState>()((set, get) => {
 
         if (!requirement || generation !== runner.generation() || !(await requestDataStepUp(requirement))) throw cause;
 
+        // Signed out or switched department while the sheet was open: the command is never sent under the next session.
+        if (generation !== runner.generation()) throw cause;
+
         return unwrapItem(await send());
       }
     };
@@ -372,8 +375,13 @@ export const useTimecardsStore = create<TimecardsState>()((set, get) => {
 
       const result = await runner.run(
         'card',
-        // The writes are counted when the request leaves: a write that landed while it waited is already in the copy it reads.
-        async () => ({ detail: unwrapItem(await getTimecard(ctx(), { id })), writes: cardWrites.get(id) ?? 0 }),
+        // The writes are counted before the request leaves (read after the await, a write that landed while it waited would be
+        // counted too, and the stale copy would win): a write that landed while it waited is newer than the copy it reads.
+        async () => {
+          const writes = cardWrites.get(id) ?? 0;
+
+          return { detail: unwrapItem(await getTimecard(ctx(), { id })), writes };
+        },
         () => ({}),
         { flightKey: `card:${id}`, raceKey: `card:${id}`, trailing: options?.bypassCache === true }
       );

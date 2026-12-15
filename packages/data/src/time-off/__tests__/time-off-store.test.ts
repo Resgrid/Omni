@@ -139,6 +139,17 @@ describe('time off store', () => {
     expect(await store().preview(input)).toEqual({ ok: false, refusal: 'network' });
   });
 
+  it('a preview that fails after the session changed does not turn time off unavailable for the next session', async () => {
+    jest.mocked(api.previewTimeOff).mockImplementationOnce(async () => {
+      defaultResetRegistry.getStoreResets().get('data.time-off')?.('logout');
+
+      throw httpError(404);
+    });
+
+    expect(await store().preview({ TimeOffTypeId: 3, StartDate: '2026-12-24', EndDate: '2026-12-25', IsPartial: false })).toEqual({ ok: false, refusal: 'unknown' });
+    expect(store().availability).toBe('unknown');
+  });
+
   it('submits with the reason trimmed and reads my time off again', async () => {
     jest.mocked(api.submitTimeOff).mockResolvedValueOnce(ok(action({ TimeOffRequestId: 9 })));
     jest.mocked(api.getMyTimeOff).mockResolvedValue(ok([row(9)]));

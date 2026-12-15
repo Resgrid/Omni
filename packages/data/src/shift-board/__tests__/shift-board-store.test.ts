@@ -136,6 +136,21 @@ describe('shift board store: reads and writes', () => {
     expect(refreshBadgeCountsSoon).toHaveBeenCalledTimes(1);
   });
 
+  it('reads nothing for the next session when the session changes while a write is out', async () => {
+    jest.mocked(api.assignBoardMember).mockImplementationOnce(async () => {
+      await reset();
+      // The next session's own write on the same day is in flight: the late answer must not clear its busy flag.
+      useShiftBoardStore.setState({ busyDayIds: { '41': true } });
+
+      return { Status: 'success', Data: null };
+    });
+
+    await expect(useShiftBoardStore.getState().assignMember({ ShiftDayId: 41, UserId: 'u1', GroupId: 7, Scope: 1 })).resolves.toMatchObject({ success: true });
+    expect(api.getShiftBoardDay).not.toHaveBeenCalled();
+    expect(refreshBadgeCountsSoon).not.toHaveBeenCalled();
+    expect(useShiftBoardStore.getState().busyDayIds).toEqual({ '41': true });
+  });
+
   it('does not read the day again after a refusal, and passes the labor rule findings on', async () => {
     const finding = { LaborRuleSetId: 1, RuleSetVersion: 1, LaborRuleId: 2, Kind: 1, Severity: 2, Measured: 60, Limit: 56, Message: 'Over 56 hours' };
 

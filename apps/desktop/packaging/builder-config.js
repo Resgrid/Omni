@@ -152,7 +152,7 @@ function createAppPackageJson(manifest, runNumber = 0) {
  */
 function createBuilderConfig({ manifest, runNumber = 0, channel = 'production', env = process.env, electronVersion = installedElectronVersion(), appDir = APP_STAGE_DIR, modulesDir = MODULES_STAGE_DIR }) {
   const electron = manifest.identity.electron;
-  const { version, electronVersion: appVersion } = versionFromEnv(manifest, runNumber);
+  const { version, electronVersion: appVersion } = versionFromEnv(manifest, runNumber, env);
   const names = artifactNames(manifest, version);
   const icons = variantIcons(manifest);
   const feedUrl = resolveUpdateFeedUrl(env.UPDATE_BASE_URL, manifest.id, channel);

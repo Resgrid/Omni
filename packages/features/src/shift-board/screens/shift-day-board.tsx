@@ -232,7 +232,8 @@ export default function ShiftDayBoardScreen({ shiftDayId }: ShiftDayBoardScreenP
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { padding: 16, paddingBottom: 40 },
-  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
-  groupsColumn: { flex: 3 },
+  columns: { flexDirection: 'row', alignItems: 'flex-start' },
+  // The space between the columns as a margin: `gap` in a StyleSheet is not applied the same on web and Electron.
+  groupsColumn: { flex: 3, marginRight: 16 },
   poolColumn: { flex: 2 },
 });

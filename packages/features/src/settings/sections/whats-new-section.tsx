@@ -1,6 +1,6 @@
 import { ApiError, getReleaseNote, getReleaseNotes, getWhatsNewReleases, markReleaseNotesRead, type ReleaseNoteItemView, type ReleaseNoteView, type ReleaseUpdateView, unwrapV4Data } from '@resgrid/api';
-import { clientHeaders, useAuthStore } from '@resgrid/auth';
-import { checkForAppUpdate, getAppUpdatesState, getAppVersionInfo, getElectronBridge, getEnv, getNativeAppVersion, isElectron } from '@resgrid/core';
+import { clientHeaders, getBaseApiUrl, useAuthStore } from '@resgrid/auth';
+import { checkForAppUpdate, getAppUpdatesState, getAppVersionInfo, getElectronBridge, getNativeAppVersion, isElectron } from '@resgrid/core';
 import { type DataSessionScope, getDataApiContext, getDataSessionScope } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { type DurableKv, isSameSession, scopeKey } from '@resgrid/offline';
@@ -78,8 +78,11 @@ export function isAllowedReleaseUrl(url: string, apiBaseUrl?: string): boolean {
   }
 }
 
+/** The server the app talks to now (a self-hosted one chosen in Settings, else the build's default): its links and media are allowed. */
+const activeApiUrl = (): string => getBaseApiUrl();
+
 const openUrl = (url: string) => {
-  if (!isAllowedReleaseUrl(url, getEnv().BASE_API_URL)) return;
+  if (!isAllowedReleaseUrl(url, activeApiUrl())) return;
   void Linking.openURL(url).catch(() => undefined);
 };
 
@@ -163,7 +166,7 @@ function ReleaseContents({ release, onNavigate }: { release: ReleaseNoteView; on
             </HStack>
             <Heading size="xs">{item.Title}</Heading>
             <HtmlRenderer html={item.BodyHtml} autoHeight onLinkPress={openUrl} />
-            {item.MediaUrl && isAllowedReleaseUrl(item.MediaUrl, getEnv().BASE_API_URL) ? (
+            {item.MediaUrl && isAllowedReleaseUrl(item.MediaUrl, activeApiUrl()) ? (
               <Image source={{ uri: item.MediaUrl }} accessibilityLabel={item.AltText || item.Title} style={{ width: '100%', height: 180, borderRadius: 6 }} resizeMode="contain" />
             ) : null}
             {item.AppRoute || item.LessonUrl || item.DocsUrl ? (
@@ -173,12 +176,12 @@ function ReleaseContents({ release, onNavigate }: { release: ReleaseNoteView; on
                     <ButtonText>{t('release_notes.open_screen')}</ButtonText>
                   </Button>
                 ) : null}
-                {item.LessonUrl && isAllowedReleaseUrl(item.LessonUrl, getEnv().BASE_API_URL) ? (
+                {item.LessonUrl && isAllowedReleaseUrl(item.LessonUrl, activeApiUrl()) ? (
                   <Button size="xs" variant="outline" onPress={() => openUrl(item.LessonUrl!)}>
                     <ButtonText>{t('release_notes.open_lesson')}</ButtonText>
                   </Button>
                 ) : null}
-                {item.DocsUrl && isAllowedReleaseUrl(item.DocsUrl, getEnv().BASE_API_URL) ? (
+                {item.DocsUrl && isAllowedReleaseUrl(item.DocsUrl, activeApiUrl()) ? (
                   <Button size="xs" variant="outline" onPress={() => openUrl(item.DocsUrl!)}>
                     <ButtonText>{t('release_notes.open_docs')}</ButtonText>
                   </Button>
@@ -435,7 +438,7 @@ export function WhatsNewSection() {
         ? () => {
             void checkForAppUpdate('manual');
           }
-        : update?.Destination && isAllowedReleaseUrl(update.Destination, getEnv().BASE_API_URL)
+        : update?.Destination && isAllowedReleaseUrl(update.Destination, activeApiUrl())
           ? () => {
               openUrl(update.Destination!);
             }

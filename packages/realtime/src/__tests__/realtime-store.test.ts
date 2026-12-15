@@ -271,6 +271,21 @@ describe('realtime store', () => {
       expect(state().lastEventName).toBe('shiftRosterUpdated');
     });
 
+    it('forwards dispatcherCaptionReady as a bare refresh ping (the hub’s cursor is not passed on)', async () => {
+      setupRealtime(VARIANTS.dispatch);
+      const captions = jest.fn();
+      onRealtimeEvent('dispatcherCaptionReady', captions);
+      await state().connectEventingHub();
+      const connection = fakeSignalR.latest(EVENTING);
+      expect(connection.handlers.has('dispatcherCaptionReady')).toBe(true);
+
+      connection.serverPush('dispatcherCaptionReady', 'cursor-17');
+
+      expect(captions).toHaveBeenCalledTimes(1);
+      expect(captions.mock.calls[0]).toEqual([]);
+      expect(state().lastEventName).toBe('dispatcherCaptionReady');
+    });
+
     it.each(['responder', 'unit', 'ic', 'dispatch', 'bigboard'] as const)('forwards aiDestinationAdviceUpdated with the call id and payload in %s (every app opens call detail)', async (variant) => {
       setupRealtime(VARIANTS[variant]);
       const advice = jest.fn();

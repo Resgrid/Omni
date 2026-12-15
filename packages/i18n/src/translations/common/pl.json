@@ -8482,6 +8482,7 @@
     "none": "Nic do podpisania",
     "none_help": "Tutaj pojawiają się zatwierdzenia i kontrasygnaty, które na Ciebie czekają.",
     "load_failed": "Nie udało się wczytać Twoich podpisów.",
+    "sheet_load_failed": "Nie udało się wczytać tego elementu. Sprawdź połączenie i spróbuj ponownie.",
     "unavailable": "Podpisywanie w aplikacji jest niedostępne",
     "unavailable_help": "Ten serwer nie oferuje podpisywania w aplikacji. Podpisz na stronie Resgrid.",
     "not_found": "Nie znaleziono tej prośby. Może być zamknięta lub nie jest do podpisu przez Ciebie.",

@@ -8482,6 +8482,7 @@
     "none": "Nichts zu unterschreiben",
     "none_help": "Genehmigungen und Gegenzeichnungen, die auf Sie warten, erscheinen hier.",
     "load_failed": "Ihre Unterschriften konnten nicht geladen werden.",
+    "sheet_load_failed": "Dieses Element konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "unavailable": "Unterschreiben in der App ist nicht verfügbar",
     "unavailable_help": "Dieser Server bietet das Unterschreiben in der App nicht an. Unterschreiben Sie stattdessen auf der Resgrid-Website.",
     "not_found": "Diese Anfrage wurde nicht gefunden. Sie ist vielleicht geschlossen oder nicht von Ihnen zu unterschreiben.",

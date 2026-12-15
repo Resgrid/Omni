@@ -210,6 +210,31 @@ describe('signatures store: signing a step', () => {
 
       await expect(useSignaturesStore.getState().signStep(stepView())).resolves.toEqual({ ok: false, code: 'step_up_required' });
     });
+
+    it('never sends the signature under the next session when the session changes while the step-up is open', async () => {
+      requestStepUp.mockImplementationOnce(async () => {
+        await reset();
+
+        return true;
+      });
+      jest.mocked(api.signStep).mockRejectedValueOnce(problemStepUp());
+
+      await useSignaturesStore.getState().signStep(stepView({ MyLevel: SignatureLevel.StepUp }));
+      expect(api.signStep).toHaveBeenCalledTimes(1);
+      expect(api.getSignatureStep).not.toHaveBeenCalled();
+    });
+
+    it('asks the next session for no step-up when the refusal lands after the session changed', async () => {
+      jest.mocked(api.signStep).mockImplementationOnce(async () => {
+        await reset();
+
+        throw problemStepUp();
+      });
+
+      await useSignaturesStore.getState().signStep(stepView({ MyLevel: SignatureLevel.StepUp }));
+      expect(requestStepUp).not.toHaveBeenCalled();
+      expect(api.signStep).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
@@ -240,6 +265,19 @@ describe('signatures store: signing a point', () => {
     await expect(useSignaturesStore.getState().signPoint(point())).resolves.toEqual({ ok: true, code: 'signed' });
     expect(requestStepUp.mock.calls[0]?.[0]).toEqual(SIGNATURES_STEP_UP);
     expect(api.signPoint).toHaveBeenCalledTimes(2);
+  });
+
+  it('never signs the point under the next session when the session changes while the step-up is open', async () => {
+    requestStepUp.mockImplementationOnce(async () => {
+      await reset();
+
+      return true;
+    });
+    jest.mocked(api.signPoint).mockRejectedValueOnce(bodyStepUp());
+
+    await useSignaturesStore.getState().signPoint(point());
+    expect(api.signPoint).toHaveBeenCalledTimes(1);
+    expect(api.getSignaturePoint).not.toHaveBeenCalled();
   });
 
   it('reads a 409 as already signed when the member signed, else as changed', async () => {
@@ -321,6 +359,19 @@ describe('signatures store: signed on paper', () => {
 
     await expect(useSignaturesStore.getState().recordPaperSignature(paper)).resolves.toEqual({ ok: true, code: 'recorded' });
     expect(requestStepUp.mock.calls[0]?.[0]).toEqual(SIGNATURES_STEP_UP);
+  });
+
+  it('never records the attestation under the next session when the session changes while the step-up is open', async () => {
+    requestStepUp.mockImplementationOnce(async () => {
+      await reset();
+
+      return true;
+    });
+    jest.mocked(api.recordPaperSignature).mockRejectedValueOnce(new ApiError({ kind: 'http', status: 400, data: { Data: { Succeeded: false, Error: 'StepUpRequired' } } }));
+
+    await useSignaturesStore.getState().recordPaperSignature(paper);
+    expect(api.recordPaperSignature).toHaveBeenCalledTimes(1);
+    expect(api.getSubjectSignatures).not.toHaveBeenCalled();
   });
 });
 

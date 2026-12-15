@@ -1,4 +1,6 @@
+import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { useDispatcherDeskStore } from '@resgrid/data';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { type ReporterLocationState, ReporterLocationStatus } from '@resgrid/models';
 import { Button, ButtonText, HStack, Pressable, Text, Textarea, TextareaInput, VStack } from '@resgrid/ui';
@@ -9,8 +11,12 @@ import { ReporterLocationMap, type ReporterMapPoint } from './reporter-location-
 
 const labels = ['ready', 'sending', 'accepted', 'unconfirmed', 'submitted', 'declined', 'expired', 'revoked', 'reviewed', 'dismissed', 'delivered', 'delivery_failed', 'applied'];
 
+/** When the reporter's device took the fix, in the department's zone. */
+const DEVICE_TIME: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
+
 export const ReporterLocationPanel = ({ itemId, initialLanguage }: { itemId: string; initialLanguage: 'en' | 'es' }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const timeZone = useDepartmentTimeZone();
   const [state, setState] = useState<ReporterLocationState | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [permission, setPermission] = useState(false);
@@ -18,7 +24,11 @@ export const ReporterLocationPanel = ({ itemId, initialLanguage }: { itemId: str
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  // Reads of the state (each newer one wins) and the panel's lifetime (backgrounding or leaving ends it): an action's busy flag and
+  // permission are cleared by the action itself, so a read that starts meanwhile (the poll) never leaves them set, and an action from
+  // before backgrounding never clears them for a newer one.
   const latest = useRef(0);
+  const lifecycle = useRef(0);
 
   const refresh = useCallback(() => {
     const generation = ++latest.current;
@@ -34,6 +44,7 @@ export const ReporterLocationPanel = ({ itemId, initialLanguage }: { itemId: str
   useEffect(() => {
     const invalidate = () => {
       latest.current++;
+      lifecycle.current++;
     };
 
     refresh();
@@ -75,6 +86,7 @@ export const ReporterLocationPanel = ({ itemId, initialLanguage }: { itemId: str
   const run = async (action: 'request' | 'revoke' | 'review' | 'apply', accept?: boolean) => {
     if (!state) return;
     const generation = ++latest.current;
+    const life = lifecycle.current;
     setBusy(true);
     setError(false);
 
@@ -96,8 +108,10 @@ export const ReporterLocationPanel = ({ itemId, initialLanguage }: { itemId: str
     } catch {
       if (generation === latest.current) setError(true);
     } finally {
-      setPermission(false);
-      setBusy(false);
+      if (life === lifecycle.current) {
+        setPermission(false);
+        setBusy(false);
+      }
     }
   };
 
@@ -156,7 +170,7 @@ export const ReporterLocationPanel = ({ itemId, initialLanguage }: { itemId: str
               {observation.AccuracyMeters != null ? ` (±${observation.AccuracyMeters} m)` : ''}
             </Text>
           ) : null}
-          {observation.DeviceTime ? <Text>{new Date(observation.DeviceTime).toLocaleString()}</Text> : null}
+          {observation.DeviceTime ? <Text>{formatUtcInDepartmentTime(observation.DeviceTime, timeZone, DEVICE_TIME, i18n.language)}</Text> : null}
           {observation.SiteCode ? (
             <Text selectable>
               {t('dispatcher_desk.reporter_location.site_code')} {observation.SiteCode}

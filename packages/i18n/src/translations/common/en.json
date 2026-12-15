@@ -8482,6 +8482,7 @@
     "none": "Nothing to sign",
     "none_help": "Approvals and countersignatures that wait for you show here.",
     "load_failed": "Your signatures could not be loaded.",
+    "sheet_load_failed": "This item could not be loaded. Check your connection and try again.",
     "unavailable": "Signing in the app is not available",
     "unavailable_help": "This server does not offer signing in the app. Sign on the Resgrid website instead.",
     "not_found": "This request could not be found. It may be closed or not yours to sign.",

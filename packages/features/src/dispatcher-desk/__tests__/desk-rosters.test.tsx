@@ -348,6 +348,41 @@ describe('DeskRostersScreen', () => {
     expect(mockFetchRange).toHaveBeenCalledTimes(1);
   });
 
+  it('a load that a newer one replaced credits nothing to the shift days: the newer outcome stands', async () => {
+    await renderScreen();
+    expect(screen.queryByTestId('desk-roster-47-failed')).toBeNull();
+
+    // A roster change starts a load whose first read (the earliest shift day, 47) hangs, then fails after a refresh's newer load answered.
+    let failLate: () => void = () => undefined;
+    mockFetchShiftDispatchers.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          failLate = () => {
+            // SAFETY: a DataError fixture; the screens read only its code and status.
+            useDispatcherDeskStore.setState((state) => ({ errors: { ...state.errors, roster: { code: 'network', status: null, messageKey: 'errors.network' } as never } }));
+            resolve();
+          };
+        })
+    );
+
+    // Each load reads its shift days one at a time: let every read of both loads settle.
+    const settleLoads = async () => {
+      for (let round = 0; round < 5; round += 1) await settle();
+    };
+
+    await act(() => emitRealtimeEvent('shiftRosterUpdated', '44', { shiftId: 3, shiftDayId: 44, day: TODAY, change: 'assigned' }));
+    await settleLoads();
+    await fireEvent.press(screen.getByTestId('desk-rosters-refresh'));
+    await settleLoads();
+    expect(screen.queryByTestId('desk-roster-47-failed')).toBeNull();
+
+    await act(async () => failLate());
+    await settleLoads();
+
+    expect(screen.queryByTestId('desk-roster-47-failed')).toBeNull();
+    expect(screen.getByTestId('desk-roster-47')).toBeTruthy();
+  });
+
   it('lays the rosters out two to a row on a tablet', async () => {
     await setWindow(1024, 768);
     await renderScreen();

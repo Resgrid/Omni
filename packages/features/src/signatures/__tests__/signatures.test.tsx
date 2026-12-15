@@ -282,6 +282,18 @@ describe('SignaturePointSheet', () => {
     await waitFor(() => expect(screen.getByTestId('signature-point-sheet-none', hidden)).toBeTruthy());
   });
 
+  it('says the point could not be loaded (offline, 5xx, 403) with a retry, never a spinner that never ends', async () => {
+    jest.mocked(api.getSignaturePoint).mockRejectedValueOnce(new ApiError({ kind: 'network', message: 'Network error' }));
+    await render(<SignaturePointSheet kind={42} subjectId="wo-5" isOpen onClose={jest.fn()} />);
+    await waitFor(() => expect(screen.getByTestId('signature-point-sheet-failed', hidden)).toHaveTextContent(/signatures\.sheet_load_failed/));
+    expect(screen.queryByTestId('signature-point-sheet-loading', hidden)).toBeNull();
+
+    jest.mocked(api.getSignaturePoint).mockResolvedValueOnce(ok(point({ SubjectId: 'wo-5' })));
+    await fireEvent.press(screen.getByTestId('signature-point-sheet-failed-retry', hidden));
+    await waitFor(() => expect(screen.getByTestId('signature-point-sheet-statement', hidden)).toBeTruthy());
+    expect(screen.queryByTestId('signature-point-sheet-failed', hidden)).toBeNull();
+  });
+
   it('shows why the member cannot sign, as the server says', async () => {
     jest.mocked(api.getSignaturePoint).mockResolvedValue(ok(point({ CanSign: false, CannotSignReason: 'Only the work order lead approves spend.' })));
     await render(<SignaturePointSheet kind={42} subjectId="wo-3" isOpen onClose={jest.fn()} />);
@@ -304,6 +316,17 @@ describe('PaperSignatureSheet', () => {
     await waitFor(() => expect(onRecorded).toHaveBeenCalled());
     expect(api.recordPaperSignature).toHaveBeenCalledWith(expect.anything(), { Kind: 6, SubjectId: 'tr-9', SignerName: 'Pat Doe', BoundRevisionSha256: 'rev-1' });
     expect(screen.getByTestId('paper-signature-sheet-outcome', hidden)).toHaveTextContent('signatures.outcome.recorded');
+  });
+
+  it('says the item could not be loaded (offline, 5xx, 403) with a retry, never a spinner that never ends', async () => {
+    jest.mocked(api.getSubjectSignatures).mockRejectedValueOnce(new ApiError({ kind: 'http', status: 503 }));
+    await render(<PaperSignatureSheet kind={6} subjectId="tr-7" isOpen onClose={jest.fn()} />);
+    await waitFor(() => expect(screen.getByTestId('paper-signature-sheet-failed', hidden)).toHaveTextContent(/signatures\.sheet_load_failed/));
+    expect(screen.queryByTestId('paper-signature-sheet-loading', hidden)).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('paper-signature-sheet-failed-retry', hidden));
+    await waitFor(() => expect(screen.getByTestId('paper-signature-sheet-name', hidden)).toBeTruthy());
+    expect(screen.queryByTestId('paper-signature-sheet-failed', hidden)).toBeNull();
   });
 
   it('shows the attestation that stands instead of the form, and says when the item takes none', async () => {

@@ -1,7 +1,7 @@
 import { addLocalDays } from '@resgrid/core/utils/dates';
 import { rangeKey, type ShiftRosterRangeRequest, useShiftRosterStore } from '@resgrid/data';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
-import { formatRosterDay, formatRosterWindow, formatShiftDayNeeds, rosterMemberName, RosterStaleBanner, sortSegmentsByName } from '@resgrid/features/shift-roster';
+import { formatRosterDay, formatRosterWindow, formatShiftDayNeeds, rosterMemberName, RosterStaleBanner, shownRosterSegments, sortSegmentsByName } from '@resgrid/features/shift-roster';
 import { useTranslation } from '@resgrid/i18n';
 import type { RosterRangeShiftDayData } from '@resgrid/models';
 import { useRealtimeRefetch } from '@resgrid/realtime';
@@ -38,11 +38,11 @@ export interface ShiftWeekAgendaProps {
   onOpenShiftDay: (shiftDayId: string) => void;
 }
 
-/** The members on a shift day's roster (not on leave), each once, in name order. */
+/** The members on a shift day's roster (not on leave, not hidden), each once, in name order. */
 const rosterNames = (shiftDay: RosterRangeShiftDayData, t: (key: string) => string): string[] => {
   const seen = new Set<string>();
 
-  return sortSegmentsByName(shiftDay.Segments).flatMap((segment) => {
+  return sortSegmentsByName(shownRosterSegments(shiftDay.Segments)).flatMap((segment) => {
     if (segment.OnLeave || seen.has(segment.UserId)) return [];
     seen.add(segment.UserId);
 

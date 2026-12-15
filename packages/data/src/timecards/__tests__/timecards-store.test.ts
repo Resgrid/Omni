@@ -142,6 +142,26 @@ describe('timecards store: access and my timecard', () => {
     expect(useTimecardsStore.getState().cardsById['card-2']).toBeUndefined();
     expect(useTimecardsStore.getState().missingCardIds['card-2']).toBe(true);
   });
+
+  it('keeps a write that lands while a read of the card is out (the older copy the read brings back is dropped)', async () => {
+    jest.mocked(api.getMyTimecard).mockResolvedValueOnce(ok(detail()));
+    await useTimecardsStore.getState().fetchMyTimecard(null);
+    let answerRead: (value: { Data: WorkforceTimecardDetailView; Status: string }) => void = () => undefined;
+    jest.mocked(api.getTimecard).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerRead = resolve;
+        })
+    );
+
+    const read = useTimecardsStore.getState().fetchTimecard('card-1', { bypassCache: true });
+    jest.mocked(api.submitTimecard).mockResolvedValueOnce(ok(detail({ Timecard: { ...detail().Timecard, State: TimecardState.Submitted, Revision: 4 } })));
+    await expect(useTimecardsStore.getState().submit('card-1')).resolves.toBe(true);
+    answerRead(ok(detail({}, 3)));
+    await read;
+
+    expect(useTimecardsStore.getState().cardsById['card-1']?.Timecard).toMatchObject({ State: TimecardState.Submitted, Revision: 4 });
+  });
 });
 
 describe('timecards store: card commands', () => {
@@ -196,6 +216,19 @@ describe('timecards store: card commands', () => {
         { TimecardId: 'card-1', Revision: 3 },
       ]);
       expect(useTimecardsStore.getState()).toMatchObject({ actionError: null, cardsById: { 'card-1': { Timecard: { State: TimecardState.Approved, Revision: 4 } } } });
+    });
+
+    it('never sends the approval under the next session when the session changes while the check is open', async () => {
+      requestStepUp.mockImplementationOnce(async () => {
+        await reset();
+
+        return true;
+      });
+      jest.mocked(api.approveTimecard).mockRejectedValueOnce(stepUpRefusal());
+
+      await expect(useTimecardsStore.getState().approve('card-1')).resolves.toBe(false);
+      expect(api.approveTimecard).toHaveBeenCalledTimes(1);
+      expect(useTimecardsStore.getState()).toMatchObject({ actionError: null, cardsById: {} });
     });
 
     it('leaves the approval refused when the supervisor closes the check', async () => {

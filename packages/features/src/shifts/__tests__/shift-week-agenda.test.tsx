@@ -107,7 +107,9 @@ describe('ShiftWeekAgenda (SM2 multi-day calendar)', () => {
   });
 
   it('shows a night shift on its own day and continued the next morning, with staffing, needs and the roster', async () => {
-    seed({ ranges: { [KEY]: range([night]) }, readAt: { [KEY]: NOW.getTime() } });
+    const withHidden = { ...night, Segments: [...night.Segments, segment('u3', 'Hidden Member', { IsHiddenMember: true })] };
+
+    seed({ ranges: { [KEY]: range([withHidden]) }, readAt: { [KEY]: NOW.getTime() } });
     await renderAgenda();
 
     const monday = within(screen.getByTestId('shift-week-day-2026-12-07'));
@@ -118,6 +120,8 @@ describe('ShiftWeekAgenda (SM2 multi-day calendar)', () => {
     // On leave is not on the roster line (and never shows its type).
     expect(monday.getByText('Alex Night')).toBeOnTheScreen();
     expect(monday.queryByText(/Cy Leave/)).toBeNull();
+    // Hidden members stay off the roster line, as on the personnel list.
+    expect(monday.queryByText(/Hidden Member/)).toBeNull();
 
     const tuesday = within(screen.getByTestId('shift-week-day-2026-12-08'));
     expect(tuesday.getByTestId('shift-week-entry-41-continued')).toBeOnTheScreen();

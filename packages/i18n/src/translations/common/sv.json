@@ -8482,6 +8482,7 @@
     "none": "Inget att signera",
     "none_help": "Godkännanden och kontrasigneringar som väntar på dig visas här.",
     "load_failed": "Dina signaturer kunde inte läsas in.",
+    "sheet_load_failed": "Objektet kunde inte läsas in. Kontrollera anslutningen och försök igen.",
     "unavailable": "Signering i appen är inte tillgänglig",
     "unavailable_help": "Den här servern erbjuder inte signering i appen. Signera på Resgrids webbplats i stället.",
     "not_found": "Begäran hittades inte. Den kan vara stängd eller inte din att signera.",

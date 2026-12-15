@@ -296,11 +296,17 @@ export const useTimeOffStore = create<TimeOffState>()((set, get) => {
     },
 
     preview: async (input) => {
+      // A preview that settles after a reset (sign-out, another department) says nothing about the next session's department.
+      const generation = runner.generation();
+
       try {
         const preview = unwrapItem(await previewTimeOff(ctx(), input));
 
+        if (generation !== runner.generation()) return { ok: false, refusal: 'unknown' };
+
         return preview ? { ok: true, preview } : { ok: false, refusal: 'unknown' };
       } catch (error) {
+        if (generation !== runner.generation()) return { ok: false, refusal: 'unknown' };
         const code = timeOffFailureCode(toDataError(error));
 
         if (code === 'unavailable') set({ availability: 'unavailable' });

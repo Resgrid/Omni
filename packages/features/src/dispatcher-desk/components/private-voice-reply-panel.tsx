@@ -18,6 +18,16 @@ const playbackLabels = {
   [HostedVoicePlaybackState.ConnectionEnded]: 'connection_ended',
 };
 
+/** Playback states that can still change (Core's active set): the status is polled only while it is in one. */
+const IN_PROGRESS = new Set<HostedVoicePlaybackState>([HostedVoicePlaybackState.Preparing, HostedVoicePlaybackState.Requested, HostedVoicePlaybackState.Playing, HostedVoicePlaybackState.InterruptionUnconfirmed]);
+
+const PLAYBACK_POLL_MS = 2000;
+
+/** After a reply is spoken or cancelled, how long the status is polled before the new playback shows up as in progress. */
+const PLAYBACK_WATCH_MS = 30_000;
+
+const isPlaybackInProgress = (playback: HostedVoicePlaybackStatus | null): boolean => (playback ? IN_PROGRESS.has(playback.State) : false);
+
 export const PrivateVoiceReplyPanel = ({ itemId, version }: { itemId: string; version?: number }) => {
   const { t, i18n } = useTranslation();
   const [notice, setNotice] = useState<string | null>(null);
@@ -29,28 +39,45 @@ export const PrivateVoiceReplyPanel = ({ itemId, version }: { itemId: string; ve
   const [playback, setPlayback] = useState<HostedVoicePlaybackStatus | null>(null);
   const playbackEpoch = useRef(0);
   const epoch = useRef(0);
+  // The panel's lifetime (backgrounding, leaving or another item ends it): an action clears its own busy flag, so a notice read that
+  // starts meanwhile (a desk update) never leaves it set, and an action from before backgrounding never clears it for a newer one.
+  const lifecycle = useRef(0);
+  // Until when the status is polled after a speak or cancel, before the new playback reads as in progress.
+  const watchUntil = useRef(0);
+  const pollPlayback = useRef<() => void>(() => undefined);
 
+  // The status is read when the panel opens, comes back to the foreground or the item changes, and polled only while a reply plays
+  // (or was just asked for): an idle panel sends nothing.
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const stopPolling = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+    };
+
     const refresh = () => {
+      stopPolling();
       const generation = ++playbackEpoch.current;
       void useDispatcherDeskStore
         .getState()
         .voicePlayback(itemId)
         .catch(() => null)
         .then((next) => {
-          if (playbackEpoch.current === generation) setPlayback(next);
+          if (playbackEpoch.current !== generation) return;
+          setPlayback(next);
+
+          if (AppState.currentState === 'active' && (isPlaybackInProgress(next) || Date.now() < watchUntil.current)) timer = setTimeout(refresh, PLAYBACK_POLL_MS);
         });
     };
 
     const invalidatePlayback = () => {
+      stopPolling();
       playbackEpoch.current++;
     };
 
+    pollPlayback.current = refresh;
     refresh();
-
-    const timer = setInterval(() => {
-      if (AppState.currentState === 'active') refresh();
-    }, 2000);
 
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
@@ -61,11 +88,32 @@ export const PrivateVoiceReplyPanel = ({ itemId, version }: { itemId: string; ve
     });
 
     return () => {
-      clearInterval(timer);
       subscription.remove();
       invalidatePlayback();
+      pollPlayback.current = () => undefined;
+    };
+  }, [itemId, version]);
+
+  useEffect(() => {
+    const endLifecycle = () => {
+      lifecycle.current++;
+    };
+
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') endLifecycle();
+    });
+
+    return () => {
+      subscription.remove();
+      endLifecycle();
     };
   }, [itemId]);
+
+  /** Polls the status for a while after a speak or cancel, until the playback it started reads as in progress (or finished). */
+  const watchPlayback = () => {
+    watchUntil.current = Date.now() + PLAYBACK_WATCH_MS;
+    pollPlayback.current();
+  };
 
   useEffect(() => {
     const refresh = async () => {
@@ -114,6 +162,7 @@ export const PrivateVoiceReplyPanel = ({ itemId, version }: { itemId: string; ve
 
   const run = async (action: 'preview' | 'speak' | 'stop' | 'cancel') => {
     const generation = epoch.current;
+    const life = lifecycle.current;
     const store = useDispatcherDeskStore.getState();
     setBusy(true);
     setOutcome(null);
@@ -131,11 +180,16 @@ export const PrivateVoiceReplyPanel = ({ itemId, version }: { itemId: string; ve
           setText('');
           setOutcome('requested');
         }
+
+        if (accepted && life === lifecycle.current) watchPlayback();
       } else if (action === 'cancel' && playback) {
         const generation = ++playbackEpoch.current;
         const result = await store.voiceCancelPlayback(itemId, playback.Id);
 
         if (result && playbackEpoch.current === generation) setPlayback(result);
+
+        // The cancel cut short any read in flight: follow the playback until the interruption is confirmed.
+        if (life === lifecycle.current) watchPlayback();
       } else if (action === 'stop') {
         const stopped = await store.voiceReplyStop(itemId);
 
@@ -152,7 +206,7 @@ export const PrivateVoiceReplyPanel = ({ itemId, version }: { itemId: string; ve
         setOutcome('failed');
       }
     } finally {
-      setBusy(false);
+      if (life === lifecycle.current) setBusy(false);
     }
   };
 

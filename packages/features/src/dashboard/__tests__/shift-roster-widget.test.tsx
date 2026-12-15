@@ -2,6 +2,7 @@ import './test-setup';
 
 import { featureFlagsStore } from '@resgrid/auth';
 import { type DataError, rangeKey, useShiftRosterStore } from '@resgrid/data';
+import { onDutyMemberCount } from '@resgrid/features/shift-roster';
 import { type RosterRangeDayData, type RosterRangeResultData, type RosterRangeShiftDayData, type RosterSegmentResultData, RosterSegmentSource, RosterSegmentState } from '@resgrid/models';
 import { emitRealtimeEvent } from '@resgrid/realtime';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -104,6 +105,13 @@ describe('shift roster panel lib', () => {
 
   it('lists each member once, in name order', () => {
     expect(shiftDayMembers(mondayNight.Segments).map((segment) => segment.UserId)).toEqual(['u1', 'u2', 'u3']);
+  });
+
+  it('leaves hidden members off the list and the on-duty count', () => {
+    const segments = [...mondayNight.Segments, member('u9', 'Hidden Member', { IsHiddenMember: true })];
+
+    expect(shiftDayMembers(segments).map((segment) => segment.UserId)).toEqual(['u1', 'u2', 'u3']);
+    expect(onDutyMemberCount(segments)).toBe(2);
   });
 });
 

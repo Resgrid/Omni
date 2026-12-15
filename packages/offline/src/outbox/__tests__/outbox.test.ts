@@ -612,6 +612,19 @@ describe.each(engines())('Outbox (%s)', (_engine, openDb) => {
       expect(handler.rollback).not.toHaveBeenCalled();
     });
 
+    it('starts no refresh when the session changes while afterAck is still running', async () => {
+      handler.afterAck.mockImplementationOnce(async () => {
+        await flush();
+        scope = scopeB;
+      });
+
+      await expect(outbox.drain()).resolves.toMatchObject({ sent: ['evt-1'] });
+      await flush();
+
+      expect(handler.afterAck).toHaveBeenCalledTimes(1);
+      expect(handler.refresh).not.toHaveBeenCalled();
+    });
+
     it('settles as usual when its own member signed back in before the answer', async () => {
       answerAfter({ ...scopeA, unitId: 11 }, async () => ({ ok: true }));
 

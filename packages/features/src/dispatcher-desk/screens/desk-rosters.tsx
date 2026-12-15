@@ -8,7 +8,7 @@ import type { DispatcherDeskMemberData, DispatcherDutyData, ShiftDispatchersResu
 import { useRealtimeRefetch } from '@resgrid/realtime';
 import { Button, ButtonText, HStack, Loading, Pressable, RefreshControl, Spinner, Text, useFormFactor, useThemeColors, VStack, ZeroState } from '@resgrid/ui';
 import { CalendarX, ChevronLeft, ChevronRight, Headset, RefreshCw } from 'lucide-react-native';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { DeskPill } from '../components/desk-pill';
@@ -219,6 +219,9 @@ function DeskRostersContent() {
   const [rostersLoading, setRostersLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<RemoveTarget | null>(null);
+  // The newest load wins: stepping days or a realtime ping starts another, and an older one stops at its next await (the desk's roster
+  // reads share one error slot, so two loads reading at once would credit outcomes to the wrong shift day).
+  const loads = useRef(0);
   const day = picked ?? today;
   const request = useMemo<ShiftRosterRangeRequest>(() => ({ start: day, end: day }), [day]);
   const key = rangeKey(request);
@@ -244,21 +247,36 @@ function DeskRostersContent() {
 
   const load = useCallback(
     async (bypassCache: boolean) => {
+      const sequence = ++loads.current;
       const read = await useShiftRosterStore.getState().fetchRange(request, { bypassCache });
+
+      if (sequence !== loads.current) return;
       // A failed range read keeps the copy it had (offline): its shift days are still asked for.
       const entries = deskRosterDays(read ?? useShiftRosterStore.getState().ranges[key]);
 
-      if (entries.length === 0) return;
+      // No shift day to read: an older load this one replaced may have left the spinner on.
+      if (entries.length === 0) {
+        setRostersLoading(false);
+
+        return;
+      }
+
       setRostersLoading(true);
 
       try {
         const next: Record<string, RosterOutcome> = {};
 
         // One at a time: the desk's roster reads share one error slot, so each outcome is read right after its own request.
-        for (const entry of entries) next[entry.shiftDay.ShiftDayId] = await readRoster(entry, bypassCache);
+        for (const entry of entries) {
+          const outcome = await readRoster(entry, bypassCache);
+
+          if (sequence !== loads.current) return;
+          next[entry.shiftDay.ShiftDayId] = outcome;
+        }
+
         setOutcomes((current) => ({ ...current, ...next }));
       } finally {
-        setRostersLoading(false);
+        if (sequence === loads.current) setRostersLoading(false);
       }
     },
     [key, readRoster, request]

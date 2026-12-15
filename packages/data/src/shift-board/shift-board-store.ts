@@ -106,12 +106,15 @@ export const useShiftBoardStore = create<ShiftBoardState>()((set, get) => {
     const id = String(shiftDayId);
 
     if (get().busyDayIds[id]) return { success: false, error: 'unknown', requiresReason: false, laborRuleFindings: [] };
+    // A write that settles after a reset (sign-out, another department) touches nothing the next session holds.
+    const generation = runner.generation();
+
     set((state) => ({ busyDayIds: { ...state.busyDayIds, [id]: true } }));
 
     try {
       const outcome = toShiftBoardOutcome(await send());
 
-      if (outcome.success) {
+      if (outcome.success && generation === runner.generation()) {
         await get().fetchDay(id, { bypassCache: true });
         // An assignment moves today's shifts on the Shifts badge.
         refreshBadgeCountsSoon();
@@ -121,7 +124,7 @@ export const useShiftBoardStore = create<ShiftBoardState>()((set, get) => {
     } catch (error) {
       return thrownOutcome(toDataError(error));
     } finally {
-      set((state) => ({ busyDayIds: withoutKey(state.busyDayIds, id) }));
+      if (generation === runner.generation()) set((state) => ({ busyDayIds: withoutKey(state.busyDayIds, id) }));
     }
   };
 

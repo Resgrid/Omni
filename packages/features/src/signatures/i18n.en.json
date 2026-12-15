@@ -7,6 +7,7 @@
   "signatures.none": "Nothing to sign",
   "signatures.none_help": "Approvals and countersignatures that wait for you show here.",
   "signatures.load_failed": "Your signatures could not be loaded.",
+  "signatures.sheet_load_failed": "This item could not be loaded. Check your connection and try again.",
   "signatures.unavailable": "Signing in the app is not available",
   "signatures.unavailable_help": "This server does not offer signing in the app. Sign on the Resgrid website instead.",
   "signatures.not_found": "This request could not be found. It may be closed or not yours to sign.",

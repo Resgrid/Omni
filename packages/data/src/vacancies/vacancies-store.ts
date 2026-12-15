@@ -320,13 +320,19 @@ export const useVacanciesStore = create<VacanciesState>()((set, get) => {
     openVacancy: (input) => write(() => openVacancy(ctx(), input), null),
 
     previewCampaign: async (staffingVacancyId) => {
+      // A preview that settles after a reset (sign-out, another department) says nothing about the next session's department.
+      const generation = runner.generation();
+
       try {
         const data = (await previewCampaign(ctx(), { StaffingVacancyId: staffingVacancyId })).Data;
+
+        if (generation !== runner.generation()) return { ok: false, error: 'unknown' };
 
         if (data?.Success === true && data.Preview) return { ok: true, preview: data.Preview };
 
         return { ok: false, error: vacancyFailureCode(data?.Error) };
       } catch (error) {
+        if (generation !== runner.generation()) return { ok: false, error: 'unknown' };
         const failure = thrownFailure(toDataError(error));
 
         if (failure === 'unavailable') markUnavailable();

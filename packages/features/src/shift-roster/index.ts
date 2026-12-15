@@ -21,6 +21,7 @@ import {
   rosterMemberState,
   rosterSourceKey,
   rosterSpanDays,
+  shownRosterSegments,
   sortSegmentsByName,
 } from './lib/roster-format';
 import { splitUnitCrew, unitCrewSegments, type UnitCrewSplit } from './lib/unit-crew';
@@ -56,6 +57,7 @@ export {
   type ShiftsWorkspaceGateProps,
   type ShiftsWorkspaceVisibility,
   shiftsWorkspaceVisibility,
+  shownRosterSegments,
   sortSegmentsByName,
   splitUnitCrew,
   startingLaterToday,

@@ -113,16 +113,20 @@ const isStepUpRefusal = (cause: unknown): boolean => isApiError(cause) && cause.
 export const signatureStepUpRequirementOf = (cause: unknown): DataStepUpRequirement | null =>
   dataStepUpRequirementOf(cause) ?? (isStepUpRefusal(cause) || bodyRefusalOf(cause) === SignatureRefusal.StepUpRequired ? SIGNATURES_STEP_UP : null);
 
-/** Sends a signature; when it is refused for a step-up, asks for it and sends it once more. Throws SignatureStepUpCancelledError when the member does not verify. */
-export async function withSignatureStepUp<T>(send: () => Promise<T>): Promise<T> {
+/**
+ * Sends a signature; when it is refused for a step-up, asks for it and sends it once more. Throws SignatureStepUpCancelledError when the
+ * member does not verify. `isCurrent` says whether the session that started the signature is still the signed-in one: after a reset
+ * (sign-out, another department) no step-up is asked for, and a verification that ends after one sends nothing under the next session.
+ */
+export async function withSignatureStepUp<T>(send: () => Promise<T>, isCurrent: () => boolean): Promise<T> {
   try {
     return await send();
   } catch (error) {
     const requirement = signatureStepUpRequirementOf(error);
 
-    if (!requirement) throw error;
+    if (!requirement || !isCurrent()) throw error;
 
-    if (!(await requestDataStepUp(requirement))) throw new SignatureStepUpCancelledError();
+    if (!(await requestDataStepUp(requirement)) || !isCurrent()) throw new SignatureStepUpCancelledError();
 
     return send();
   }
@@ -214,12 +218,19 @@ export const useSignaturesStore = create<SignaturesState>()((set, get) => {
     await Promise.all([get().fetchStep(requestId, { bypassCache: true }), get().fetchPending({ bypassCache: true })]);
   };
 
-  const decide = async (requestId: number, send: () => Promise<{ Data?: { Succeeded?: boolean; Refusal?: string | null } | null }>, done: SignatureOutcomeCode): Promise<SignatureActionOutcome> => {
-    const generation = runner.generation();
+  /** Whether no reset (sign-out, another department) happened since `generation` was read. */
+  const isCurrentFrom = (generation: number) => (): boolean => generation === runner.generation();
+
+  const decide = async (
+    requestId: number,
+    send: (isCurrent: () => boolean) => Promise<{ Data?: { Succeeded?: boolean; Refusal?: string | null } | null }>,
+    done: SignatureOutcomeCode
+  ): Promise<SignatureActionOutcome> => {
+    const isCurrent = isCurrentFrom(runner.generation());
     let outcome: SignatureActionOutcome;
 
     try {
-      const result = await send();
+      const result = await send(isCurrent);
 
       outcome = result?.Data?.Succeeded === false ? { ok: false, code: signatureRefusalCode(result.Data.Refusal) } : { ok: true, code: done };
     } catch (cause) {
@@ -227,7 +238,7 @@ export const useSignaturesStore = create<SignaturesState>()((set, get) => {
     }
 
     // A decision that settles after a reset (sign-out, another department) touches nothing the next session holds.
-    if (generation !== runner.generation()) return outcome;
+    if (!isCurrent()) return outcome;
 
     // Signed, declined, or refused because the request moved on (changed, closed, someone else's turn): show it as it stands now.
     if (outcome.ok || outcome.code === 'artifact_changed' || outcome.code === 'request_closed' || outcome.code === 'not_your_turn') await refreshAfterDecision(requestId);
@@ -316,7 +327,8 @@ export const useSignaturesStore = create<SignaturesState>()((set, get) => {
       return get().subjectsByKey[key] ?? null;
     },
 
-    signStep: (step) => decide(step.SignatureRequestId, () => withSignatureStepUp(() => signStep(ctx(), { SignatureRequestId: step.SignatureRequestId, SignatureRequestSignerId: step.MySignerId })), 'signed'),
+    signStep: (step) =>
+      decide(step.SignatureRequestId, (isCurrent) => withSignatureStepUp(() => signStep(ctx(), { SignatureRequestId: step.SignatureRequestId, SignatureRequestSignerId: step.MySignerId }), isCurrent), 'signed'),
 
     declineStep: (step, reason) =>
       decide(step.SignatureRequestId, () => declineStep(ctx(), { SignatureRequestId: step.SignatureRequestId, SignatureRequestSignerId: step.MySignerId, Reason: reason.trim() || null }), 'declined'),
@@ -326,7 +338,7 @@ export const useSignaturesStore = create<SignaturesState>()((set, get) => {
       let outcome: SignatureActionOutcome;
 
       try {
-        await withSignatureStepUp(() => signPoint(ctx(), { Kind: point.Kind, SubjectId: point.SubjectId, ArtifactSha256: point.ArtifactSha256 }));
+        await withSignatureStepUp(() => signPoint(ctx(), { Kind: point.Kind, SubjectId: point.SubjectId, ArtifactSha256: point.ArtifactSha256 }), isCurrentFrom(generation));
         outcome = { ok: true, code: 'signed' };
       } catch (cause) {
         outcome = { ok: false, code: signatureOutcomeOfError(cause) };
@@ -351,7 +363,10 @@ export const useSignaturesStore = create<SignaturesState>()((set, get) => {
       let outcome: SignatureActionOutcome;
 
       try {
-        const result = await withSignatureStepUp(() => recordPaperSignature(ctx(), { Kind: input.Kind, SubjectId: input.SubjectId, SignerName: signerName, BoundRevisionSha256: input.BoundRevisionSha256 ?? null }));
+        const result = await withSignatureStepUp(
+          () => recordPaperSignature(ctx(), { Kind: input.Kind, SubjectId: input.SubjectId, SignerName: signerName, BoundRevisionSha256: input.BoundRevisionSha256 ?? null }),
+          isCurrentFrom(generation)
+        );
 
         outcome = result?.Data?.Succeeded === false ? { ok: false, code: signatureRefusalCode(result.Data.Error) } : { ok: true, code: 'recorded' };
       } catch (cause) {

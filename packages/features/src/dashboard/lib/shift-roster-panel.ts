@@ -1,4 +1,5 @@
 import { parseApiUtcDate } from '@resgrid/core/utils/dates';
+import { shownRosterSegments } from '@resgrid/features/shift-roster';
 import type { RosterRangeDayData, RosterRangeShiftDayData, RosterSegmentResultData } from '@resgrid/models';
 
 // BigBoard's shift roster panel (Shifts SM2 §5.4): from a GetRosterRange read (yesterday to tomorrow, department-local) the shift days
@@ -45,11 +46,11 @@ export const shiftRosterPanel = (days: readonly RosterRangeDayData[], nowMs: num
   return { current, next };
 };
 
-/** A shift day's members, each once (the resolver can list a member for more than one window), in name order. */
+/** A shift day's members, each once (the resolver can list a member for more than one window), in name order; hidden members stay off. */
 export const shiftDayMembers = (segments: readonly RosterSegmentResultData[]): RosterSegmentResultData[] => {
   const seen = new Set<string>();
 
-  return [...segments]
+  return shownRosterSegments(segments)
     .sort((a, b) => (a.Name ?? '').localeCompare(b.Name ?? '') || a.StartsOnUtc.localeCompare(b.StartsOnUtc))
     .filter((segment) => {
       if (seen.has(segment.UserId)) return false;

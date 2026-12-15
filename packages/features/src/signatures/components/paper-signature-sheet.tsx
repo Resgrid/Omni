@@ -4,9 +4,9 @@ import { useIsOnline } from '@resgrid/features/calls/hooks/use-connectivity';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { SignatureVerificationState } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, CustomBottomSheet, Heading, HStack, Input, InputField, Loading, Text, useThemeColors, View, VStack } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, CustomBottomSheet, Heading, HStack, Input, InputField, Loading, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
 import { FileSignature } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { signatureOutcomeKey } from '../lib/signature-format';
 
@@ -40,13 +40,32 @@ export const PaperSignatureSheet: React.FC<PaperSignatureSheetProps> = ({ kind, 
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<SignatureActionOutcome | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const reads = useRef(0);
+
+  // A read that fails (offline, 5xx, 403) keeps no copy: without one the sheet says so and offers a retry instead of loading forever.
+  const load = useCallback(async () => {
+    const read = ++reads.current;
+
+    setLoadFailed(false);
+    await useSignaturesStore.getState().fetchSubjectSignatures(kind, subjectId, { bypassCache: true });
+
+    if (read === reads.current && useSignaturesStore.getState().subjectsByKey[key] === undefined) setLoadFailed(true);
+  }, [key, kind, subjectId]);
 
   // Read fresh each time it opens: the attestation binds to the revision the member is shown now.
   useEffect(() => {
     if (!isOpen) return;
     setOutcome(null);
-    void useSignaturesStore.getState().fetchSubjectSignatures(kind, subjectId, { bypassCache: true });
-  }, [isOpen, kind, subjectId]);
+    void load();
+
+    // Closing (or another subject) drops the read still out: it marks nothing failed.
+    const dropRead = () => {
+      reads.current++;
+    };
+
+    return dropRead;
+  }, [isOpen, load]);
 
   const record = async () => {
     setBusy(true);
@@ -70,6 +89,10 @@ export const PaperSignatureSheet: React.FC<PaperSignatureSheetProps> = ({ kind, 
   const when = standing ? formatUtcInDepartmentTime(standing.SignedOn, timeZone, { dateStyle: 'medium', timeStyle: 'short' }, i18n.language) : '';
 
   const body = () => {
+    if (summary === undefined && loadFailed) {
+      return <ZeroState isError icon={FileSignature} heading={t('signatures.sheet_load_failed')} onRetry={load} testID={`${testID}-failed`} />;
+    }
+
     if (summary === undefined || (isLoading && !summary)) return <Loading testID={`${testID}-loading`} />;
 
     if (standing) {

@@ -8482,6 +8482,7 @@
     "none": "Nada que firmar",
     "none_help": "Aquí aparecen las aprobaciones y contrafirmas que te esperan.",
     "load_failed": "No se pudieron cargar tus firmas.",
+    "sheet_load_failed": "No se pudo cargar este elemento. Comprueba la conexión e inténtalo de nuevo.",
     "unavailable": "La firma en la app no está disponible",
     "unavailable_help": "Este servidor no ofrece la firma en la app. Firma en el sitio web de Resgrid.",
     "not_found": "No se encontró esta solicitud. Puede estar cerrada o no corresponderte.",

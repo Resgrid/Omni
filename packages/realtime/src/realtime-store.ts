@@ -297,7 +297,7 @@ function joinHubGroup(hub: RealtimeHubKey): Promise<void> {
 // ---------------------------------------------------------------------------------------------------------------
 // Hub message → consumer event
 
-type IdEventName = Exclude<EventingEventName, 'departmentUpdated' | 'outstandingRequirementsUpdated' | 'unitNavigationUpdated' | 'shiftRosterUpdated'>;
+type IdEventName = Exclude<EventingEventName, 'departmentUpdated' | 'outstandingRequirementsUpdated' | 'unitNavigationUpdated' | 'shiftRosterUpdated' | 'dispatcherCaptionReady'>;
 type PlainChatEventName = Exclude<ChatEventName, 'chatPresenceChanged'>;
 
 function noteEvent(name: RealtimeEventName): void {
@@ -314,6 +314,9 @@ function forwardEventingEvent(name: EventingEventName, args: unknown[]): void {
     emitRealtimeEvent('unitNavigationUpdated', toRealtimeId(args[0]), args[1], ...args.slice(2));
   } else if (name === 'shiftRosterUpdated') {
     emitRealtimeEvent('shiftRosterUpdated', toRealtimeId(args[0]), args[1], ...args.slice(2));
+  } else if (name === 'dispatcherCaptionReady') {
+    // A targeted refresh ping: the hub's cursor is not passed on (caption content comes only through the authorized API).
+    emitRealtimeEvent('dispatcherCaptionReady');
   } else {
     const idEvent: IdEventName = name;
     const eventArgs: RealtimeEventMap[IdEventName] = [toRealtimeId(args[0]), ...args.slice(1)];

@@ -1,5 +1,7 @@
+import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { type IntakeEvidenceEntry, type IntakeEvidenceFilter, type IntakeEvidencePage, type IntakeEvidenceReview, type SiteHandoffBrief, useDispatcherDeskStore } from '@resgrid/data';
 import { type AudioClipHandle, useCallFormHookPoints } from '@resgrid/features/calls';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { Button, ButtonText, HStack, Input, InputField, Text, Textarea, TextareaInput, VStack } from '@resgrid/ui';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -12,8 +14,12 @@ const reviewActions = [
   [4, 'acknowledged'],
 ] as const;
 
+/** When an evidence entry was recorded, in the department's zone. */
+const RECORDED_ON: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
+
 export function IntakeEvidencePanel({ callId, canWriteBrief }: { callId: number; canWriteBrief: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const timeZone = useDepartmentTimeZone();
   const { playRestrictedAudio } = useCallFormHookPoints();
   const [filter, setFilter] = useState<IntakeEvidenceFilter>({});
   const [applied, setApplied] = useState<IntakeEvidenceFilter>({});
@@ -237,7 +243,7 @@ export function IntakeEvidencePanel({ callId, canWriteBrief }: { callId: number;
                 {t(`dispatcher_desk.evidence.${entry.Channel}`)} · {entry.Outcome}
               </Text>
               <Text>
-                {new Date(entry.Source.RecordedOnUtc).toLocaleString()} · {entry.Speaker ? t(`dispatcher_desk.evidence.${entry.Speaker}`) : ''} {entry.ActorId ?? ''}
+                {formatUtcInDepartmentTime(entry.Source.RecordedOnUtc, timeZone, RECORDED_ON, i18n.language)} · {entry.Speaker ? t(`dispatcher_desk.evidence.${entry.Speaker}`) : ''} {entry.ActorId ?? ''}
               </Text>
               {entry.Question ? <Text>{entry.Question}</Text> : null}
               {entry.Original ? <Text selectable>{entry.Original}</Text> : null}

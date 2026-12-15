@@ -81,6 +81,10 @@ const keepNewest = <T>(entries: Record<string, T>, readAt: Record<string, number
   return Object.fromEntries(kept.map((key) => [key, entries[key]]));
 };
 
+/** The read times of the windows still kept (rosters and ranges share them): an evicted window's time leaves the persisted copy too. */
+const keptReadAt = <R, G>(readAt: Record<string, number>, rosters: Record<string, R>, ranges: Record<string, G>): Record<string, number> =>
+  Object.fromEntries(Object.entries(readAt).filter(([key]) => key in rosters || key in ranges));
+
 const withoutKey = <T>(record: Record<string, T>, key: string) => {
   if (!(key in record)) return record;
   const next = { ...record };
@@ -124,8 +128,9 @@ export const useShiftRosterStore = create<ShiftRosterState>()(
             async () => unwrapItem(await getRoster(ctx(), { start: window.start, end: window.end })) ?? EMPTY_ROSTER(window),
             (roster, state) => {
               const readAt = { ...state.readAt, [key]: dataNow() };
+              const rosters = keepNewest({ ...state.rosters, [key]: roster }, readAt);
 
-              return { availability: 'available' as const, rosters: keepNewest({ ...state.rosters, [key]: roster }, readAt), readAt, failed: withoutKey(state.failed, key) };
+              return { availability: 'available' as const, rosters, readAt: keptReadAt(readAt, rosters, state.ranges), failed: withoutKey(state.failed, key) };
             },
             { flightKey: key, raceKey: key, trailing: options?.bypassCache === true }
           );
@@ -154,8 +159,9 @@ export const useShiftRosterStore = create<ShiftRosterState>()(
             },
             (range, state) => {
               const readAt = { ...state.readAt, [key]: dataNow() };
+              const ranges = keepNewest({ ...state.ranges, [key]: range }, readAt);
 
-              return { availability: 'available' as const, ranges: keepNewest({ ...state.ranges, [key]: range }, readAt), readAt, failed: withoutKey(state.failed, key) };
+              return { availability: 'available' as const, ranges, readAt: keptReadAt(readAt, state.rosters, ranges), failed: withoutKey(state.failed, key) };
             },
             { flightKey: key, raceKey: key, trailing: options?.bypassCache === true }
           );

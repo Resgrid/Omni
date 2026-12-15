@@ -93,6 +93,8 @@ describe('unit crew lib', () => {
 
     expect(crew.map((entry) => entry.UserId)).toEqual(['night', 'late', 'day']);
     expect(unitCrewSegments([night], null)).toEqual([]);
+    // Hidden members stay off the crew, as on the personnel list and Dispatch's on duty.
+    expect(unitCrewSegments([night, segment('hidden', '2026-12-08T01:00:00Z', '2026-12-08T13:00:00Z', { IsHiddenMember: true })], '7').map((entry) => entry.UserId)).toEqual(['night']);
 
     const split = splitUnitCrew(crew, NOW.getTime());
 

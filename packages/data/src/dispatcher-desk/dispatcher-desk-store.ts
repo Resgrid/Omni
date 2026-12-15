@@ -730,9 +730,11 @@ export const useDispatcherDeskStore = create<DispatcherDeskState>()(
 
         setReporterLanguage: (input) => runAction(deskItemKey(input.ItemId), 'setReporterLanguage', () => setDispatcherReporterLanguage(ctx(), input), input.ItemId),
         dismissLanguageMatch: async (itemId) => {
+          // A dismissal that settles after a reset (sign-out, another department) touches nothing the next session holds.
+          const generation = runner.generation();
           const outcome = await runAction(deskItemKey(itemId), 'dismissLanguageMatch', () => dismissDispatcherLanguageMatch(ctx(), { ItemId: itemId }), itemId);
 
-          if (outcome.ok) {
+          if (outcome.ok && generation === runner.generation()) {
             set((state) => {
               const existing = state.items[itemId];
 

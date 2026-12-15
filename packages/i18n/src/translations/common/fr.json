@@ -8482,6 +8482,7 @@
     "none": "Rien à signer",
     "none_help": "Les approbations et contresignatures qui vous attendent s’affichent ici.",
     "load_failed": "Vos signatures n’ont pas pu être chargées.",
+    "sheet_load_failed": "Cet élément n’a pas pu être chargé. Vérifiez votre connexion et réessayez.",
     "unavailable": "La signature dans l’application n’est pas disponible",
     "unavailable_help": "Ce serveur ne propose pas la signature dans l’application. Signez plutôt sur le site Resgrid.",
     "not_found": "Cette demande est introuvable. Elle est peut-être close ou ne vous revient pas.",

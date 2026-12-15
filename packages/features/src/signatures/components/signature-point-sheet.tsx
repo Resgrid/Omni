@@ -4,9 +4,9 @@ import { useIsOnline } from '@resgrid/features/calls/hooks/use-connectivity';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import type { SignaturePointData } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, CustomBottomSheet, Heading, HStack, Loading, Text, useThemeColors, View, VStack } from '@resgrid/ui';
-import { CheckCircle2, Fingerprint } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
+import { Button, ButtonSpinner, ButtonText, CustomBottomSheet, Heading, HStack, Loading, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
+import { CheckCircle2, Fingerprint, PenLine } from 'lucide-react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { needsStepUp, signatureLevelKey, signatureOutcomeKey } from '../lib/signature-format';
 
@@ -38,13 +38,32 @@ export const SignaturePointSheet: React.FC<SignaturePointSheetProps> = ({ kind, 
   const isLoading = useSignaturesStore((state) => state.loading.point === true);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<SignatureActionOutcome | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const reads = useRef(0);
+
+  // A read that fails (offline, 5xx, 403) keeps no copy: without one the sheet says so and offers a retry instead of loading forever.
+  const load = useCallback(async () => {
+    const read = ++reads.current;
+
+    setLoadFailed(false);
+    await useSignaturesStore.getState().fetchPoint(kind, subjectId, { bypassCache: true });
+
+    if (read === reads.current && useSignaturesStore.getState().pointsByKey[key] === undefined) setLoadFailed(true);
+  }, [key, kind, subjectId]);
 
   // Read fresh each time it opens: a signature binds to the content hash the member was shown.
   useEffect(() => {
     if (!isOpen) return;
     setOutcome(null);
-    void useSignaturesStore.getState().fetchPoint(kind, subjectId, { bypassCache: true });
-  }, [isOpen, kind, subjectId]);
+    void load();
+
+    // Closing (or another subject) drops the read still out: it marks nothing failed.
+    const dropRead = () => {
+      reads.current++;
+    };
+
+    return dropRead;
+  }, [isOpen, load]);
 
   const sign = async () => {
     if (!point) return;
@@ -66,7 +85,9 @@ export const SignaturePointSheet: React.FC<SignaturePointSheetProps> = ({ kind, 
 
   return (
     <CustomBottomSheet isOpen={isOpen} onClose={onClose} snapPoints={[75]} testID={testID}>
-      {point === undefined || (isLoading && !point) ? (
+      {point === undefined && loadFailed ? (
+        <ZeroState isError icon={PenLine} heading={t('signatures.sheet_load_failed')} onRetry={load} testID={`${testID}-failed`} />
+      ) : point === undefined || (isLoading && !point) ? (
         <Loading testID={`${testID}-loading`} />
       ) : point === null ? (
         <Text className="text-typography-700" testID={`${testID}-none`}>

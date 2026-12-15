@@ -218,6 +218,17 @@ describe('vacancies store: the manager board', () => {
     expect(await useVacanciesStore.getState().previewCampaign(31)).toEqual({ ok: false, error: 'network' });
   });
 
+  it('a preview that fails after the session changed leaves the next session’s vacancies alone', async () => {
+    jest.mocked(api.previewCampaign).mockImplementationOnce(async () => {
+      await reset();
+
+      throw httpError(404);
+    });
+
+    expect(await useVacanciesStore.getState().previewCampaign(31)).toEqual({ ok: false, error: 'unknown' });
+    expect(useVacanciesStore.getState().availability).toBe('unknown');
+  });
+
   it('starts, stops and cancels, reading the vacancy and the board again', async () => {
     jest.mocked(api.getVacancies).mockResolvedValue(ok([vacancy()]));
     jest.mocked(api.getVacancy).mockResolvedValue(ok(detail()));

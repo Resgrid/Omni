@@ -97,12 +97,18 @@ export const rosterMemberState = (segment: Pick<RosterSegmentResultData, 'OnLeav
 /** A segment's member name; a placeholder when the server could not name them. */
 export const rosterMemberName = (segment: Pick<RosterSegmentResultData, 'Name'>, t: Translate): string => segment.Name?.trim() || t('shift_roster.unnamed_member');
 
+/**
+ * The segments a roster view shows: hidden members (Core flags them to shift supervisors) stay off every roster list and count, as on
+ * the personnel list. Every roster view reads segments through this.
+ */
+export const shownRosterSegments = (segments: readonly RosterSegmentResultData[]): RosterSegmentResultData[] => segments.filter((segment) => !segment.IsHiddenMember);
+
 /** Segments in name order, one per member and window (the resolver can list a member more than once for partial windows). */
 export const sortSegmentsByName = (segments: readonly RosterSegmentResultData[]): RosterSegmentResultData[] =>
   [...segments].sort((a, b) => (a.Name ?? '').localeCompare(b.Name ?? '') || a.StartsOnUtc.localeCompare(b.StartsOnUtc));
 
-/** Members counted on a shift day: confirmed and not on leave, each member once. */
-export const onDutyMemberCount = (segments: readonly RosterSegmentResultData[]): number => new Set(segments.flatMap((segment) => (segment.OnDuty ? [segment.UserId] : []))).size;
+/** Members counted on a shift day: confirmed and not on leave, each member once (hidden members are not counted). */
+export const onDutyMemberCount = (segments: readonly RosterSegmentResultData[]): number => new Set(shownRosterSegments(segments).flatMap((segment) => (segment.OnDuty ? [segment.UserId] : []))).size;
 
 /** The shift days of a range in start order, each date's days together (a range lists a day only on its own start date). */
 export const rangeShiftDays = (days: readonly RosterRangeDayData[]): RosterRangeShiftDayData[] =>

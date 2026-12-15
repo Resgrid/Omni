@@ -30,7 +30,7 @@ const ShiftDayBlock: React.FC<{ shiftDay: RosterRangeShiftDayData; zoneId: strin
   return (
     <View className="mb-2 rounded-lg border border-outline-100 bg-background-50 p-2" testID={testID}>
       <HStack className="items-center" space="sm">
-        <View style={[styles.swatch, { backgroundColor: shiftDay.Color || '#64748b' }]} />
+        <View style={StyleSheet.flatten([styles.swatch, { backgroundColor: shiftDay.Color || '#64748b' }])} />
         <Text className="flex-1 font-semibold text-typography-900" numberOfLines={1}>
           {shiftDay.ShiftName?.trim() || shiftDay.ShiftCode?.trim() || t('widgets.shift_roster')}
         </Text>

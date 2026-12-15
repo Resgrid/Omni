@@ -35,6 +35,11 @@ describe('dispatcher desk source rules', () => {
     expect(offenders(/&&\s*\(?\s*<[A-Za-z]/)).toEqual([]);
   });
 
+  it("shows server times in the department's zone through the shared formatter, never the device's locale clock", () => {
+    // `new Date(utc).toLocaleString()` reads a "Z"-less *Utc value as device time and shows the device's zone (AGENTS.md: Dates).
+    expect(offenders(/\.toLocale(String|DateString|TimeString)\(/)).toEqual([]);
+  });
+
   it('never calls the API directly or logs', () => {
     expect(offenders(/from '@resgrid\/api'/)).toEqual([]);
     expect(offenders(/console\.(log|warn|error|info)/)).toEqual([]);
