@@ -322,6 +322,8 @@ export function TabBar<K extends string>({
         testID={id}
         accessibilityRole="tab"
         accessibilityState={{ selected: isActive }}
+        // React Native Web drops accessibilityState; aria-selected is what tells the web which tab is open.
+        aria-selected={isActive}
         accessibilityLabel={tab.accessibilityLabel}
         accessibilityHint={tab.accessibilityHint}
         style={StyleSheet.flatten([styles.tab, fill ? styles.fixedTab : styles.scrollableTab, spacing, tabLayoutStyle, getTabStateStyle(variant, isActive, colors), tabStyle])}

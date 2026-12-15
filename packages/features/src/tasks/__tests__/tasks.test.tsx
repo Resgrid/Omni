@@ -123,6 +123,7 @@ const store = {
   fetchTask: jest.fn(async () => null),
   fetchCategories: jest.fn(async () => undefined),
   fetchRecordWork: jest.fn(async () => undefined),
+  fetchCrews: jest.fn(async () => undefined),
   createTask: jest.fn(async (_input: Omit<TaskCreateInput, 'RequestId'>, _options?: TaskCreateOptions): Promise<WriteResult> => ({ outcome: 'sent', id: 'req' })),
   claim: jest.fn(async () => queuedResult),
   start: jest.fn(async () => queuedResult),
@@ -162,6 +163,7 @@ beforeEach(() => {
     detailsById: { t1: detail() },
     categories: [],
     recordWork: [],
+    crews: [],
     queued: {},
     pendingComments: {},
     imagesById: {},
@@ -565,6 +567,34 @@ describe('NewTaskScreen', () => {
     await fireEvent.changeText(screen.getByTestId('new-task-title'), 'Inspect hydrants');
     // No group picked yet: the form cannot be sent.
     expect(screen.getByTestId('new-task-submit')).toBeDisabled();
+    // No crews bound: the crew choices are left out.
+    expect(screen.queryByTestId('new-task-audience-kind-crew')).toBeNull();
+  });
+
+  it('offers a crew or the crew on duty while the rotations bind crews', async () => {
+    useTasksStore.setState({
+      access: access({ HoldsSeat: true, HasManagePermission: true, CanManage: true }),
+      crews: [
+        { Crew: 'A', ShiftNames: ['A shift'], OnDutyNow: true, NextWorkDay: null },
+        { Crew: 'B', ShiftNames: ['B shift'], OnDutyNow: false, NextWorkDay: '2026-12-09T00:00:00' },
+      ],
+    });
+    await render(<NewTaskScreen />);
+    expect(store.fetchCrews).toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByTestId('new-task-title'), 'Check the hose bed');
+    await fireEvent.press(screen.getByTestId('new-task-audience-kind-crew'));
+    expect(screen.getByTestId('new-task-submit')).toBeDisabled();
+    expect(screen.getByTestId('new-task-audience-target-A')).toHaveTextContent('tasks.audience.crew_on_duty:A');
+    expect(screen.getByTestId('new-task-audience-target-B')).toHaveTextContent('tasks.audience.crew_named:B');
+    await fireEvent.press(screen.getByTestId('new-task-audience-target-B'));
+    await fireEvent.press(screen.getByTestId('new-task-submit'));
+    expect(store.createTask).toHaveBeenLastCalledWith(expect.objectContaining({ AudienceKind: 5, AudienceId: 'B' }), { requestId: expect.any(String) });
+
+    await fireEvent.press(screen.getByTestId('new-task-audience-kind-on_duty_crew'));
+    expect(screen.getByTestId('new-task-on-duty-crew-help')).toBeTruthy();
+    expect(screen.queryByTestId('new-task-audience-search')).toBeNull();
+    await fireEvent.press(screen.getByTestId('new-task-submit'));
+    expect(store.createTask).toHaveBeenLastCalledWith(expect.objectContaining({ AudienceKind: 6, AudienceId: '*' }), { requestId: expect.any(String) });
   });
 });
 

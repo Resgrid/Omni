@@ -34,7 +34,11 @@ on:
       variants:
         description: 'Variants: all, or comma-separated (responder,unit,ic,dispatch,bigboard)'
         type: string
-        default: all
+        default: ''
+      versions:
+        description: 'JSON map from chosen variants to reserved OTA release versions'
+        type: string
+        required: true
       channel:
         description: 'Update channel'
         type: choice
@@ -72,7 +76,9 @@ jobs:
       channel: ${{ steps.trigger.outputs.channel }}
       platforms: ${{ steps.trigger.outputs.platforms }}
       message: ${{ steps.trigger.outputs.message }}
+      versions: ${{ steps.trigger.outputs.versions }}
     steps:
+      - uses: actions/checkout@v4
       - name: Hotfix branch only
         id: trigger
         env:
@@ -84,6 +90,7 @@ jobs:
           IN_CHANNEL: ${{ inputs.channel }}
           IN_PLATFORMS: ${{ inputs.platforms }}
           IN_MESSAGE: ${{ inputs.message }}
+          IN_VERSIONS: ${{ inputs.versions }}
           HEAD_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
@@ -97,12 +104,15 @@ jobs:
               echo "::error::Hotfix pull requests must come from a branch of this repository: a fork's run gets no secrets, so it cannot resolve the runtime."
               exit 1
             fi
-            variants=all; channel=production; platforms=all; message=''
+            variants="$(jq -er '.versions | keys | join(",")' .release-ota.json)"
+            versions="$(jq -cer '.versions' .release-ota.json)"
+            channel=production; platforms="$(jq -er '.platforms' .release-ota.json)"; message=''
           elif [ "$REF" != refs/heads/hotfix ]; then
             echo "::error::EAS updates are published only from the hotfix branch (this run is on ${REF}). Regular releases ship as store builds through release.yml."
             exit 1
           elif [ "$EVENT" = workflow_dispatch ]; then
-            variants="${IN_VARIANTS:-all}"; channel="${IN_CHANNEL:-production}"; platforms="${IN_PLATFORMS:-all}"; message="$IN_MESSAGE"
+            variants="$IN_VARIANTS"; channel="${IN_CHANNEL:-production}"; platforms="${IN_PLATFORMS:-all}"; message="$IN_MESSAGE"
+            versions="$(jq -ce '.' <<< "$IN_VERSIONS")"
           else
             subject="${HEAD_MESSAGE%%$'\n'*}"
             # A merged pull request ("Merge pull request #12 from org/master"): GitHub puts its title on the next line.
@@ -111,9 +121,20 @@ jobs:
               title="$(printf '%s\n' "$HEAD_MESSAGE" | awk 'NR > 1 && NF { print; exit }')"
               subject="${number}${title:+ $title}"
             fi
-            variants=all; channel=production; platforms=all; message="hotfix ${GITHUB_SHA::7}${subject:+: $subject}"
+            variants="$(jq -er '.versions | keys | join(",")' .release-ota.json)"
+            versions="$(jq -cer '.versions' .release-ota.json)"
+            channel=production; platforms="$(jq -er '.platforms' .release-ota.json)"; message="hotfix ${GITHUB_SHA::7}${subject:+: $subject}"
           fi
+          if [ -z "$variants" ] || [ "$variants" = all ]; then
+            echo "::error::Choose the exact OTA variants."; exit 1
+          fi
+          case "$platforms" in all|android|ios) ;; *) echo "::error::Invalid OTA platform."; exit 1 ;; esac
+          jq -e --arg variants "${variants// /}" '
+             type == "object" and (keys == ($variants | split(",") | sort)) and
+             all(.[]; type == "string" and test("^20[0-9]{2}\\.(1[0-2]|[1-9])\\.[1-9][0-9]?$"))
+          ' <<< "$versions" >/dev/null
           {
+            echo "versions=$versions"
             echo "variants=${variants// /}"
             echo "channel=$channel"
             echo "platforms=$platforms"
@@ -122,7 +143,6 @@ jobs:
             echo "OTA_MESSAGE_EOF"
           } >> "$GITHUB_OUTPUT"
           echo "Hotfix ${EVENT}: variants=$variants channel=$channel platforms=$platforms"
-      - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-workspace
         with:
           install: none
@@ -220,6 +240,9 @@ jobs:
         working-directory: apps/omni
         env:
           RELEASE_RUN_NUMBER: ${{ steps.guard.outputs.run_number }}
+          RELEASE_VERSION: ${{ steps.guard.outputs.release_version }}
+          RELEASE_BUILD_ATTEMPT: ${{ steps.guard.outputs.build_attempt }}
+          RELEASE_OTA_VERSION: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant] }}
           PREVIOUS_RELEASE: ${{ steps.guard.outputs.previous_release }}
         run: |
           set -euo pipefail
@@ -287,6 +310,8 @@ jobs:
       MESSAGE: ${{ needs.plan.outputs.message }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/setup-workspace
       - uses: expo/expo-github-action@v8
         with:
@@ -314,6 +339,9 @@ jobs:
         working-directory: apps/omni
         env:
           RELEASE_RUN_NUMBER: ${{ steps.guard.outputs.run_number }}
+          RELEASE_VERSION: ${{ steps.guard.outputs.release_version }}
+          RELEASE_BUILD_ATTEMPT: ${{ steps.guard.outputs.build_attempt }}
+          RELEASE_OTA_VERSION: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant] }}
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/ota"
@@ -324,6 +352,38 @@ jobs:
             echo
             jq -r '.[] | "- \(.platform): group `\(.group)`, runtime `\(.runtimeVersion)`"' "$OTA_OUT"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save private OTA receipt
+        env:
+          OTA_VERSION: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant] }}
+          VARIANT: ${{ matrix.variant }}
+          CHANGE_BASE_TAG: ${{ steps.guard.outputs.previous_release }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$MESSAGE" > ota/notes.txt
+          jq --arg variant "$VARIANT" --arg version "$OTA_VERSION" \
+            '[.[] | {name: ("OTA " + .group), variant: $variant, platform, version: $version}]' \
+            "ota/ota-$VARIANT.json" > ota/artifacts.json
+          python3 scripts/ci/release-changes.py
+          python3 scripts/release-notes/github-receipt.py --product omni --build "$OTA_VERSION" \
+            --job "ota-$VARIANT-$CHANNEL" --notes ota/notes.txt --artifacts ota/artifacts.json \
+            --change-inventory release-changes.json --output ota/receipt.json
+
+      - name: Submit private OTA receipt
+        if: vars.RESGRID_RELEASE_NOTES_URL != ''
+        env:
+          RESGRID_RELEASE_NOTES_URL: ${{ vars.RESGRID_RELEASE_NOTES_URL }}
+          RESGRID_RELEASE_PRODUCER_TOKEN: ${{ secrets.RESGRID_RELEASE_PRODUCER_TOKEN }}
+        run: python3 scripts/release-notes/submit-build.py ota/receipt.json
+
+      - name: Retain OTA receipt for replay
+        if: failure() || vars.RESGRID_RELEASE_NOTES_URL == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ota-release-receipt-${{ matrix.variant }}
+          path: ota/receipt.json
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload Sentry source maps
         if: env.SENTRY_AUTH_TOKEN != ''

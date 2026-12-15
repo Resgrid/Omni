@@ -1,5 +1,6 @@
 import { getAdHocPersonnel, getAdHocUnits, getCommandBoard, getCommandList, getCommandTimeline, getSyncBundle } from '@resgrid/api';
 import type { CommandLogEntry, IncidentAdHocPersonnel, IncidentAdHocUnit, IncidentCommandBoard, IncidentCommandSummary } from '@resgrid/models';
+import { type OfflineScope, type ResetReason, scopeKey } from '@resgrid/offline';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -83,16 +84,30 @@ export interface ResolvedLocalId {
   callId: string;
   serverId: string;
   resolvedAt: number;
+  /**
+   * The session that queued the create (`scopeKey`: server, department, user): only its own writes resolve through this
+   * entry. Entries an older build persisted have none and resolve for any session (their keys are event ids, which only
+   * that session's writes name).
+   */
+  scope?: string;
 }
 
 /**
  * Retention for `resolvedLocalIds`: writes queued against an optimistic row replay right after its create (one order
- * per incident), so a mapping is only needed while those writes are still being retried.
+ * per incident), so a mapping is only needed while those writes are still being retried — or held for their member
+ * after a sign-out or department switch, which the outbox does for the same 7 days (`FOREIGN_HOLD_MS`).
  */
 export const RESOLVED_LOCAL_ID_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 const pruneResolvedLocalIds = (resolved: Record<string, ResolvedLocalId>, now: number): Record<string, ResolvedLocalId> =>
   Object.fromEntries(Object.entries(resolved).filter(([, entry]) => now - entry.resolvedAt <= RESOLVED_LOCAL_ID_RETENTION_MS));
+
+/** The server id for an optimistic row id, when that session's create was acknowledged; null otherwise. */
+export const resolvedServerId = (state: Pick<CommandData, 'resolvedLocalIds'>, localId: string, scope: OfflineScope): string | null => {
+  const entry = state.resolvedLocalIds[localId];
+
+  return entry && (entry.scope === undefined || entry.scope === scopeKey(scope)) ? entry.serverId : null;
+};
 
 export interface EndCommandOptions {
   closeCall?: { type: number; notes?: string; sendNotification?: boolean };
@@ -134,8 +149,11 @@ export interface CommandState extends CommandData {
   // Used by the outbox handlers.
   addLocalRow: (row: PendingLocalRow) => void;
   removeLocalRow: (eventId: string) => void;
-  /** Records the server id an acknowledged create gave the row `local-<eventId>` (and drops mappings past retention). */
-  resolveLocalId: (eventId: string, callId: string, serverId: string) => void;
+  /**
+   * Records the server id an acknowledged create gave the row `local-<eventId>`, under the session that queued it (and drops
+   * mappings past retention).
+   */
+  resolveLocalId: (eventId: string, callId: string, serverId: string, scope: OfflineScope) => void;
   markBoardEstablished: (callId: string) => void;
 }
 
@@ -314,11 +332,11 @@ export const useCommandStore = create<CommandState>()(
             return { pendingLocalRows, ...(entry ? { boards: { ...state.boards, [row.callId]: entry } } : {}) };
           }),
 
-        resolveLocalId: (eventId, callId, serverId) =>
+        resolveLocalId: (eventId, callId, serverId, scope) =>
           set((state) => {
             const now = dataNow();
 
-            return { resolvedLocalIds: { ...pruneResolvedLocalIds(state.resolvedLocalIds, now), [`${LOCAL_ID_PREFIX}${eventId}`]: { callId, serverId, resolvedAt: now } } };
+            return { resolvedLocalIds: { ...pruneResolvedLocalIds(state.resolvedLocalIds, now), [`${LOCAL_ID_PREFIX}${eventId}`]: { callId, serverId, resolvedAt: now, scope: scopeKey(scope) } } };
           }),
 
         markBoardEstablished: (callId) =>
@@ -361,6 +379,17 @@ export const useCommandStore = create<CommandState>()(
 );
 
 registerPersistedStore('command-storage', useCommandStore);
-registerDataStoreReset<CommandState>('incident-command', useCommandStore, initialData, () => runner.invalidate());
+/**
+ * A sign-out or department switch clears the boards but keeps the placeholder ids already resolved: writes the earlier
+ * session queued against rows created offline are held for its member (the outbox never sends them for anyone else) and
+ * still need the server's id when that member signs back in. Each entry names its session and is never shown; "Clear all
+ * local data" drops them with everything else.
+ */
+const resetData = (reason: ResetReason): CommandData => ({
+  ...initialData(),
+  resolvedLocalIds: reason === 'clear-all-data' ? {} : pruneResolvedLocalIds(useCommandStore.getState().resolvedLocalIds, dataNow()),
+});
+
+registerDataStoreReset<CommandState>('incident-command', useCommandStore, resetData, () => runner.invalidate());
 
 export const selectActiveBoard = (state: Pick<CommandState, 'boards' | 'activeCallId'>): CommandBoardState | null => (state.activeCallId ? (state.boards[state.activeCallId] ?? null) : null);

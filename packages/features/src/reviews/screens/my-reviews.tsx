@@ -140,6 +140,7 @@ function MyReviewsContent() {
       tasks: variant.modules.includes('tasks'),
       workOrders: variant.modules.includes('work-orders'),
       shifts: variant.modules.includes('shifts'),
+      fireWatch: variant.modules.includes('fire-watch'),
     }),
     [variant]
   );

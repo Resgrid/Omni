@@ -23,5 +23,7 @@
   "push_notifications.view_chat": "View Chat",
   "push_notifications.view_recurring_call_alerts": "View Alerts",
   "push_notifications.view_sign_in": "Review",
-  "push_notifications.view_work_order": "View Work Order"
+  "push_notifications.view_work_order": "View Work Order",
+  "push_notifications.types.shift": "Shift",
+  "push_notifications.view_shift_day": "View shift day"
 }

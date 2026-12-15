@@ -1,10 +1,12 @@
 import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
+import { canRecordPaperSignature, hasValidPaperAttestation, signatureSubjectKey, useSignaturesStore } from '@resgrid/data';
 import { OptionChips } from '@resgrid/features/calls';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
+import { PaperSignatureSheet, SignaturePointSheet } from '@resgrid/features/signatures';
 import { useTranslation } from '@resgrid/i18n';
-import { type TimeEntry, TimeEntryType, type TimeReport, type TimeReportIssue, TimeReportScope, TimeReportStatus, TimeSubjectType } from '@resgrid/models';
+import { SignatureSubjectKind, type TimeEntry, TimeEntryType, type TimeReport, type TimeReportIssue, TimeReportScope, TimeReportStatus, TimeSubjectType } from '@resgrid/models';
 import { Button, ButtonText, DateTimeField, Input, InputField, Switch, Text } from '@resgrid/ui';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { applyToCrew, combineDateTime, dateOf, endLocalFor, entryHours, type EntrySubject, hoursBySubject, isReportEditable, newEntry, reportNumberText, subjectIdOf, sumHours, timeOf } from '../lib/time';
@@ -33,7 +35,8 @@ export interface TimeReportEditorProps {
   onChange: (entries: TimeEntry[]) => void;
   onSave: () => void;
   onSubmit: () => void;
-  onSign: (crewBossSigned: boolean, customerSignerName?: string | null) => void;
+  /** After the crew boss signed or a signed-on-paper attestation was recorded: the report is read again. */
+  onSigned: () => void;
   onApprove: () => void;
 }
 
@@ -43,7 +46,9 @@ const subjectValue = (type: number, id: string): string => `${type}:${id}`;
 /**
  * A crew or individual time report for one day (the paper CTR / OF-288 analog; IC baseline). On a crew report the
  * unit's row leads; "Apply to crew" copies its shift to every crew member and piece of equipment on the same entry
- * type. The crew boss signs, the agency signer's name can be recorded, and the report is submitted for approval.
+ * type. The crew boss signs the report's contractor signature point (step-up when the department asks), the agency signer signs on the
+ * Resgrid website or on a paper copy the member records here ("Signed on paper": the member's attestation, never a typed signature), and
+ * the report is submitted for approval.
  */
 export const TimeReportEditor: React.FC<TimeReportEditorProps> = ({
   dateKey,
@@ -65,12 +70,20 @@ export const TimeReportEditor: React.FC<TimeReportEditorProps> = ({
   onChange,
   onSave,
   onSubmit,
-  onSign,
+  onSigned,
   onApprove,
 }) => {
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
-  const [customerSigner, setCustomerSigner] = useState('');
+  const [signatureSheet, setSignatureSheet] = useState<'contractor' | 'paper' | null>(null);
+  const reportId = report?.Id ?? null;
+  const customerSignedOn = report?.CustomerSignedOn ?? null;
+  const paperSummary = useSignaturesStore((state) => (reportId ? state.subjectsByKey[signatureSubjectKey(SignatureSubjectKind.TimeReport, reportId)] : undefined));
+
+  // Whether the report takes a paper signature and whether the agency signer was recorded on paper (read quietly; a 404 leaves it out).
+  useEffect(() => {
+    if (reportId) void useSignaturesStore.getState().fetchSubjectSignatures(SignatureSubjectKind.TimeReport, reportId, { bypassCache: customerSignedOn !== null });
+  }, [reportId, customerSignedOn]);
   const editable = isReportEditable(report);
   const typeOptions = useMemo(() => [TimeEntryType.Deployment, TimeEntryType.Standby, TimeEntryType.Travel].map((value) => ({ value: String(value), label: t(`operations.entryType.${value}`) })), [t]);
   const subjectOptions = useMemo(() => subjects.map((subject) => ({ value: subjectValue(subject.type, subject.id), label: subject.label })), [subjects]);
@@ -126,6 +139,22 @@ export const TimeReportEditor: React.FC<TimeReportEditorProps> = ({
         ? t('operations.time.individualReport', { number: reportNumberText(report), name: scopeLabel })
         : t('operations.time.report', { number: reportNumberText(report) });
   const signable = report.CanAct && (report.Status === TimeReportStatus.Draft || report.Status === TimeReportStatus.Submitted);
+  const customerName = report.CustomerSignerName ?? '';
+
+  const customerLine = !report.CustomerSignedOn
+    ? t('operations.sign.customerPending')
+    : hasValidPaperAttestation(paperSummary)
+      ? t('operations.sign.customerSignedOnPaper', { name: customerName })
+      : t('operations.sign.customerSigned', { name: customerName });
+
+  // Offered until the summary says the report takes no paper signature or one already stands.
+  const paperOffered = !report.CustomerSignedOn && (paperSummary === undefined || paperSummary === null || canRecordPaperSignature(paperSummary));
+
+  const signed = () => {
+    setSignatureSheet(null);
+    onSigned();
+  };
+
   const looseIssues = issues.filter((issue) => !issue.EntryId || !entries.some((entry, index) => issue.EntryId === String(index) || issue.EntryId === entry.Id));
 
   return (
@@ -290,36 +319,43 @@ export const TimeReportEditor: React.FC<TimeReportEditorProps> = ({
               ? t('operations.sign.crewBossSigned', { when: formatUtcInDepartmentTime(report.ContractorSignedOn, timeZone, { dateStyle: 'medium', timeStyle: 'short' }) })
               : t('operations.sign.crewBossPending')}
           </Text>
-          <Text className="text-typography-500">{report.CustomerSignedOn ? t('operations.sign.customerSigned', { name: report.CustomerSignerName ?? '' }) : t('operations.sign.customerPending')}</Text>
+          <Text className="text-typography-500" testID="operations-customer-signature">
+            {customerLine}
+          </Text>
           {signable ? (
             <>
               {!report.ContractorSignedOn ? (
-                <Button variant="outline" className="mt-2" onPress={() => onSign(true)} isDisabled={busy || dirty} testID="operations-sign-crew-boss">
+                <Button variant="outline" className="mt-2" onPress={() => setSignatureSheet('contractor')} isDisabled={busy || dirty} testID="operations-sign-crew-boss">
                   <ButtonText>{t('operations.sign.asCrewBoss')}</ButtonText>
                 </Button>
               ) : null}
-              <Input className="mt-2">
-                <InputField
-                  value={customerSigner}
-                  placeholder={t('operations.sign.customerName')}
-                  onChangeText={setCustomerSigner}
-                  maxLength={200}
-                  accessibilityLabel={t('operations.sign.customerName')}
-                  testID="operations-sign-customer-name"
-                />
-              </Input>
-              <Button
-                variant="outline"
-                className="mt-2"
-                onPress={() => {
-                  onSign(false, customerSigner.trim());
-                  setCustomerSigner('');
-                }}
-                isDisabled={busy || dirty || !customerSigner.trim()}
-                testID="operations-sign-customer"
-              >
-                <ButtonText>{t('operations.sign.recordCustomer')}</ButtonText>
-              </Button>
+              {paperOffered ? (
+                <>
+                  <Text size="sm" className="mt-2 text-typography-500">
+                    {t('operations.sign.customerHint')}
+                  </Text>
+                  <Button variant="outline" className="mt-2" onPress={() => setSignatureSheet('paper')} isDisabled={busy || dirty} testID="operations-sign-paper">
+                    <ButtonText>{t('signatures.paper.title')}</ButtonText>
+                  </Button>
+                </>
+              ) : null}
+              <SignaturePointSheet
+                kind={SignatureSubjectKind.TimeReportContractorSignature}
+                subjectId={report.Id}
+                isOpen={signatureSheet === 'contractor'}
+                onClose={() => setSignatureSheet(null)}
+                onSigned={signed}
+                testID="operations-contractor-signature"
+              />
+              <PaperSignatureSheet
+                kind={SignatureSubjectKind.TimeReport}
+                subjectId={report.Id}
+                title={title}
+                isOpen={signatureSheet === 'paper'}
+                onClose={() => setSignatureSheet(null)}
+                onRecorded={signed}
+                testID="operations-paper-signature"
+              />
             </>
           ) : null}
         </View>

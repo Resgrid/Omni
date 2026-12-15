@@ -83,7 +83,7 @@ export const CheckInSheet: React.FC<CheckInSheetProps> = ({ isOpen, onClose, cal
                 key={type}
                 onPress={() => setSelectedType(type)}
                 accessibilityRole="radio"
-                accessibilityState={{ selected }}
+                accessibilityState={{ checked: selected }}
                 accessibilityLabel={t(CHECK_IN_TYPE_LABEL_KEYS[type] ?? 'common.unknown')}
                 testID={`${testID}-type-${type}`}
                 className={`mb-2 flex-row items-center rounded-lg p-3 ${selected ? 'bg-primary-100' : 'bg-background-100'}`}

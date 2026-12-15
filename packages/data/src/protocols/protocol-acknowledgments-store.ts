@@ -8,7 +8,7 @@ import { type DataError, toDataError } from '../core/errors';
 import { classifyDataWriteError, defineDataHandler, retryWriteNow, submitWrite } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
 import { registerDataStoreReset } from '../core/reset';
-import { dataNow, type DataStepUpRequirement, dataStepUpRequirementOf, getDataApiContext, getDataLogger, onDataStepUpVerified, requestDataStepUp } from '../core/runtime';
+import { dataNow, type DataStepUpRequirement, dataStepUpRequirementOf, getDataApiContext, getDataLogger, isDataSessionScope, onDataStepUpVerified, requestDataStepUp } from '../core/runtime';
 import { createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
 
 type AcknowledgmentsSlice = 'mine' | 'weekly';
@@ -338,10 +338,15 @@ export const protocolAcknowledgeHandler = defineDataHandler<ProtocolAcknowledgeP
       const requirement = dataStepUpRequirementOf(error);
 
       if (!requirement) throw error;
-      useProtocolAcknowledgmentsStore.getState().holdForStepUp({ protocolVersionId: event.payload.protocolVersionId, eventId: event.id, requirement });
 
-      // Not awaited: the sheet is the member's, the drain goes on. The first, online attempt leaves it to `acknowledge`.
-      if (offline) void requestDataStepUp(requirement, { interactive: false });
+      // Answered after the session changed: still held for its owner, but neither the hold nor the sheet is the next session's.
+      if (isDataSessionScope(event.scope)) {
+        useProtocolAcknowledgmentsStore.getState().holdForStepUp({ protocolVersionId: event.payload.protocolVersionId, eventId: event.id, requirement });
+
+        // Not awaited: the sheet is the member's, the drain goes on. The first, online attempt leaves it to `acknowledge`.
+        if (offline) void requestDataStepUp(requirement, { interactive: false });
+      }
+
       throw new AcknowledgmentHeldForStepUpError(requirement);
     }
   },

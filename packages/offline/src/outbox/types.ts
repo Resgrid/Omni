@@ -56,6 +56,13 @@ export type RollbackReason = 'dead' | 'discarded';
 /**
  * One handler per event type, registered by the features in a variant's offline scope (plan §8.3).
  * Methods use method syntax so typed handlers register into the untyped registry.
+ *
+ * `afterAck`, `refresh` and `rollback` run only while the event's session is still signed in: a send already out when the
+ * session changed (sign-out, another department) settles without them, since the stores then hold the next session's data
+ * (the wipe already cleared the earlier session's). `send` runs inside that window, so a `send` that writes to a store itself
+ * (a refusal note, a read applied after a conflict) checks the event's scope before writing; so does an `afterAck` that
+ * writes after awaiting a read. Bookkeeping the event's own later writes need whoever is signed in when the answer lands
+ * (the server id for a placeholder its later writes name) is recorded in `send`, under the event's scope.
  */
 export interface OutboxHandler<P = unknown, R = unknown> {
   type: string;

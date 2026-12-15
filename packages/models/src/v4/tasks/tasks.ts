@@ -11,8 +11,14 @@ export const DepartmentTaskState = { Open: 1, InProgress: 2, Blocked: 3, Done: 4
 
 export const DepartmentTaskPriority = { Low: 1, Normal: 2, High: 3, Urgent: 4 } as const;
 
-/** Who a task is for: one member, or a shared audience any member of which claims it. Crew and OnDutyCrew are reserved (refused). */
+/**
+ * Who a task is for: one member, or a shared audience any member of which claims it. Crew (an SM3 crew label, e.g. "A") and OnDutyCrew
+ * ("*": whoever is on duty for any crew) are read through the rotations at the moment of use.
+ */
 export const DepartmentTaskAudienceKind = { Person: 1, Role: 2, Group: 3, Unit: 4, Crew: 5, OnDutyCrew: 6 } as const;
+
+/** The OnDutyCrew audience id: whoever is on duty for any crew. */
+export const DEPARTMENT_TASK_ANY_CREW = '*';
 
 export const DepartmentTaskSourceKind = { Manual: 0, ChecklistItem: 1, RecordRow: 2, InspectionViolation: 3, Call: 4, Recurrence: 5, FireWatch: 6, Impairment: 7, WellnessFollowUp: 8 } as const;
 
@@ -204,6 +210,14 @@ export interface DepartmentTaskPage {
   Total: number;
   Skip: number;
   Take: number;
+}
+
+/** An SM3 crew a task can be for (`GET /Tasks/GetCrews`): its label, the shifts it is bound to, and when it works. */
+export interface DepartmentTaskCrewChoice {
+  Crew: string;
+  ShiftNames?: string[] | null;
+  OnDutyNow: boolean;
+  NextWorkDay?: string | null;
 }
 
 /** A Records work assignment shown read only in My tasks (D36): open the record to work on it. */

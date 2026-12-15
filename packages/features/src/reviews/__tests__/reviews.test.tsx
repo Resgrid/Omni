@@ -104,7 +104,7 @@ beforeEach(() => {
 afterEach(() => useToastStore.getState().clearToasts());
 
 describe('review lib', () => {
-  const targets = { checklists: true, tasks: true, workOrders: true, shifts: true };
+  const targets = { checklists: true, tasks: true, workOrders: true, shifts: true, fireWatch: true };
 
   it('opens each lane in its module’s screen when the app has it, else on the web', () => {
     const [checklistsLane, tasksLane, trainingLane] = lanes();
@@ -115,6 +115,9 @@ describe('review lib', () => {
     expect(reviewItemRoute({ Lane: ReviewInboxLane.WorkOrdersAwaitingClose, Id: 'wo1', Overdue: false, FailedItemCount: 0 }, targets)).toBe('/work-orders/wo1');
     expect(reviewItemRoute({ Lane: ReviewInboxLane.TradeApprovals, Id: '8', Overdue: false, FailedItemCount: 0 }, targets)).toBe('/shifts?view=approvals');
     expect(reviewItemRoute(trainingLane.Items[0], targets)).toBeNull();
+    const closeOut = { Lane: ReviewInboxLane.FireWatchCloseOuts, Id: '0f4c7b1e-2222-4222-8222-222222222222', Overdue: true, FailedItemCount: 0 };
+    expect(reviewItemRoute(closeOut, targets)).toBe('/fire-watches/0f4c7b1e-2222-4222-8222-222222222222');
+    expect(reviewItemRoute(closeOut, { ...targets, fireWatch: false })).toBeNull();
     expect(reviewItemRoute({ Lane: ReviewInboxLane.RecordsReviews, Id: 'p1', Overdue: false, FailedItemCount: 0 }, targets)).toBeNull();
   });
 

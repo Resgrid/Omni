@@ -202,7 +202,7 @@ export const MessageDetails: React.FC<MessageDetailsProps> = ({ messageId, fallb
                   key={option.type}
                   onPress={() => setChoice(option.type)}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: isSelected }}
+                  accessibilityState={{ checked: isSelected }}
                   testID={`message-response-${option.type}`}
                   className={`flex-1 items-center rounded-lg border px-3 py-2 ${isSelected ? 'border-primary-600 bg-primary-100' : 'border-outline-300 bg-background-0'}`}
                 >

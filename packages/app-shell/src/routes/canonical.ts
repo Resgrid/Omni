@@ -121,7 +121,35 @@ export const CANONICAL_ROUTES = {
   trainingSubmission: route('/training/submission/[id]', ['id'], { module: 'training' }),
   shifts: route('/shifts', [], { module: 'shifts' }),
   shiftDay: route('/shifts/day/[id]', ['id'], { module: 'shifts' }),
+  // Shifts SM2 day board (Shifts.Workspace at run time): a supervisor assigns, moves and removes members on one shift day with a tap.
+  shiftDayBoard: route('/shifts/day/[id]/board', ['id'], { module: 'shifts' }),
   shiftTrade: route('/shifts/trade/[id]', ['id'], { module: 'shifts' }),
+  // Shifts SM4 time off (Shifts.TimeOff at run time; free tier): my requests and Who's off, a new request, one request.
+  timeOff: route('/shifts/time-off', [], { module: 'shifts' }),
+  timeOffNew: route('/shifts/time-off/new', [], { module: 'shifts' }),
+  timeOffDetail: route('/shifts/time-off/[id]', ['id'], { module: 'shifts' }),
+  // Shifts SM4 trade ledger (Shifts.TradeLedger at run time; free tier): my ledger and the department ledger, and a member's ledger.
+  tradeLedger: route('/shifts/trade-ledger', [], { module: 'shifts' }),
+  tradeLedgerMember: route('/shifts/trade-ledger/member/[id]', ['id'], { module: 'shifts' }),
+  // Shifts SM5 callbacks (Shifts.Vacancies at run time): my offers and the vacancies board (`?token=` from a VO: push), one vacancy.
+  shiftVacancies: route('/shifts/vacancies', [], { module: 'shifts' }),
+  shiftVacancyDetail: route('/shifts/vacancies/[id]', ['id'], { module: 'shifts' }),
+  // Workforce Pro SM6 Hiring Assistant (Workforce.Pro + Workforce.HiringAssistant at run time): my place on each ranking list with my
+  // offer history, and one list's own charge history.
+  shiftCallbackLists: route('/shifts/callback-lists', [], { module: 'shifts' }),
+  shiftCallbackListDetail: route('/shifts/callback-lists/[id]', ['id'], { module: 'shifts' }),
+  // Shifts SM5 emergency recall (Shifts.Recall at run time): my recalls and the recall list (`?token=` from an RC: push), start, console.
+  shiftRecall: route('/shifts/recall', [], { module: 'shifts' }),
+  shiftRecallNew: route('/shifts/recall/new', [], { module: 'shifts' }),
+  shiftRecallConsole: route('/shifts/recall/[id]', ['id'], { module: 'shifts' }),
+  // Shifts SM3 rotations (Shifts.Rotations at run time; free tier): crews on duty and the member's relief days.
+  shiftCrews: route('/shifts/crews', [], { module: 'shifts' }),
+  // Shifts SM4 availability (Shifts.Availability at run time; free tier): my windows and stand-by (and the team view), add, change.
+  shiftAvailability: route('/shifts/availability', [], { module: 'shifts' }),
+  shiftAvailabilityNew: route('/shifts/availability/new', [], { module: 'shifts' }),
+  shiftAvailabilityWindow: route('/shifts/availability/[id]', ['id'], { module: 'shifts' }),
+  // Shifts SM4 coverage look-ahead (Shifts.Coverage at run time; free tier): shift days ahead short of people and open shortfall alerts.
+  shiftCoverage: route('/shifts/look-ahead', [], { module: 'shifts' }),
   workOrders: route('/work-orders', [], { module: 'work-orders' }),
   workOrderNew: route('/work-orders/new', [], { module: 'work-orders' }),
   settings: route('/settings'),
@@ -140,6 +168,8 @@ export const CANONICAL_ROUTES = {
   approveSignIn: route('/approve-sign-in', [], { requires: (m) => m.capabilities.push.approveSignIns, module: 'approve-sign-in' }),
   // Unit: the status console (Electron MDT / desktop), the routes stack and the unit's inventory counts.
   unitConsole: route('/console', [], { module: 'unit-status' }),
+  // Shifts SM2 (Shifts.Workspace at run time): today's crew for the unit, from static crews plus positions.
+  unitCrew: route('/crew', [], { module: 'unit-status' }),
   unitRoutes: route('/routes', [], { module: 'unit-routes' }),
   unitRouteStart: route('/routes/start', [], { module: 'unit-routes' }),
   unitRouteActive: route('/routes/active', [], { module: 'unit-routes' }),
@@ -172,6 +202,18 @@ export const CANONICAL_ROUTES = {
   // Workforce Pro shift log and handover: My crew's log and one log (shifts plan §11.6 SM12; Workforce.Pro + Workforce.ShiftLog at run time).
   shiftLogs: route('/shift-logs', [], { module: 'shift-logs' }),
   shiftLogDetail: route('/shift-logs/[id]', ['id'], { module: 'shift-logs' }),
+  // Workforce Pro time and pay (shifts plan §14 SM7; Workforce.Pro + Workforce.Timecards at run time): My timecard with the time clock,
+  // balances and approvals as tabs, a member's card (supervisors) and one bank's ledger.
+  timecards: route('/timecards', [], { module: 'timecards' }),
+  timecardDetail: route('/timecards/[id]', ['id'], { module: 'timecards' }),
+  timecardBank: route('/timecards/bank/[id]', ['id'], { module: 'timecards' }),
+  // Workforce Pro bids and seniority, the member's side (shifts plan §4.16 SM8; Workforce.Pro + Workforce.Bids at run time): My bid
+  // rounds and one round's turn (the `BT:{roundId}` push opens it).
+  shiftBids: route('/shift-bids', [], { module: 'shift-bids' }),
+  shiftBidTurn: route('/shift-bids/[id]', ['id'], { module: 'shift-bids' }),
+  // e-Sign in the apps: Signatures to sign and one request (Core Signatures v4; a server without the API answers 404 and the list says so).
+  signatures: route('/signatures', [], { module: 'signatures' }),
+  signatureStep: route('/signatures/[id]', ['id'], { module: 'signatures' }),
   /** Scan a Resgrid label (`?watchId=` adds checkpoint codes to that watch's round instead of opening the target). */
   scan: route('/scan', [], labelScanner),
   // BigBoard: the dashboard lives at /home (homeTab); its configure screen takes ?widget=.
@@ -191,9 +233,14 @@ export const CANONICAL_ROUTES = {
   // Dispatch: the dispatcher desk — the queue (`?itemId=` opens an item, `?breakId=` the breaks), one item, a call created
   // from an item's conversation, and the breaks with the team's coverage timeline.
   dispatcherDesk: route('/desk', [], dispatcherDesk),
+  dispatcherDeskIntakeReview: route('/desk/intake-review/[id]', ['id'], dispatcherDesk),
   dispatcherDeskItem: route('/desk/item/[id]', ['id'], dispatcherDesk),
   dispatcherDeskItemCall: route('/desk/item/[id]/call', ['id'], dispatcherDesk),
   dispatcherDeskBreaks: route('/desk/breaks', [], dispatcherDesk),
+  // Shifts SM2 (Shifts.Workspace at run time): the desk's day rosters with sign-up, withdraw, assign and remove (SF-24).
+  dispatcherDeskRosters: route('/desk/rosters', [], dispatcherDesk),
+  // Shifts SM2 (Shifts.Workspace at run time): who is on duty now from the resolved roster, every source (Dispatch).
+  onDuty: route('/on-duty', [], { module: 'dispatch-console' }),
   // Route plans (Core M0322): a plan preview any app that picks or runs routes opens (call form and detail, Unit routes),
   // and the department's routes with its running routes, read only (Dispatch's routes area).
   routePlans: route('/route-plans', [], routesPreview),

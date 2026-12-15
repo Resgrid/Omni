@@ -5,6 +5,8 @@ export interface AssignToShiftDayInput {
   ShiftDayId?: number;
   UserId?: string | null;
   GroupId?: number;
+  /** Labor rules (Shifts SM4; Core develop, not in the Swagger snapshot yet): the reason to go past a RequireReason (or, for an Override Labor Rules holder, Block) finding. */
+  LaborRuleReason?: string | null;
 }
 
 /** Core `v4.Shifts.CancelShiftTradeInput` (generated from Swagger v4). */
@@ -17,6 +19,8 @@ export interface FinishShiftTradeInput {
   ShiftSignupTradeId?: number;
   AcceptedUserId?: string | null;
   TargetShiftSignupId?: number | null;
+  /** Labor rules (Shifts SM4; Core develop, not in the Swagger snapshot yet): the reason to go past a RequireReason (or, for an Override Labor Rules holder, Block) finding. */
+  LaborRuleReason?: string | null;
 }
 
 /** Core `v4.Shifts.RemoveFromShiftDayInput` (generated from Swagger v4). */
@@ -59,6 +63,8 @@ export interface ReviewShiftTradeInput {
   ShiftSignupTradeId?: number;
   Approve?: boolean;
   Note?: string | null;
+  /** Labor rules (Shifts SM4; Core develop, not in the Swagger snapshot yet): the reason to go past a RequireReason (or, for an Override Labor Rules holder, Block) finding. */
+  LaborRuleReason?: string | null;
 }
 
 /** Core `v4.Shifts.WithdrawShiftSignupInput` (generated from Swagger v4). */

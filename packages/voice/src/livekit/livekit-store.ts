@@ -555,9 +555,11 @@ export const useLiveKitStore = create<LiveKitState>((set, get) => {
 
       if (!token) return failed({ code: 'no_token', roomName: roomInfo.Name });
 
+      const askedAt = Date.now();
       const permission = await settleWithinForeground(ensureMicrophonePermission(), PERMISSION_TIMEOUT_MS, 'microphone');
 
-      if (permission === FOREGROUND_TIMED_OUT) throw new VoiceTimeoutError('microphone permission', PERMISSION_TIMEOUT_MS);
+      // Reports the time it actually waited, which a prompt makes longer than the limit.
+      if (permission === FOREGROUND_TIMED_OUT) throw new VoiceTimeoutError('microphone permission', Math.round((Date.now() - askedAt) / 1000) * 1000);
       overall.start();
 
       if (stale()) return cancelled();

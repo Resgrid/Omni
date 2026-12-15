@@ -2,7 +2,29 @@ import { recordPushResponse } from '@resgrid/api';
 import { useTranslation } from '@resgrid/i18n';
 import { getNotificationsDependencies, navigateToNotificationTarget, type NotificationKind, type NotificationTarget, usePushNotificationModalStore } from '@resgrid/notifications';
 import { Button, ButtonText, HStack, Modal, ModalBackdrop, ModalBody, ModalContent, ModalFooter, ModalHeader, Text, useToast, VStack } from '@resgrid/ui';
-import { AlertCircle, Bell, Bot, CloudLightning, Coffee, Flame, Headset, KeyRound, Mail, MessageCircle, Phone, RadioTower, Repeat, ShieldAlert, Timer, Wrench } from 'lucide-react-native';
+import {
+  AlertCircle,
+  Bell,
+  Bot,
+  CalendarClock,
+  CalendarOff,
+  CalendarPlus,
+  CloudLightning,
+  Coffee,
+  Flame,
+  Gavel,
+  Headset,
+  KeyRound,
+  Mail,
+  MessageCircle,
+  Phone,
+  RadioTower,
+  Repeat,
+  ShieldAlert,
+  Siren,
+  Timer,
+  Wrench,
+} from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
 
 type ModalKind = NotificationKind | 'unknown';
@@ -21,8 +43,14 @@ const ICONS: Record<ModalKind, React.ComponentType<{ size?: number; color?: stri
   recurringCallAlert: Repeat,
   deskItem: Headset,
   deskBreak: Coffee,
+  deskIntakeReview: Headset,
   fireWatch: Flame,
   fireImpairment: ShieldAlert,
+  timeOff: CalendarOff,
+  vacancyOffer: CalendarPlus,
+  recall: Siren,
+  shiftDay: CalendarClock,
+  bidTurn: Gavel,
   unknown: Bell,
 };
 
@@ -40,8 +68,14 @@ const COLORS: Record<ModalKind, string> = {
   recurringCallAlert: '#EA580C',
   deskItem: '#2563EB',
   deskBreak: '#0D9488',
+  deskIntakeReview: '#2563EB',
   fireWatch: '#DC2626',
   fireImpairment: '#B45309',
+  timeOff: '#0891B2',
+  vacancyOffer: '#7C3AED',
+  recall: '#DC2626',
+  shiftDay: '#2563EB',
+  bidTurn: '#4F46E5',
   unknown: '#6B7280',
 };
 
@@ -59,8 +93,14 @@ const TYPE_KEYS: Record<ModalKind, string> = {
   recurringCallAlert: 'push_notifications.types.recurring_call_alert',
   deskItem: 'push_notifications.types.desk_item',
   deskBreak: 'push_notifications.types.desk_break',
+  deskIntakeReview: 'dispatcher_desk.intake_review.title',
   fireWatch: 'push_notifications.types.fire_watch',
   fireImpairment: 'push_notifications.types.fire_impairment',
+  timeOff: 'push_notifications.types.time_off',
+  vacancyOffer: 'vacancies.push.type',
+  recall: 'recall.push.type',
+  shiftDay: 'push_notifications.types.shift',
+  bidTurn: 'shift_bids.push.type',
   unknown: 'push_notifications.types.notification',
 };
 
@@ -76,8 +116,14 @@ const VIEW_KEYS: Partial<Record<NotificationKind, string>> = {
   recurringCallAlert: 'push_notifications.view_recurring_call_alerts',
   deskItem: 'push_notifications.view_desk_item',
   deskBreak: 'push_notifications.view_desk_break',
+  deskIntakeReview: 'dispatcher_desk.intake_review.title',
   fireWatch: 'push_notifications.view_fire_watch',
   fireImpairment: 'push_notifications.view_fire_impairment',
+  timeOff: 'push_notifications.view_time_off',
+  vacancyOffer: 'vacancies.push.view',
+  recall: 'recall.push.view',
+  shiftDay: 'push_notifications.view_shift_day',
+  bidTurn: 'shift_bids.push.view',
 };
 
 /** Whether this variant has a screen for the target (the variant's deep-link resolver decides; absent routes stay hidden). */

@@ -58,7 +58,7 @@ beforeEach(() => {
 });
 
 describe('WidgetRenderer', () => {
-  it('has a component for all 14 widget types', async () => {
+  it('has a component for all 15 widget types', async () => {
     expect(Object.keys(WIDGET_COMPONENTS).sort()).toEqual([...WIDGET_TYPES].sort());
     await render(<WidgetRenderer type="time" {...props} />);
     expect(screen.getByTestId('time-widget')).toBeTruthy();

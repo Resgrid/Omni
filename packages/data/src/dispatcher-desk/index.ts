@@ -66,3 +66,5 @@ export {
   unregisterDispatcherDeskDeviceAtSignOut,
   useDispatcherDeskStore,
 };
+
+export type { IntakeEvidenceEntry, IntakeEvidenceFilter, IntakeEvidencePage, IntakeEvidenceReview, SiteHandoffBrief } from '@resgrid/api';

@@ -31,7 +31,7 @@ export function ChoiceChips<V extends string | number>({ choices, selected, onSe
             key={String(choice.value)}
             onPress={() => onSelect(choice.value)}
             accessibilityRole="radio"
-            accessibilityState={{ selected: isSelected }}
+            accessibilityState={{ checked: isSelected }}
             accessibilityLabel={choice.label}
             testID={`${testID}-${String(choice.value)}`}
             className={`mb-2 mr-2 flex-row items-center rounded-full border px-3 py-1.5 ${isSelected ? 'border-primary-600 bg-primary-100' : 'border-outline-300 bg-background-0'}`}

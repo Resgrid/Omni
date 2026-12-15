@@ -18,6 +18,7 @@ import { recordsNav } from '@resgrid/features/records/nav';
 import { routePlansNav } from '@resgrid/features/route-plans/nav';
 import { scannerNav } from '@resgrid/features/scanner/nav';
 import { settingsNavEntries } from '@resgrid/features/settings/nav';
+import { unitCrewNav } from '@resgrid/features/shift-roster/nav';
 import { unitRoutesNav } from '@resgrid/features/unit-routes/nav';
 import { unitStatusNav } from '@resgrid/features/unit-status/nav';
 import { weatherAlertsNav } from '@resgrid/features/weather-alerts/nav';
@@ -54,6 +55,7 @@ export const routes = defineRoutes([
   'routePlanPreview',
   'navigate',
   'unitConsole',
+  'unitCrew',
   'inventory',
   'inventoryCount',
   'inventoryLookup',
@@ -109,6 +111,8 @@ export const nav = defineNav([
   ...featureNav(weatherAlertsNav, { 'weather-alerts': 'tab' }, { order: 32 }),
   ...featureNav(protocolsNav, 'tab', { order: 33 }),
   ...featureNav(unitStatusNav, 'sidebar', { order: 39 }),
+  // Today's crew on this unit (Shifts SM2, behind Shifts.Workspace).
+  ...featureNav(unitCrewNav, 'sidebar', { order: 39 }),
   ...featureNav(checklistsNav, 'sidebar', { order: 40 }),
   ...featureNav(inventoryNav, 'sidebar', { order: 40 }),
   ...featureNav(scannerNav, 'sidebar', { order: 40 }),

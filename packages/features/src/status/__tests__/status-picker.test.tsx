@@ -61,7 +61,7 @@ describe('StatusPicker', () => {
     await fireEvent.press(screen.getByTestId('status-option-11', q));
     await fireEvent.press(screen.getByTestId('status-picker-next', q));
 
-    expect(screen.getByTestId('status-destination-call-101', q).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('status-destination-call-101', q).props.accessibilityState).toEqual({ checked: true });
     await fireEvent.press(screen.getByTestId('status-destination-tab-station', q));
     await fireEvent.press(screen.getByTestId('status-destination-station-7', q));
     await fireEvent.press(screen.getByTestId('status-picker-submit', q));
@@ -158,7 +158,7 @@ describe('StatusPicker', () => {
 
       expect(screen.queryByTestId('status-option-11', q)).toBeNull();
       expect(screen.getByText('status.select_destination:Responding', q)).toBeTruthy();
-      expect(screen.getByTestId('status-destination-call-100', q).props.accessibilityState).toEqual({ selected: true });
+      expect(screen.getByTestId('status-destination-call-100', q).props.accessibilityState).toEqual({ checked: true });
       expect(screen.getByTestId('status-picker-cancel', q)).toBeTruthy();
       expect(screen.queryByTestId('status-picker-back', q)).toBeNull();
 

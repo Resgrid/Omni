@@ -3,6 +3,7 @@ import { decodeUriComponentOrNull } from '@resgrid/core/utils/route-ids';
 import type { DataError } from '@resgrid/data';
 import { callRoutes } from '@resgrid/features/calls/routes';
 import { checklistsRoutes } from '@resgrid/features/checklists/routes';
+import { fireWatchRoutes } from '@resgrid/features/fire-watch/routes';
 import { taskRoutes } from '@resgrid/features/tasks/routes';
 import { unitsRoutes } from '@resgrid/features/units/routes';
 import { workOrderRoutes } from '@resgrid/features/work-orders/routes';
@@ -103,6 +104,7 @@ export interface ShiftLogTargets {
   checklists: boolean;
   tasks: boolean;
   workOrders: boolean;
+  fireWatch: boolean;
 }
 
 const UNIT_IN_PATH = /[?&]unitId=([^&#]+)/i;
@@ -117,7 +119,7 @@ const unitIdOf = (line: Pick<ShiftLogDigestLine, 'Path'>): string | null => {
 
 /**
  * Where an activity line opens in this app: the module's own screen when the app has it (calls, units, checklist occurrences, tasks,
- * work orders), else null (training, inventory, or a module this app does not ship: open it on the web).
+ * work orders, fire watches and impairments), else null (training, inventory, or a module this app does not ship: open it on the web).
  */
 export const digestLineRoute = (line: ShiftLogDigestLine, targets: ShiftLogTargets): string | null => {
   switch (line.Source) {
@@ -141,6 +143,10 @@ export const digestLineRoute = (line: ShiftLogDigestLine, targets: ShiftLogTarge
     case ShiftLogDigestSourceKey.WorkOrdersOpened:
     case ShiftLogDigestSourceKey.WorkOrdersClosed:
       return targets.workOrders ? workOrderRoutes.detail(line.Id) : null;
+    case ShiftLogDigestSourceKey.FireWatches:
+      return targets.fireWatch ? fireWatchRoutes.watch(line.Id) : null;
+    case ShiftLogDigestSourceKey.Impairments:
+      return targets.fireWatch ? fireWatchRoutes.impairment(line.Id) : null;
     default:
       return null;
   }

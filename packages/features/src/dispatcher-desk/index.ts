@@ -25,8 +25,10 @@ import { dispatcherDeskNav, type FeatureNavEntry } from './nav';
 import { registerDispatcherDeskSignOut } from './register';
 import { DISPATCHER_DESK_ROUTE_PATTERNS, dispatcherDeskRoutes } from './routes';
 import DeskBreaksScreen from './screens/desk-breaks';
+import DeskIntakeReviewScreen from './screens/desk-intake-review';
 import DeskItemScreen from './screens/desk-item';
 import DeskItemCallScreen, { callPrefillFromItem } from './screens/desk-item-call';
+import DeskRostersScreen from './screens/desk-rosters';
 import DispatcherDeskScreen, { type DispatcherDeskScreenProps } from './screens/dispatcher-desk';
 
 export {
@@ -43,12 +45,14 @@ export {
   type DeskAlertsState,
   DeskBreaksScreen,
   deskErrorKey,
+  DeskIntakeReviewScreen,
   DeskItemCallScreen,
   DeskItemDetail,
   type DeskItemDetailProps,
   DeskItemScreen,
   DeskPill,
   type DeskPillProps,
+  DeskRostersScreen,
   type DeskSheet,
   DeskStatusBar,
   type DeskStatusBarProps,

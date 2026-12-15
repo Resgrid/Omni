@@ -197,7 +197,7 @@ function RunBody({ run, onClose, onSaved, onOpenRun }: { run: ChecklistRun; onCl
                         variant={selected ? 'solid' : 'outline'}
                         isDisabled={!editable || busy}
                         accessibilityRole="radio"
-                        accessibilityState={{ selected }}
+                        accessibilityState={{ checked: selected }}
                         onPress={() => change({ Status: ChecklistAnswerStatus.Answered, Value: choice.value })}
                         testID={`checklist-choice-${choice.value}`}
                       >

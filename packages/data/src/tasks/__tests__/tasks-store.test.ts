@@ -29,6 +29,7 @@ jest.mock('@resgrid/api', () => {
     getMyTasks: jest.fn(),
     getTaskBoard: jest.fn(),
     getTask: jest.fn(),
+    getTaskCrews: jest.fn(),
     createTask: jest.fn(),
     claimTask: jest.fn(),
     startTask: jest.fn(),
@@ -171,6 +172,18 @@ describe('tasks store: lists and availability', () => {
     await useTasksStore.getState().fetchTask('gone');
     expect(useTasksStore.getState().availability).toBe('unknown');
     expect(isTasksUnavailable({ code: 'network', messageKey: '' })).toBe(false);
+  });
+
+  it('reads the crew choices into memory only, and a failed read never hides the module', async () => {
+    jest.mocked(api.getTaskCrews).mockResolvedValueOnce(ok([{ Crew: 'A', ShiftNames: ['A shift'], OnDutyNow: true, NextWorkDay: null }]));
+    await useTasksStore.getState().fetchCrews();
+    expect(useTasksStore.getState().crews.map((crew) => crew.Crew)).toEqual(['A']);
+    await flush();
+    expect(persisted(runtime.kv, 'omni-tasks-storage')?.state).not.toHaveProperty('crews');
+
+    jest.mocked(api.getTaskCrews).mockRejectedValueOnce(new ApiError({ kind: 'http', status: 404, problemType: 'department_task_TasksUnavailable' }));
+    await useTasksStore.getState().fetchCrews();
+    expect(useTasksStore.getState().availability).not.toBe('unavailable');
   });
 
   it('turns the module read only on 402 and reads the task again after a refused online step', async () => {
@@ -580,6 +593,35 @@ describe('tasks store: answers that land after a reset', () => {
     expect(await step).toBe(false);
     expect(useTasksStore.getState()).toMatchObject({ access: writable, actionError: null });
     await flush();
+    expect(api.getTask).not.toHaveBeenCalled();
+  });
+
+  it('keeps a task created or commented on before a session change out of the next session, and reads nothing for it', async () => {
+    const signOut = async () => {
+      await reset();
+      runtime.setScope({ ...scopeA, userId: 'user-b' });
+    };
+
+    jest.mocked(api.createTask).mockImplementationOnce(async () => {
+      await signOut();
+
+      return ok(summary('new-3', { AudienceKind: 1, AudienceId: 'user-a' }));
+    });
+    await expect(useTasksStore.getState().createTask({ Title: 'Check SCBA cylinders' }, { requestId: 'req-late' })).resolves.toMatchObject({ outcome: 'sent' });
+
+    runtime.setScope(scopeA);
+    jest.mocked(api.commentOnTask).mockImplementationOnce(async () => {
+      await signOut();
+
+      return ok(detail(summary(), { Timeline: [{ Id: 'e9', Kind: DepartmentTaskEventKind.Commented, Step: 0, ActorUserId: 'user-a', Note: 'On my way', NoteRedacted: false, On: '2026-10-31T10:05:00' }] }));
+    });
+    await expect(useTasksStore.getState().comment('t1', 'On my way')).resolves.toMatchObject({ outcome: 'sent' });
+    await flush();
+
+    expect(useTasksStore.getState()).toMatchObject({ detailsById: {}, queued: {}, pendingComments: {} });
+    expect(useTasksStore.getState().lists.mine.items).toEqual([]);
+    expect(useTasksStore.getState().lists.created.items).toEqual([]);
+    expect(api.getMyTasks).not.toHaveBeenCalled();
     expect(api.getTask).not.toHaveBeenCalled();
   });
 

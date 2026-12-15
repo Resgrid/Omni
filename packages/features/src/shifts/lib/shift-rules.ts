@@ -1,6 +1,7 @@
 import { parseUtcMs } from '@resgrid/core/utils/dates';
 import { getDepartmentTimeZone } from '@resgrid/features/department-config';
 import {
+  LABOR_RULE_SHIFT_ERROR_CODES,
   type PendingShiftSignupResultData,
   SHIFT_SERVER_ERROR_CODES,
   ShiftAssignmentType,
@@ -133,9 +134,14 @@ export const getIneligibleReasonKey = (reason: string | null | undefined): strin
 
 const KNOWN_ERROR_CODES = new Set<string>([...SHIFT_SERVER_ERROR_CODES, 'network', 'unknown']);
 
+/** Labor rules (Shifts SM4) stopped the action: their messages live with the labor rules strings. */
+const LABOR_RULE_ERROR_CODES = new Set<string>(LABOR_RULE_SHIFT_ERROR_CODES);
+
 /** Translation key for a mutation outcome code; anything unrecognised reads as the generic message. */
 export const getShiftErrorKey = (code: ShiftErrorCode | string | null | undefined): string => {
   const normalized = typeof code === 'string' ? code.trim().toLowerCase() : '';
+
+  if (LABOR_RULE_ERROR_CODES.has(normalized)) return `laborRules.errors.${normalized}`;
 
   return KNOWN_ERROR_CODES.has(normalized) ? `shifts.errors.${normalized}` : 'shifts.errors.unknown';
 };
@@ -226,6 +232,15 @@ export const canManageRosterEntry = (day: ShiftDayResultData, entry: Pick<ShiftD
 
   return (day.Needs ?? []).some((group) => group.GroupId === entry.GroupId && group.CanManage);
 };
+
+/**
+ * On approved time off or other leave for the day (Shifts SM4): shown as "Off" (never the type; D14) and not on duty. Servers
+ * that predate it send nothing, which is on duty as before.
+ */
+export const isRosterEntryOnLeave = (entry: Pick<ShiftDayRosterResultData, 'OnLeave'>): boolean => entry.OnLeave === true;
+
+/** The roster entries that count as on duty: everyone except those on leave. */
+export const countOnDuty = (entries: readonly Pick<ShiftDayRosterResultData, 'OnLeave'>[]): number => entries.filter((entry) => !isRosterEntryOnLeave(entry)).length;
 
 export interface RosterGroup {
   key: string;

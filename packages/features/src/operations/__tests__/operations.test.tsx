@@ -2,13 +2,25 @@ import '../../calls/__tests__/test-setup';
 
 import { featureFlagsStore, useAuthStore } from '@resgrid/auth';
 import { getActiveVariant } from '@resgrid/config';
-import { useCalOesMarsStore, useOperationsStore } from '@resgrid/data';
-import { type Deployment, DeploymentFinanceMode, type Expense, type TimeEntry, type TimeReport, TimeReportScope, TimeReportStatus, TimeSubjectType } from '@resgrid/models';
+import { useCalOesMarsStore, useOperationsStore, useSignaturesStore } from '@resgrid/data';
+import {
+  type Deployment,
+  DeploymentFinanceMode,
+  type Expense,
+  type SignaturePointData,
+  SignatureSubjectKind,
+  type SubjectSignaturesData,
+  type TimeEntry,
+  type TimeReport,
+  TimeReportScope,
+  TimeReportStatus,
+  TimeSubjectType,
+} from '@resgrid/models';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import React from 'react';
 
-import { activateVariant } from '../../calls/__tests__/test-utils';
+import { activateVariant, hidden } from '../../calls/__tests__/test-utils';
 import { ExpensesPanel } from '../components/expenses-panel';
 import { resolveOperationsCapabilities } from '../lib/operations-capabilities';
 import { applyToCrew, availableScopes, defaultScope, endLocalFor, entryHours, operationsErrorKey, reportForScope, scopeSubjects, sumHours, validateEntries } from '../lib/time';
@@ -241,11 +253,108 @@ describe('operations screens', () => {
   });
 
   it('surfaces a refused legal step as a coded error', async () => {
+    useOperationsStore.setState({ submitTimeReport: jest.fn(async () => false) });
     await render(<OperationsDeploymentScreen deploymentId="d1" />);
-    await waitFor(() => expect(screen.getByTestId('operations-sign-crew-boss')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('operations-submit-report')).toBeTruthy());
     useOperationsStore.setState({ actionError: { code: 'forbidden', messageKey: 'errors.data.forbidden' } });
-    await fireEvent.press(screen.getByTestId('operations-sign-crew-boss'));
+    await fireEvent.press(screen.getByTestId('operations-submit-report'));
     await waitFor(() => expect(screen.getByTestId('operations-message')).toHaveTextContent('operations.errors.denied'));
+  });
+
+  describe('signatures on a time report (typed signer names retired)', () => {
+    const contractorPoint = (extra: Partial<SignaturePointData> = {}): SignaturePointData => ({
+      Kind: SignatureSubjectKind.TimeReportContractorSignature,
+      SubjectId: 'tr1',
+      UseKey: 'time-report-contractor-signature',
+      Title: 'DTR 3',
+      StatementText: 'I certify this time report.',
+      RevisionId: 'r1',
+      ArtifactSha256: 'hash-c',
+      ContentCode: 'C0D3',
+      RequiredLevel: 2,
+      CanSign: true,
+      CannotSignReason: null,
+      SignedByMember: false,
+      Signatures: [],
+      ...extra,
+    });
+
+    const summary = (extra: Partial<SubjectSignaturesData> = {}): SubjectSignaturesData => ({
+      Kind: 6,
+      SubjectId: 'tr1',
+      CurrentRevisionSha256: 'rev-1',
+      RemoteAvailable: false,
+      SealedDocumentId: null,
+      Requests: [],
+      Signatures: [],
+      PaperAvailable: true,
+      PaperAttestations: [],
+      ...extra,
+    });
+
+    const signPoint = jest.fn(async () => ({ ok: true, code: 'signed' as const }));
+    const recordPaperSignature = jest.fn(async () => ({ ok: true, code: 'recorded' as const }));
+
+    beforeEach(() => {
+      signPoint.mockClear();
+      recordPaperSignature.mockClear();
+      useSignaturesStore.setState({
+        pointsByKey: { [`${SignatureSubjectKind.TimeReportContractorSignature}:tr1`]: contractorPoint() },
+        subjectsByKey: { '6:tr1': summary() },
+        loading: {},
+        errors: {},
+        fetchPoint: jest.fn(async () => contractorPoint()),
+        fetchSubjectSignatures: jest.fn(async () => summary()),
+        signPoint,
+        recordPaperSignature,
+      });
+    });
+
+    it('signs as crew boss at the contractor signature point, never through the retired typed call', async () => {
+      await render(<OperationsDeploymentScreen deploymentId="d1" />);
+      await waitFor(() => expect(screen.getByTestId('operations-sign-crew-boss')).toBeTruthy());
+      expect(screen.queryByTestId('operations-sign-customer-name', hidden)).toBeNull();
+
+      await fireEvent.press(screen.getByTestId('operations-sign-crew-boss'));
+      expect(useSignaturesStore.getState().fetchPoint).toHaveBeenCalledWith(45, 'tr1', { bypassCache: true });
+      expect(screen.getByTestId('operations-contractor-signature-step-up-hint', hidden)).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('operations-contractor-signature-sign', hidden));
+
+      await waitFor(() => expect(signPoint).toHaveBeenCalledWith(expect.objectContaining({ Kind: 45, SubjectId: 'tr1', ArtifactSha256: 'hash-c' })));
+      await waitFor(() => expect(useOperationsStore.getState().loadTimeReports).toHaveBeenCalledWith('d1', { bypassCache: true }));
+      expect(useOperationsStore.getState().signTimeReport).not.toHaveBeenCalled();
+    });
+
+    it('records the agency signer as signed on paper, bound to the revision shown', async () => {
+      await render(<OperationsDeploymentScreen deploymentId="d1" />);
+      await waitFor(() => expect(screen.getByTestId('operations-sign-paper')).toBeTruthy());
+
+      await fireEvent.press(screen.getByTestId('operations-sign-paper'));
+      expect(screen.getByTestId('operations-paper-signature-record', hidden)).toBeDisabled();
+      await fireEvent.changeText(screen.getByTestId('operations-paper-signature-name', hidden), 'Pat Doe');
+      expect(screen.getByTestId('operations-paper-signature-attest', hidden)).toHaveTextContent('signatures.paper.attestation:Pat Doe');
+      await fireEvent.press(screen.getByTestId('operations-paper-signature-record', hidden));
+
+      await waitFor(() => expect(recordPaperSignature).toHaveBeenCalledWith({ Kind: 6, SubjectId: 'tr1', SignerName: 'Pat Doe', BoundRevisionSha256: 'rev-1' }));
+      await waitFor(() => expect(useOperationsStore.getState().loadTimeReports).toHaveBeenCalledWith('d1', { bypassCache: true }));
+      expect(useOperationsStore.getState().signTimeReport).not.toHaveBeenCalled();
+    });
+
+    it('offers no paper action where the report takes none', async () => {
+      useSignaturesStore.setState({ subjectsByKey: { '6:tr1': summary({ PaperAvailable: false }) } });
+      await render(<OperationsDeploymentScreen deploymentId="d1" />);
+      await waitFor(() => expect(screen.getByTestId('operations-sign-crew-boss')).toBeTruthy());
+      expect(screen.queryByTestId('operations-sign-paper')).toBeNull();
+    });
+
+    it('labels an agency signer recorded on paper as signed on paper', async () => {
+      const attested = { SignatureRecordId: 9, SignerName: 'Alex Crew', Level: 1, Method: 0, SignedOn: '2026-10-31T12:00:00Z', ArtifactSha256: 'rev-1', State: 0 };
+      useSignaturesStore.setState({ subjectsByKey: { '6:tr1': summary({ PaperAttestations: [attested] }) } });
+      useOperationsStore.setState({ timeReportsByDeployment: { d1: [report({ CustomerSignedOn: '2026-10-31T12:00:00Z', CustomerSignerName: 'Pat Doe' })] } });
+      await render(<OperationsDeploymentScreen deploymentId="d1" />);
+      await waitFor(() => expect(screen.getByTestId('operations-customer-signature')).toHaveTextContent('operations.sign.customerSignedOnPaper:Pat Doe'));
+      expect(screen.queryByTestId('operations-sign-paper')).toBeNull();
+    });
   });
 
   it('gives an approver the submitted queue and approves the opened report', async () => {

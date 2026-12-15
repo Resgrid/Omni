@@ -47,12 +47,12 @@ import type {
   UpdateCommandDetailsInput,
   UpdateObjectiveProgressInput,
 } from '@resgrid/models';
-import type { OutboxHandler } from '@resgrid/offline';
+import type { OfflineScope, OutboxEvent, OutboxHandler } from '@resgrid/offline';
 
 import { assertV4Success, unwrapItem } from '../core/envelope';
 import { defineDataHandler } from '../core/outbox';
 import { getDataApiContext, getDataLogger } from '../core/runtime';
-import { IC_EVENT, type IcEventPayload, type IcEventType, LOCAL_ID_PREFIX, useCommandStore } from './command-store';
+import { IC_EVENT, type IcEventPayload, type IcEventType, LOCAL_ID_PREFIX, resolvedServerId, useCommandStore } from './command-store';
 
 class NoIncidentCommandError extends Error {
   constructor() {
@@ -68,27 +68,39 @@ class PendingCreateError extends Error {
   }
 }
 
-/**
- * The server id for a board row id. A row created offline carries `local-<eventId>` until its create is acknowledged,
- * and writes queued against it meanwhile (moving a resource assigned offline, filling, editing or nesting under a lane
- * added offline) still name that id. Writes for one incident replay in order, so by the time such a write is sent its
- * create has been acknowledged and has recorded the server's id. A create still queued holds the write back (retried);
- * one that was refused or discarded left nothing on the server, and the id goes as it is for the server to answer.
- */
-function toServerId(id: string): string;
-function toServerId(id: string | null | undefined): string | null | undefined;
-function toServerId(id: string | null | undefined): string | null | undefined {
-  if (!id?.startsWith(LOCAL_ID_PREFIX)) return id;
-
-  const { pendingLocalRows, resolvedLocalIds } = useCommandStore.getState();
-  const resolved = resolvedLocalIds[id];
-
-  if (resolved) return resolved.serverId;
-
-  if (pendingLocalRows[id.slice(LOCAL_ID_PREFIX.length)]) throw new PendingCreateError();
-
-  return id;
+/** The server id for each board row id a write names. */
+interface ToServerId {
+  (id: string): string;
+  (id: string | null | undefined): string | null | undefined;
 }
+
+/**
+ * Server ids for the board row ids a write of this session names. A row created offline carries `local-<eventId>` until
+ * its create is acknowledged, and writes queued against it meanwhile (moving a resource assigned offline, filling,
+ * editing or nesting under a lane added offline) still name that id. Writes for one incident replay in order, so by the
+ * time such a write is sent its create has been acknowledged and has recorded the server's id, under the session that
+ * queued both, which keeps it through a sign-out while the write is held for that member. A create still queued holds
+ * the write back (retried); one that was refused or discarded left nothing on the server, and the id goes as it is for
+ * the server to answer.
+ */
+const serverIdsFor = (scope: OfflineScope): ToServerId => {
+  function toServerId(id: string): string;
+  function toServerId(id: string | null | undefined): string | null | undefined;
+  function toServerId(id: string | null | undefined): string | null | undefined {
+    if (!id?.startsWith(LOCAL_ID_PREFIX)) return id;
+
+    const state = useCommandStore.getState();
+    const resolved = resolvedServerId(state, id, scope);
+
+    if (resolved) return resolved;
+
+    if (state.pendingLocalRows[id.slice(LOCAL_ID_PREFIX.length)]) throw new PendingCreateError();
+
+    return id;
+  }
+
+  return toServerId;
+};
 
 /** How Core answers a board create: the saved row, its id field holding the id the server gave it. */
 interface CreateAck {
@@ -111,9 +123,13 @@ const resolveIncidentCommandId = async (ctx: ApiContext, callId: string): Promis
 };
 
 /** A path/query id, as the server knows it. */
-const param = (payload: IcEventPayload, name: string): string => toServerId(payload.params?.[name] ?? '');
+const param = (payload: IcEventPayload, name: string, toServerId: ToServerId): string => toServerId(payload.params?.[name] ?? '');
 
-const nodeWithServerIds = (node: CommandStructureNode): CommandStructureNode => ({ ...node, CommandStructureNodeId: toServerId(node.CommandStructureNodeId), ParentNodeId: toServerId(node.ParentNodeId) });
+const nodeWithServerIds = (node: CommandStructureNode, toServerId: ToServerId): CommandStructureNode => ({
+  ...node,
+  CommandStructureNodeId: toServerId(node.CommandStructureNodeId),
+  ParentNodeId: toServerId(node.ParentNodeId),
+});
 
 /** The board's row for an assignment, else the server's (the board may not have refreshed since the write was queued). */
 const findAssignment = async (ctx: ApiContext, callId: string, resourceAssignmentId: string): Promise<ResourceAssignment | null> => {
@@ -131,7 +147,7 @@ const findAssignment = async (ctx: ApiContext, callId: string, resourceAssignmen
  * re-saves the assignment through AssignResource, which upserts by id and keeps a blank node as the pool. An
  * assignment no longer on the board has nothing to move — delivered, like MoveResource's own not_found.
  */
-const sendMoveResource = async (ctx: ApiContext, callId: string, queued: MoveResourceInput): Promise<ResourceAssignmentResult | null> => {
+const sendMoveResource = async (ctx: ApiContext, callId: string, queued: MoveResourceInput, toServerId: ToServerId): Promise<ResourceAssignmentResult | null> => {
   const input: MoveResourceInput = { ResourceAssignmentId: toServerId(queued.ResourceAssignmentId), TargetNodeId: toServerId(queued.TargetNodeId) };
 
   if (input.TargetNodeId?.trim()) return moveResource(ctx, input);
@@ -141,52 +157,67 @@ const sendMoveResource = async (ctx: ApiContext, callId: string, queued: MoveRes
   return assignment ? assignResource(ctx, { ...assignment, CommandStructureNodeId: '' }) : null;
 };
 
-type Sender = (ctx: ApiContext, payload: IcEventPayload, body: Record<string, unknown>) => Promise<unknown>;
+type Sender = (ctx: ApiContext, payload: IcEventPayload, body: Record<string, unknown>, toServerId: ToServerId) => Promise<unknown>;
 
 /** One sender per IC event type (IC `offline-event-manager` replay table, on the typed registry). */
 const SENDERS: Record<IcEventType, Sender> = {
   [IC_EVENT.establishCommand]: (ctx, _payload, body) => establishCommand(ctx, body as unknown as EstablishCommandInput),
-  [IC_EVENT.closeCommand]: (ctx, payload) => closeCommand(ctx, { incidentCommandId: param(payload, 'incidentCommandId') }),
+  [IC_EVENT.closeCommand]: (ctx, payload, _body, ids) => closeCommand(ctx, { incidentCommandId: param(payload, 'incidentCommandId', ids) }),
   [IC_EVENT.closeCall]: (ctx, _payload, body) => closeCallWith(ctx, body as unknown as CloseCallRequest),
   [IC_EVENT.updateCommandDetails]: (ctx, _payload, body) => updateCommandDetails(ctx, body as unknown as UpdateCommandDetailsInput),
   [IC_EVENT.assignRole]: (ctx, _payload, body) => assignIncidentRole(ctx, body as unknown as IncidentRoleAssignment),
-  [IC_EVENT.removeRole]: (ctx, payload) => removeIncidentRole(ctx, { incidentRoleAssignmentId: param(payload, 'incidentRoleAssignmentId') }),
+  [IC_EVENT.removeRole]: (ctx, payload, _body, ids) => removeIncidentRole(ctx, { incidentRoleAssignmentId: param(payload, 'incidentRoleAssignmentId', ids) }),
   [IC_EVENT.createAdHocUnit]: (ctx, _payload, body) => createAdHocUnit(ctx, body as unknown as IncidentAdHocUnit),
-  [IC_EVENT.releaseAdHocUnit]: (ctx, payload) => releaseAdHocUnit(ctx, { incidentAdHocUnitId: param(payload, 'incidentAdHocUnitId') }),
+  [IC_EVENT.releaseAdHocUnit]: (ctx, payload, _body, ids) => releaseAdHocUnit(ctx, { incidentAdHocUnitId: param(payload, 'incidentAdHocUnitId', ids) }),
   [IC_EVENT.createAdHocPersonnel]: (ctx, _payload, body) => createAdHocPersonnel(ctx, body as unknown as IncidentAdHocPersonnel),
-  [IC_EVENT.releaseAdHocPersonnel]: (ctx, payload) => releaseAdHocPersonnel(ctx, { incidentAdHocPersonnelId: param(payload, 'incidentAdHocPersonnelId') }),
-  [IC_EVENT.saveNode]: (ctx, _payload, body) => saveNode(ctx, nodeWithServerIds(body as unknown as CommandStructureNode)),
-  [IC_EVENT.updateNode]: (ctx, _payload, body) => saveNode(ctx, nodeWithServerIds(body as unknown as CommandStructureNode)),
-  [IC_EVENT.deleteNode]: (ctx, payload) => deleteNode(ctx, { commandStructureNodeId: param(payload, 'commandStructureNodeId') }),
-  [IC_EVENT.assignResource]: (ctx, _payload, body) => {
+  [IC_EVENT.releaseAdHocPersonnel]: (ctx, payload, _body, ids) => releaseAdHocPersonnel(ctx, { incidentAdHocPersonnelId: param(payload, 'incidentAdHocPersonnelId', ids) }),
+  [IC_EVENT.saveNode]: (ctx, _payload, body, ids) => saveNode(ctx, nodeWithServerIds(body as unknown as CommandStructureNode, ids)),
+  [IC_EVENT.updateNode]: (ctx, _payload, body, ids) => saveNode(ctx, nodeWithServerIds(body as unknown as CommandStructureNode, ids)),
+  [IC_EVENT.deleteNode]: (ctx, payload, _body, ids) => deleteNode(ctx, { commandStructureNodeId: param(payload, 'commandStructureNodeId', ids) }),
+  [IC_EVENT.assignResource]: (ctx, _payload, body, ids) => {
     const assignment = body as unknown as ResourceAssignment;
 
-    return assignResource(ctx, { ...assignment, CommandStructureNodeId: toServerId(assignment.CommandStructureNodeId) });
+    return assignResource(ctx, { ...assignment, CommandStructureNodeId: ids(assignment.CommandStructureNodeId) });
   },
-  [IC_EVENT.moveResource]: (ctx, payload, body) => sendMoveResource(ctx, payload.callId, body as unknown as MoveResourceInput),
-  [IC_EVENT.releaseResource]: (ctx, payload) => releaseResource(ctx, { resourceAssignmentId: param(payload, 'resourceAssignmentId') }),
+  [IC_EVENT.moveResource]: (ctx, payload, body, ids) => sendMoveResource(ctx, payload.callId, body as unknown as MoveResourceInput, ids),
+  [IC_EVENT.releaseResource]: (ctx, payload, _body, ids) => releaseResource(ctx, { resourceAssignmentId: param(payload, 'resourceAssignmentId', ids) }),
   [IC_EVENT.saveObjective]: (ctx, _payload, body) => saveObjective(ctx, body as unknown as TacticalObjective),
-  [IC_EVENT.completeObjective]: (ctx, payload, body) => completeObjective(ctx, { tacticalObjectiveId: param(payload, 'tacticalObjectiveId') }, body as unknown as CompleteObjectiveInput),
-  [IC_EVENT.updateObjectiveProgress]: (ctx, _payload, body) => {
+  [IC_EVENT.completeObjective]: (ctx, payload, body, ids) => completeObjective(ctx, { tacticalObjectiveId: param(payload, 'tacticalObjectiveId', ids) }, body as unknown as CompleteObjectiveInput),
+  [IC_EVENT.updateObjectiveProgress]: (ctx, _payload, body, ids) => {
     const input = body as unknown as UpdateObjectiveProgressInput;
 
-    return updateObjectiveProgress(ctx, { ...input, TacticalObjectiveId: toServerId(input.TacticalObjectiveId) });
+    return updateObjectiveProgress(ctx, { ...input, TacticalObjectiveId: ids(input.TacticalObjectiveId) });
   },
   [IC_EVENT.saveNeed]: (ctx, _payload, body) => saveIncidentNeed(ctx, body as unknown as IncidentNeed),
-  [IC_EVENT.setNeedStatus]: (ctx, _payload, body) => {
+  [IC_EVENT.setNeedStatus]: (ctx, _payload, body, ids) => {
     const input = body as unknown as SetNeedStatusInput;
 
-    return setNeedStatus(ctx, { ...input, IncidentNeedId: toServerId(input.IncidentNeedId) });
+    return setNeedStatus(ctx, { ...input, IncidentNeedId: ids(input.IncidentNeedId) });
   },
   [IC_EVENT.startTimer]: (ctx, _payload, body) => startIncidentTimer(ctx, body as unknown as IncidentTimer),
-  [IC_EVENT.acknowledgeTimer]: (ctx, payload) => acknowledgeIncidentTimer(ctx, { incidentTimerId: param(payload, 'incidentTimerId') }),
+  [IC_EVENT.acknowledgeTimer]: (ctx, payload, _body, ids) => acknowledgeIncidentTimer(ctx, { incidentTimerId: param(payload, 'incidentTimerId', ids) }),
   [IC_EVENT.saveAnnotation]: (ctx, _payload, body) => saveAnnotation(ctx, body as unknown as IncidentMapAnnotation),
-  [IC_EVENT.deleteAnnotation]: (ctx, payload) => deleteAnnotation(ctx, { incidentMapAnnotationId: param(payload, 'incidentMapAnnotationId') }),
+  [IC_EVENT.deleteAnnotation]: (ctx, payload, _body, ids) => deleteAnnotation(ctx, { incidentMapAnnotationId: param(payload, 'incidentMapAnnotationId', ids) }),
   [IC_EVENT.addNote]: (ctx, _payload, body) => addIncidentNote(ctx, body as unknown as AddIncidentNoteInput),
 };
 
 /** Types whose acknowledgement does not refresh a board (the board is gone, or it is the call). */
 const NO_REFRESH = new Set<IcEventType>([IC_EVENT.closeCommand, IC_EVENT.closeCall]);
+
+/**
+ * Records the server's id for a create's optimistic row, under the session that queued it. Done in `send`, not `afterAck`:
+ * the outbox skips `afterAck` when the answer lands after the session changed, and the writes that session queued against
+ * the row are held for its member, who still needs the id when signing back in.
+ */
+const recordCreatedId = (event: OutboxEvent<IcEventPayload>, ack: CreateAck | null): void => {
+  const { local, callId } = event.payload;
+
+  if (!local) return;
+  const serverId = createdId(ack, local.idField);
+
+  if (serverId) useCommandStore.getState().resolveLocalId(event.id, callId, serverId, event.scope);
+  else getDataLogger().warn({ message: 'Board create acknowledged without its id; writes queued against its row go as they are', context: { type: event.type } });
+};
 
 const createIcHandler = (type: IcEventType): OutboxHandler<IcEventPayload, unknown> =>
   defineDataHandler<IcEventPayload, unknown>({
@@ -203,19 +234,15 @@ const createIcHandler = (type: IcEventType): OutboxHandler<IcEventPayload, unkno
 
       if (event.payload.resolveCommandId) body.IncidentCommandId = await resolveIncidentCommandId(ctx, event.payload.callId);
 
-      return assertV4Success(await SENDERS[type](ctx, event.payload, body));
+      const result = assertV4Success(await SENDERS[type](ctx, event.payload, body, serverIdsFor(event.scope)));
+
+      // SAFETY: a board create answers the v4 envelope with the saved row in `Data`, whose id fields are strings; other writes are not read.
+      recordCreatedId(event, result as CreateAck | null);
+
+      return result;
     },
-    afterAck: async (event, result) => {
+    afterAck: async (event) => {
       const store = useCommandStore.getState();
-      const { local } = event.payload;
-
-      if (local) {
-        // SAFETY: `send` returned what a board create answers, the v4 envelope with the saved row in `Data`, whose id fields are strings.
-        const serverId = createdId(result as CreateAck | null, local.idField);
-
-        if (serverId) store.resolveLocalId(event.id, event.payload.callId, serverId);
-        else getDataLogger().warn({ message: 'Board create acknowledged without its id; writes queued against its row go as they are', context: { type } });
-      }
 
       store.removeLocalRow(event.id);
 

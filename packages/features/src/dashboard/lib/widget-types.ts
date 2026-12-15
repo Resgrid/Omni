@@ -1,9 +1,10 @@
+import { FeatureFlagKeys } from '@resgrid/auth';
 import type { LucideIcon } from 'lucide-react-native';
-import { Activity, CalendarClock, ChartColumn, Clock, CloudLightning, CloudSun, Map as MapIcon, PhoneCall, StickyNote, TriangleAlert, Truck, UserCheck, Users, UsersRound } from 'lucide-react-native';
+import { Activity, CalendarCheck, CalendarClock, ChartColumn, Clock, CloudLightning, CloudSun, Map as MapIcon, PhoneCall, StickyNote, TriangleAlert, Truck, UserCheck, Users, UsersRound } from 'lucide-react-native';
 
 /**
- * The 14 BigBoard widget types. The string values are persisted in the `dashboard-widgets` layout (frozen identity:
- * a renamed value would drop the widget from every upgraded board), so never change one.
+ * The 15 BigBoard widget types. The string values are persisted in the `dashboard-widgets` layout (frozen identity:
+ * a renamed value would drop the widget from every upgraded board), so never change one; new types are appended.
  */
 export const WidgetTypes = {
   PERSONNEL: 'personnel',
@@ -20,6 +21,8 @@ export const WidgetTypes = {
   WEATHER_ALERTS: 'weather_alerts',
   SCHEDULED_CALLS: 'scheduled_calls',
   UNIT_ALERTS: 'unit_alerts',
+  /** Shifts SM2: the shifts on now and the next one, with their roster and needs (behind Shifts.Workspace). */
+  SHIFT_ROSTER: 'shift_roster',
 } as const;
 
 export type WidgetType = (typeof WidgetTypes)[keyof typeof WidgetTypes];
@@ -40,9 +43,25 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   WidgetTypes.WEATHER_ALERTS,
   WidgetTypes.NOTES,
   WidgetTypes.TIME,
+  WidgetTypes.SHIFT_ROSTER,
 ];
 
 export const isWidgetType = (value: unknown): value is WidgetType => typeof value === 'string' && (WIDGET_TYPES as readonly string[]).includes(value);
+
+/**
+ * Department feature flags a widget type needs (unknown flags are off). A board keeps a widget whose flag is off in its saved layout but
+ * neither shows nor offers it, so it comes back when the flag does.
+ */
+export const WIDGET_REQUIRED_FLAGS: Readonly<Partial<Record<WidgetType, string>>> = {
+  shift_roster: FeatureFlagKeys.ShiftsWorkspace,
+};
+
+/** Whether a widget type shows on this department's board (`isFlagEnabled` answers a department flag; unknown = off). */
+export const isWidgetTypeAvailable = (type: WidgetType, isFlagEnabled: (key: string) => boolean): boolean => {
+  const flag = WIDGET_REQUIRED_FLAGS[type];
+
+  return !flag || isFlagEnabled(flag);
+};
 
 /** Translation keys of the widget names (legacy BigBoard `widgets.*` keys, so the existing translations apply). */
 export const WIDGET_LABEL_KEYS: Readonly<Record<WidgetType, string>> = {
@@ -60,6 +79,7 @@ export const WIDGET_LABEL_KEYS: Readonly<Record<WidgetType, string>> = {
   weather_alerts: 'widgets.weather_alerts',
   scheduled_calls: 'widgets.scheduled_calls',
   unit_alerts: 'widgets.unit_alerts',
+  shift_roster: 'widgets.shift_roster',
 };
 
 /** Department-renameable module behind a widget (`useTerm`), when there is one. */
@@ -85,6 +105,7 @@ export const WIDGET_ICONS: Readonly<Record<WidgetType, LucideIcon>> = {
   weather_alerts: CloudLightning,
   scheduled_calls: CalendarClock,
   unit_alerts: TriangleAlert,
+  shift_roster: CalendarCheck,
 };
 
 /** `compact` = phone and tablet grids, `large` = desktop, Electron and wall boards. */
@@ -110,6 +131,7 @@ const LARGE_SIZES: Readonly<Record<WidgetType, WidgetSize>> = {
   weather_alerts: { w: 2, h: 2 },
   scheduled_calls: { w: 3, h: 3 },
   unit_alerts: { w: 2, h: 2 },
+  shift_roster: { w: 3, h: 3 },
 };
 
 const COMPACT_SIZES: Readonly<Record<WidgetType, WidgetSize>> = {
@@ -127,6 +149,7 @@ const COMPACT_SIZES: Readonly<Record<WidgetType, WidgetSize>> = {
   weather_alerts: { w: 1, h: 1 },
   scheduled_calls: { w: 2, h: 2 },
   unit_alerts: { w: 1, h: 1 },
+  shift_roster: { w: 2, h: 2 },
 };
 
 /** The size a newly added widget gets (BigBoard's platform-aware defaults). */
@@ -134,7 +157,8 @@ export const defaultWidgetSize = (type: WidgetType, sizeClass: GridSizeClass): W
 
 /** Server data a widget reads; the dashboard loads and live-refreshes only what the widgets on the board need. */
 /** `navigations`: live ETAs of units navigating in the Unit app (MapLibre plan §9.4; departments with Navigation.InApp). */
-export type DashboardDataSource = 'calls' | 'callPriorities' | 'scheduledCalls' | 'units' | 'personnel' | 'personnelOptions' | 'notes' | 'weatherAlerts' | 'unitAlerts' | 'config' | 'navigations';
+/** `shiftRoster`: the department's shift days from yesterday to tomorrow with their roster and needs (Shifts SM1 GetRosterRange). */
+export type DashboardDataSource = 'calls' | 'callPriorities' | 'scheduledCalls' | 'units' | 'personnel' | 'personnelOptions' | 'notes' | 'weatherAlerts' | 'unitAlerts' | 'config' | 'navigations' | 'shiftRoster';
 
 export const WIDGET_DATA_SOURCES: Readonly<Record<WidgetType, readonly DashboardDataSource[]>> = {
   personnel: ['personnel'],
@@ -151,6 +175,7 @@ export const WIDGET_DATA_SOURCES: Readonly<Record<WidgetType, readonly Dashboard
   weather_alerts: ['weatherAlerts'],
   scheduled_calls: ['scheduledCalls', 'callPriorities'],
   unit_alerts: ['units', 'unitAlerts', 'config'],
+  shift_roster: ['shiftRoster'],
 };
 
 /** The union of data sources the given widgets need. */

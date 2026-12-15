@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes the description of the pull request that produced a release's commit as a section of the release notes
-// (release.yml stage 3: the GitHub Release body, Firebase App Distribution and Changerawr). A push to master builds the
+// (release.yml stage 3: the private Resgrid build receipt). A push to master builds the
 // commit GitHub made when it merged the pull request; a tag or dispatch run builds the commit it points at, which has
 // one when a merge made it. Only merged pull requests count: an open one that contains the commit did not produce it.
 //

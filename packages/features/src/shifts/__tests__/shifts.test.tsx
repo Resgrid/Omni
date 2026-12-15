@@ -275,6 +275,15 @@ describe('ShiftDayDetails', () => {
     expect(actions.fetchShiftDay).toHaveBeenCalledTimes(2);
   });
 
+  it('marks a member on leave "Off" (never the type) and leaves them out of the on-duty count', async () => {
+    const day = makeDay('d1', { Roster: [roster('u2', { OnLeave: true }), roster('u3')] });
+    useShiftsStore.setState({ shiftDaysById: { d1: day } });
+    await render(<ShiftDayDetails shiftDayId="d1" />);
+    expect(screen.getByTestId('roster-off-u2')).toHaveTextContent('time_off.off');
+    expect(screen.queryByTestId('roster-off-u3')).toBeNull();
+    expect(screen.getByTestId('roster-on-duty-g1')).toHaveTextContent('shifts.on_duty.count:1');
+  });
+
   it('withdraws an own sign-up and shows the server refusal translated', async () => {
     const day = makeDay('d1', { MySignupId: 'sig-me', MyStatus: ShiftDayMyStatus.OnRoster, Roster: [roster('me', { ShiftSignupId: 'sig-me' })] });
     useShiftsStore.setState({ shiftDaysById: { d1: day } });

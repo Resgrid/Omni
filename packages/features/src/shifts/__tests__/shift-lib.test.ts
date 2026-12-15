@@ -16,11 +16,13 @@ import {
   canSignupForDay,
   canWithdrawApplication,
   canWithdrawFromDay,
+  countOnDuty,
   getIneligibleReasonKey,
   getShiftDayOverAtMs,
   getShiftErrorKey,
   groupRoster,
   isPendingSignupOver,
+  isRosterEntryOnLeave,
   isShiftDayOver,
   isShiftTradeOver,
   sectionMyShiftDays,
@@ -97,6 +99,13 @@ describe('shift rules', () => {
     const day = makeDay('1', { CanManage: true, Needs: [{ GroupId: 'g1', GroupName: 'One', GroupNeeds: [], CanManage: false }] });
     expect(canManageRosterEntry(day, { GroupId: 'g1' })).toBe(false);
     expect(canManageRosterEntry(day, { GroupId: '' })).toBe(true);
+  });
+
+  it('counts everyone on the roster as on duty except those on leave (older servers send no OnLeave)', () => {
+    expect(isRosterEntryOnLeave({ OnLeave: true })).toBe(true);
+    expect(isRosterEntryOnLeave({ OnLeave: false })).toBe(false);
+    expect(isRosterEntryOnLeave({})).toBe(false);
+    expect(countOnDuty([{ OnLeave: true }, { OnLeave: false }, {}])).toBe(2);
   });
 
   it('sections trades and my shift days in the order people act on them', () => {

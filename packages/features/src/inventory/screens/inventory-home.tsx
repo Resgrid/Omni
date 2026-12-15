@@ -153,7 +153,7 @@ function UnitInventoryHome() {
                         key={location.Id}
                         onPress={() => setSelectedLocation(location.Id)}
                         accessibilityRole="radio"
-                        accessibilityState={{ selected: isSelected }}
+                        accessibilityState={{ checked: isSelected }}
                         testID={`inventory-location-option-${location.Id}`}
                         className={`justify-center rounded-lg border px-3 ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-outline-200 bg-background-0'}`}
                         style={{ minHeight: targetSize }}

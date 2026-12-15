@@ -1,9 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 
-/** Source-level guards for the Responder member modules (AGENTS.md conventions): shifts, messages, work-orders. */
+/** Source-level guards for the Responder member modules (AGENTS.md conventions): shifts, time off, messages, work-orders. */
 const FEATURES_SRC = path.resolve(__dirname, '..', '..');
-const FOLDERS = ['shifts', 'messages', 'work-orders'];
+const FOLDERS = ['shifts', 'time-off', 'messages', 'work-orders'];
 
 const walk = (dir: string): string[] =>
   fs

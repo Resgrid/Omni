@@ -74,7 +74,7 @@ export const PinMarker: React.FC<PinMarkerProps> = React.memo(({ title, laneLabe
   const { colors } = useMapTheme();
   const iconSize = isActive ? Math.round(size * 1.25) : size;
   return (
-    <Pressable onPress={onPress} style={styles.container} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ selected: isActive }} testID={testID}>
+    <Pressable onPress={onPress} style={styles.container} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ selected: isActive }} aria-pressed={isActive} testID={testID}>
       <PinMarkerIcon {...icon} size={iconSize} accentColor={accentColor ?? (isActive ? colors.primary : null)} />
       <Text style={StyleSheet.flatten([styles.title, { color: colors.text, textShadowColor: colors.background }])} numberOfLines={2}>
         {title}

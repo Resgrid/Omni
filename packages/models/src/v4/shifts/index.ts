@@ -2,6 +2,9 @@ export * from './onDutyPersonnelResult';
 export * from './onDutyPersonResultData';
 export * from './pendingApprovalsResult';
 export * from './pendingShiftSignupResultData';
+
+// Shifts SM1 resolved roster (GetRoster, GetRosterRange).
+export * from './rosterResult';
 export * from './shiftActionResult';
 export * from './shiftDayResult';
 export * from './shiftDayResultData';

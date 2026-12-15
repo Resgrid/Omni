@@ -9,6 +9,7 @@ import { type LayoutChangeEvent, StyleSheet } from 'react-native';
 import { AddWidgetMenu } from '../components/add-widget-menu';
 import { DashboardGrid } from '../components/dashboard-grid';
 import { DashboardHeaderActions } from '../components/dashboard-header-actions';
+import { useAvailableWidgetTypes } from '../hooks/use-available-widget-types';
 import { useDashboardData } from '../hooks/use-dashboard-data';
 import { type DashboardWidget, useDashboardStore } from '../hooks/use-dashboard-store';
 import { useDashboardViewStore } from '../hooks/use-dashboard-view-store';
@@ -30,7 +31,7 @@ export interface DashboardScreenProps {
  */
 export default function DashboardScreen({ showToolbar = true, onOpenConfigure }: DashboardScreenProps) {
   const { t } = useTranslation();
-  const widgets = useDashboardStore((state) => state.widgets);
+  const savedWidgets = useDashboardStore((state) => state.widgets);
   const addWidget = useDashboardStore((state) => state.addWidget);
   const removeWidget = useDashboardStore((state) => state.removeWidget);
   const moveWidget = useDashboardStore((state) => state.moveWidget);
@@ -41,6 +42,9 @@ export default function DashboardScreen({ showToolbar = true, onOpenConfigure }:
   const [containerWidth, setContainerWidth] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const config = useGridConfig(containerWidth);
+  const availableTypes = useAvailableWidgetTypes();
+  // A widget whose department flag is off stays in the saved layout but is not shown (it comes back with the flag).
+  const widgets = useMemo(() => savedWidgets.filter((widget) => availableTypes.includes(widget.type)), [availableTypes, savedWidgets]);
   const layout = useMemo(() => layoutWidgets(widgets, config.numColumns), [config.numColumns, widgets]);
   const types = useMemo(() => widgets.map((widget) => widget.type), [widgets]);
 

@@ -448,7 +448,7 @@ describe('offline writes of the member/field modules', () => {
   it('shifts: a mutation returns the server outcome code and refreshes affected lists', async () => {
     jest.mocked(api.signupForShiftDay).mockResolvedValue({ Id: '', ApprovalPending: false, ErrorCode: 'ShiftFull', Status: 'failure' } as never);
     const refused = await useShiftsStore.getState().signupForShift('5', '2');
-    expect(refused).toEqual({ success: false, errorCode: 'ShiftFull', approvalPending: false, id: '' });
+    expect(refused).toEqual({ success: false, errorCode: 'ShiftFull', approvalPending: false, id: '', requiresReason: false, laborRuleFindings: [] });
     jest.mocked(api.signupForShiftDay).mockResolvedValue({ Id: 's9', ApprovalPending: true, ErrorCode: '', Status: 'success' } as never);
     jest.mocked(api.getTodaysShifts).mockResolvedValue(ok([]) as never);
     jest.mocked(api.getMyShifts).mockResolvedValue(ok([]) as never);

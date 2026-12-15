@@ -52,7 +52,7 @@ export function ChecklistFilterChips<V extends string>({ options, value, onChang
             key={option.value}
             onPress={() => onChange(option.value)}
             accessibilityRole="radio"
-            accessibilityState={{ selected: isSelected }}
+            accessibilityState={{ checked: isSelected }}
             accessibilityLabel={option.label}
             testID={`${testID}-${option.value}`}
             className={`mr-2 rounded-full border px-3 py-1.5 ${isSelected ? 'border-primary-600 bg-primary-600' : 'border-outline-300 bg-background-0'}`}

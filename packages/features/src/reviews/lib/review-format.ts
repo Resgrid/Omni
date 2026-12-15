@@ -1,6 +1,7 @@
 import { decodeUriComponentOrNull } from '@resgrid/core/utils/route-ids';
 import type { DataError } from '@resgrid/data';
 import { checklistsRoutes } from '@resgrid/features/checklists/routes';
+import { fireWatchRoutes } from '@resgrid/features/fire-watch/routes';
 import { shiftRoutes } from '@resgrid/features/shifts/routes';
 import { taskRoutes } from '@resgrid/features/tasks/routes';
 import { workOrderRoutes } from '@resgrid/features/work-orders/routes';
@@ -26,6 +27,8 @@ const laneName = (lane: number): string => {
       return 'shift_logs';
     case ReviewInboxLane.TradeApprovals:
       return 'trade_approvals';
+    case ReviewInboxLane.FireWatchCloseOuts:
+      return 'fire_watch_close_outs';
     default:
       return 'approval_requests';
   }
@@ -135,6 +138,7 @@ export interface ReviewTargets {
   tasks: boolean;
   workOrders: boolean;
   shifts: boolean;
+  fireWatch: boolean;
 }
 
 /**
@@ -155,6 +159,8 @@ export const reviewItemRoute = (item: ReviewInboxItem, targets: ReviewTargets): 
       return targets.workOrders ? workOrderRoutes.detail(item.Id) : null;
     case ReviewInboxLane.TradeApprovals:
       return targets.shifts ? shiftRoutes.list('approvals') : null;
+    case ReviewInboxLane.FireWatchCloseOuts:
+      return targets.fireWatch ? fireWatchRoutes.watch(item.Id) : null;
     default:
       return null;
   }

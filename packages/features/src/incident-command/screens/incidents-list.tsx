@@ -76,7 +76,7 @@ export default function IncidentsListScreen() {
     <Pressable
       onPress={() => setIncludeClosed(value)}
       accessibilityRole="radio"
-      accessibilityState={{ selected: includeClosed === value }}
+      accessibilityState={{ checked: includeClosed === value }}
       className={`rounded-full px-4 py-2 ${includeClosed === value ? 'bg-primary-500' : 'bg-background-200'}`}
       testID={testID}
     >

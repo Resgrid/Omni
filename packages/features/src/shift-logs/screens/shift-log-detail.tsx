@@ -45,7 +45,14 @@ function ShiftLogDetailContent({ id }: { id: string }) {
 
   // Where activity lines open here: the module's own screen when this app routes it.
   const targets: ShiftLogTargets = useMemo(
-    () => ({ calls: true, units: true, checklists: variant.capabilities.checkIn.self, tasks: variant.modules.includes('tasks'), workOrders: variant.modules.includes('work-orders') }),
+    () => ({
+      calls: true,
+      units: true,
+      checklists: variant.capabilities.checkIn.self,
+      tasks: variant.modules.includes('tasks'),
+      workOrders: variant.modules.includes('work-orders'),
+      fireWatch: variant.modules.includes('fire-watch'),
+    }),
     [variant]
   );
 

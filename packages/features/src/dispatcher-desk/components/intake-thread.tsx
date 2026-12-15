@@ -6,12 +6,13 @@ import {
   type DispatcherIntakeMessageData,
   type DispatcherIntakeThreadData,
   DispatcherMessageDirection,
+  type HostedSmsTranslation,
   IntakeMessageAuthor,
   IntakeMessageStatus,
   IntakeThreadHandler,
   IntakeThreadState,
 } from '@resgrid/models';
-import { Text, VStack } from '@resgrid/ui';
+import { Button, ButtonText, Text, VStack } from '@resgrid/ui';
 import React from 'react';
 import { View } from 'react-native';
 
@@ -51,7 +52,15 @@ export const intakeStatusText = (thread: DispatcherIntakeThreadData, t: (key: st
  * Resgrid's welcome and "connected" texts, Enhanced AI's questions and the dispatchers' replies, with the desk's own notes
  * in time order. The texts are call notes read for the viewer; replies go out from the region's master number.
  */
-export const IntakeThread: React.FC<{ thread: DispatcherIntakeThreadData; notes: DispatcherConversationMessageData[] }> = ({ thread, notes }) => {
+export const IntakeThread: React.FC<{
+  thread: DispatcherIntakeThreadData;
+  notes: DispatcherConversationMessageData[];
+  onTranslate?: (messageId: string) => void;
+  translation?: HostedSmsTranslation | null;
+  translateMessageId?: string | null;
+  onConfirmTranslate?: (messageId: string) => void;
+  translationBusy?: boolean;
+}> = ({ thread, notes, onTranslate, translation, translateMessageId, onConfirmTranslate, translationBusy }) => {
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const ended = thread.OptedOut || thread.State === IntakeThreadState.Closed;
@@ -113,7 +122,24 @@ export const IntakeThread: React.FC<{ thread: DispatcherIntakeThreadData; notes:
 
         return (
           <View key={message.MessageId} className={`max-w-[85%] rounded-xl border px-3 py-2 ${box}`} testID={`desk-intake-message-${message.MessageId}`}>
-            <Text className="text-typography-900">{message.Text ?? ''}</Text>
+            <Text className="text-typography-900">{translation?.MessageId === message.MessageId ? translation.Original : (message.Text ?? '')}</Text>
+            {translation?.MessageId === message.MessageId ? (
+              <View className="mt-2 border-t border-outline-200 pt-2">
+                <Text size="xs" className="font-semibold">
+                  {t('dispatcher_desk.hosted_sms.translation')}
+                </Text>
+                <Text>{translation.Translation}</Text>
+              </View>
+            ) : null}
+            {inbound && onTranslate && translateMessageId === message.MessageId ? (
+              <Button variant="outline" size="sm" className="mt-2 min-h-[44px]" isDisabled={translationBusy} onPress={() => onConfirmTranslate?.(message.MessageId)}>
+                <ButtonText>{t('dispatcher_desk.hosted_sms.confirm_safe')}</ButtonText>
+              </Button>
+            ) : inbound && onTranslate && message.Text ? (
+              <Button variant="outline" size="sm" className="mt-2 min-h-[44px]" onPress={() => onTranslate(message.MessageId)}>
+                <ButtonText>{t('dispatcher_desk.hosted_sms.translate')}</ButtonText>
+              </Button>
+            ) : null}
             <Text size="xs" className={`mt-0.5 ${failed ? 'text-error-700' : 'text-typography-500'}`}>
               {[intakeAuthorLabel(message, thread.ParticipantName, t), message.CreatedOn ? formatUtcInDepartmentTime(message.CreatedOn, timeZone, TIME) : null, failed ? t('dispatcher_desk.intake.failed') : null]
                 .filter(Boolean)

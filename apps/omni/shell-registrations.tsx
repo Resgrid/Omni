@@ -38,7 +38,7 @@ import { CALL_RECORDS_TAB, configureRecords, registerRecordsContextHook } from '
 import { RecurringCallAlertsBanner, RecurringCallAlertsHost, recurringCallsRoutes, registerRecurringCallsHookPoints } from '@resgrid/features/recurring-calls';
 import { registerRunCardCallDetailTab, registerRunCardHookPoints } from '@resgrid/features/runcards';
 import { registerLabelTargetRoutes } from '@resgrid/features/scanner';
-import { configureSettings } from '@resgrid/features/settings';
+import { configureSettings, StartupReleaseNotes } from '@resgrid/features/settings';
 import { CallRouteLauncher, registerUnitStatusCallDetailAction, StatusTimerBanner, StatusTimerNotifications, unitStatusRoutes, UnitStatusSidebar } from '@resgrid/features/unit-status';
 import { AudioStreamSheet, VoiceChannelSheet, VoiceMenuButtons } from '@resgrid/features/voice';
 import { StaticMap } from '@resgrid/maps';
@@ -52,6 +52,7 @@ import { registerMapConfigRefreshStep } from './map-config-refresh';
 import { registerNavigationSteps } from './navigation-wiring';
 import { registerOfflineMapsSteps } from './offline-maps-wiring';
 import { useCommandRecordsContext } from './records-context';
+import { playRestrictedAudio } from './restricted-intake-audio';
 
 // The gate wraps the protected route the member opened, so signing in or unlocking just lets it render; the screens'
 // own defaults would replace the route with home and drop a deep link.
@@ -127,6 +128,11 @@ function RecurringAlertsBanner() {
   return <RecurringCallAlertsBanner hidden={pathname === recurringCallsRoutes.alerts()} />;
 }
 
+/** Shows What's New once after an app upgrade (inert on first install or while signed out). */
+function ShellStartupReleaseNotes() {
+  return <StartupReleaseNotes storage={getShellOfflineRuntime()?.storage.main} />;
+}
+
 registerShellScreens({
   Login: GateLogin,
   Onboarding: GateOnboarding,
@@ -139,6 +145,8 @@ registerShellScreens({
 registerShellOverlay('recovery-codes', RecoveryCodesSheet);
 
 registerShellOverlay('step-up-prompt', StepUpPromptHost);
+
+registerShellOverlay('startup-release-notes', ShellStartupReleaseNotes);
 
 // Opens the approve screen when a sign-in request is waiting (inert without capabilities.push.approveSignIns).
 registerShellOverlay('pending-approval', PendingApprovalWatcher);
@@ -229,7 +237,7 @@ registerRunCardHookPoints();
 registerRecurringCallsHookPoints();
 
 // The calls screens never import maps or native audio: the app hands them the map picker, the static map and clip playback.
-registerCallFormHookPoints({ LocationPicker: CallLocationPicker, StaticLocationMap: CallStaticMap, playAudioClip });
+registerCallFormHookPoints({ LocationPicker: CallLocationPicker, StaticLocationMap: CallStaticMap, playAudioClip, playRestrictedAudio });
 
 // "Set Active" beside a call's title on its detail screen, and the active call's route (shown only where the device reports
 // status for a unit: Unit).

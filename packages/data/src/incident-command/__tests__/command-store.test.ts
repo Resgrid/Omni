@@ -15,9 +15,10 @@ import {
 import { BaseV4Request, type CommandStructureNode, type IncidentCommandBoard, type ResourceAssignment } from '@resgrid/models';
 import { defaultResetRegistry } from '@resgrid/offline';
 
-import { createDataTestRuntime, type DataTestRuntime, flush, httpError, notFound, ok, persisted } from '../../__tests__/helpers';
+import { createDataTestRuntime, type DataTestRuntime, flush, httpError, notFound, ok, persisted, scopeA } from '../../__tests__/helpers';
 import { setDataStorage } from '../../core/persist';
-import { IC_EVENT, incidentOrderKey, RESOLVED_LOCAL_ID_RETENTION_MS, useCommandStore, withPendingLocalRows } from '../command-store';
+import type { DataSessionScope } from '../../core/runtime';
+import { IC_EVENT, incidentOrderKey, RESOLVED_LOCAL_ID_RETENTION_MS, resolvedServerId, useCommandStore, withPendingLocalRows } from '../command-store';
 import { useResourceViewStore } from '../resource-view-store';
 
 jest.mock('@resgrid/api', () => ({
@@ -241,10 +242,100 @@ describe('incident command board (IC stores/command/*)', () => {
   });
 
   it('keeps the server ids of acknowledged creates for the retention period only', () => {
-    useCommandStore.getState().resolveLocalId('e1', '7', 'a1');
+    useCommandStore.getState().resolveLocalId('e1', '7', 'a1', scopeA);
     runtime.clock.advance(RESOLVED_LOCAL_ID_RETENTION_MS + 1);
-    useCommandStore.getState().resolveLocalId('e2', '7', 'a2');
+    useCommandStore.getState().resolveLocalId('e2', '7', 'a2', scopeA);
     expect(Object.keys(useCommandStore.getState().resolvedLocalIds)).toEqual(['local-e2']);
+  });
+
+  describe('placeholder ids across a sign-out or department switch', () => {
+    const lane: CommandStructureNode = { CommandStructureNodeId: 'n1', IncidentCommandId: 'ic-7', DepartmentId: 1, CallId: 7, Name: 'Interior', NodeType: 0, SortOrder: 0 };
+    const otherMember: DataSessionScope = { server: 'https://api.resgrid.com', departmentId: 1, userId: 'user-b' };
+
+    /** What a sign-out and the next member's sign-in do to the data layer: another session, and every store reset. */
+    const switchSession = async (next: DataSessionScope): Promise<void> => {
+      runtime.setScope(next);
+
+      for (const reset of defaultResetRegistry.getStoreResets().values()) await reset('logout');
+    };
+
+    /** Offline: a lane added, then a resource assigned into it (a write naming the lane's placeholder id). */
+    const queueLaneAndAssignment = async (): Promise<{ laneId: string }> => {
+      useCommandStore.setState({ boards: { '7': { callId: '7', board: board(7), adHocUnits: [], adHocPersonnel: [], isProvisional: false, lastRefreshed: 1 } } });
+      runtime.connectivity.setOnline(false);
+
+      const addLane = await useCommandStore.getState().dispatchCommandEvent(IC_EVENT.saveNode, {
+        callId: '7',
+        resolveCommandId: true,
+        local: { collection: 'Nodes', idField: 'CommandStructureNodeId' },
+        body: { CallId: 7, Name: 'Interior', NodeType: 0, ParentNodeId: null, SortOrder: 0 },
+      });
+
+      await useCommandStore
+        .getState()
+        .dispatchCommandEvent(IC_EVENT.assignResource, { callId: '7', resolveCommandId: true, body: { CallId: 7, CommandStructureNodeId: `local-${addLane.id}`, ResourceKind: 1, ResourceId: 'u1' } });
+      jest.mocked(assignResource).mockResolvedValue(envelope(assignmentRow));
+      jest.mocked(getCommandBoard).mockResolvedValue(envelope(board(7, { Nodes: [lane] })));
+      runtime.connectivity.setOnline(true);
+
+      return { laneId: addLane.id };
+    };
+
+    it('still sends a write held for its member with the id the server gave its row before the sign-out', async () => {
+      jest.mocked(saveNode).mockResolvedValue(envelope(lane));
+      const { laneId } = await queueLaneAndAssignment();
+
+      // Only the lane gets out before the member signs out; the assignment is held for them.
+      await runtime.outbox.drain({ filter: (event) => event.id === laneId });
+      await switchSession(otherMember);
+      await expect(runtime.outbox.drain()).resolves.toMatchObject({ held: 1, sent: [] });
+      expect(useCommandStore.getState()).toMatchObject({ boards: {}, pendingLocalRows: {} });
+
+      await switchSession(scopeA);
+      await runtime.outbox.drain();
+
+      expect(assignResource).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ CommandStructureNodeId: 'n1', ResourceId: 'u1' }));
+      expect(await runtime.rows()).toEqual([]);
+    });
+
+    it("records the id when the create's answer lands after the session changed, without touching the next member's board", async () => {
+      const { laneId } = await queueLaneAndAssignment();
+
+      jest.mocked(saveNode).mockImplementation(async () => {
+        await switchSession(otherMember);
+
+        return envelope(lane);
+      });
+      await runtime.outbox.drain();
+      await flush();
+
+      // Held for its member, and no read of the earlier session's board.
+      expect(assignResource).not.toHaveBeenCalled();
+      expect(getCommandBoard).not.toHaveBeenCalled();
+      expect(useCommandStore.getState()).toMatchObject({ boards: {}, pendingLocalRows: {}, resolvedLocalIds: { [`local-${laneId}`]: expect.objectContaining({ serverId: 'n1' }) } });
+
+      await switchSession(scopeA);
+      await runtime.outbox.drain();
+
+      expect(assignResource).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ CommandStructureNodeId: 'n1' }));
+    });
+
+    it('resolves a placeholder only for the session that queued its create; Clear all local data drops them', async () => {
+      useCommandStore.getState().resolveLocalId('e1', '7', 'n1', scopeA);
+      // An entry an older build persisted, before entries named their session.
+      useCommandStore.setState((state) => ({ resolvedLocalIds: { ...state.resolvedLocalIds, 'local-e0': { callId: '7', serverId: 'n0', resolvedAt: runtime.clock.now() } } }));
+
+      expect(resolvedServerId(useCommandStore.getState(), 'local-e1', { ...scopeA, unitId: 99 })).toBe('n1');
+      expect(resolvedServerId(useCommandStore.getState(), 'local-e1', otherMember)).toBeNull();
+      expect(resolvedServerId(useCommandStore.getState(), 'local-e1', { ...scopeA, departmentId: 2 })).toBeNull();
+      expect(resolvedServerId(useCommandStore.getState(), 'local-e0', otherMember)).toBe('n0');
+
+      await defaultResetRegistry.getStoreResets().get('data.incident-command')?.('department-switch');
+      expect(Object.keys(useCommandStore.getState().resolvedLocalIds)).toEqual(['local-e1', 'local-e0']);
+
+      await defaultResetRegistry.getStoreResets().get('data.incident-command')?.('clear-all-data');
+      expect(useCommandStore.getState().resolvedLocalIds).toEqual({});
+    });
   });
 
   it('syncs every board from /Sync/Bundle and persists in the frozen command-storage shape', async () => {

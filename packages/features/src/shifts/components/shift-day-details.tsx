@@ -1,14 +1,16 @@
 import { useAuthStore } from '@resgrid/auth';
 import { type ShiftActionOutcome, useShiftsStore } from '@resgrid/data';
+import { LaborRuleGatePanel, useLaborRuleGate } from '@resgrid/features/labor-rules';
 import { useTranslation } from '@resgrid/i18n';
 import { type ShiftDayGroupNeedsResultData, ShiftDayMyStatus, type ShiftDayResultData, type ShiftDayRosterResultData, type ShiftPersonOptionResultData } from '@resgrid/models';
-import { Badge, BadgeText, Box, Button, ButtonSpinner, ButtonText, HStack, Input, InputField, Spinner, Text, Textarea, TextareaInput, useThemeColors, VStack } from '@resgrid/ui';
+import { Badge, BadgeText, Box, Button, ButtonSpinner, ButtonText, HStack, Input, InputField, Spinner, Text, Textarea, TextareaInput, useThemeColors, VStack, ZeroState } from '@resgrid/ui';
 import { AlertCircle, CheckCircle, Clock, History, Repeat, Truck, UserMinus, UserPlus } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { useShiftAction } from '../hooks/use-shift-action';
 import { useShiftDayOver } from '../hooks/use-shift-day-over';
+import { endsLaterLabel } from '../lib/calendar-week';
 import { refreshAfterShiftChange } from '../lib/shift-loaders';
 import {
   canCancelTradeForDay,
@@ -17,14 +19,16 @@ import {
   canRequestTradeForDay,
   canSignupForDay,
   canWithdrawFromDay,
+  countOnDuty,
   getAssignmentTypeKey,
   getGroupOpenSlots,
   getManageableGroups,
   getMyStatusLabel,
   getRosterSourceLabel,
   groupRoster,
+  isRosterEntryOnLeave,
 } from '../lib/shift-rules';
-import { formatShiftLongDate, formatShiftTime, isOvernightShift, isWorkshiftDay } from '../lib/shift-time';
+import { formatShiftLongDate, formatShiftTime, isWorkshiftDay } from '../lib/shift-time';
 import { ShiftSelectRow } from './shift-select-row';
 
 type DayPanel = 'details' | 'signup' | 'withdraw' | 'trade' | 'cancel-trade' | 'add' | 'remove' | 'review';
@@ -49,8 +53,9 @@ const RosterRow: React.FC<RosterRowProps> = ({ entry, isMe, canManage, onReview,
   const colors = useThemeColors();
   const source = getRosterSourceLabel(entry.Source);
   const roles = (entry.Roles ?? []).join(', ');
+  const onLeave = isRosterEntryOnLeave(entry);
   return (
-    <VStack space="xs" className="rounded-lg bg-background-50 p-3" testID={`roster-entry-${entry.UserId}`}>
+    <VStack space="xs" className={onLeave ? 'rounded-lg bg-background-50 p-3 opacity-70' : 'rounded-lg bg-background-50 p-3'} testID={`roster-entry-${entry.UserId}`}>
       <HStack className="items-center justify-between" space="sm">
         <Text size="sm" className="flex-1 font-medium text-typography-900">
           {entry.Name}
@@ -67,6 +72,11 @@ const RosterRow: React.FC<RosterRowProps> = ({ entry, isMe, canManage, onReview,
         </Text>
       ) : null}
       <HStack className="flex-wrap">
+        {onLeave ? (
+          <Badge action="muted" size="sm" className="mb-1 mr-1" testID={`roster-off-${entry.UserId}`}>
+            <BadgeText>{t('time_off.off')}</BadgeText>
+          </Badge>
+        ) : null}
         {entry.ApprovalPending ? (
           <Badge action="warning" size="sm" className="mb-1 mr-1" testID={`roster-pending-${entry.UserId}`}>
             <BadgeText>{t('shifts.status.pending_approval')}</BadgeText>
@@ -159,11 +169,14 @@ export const ShiftDayDetails: React.FC<ShiftDayDetailsProps> = ({ shiftDayId, fa
   const userId = useAuthStore((state) => state.userId);
   const loaded = useShiftsStore((state) => state.shiftDaysById[shiftDayId]);
   const isDayLoading = useShiftsStore((state) => state.loading.shiftDay === true);
+  const dayError = useShiftsStore((state) => state.errors.shiftDay ?? null);
   const candidates = useShiftsStore((state) => state.tradeCandidatesByDay[shiftDayId] ?? NO_PEOPLE);
   const isCandidatesLoading = useShiftsStore((state) => state.loading.candidates === true);
   const personnelOptions = useShiftsStore((state) => state.personnelOptionsByDay[shiftDayId] ?? NO_PEOPLE);
   const isOptionsLoading = useShiftsStore((state) => state.loading.personnelOptions === true);
   const { busy, run } = useShiftAction();
+  // Labor rules (Shifts SM4) on sign-up and assign: a refusal, a request for a reason, or notes.
+  const laborGate = useLaborRuleGate();
 
   const day = loaded ?? fallback;
   const isWorkshift = workshift ?? isWorkshiftDay(day);
@@ -207,6 +220,13 @@ export const ShiftDayDetails: React.FC<ShiftDayDetailsProps> = ({ shiftDayId, fa
   );
 
   if (!day) {
+    // A read that failed (offline, a server error) is not a missing day: it says so and offers a retry (SF-34).
+    if (!isDayLoading && dayError && dayError.status !== 404) {
+      return (
+        <ZeroState isError heading={t('shifts.load_error')} description={t(dayError.messageKey)} onRetry={() => useShiftsStore.getState().fetchShiftDay(shiftDayId, { workshift: isWorkshift })} testID="shift-day-error" />
+      );
+    }
+
     return isDayLoading ? (
       <HStack space="sm" className="items-center justify-center py-8" testID="shift-day-loading">
         <Spinner size="small" />
@@ -224,7 +244,7 @@ export const ShiftDayDetails: React.FC<ShiftDayDetailsProps> = ({ shiftDayId, fa
   const store = useShiftsStore.getState();
   const anyBusy = busy !== null;
   const myStatus = getMyStatusLabel(day.MyStatus);
-  const overnight = isOvernightShift(day.Start, day.End);
+  const endsLater = endsLaterLabel(day.Start, day.End, t);
   const canWithdraw = canWithdrawFromDay(day, userId);
   const canTrade = canRequestTradeForDay(day);
   const canCancelTrade = canCancelTradeForDay(day);
@@ -240,6 +260,8 @@ export const ShiftDayDetails: React.FC<ShiftDayDetailsProps> = ({ shiftDayId, fa
     // Preselect only when there is no choice to make; otherwise the responder picks their team.
     setSignupGroupId(needs.length === 1 ? (needs[0]?.GroupId ?? '') : '');
     setPanel('signup');
+    laborGate.reset();
+    void laborGate.checkSignup(day.ShiftDayId);
   };
   const openTrade = () => {
     setCandidateIds([]);
@@ -254,6 +276,7 @@ export const ShiftDayDetails: React.FC<ShiftDayDetailsProps> = ({ shiftDayId, fa
     setAddUserId('');
     setPersonSearch('');
     setPanel('add');
+    laborGate.reset();
     void store.fetchPersonnelOptions(day.ShiftDayId);
   };
   const openRemove = (entry: ShiftDayRosterResultData) => {
@@ -270,17 +293,26 @@ export const ShiftDayDetails: React.FC<ShiftDayDetailsProps> = ({ shiftDayId, fa
   const back = () => {
     setPanel('details');
     setNote('');
+    laborGate.reset();
+  };
+
+  const pickAddPerson = (id: string) => {
+    setAddUserId(id);
+    // What labor rules said was about the person picked before.
+    laborGate.reset();
   };
 
   const submitSignup = async () => {
     if (!signupGroupId) return;
-    finish(
-      await run(
-        'signup',
-        () => store.signupForShift(day.ShiftDayId, signupGroupId),
-        (outcome) => (outcome.approvalPending ? 'shifts.toast.signup_pending' : 'shifts.signup_success')
-      )
+
+    const outcome = await run(
+      'signup',
+      () => store.signupForShift(day.ShiftDayId, signupGroupId, ...laborGate.reasonArgs),
+      (result) => (result.approvalPending ? 'shifts.toast.signup_pending' : 'shifts.signup_success')
     );
+
+    laborGate.apply(outcome);
+    finish(outcome);
   };
   const submitWithdraw = async () => {
     if (!day.MySignupId) return;
@@ -299,7 +331,10 @@ export const ShiftDayDetails: React.FC<ShiftDayDetailsProps> = ({ shiftDayId, fa
   };
   const submitAdd = async () => {
     if (!addGroupId || !addUserId) return;
-    finish(await run('assign', () => store.assignToShiftDay(day.ShiftDayId, addUserId, addGroupId), 'shifts.toast.person_added'));
+    const outcome = await run('assign', () => store.assignToShiftDay(day.ShiftDayId, addUserId, addGroupId, ...laborGate.reasonArgs), 'shifts.toast.person_added');
+
+    laborGate.apply(outcome);
+    finish(outcome);
   };
   const submitRemove = async () => {
     if (!target) return;
@@ -470,9 +505,14 @@ export const ShiftDayDetails: React.FC<ShiftDayDetailsProps> = ({ shiftDayId, fa
         ) : (
           rosterGroups.map((group) => (
             <VStack key={group.key || 'no-group'} space="xs" testID={`roster-group-${group.key || 'none'}`}>
-              <Text size="sm" className="font-semibold uppercase text-typography-500">
-                {group.name}
-              </Text>
+              <HStack className="items-center justify-between" space="sm">
+                <Text size="sm" className="flex-1 font-semibold uppercase text-typography-500">
+                  {group.name}
+                </Text>
+                <Text size="xs" className="text-typography-500" testID={`roster-on-duty-${group.key || 'none'}`}>
+                  {t('shifts.on_duty.count', { count: countOnDuty(group.entries) })}
+                </Text>
+              </HStack>
               {group.entries.map((entry) => (
                 <RosterRow
                   key={`${entry.UserId}-${entry.ShiftSignupId}-${entry.UnitId ?? ''}`}
@@ -525,7 +565,8 @@ export const ShiftDayDetails: React.FC<ShiftDayDetailsProps> = ({ shiftDayId, fa
           {t('shifts.signup_panel.approval_notice')}
         </Text>
       ) : null}
-      {footer(t('shifts.actions.confirm_signup'), submitSignup, 'signup', !signupGroupId, 'primary', 'shift-day-signup-confirm')}
+      <LaborRuleGatePanel gate={laborGate} testID="shift-day-signup-labor-rules" />
+      {footer(t('shifts.actions.confirm_signup'), submitSignup, 'signup', !signupGroupId || laborGate.holdsConfirm, 'primary', 'shift-day-signup-confirm')}
     </VStack>
   );
 
@@ -660,13 +701,14 @@ export const ShiftDayDetails: React.FC<ShiftDayDetailsProps> = ({ shiftDayId, fa
               title={option.Name}
               subtitle={personSubtitle(option)}
               selected={addUserId === option.UserId}
-              onToggle={setAddUserId}
+              onToggle={pickAddPerson}
               testID={`add-person-${option.UserId}`}
             />
           ))}
         </VStack>
       )}
-      {footer(t('shifts.add_panel.submit'), submitAdd, 'assign', !addGroupId || !addUserId, 'primary', 'shift-day-add-confirm')}
+      <LaborRuleGatePanel gate={laborGate} testID="shift-day-add-labor-rules" />
+      {footer(t('shifts.add_panel.submit'), submitAdd, 'assign', !addGroupId || !addUserId || laborGate.holdsConfirm, 'primary', 'shift-day-add-confirm')}
     </VStack>
   );
 
@@ -727,7 +769,7 @@ export const ShiftDayDetails: React.FC<ShiftDayDetailsProps> = ({ shiftDayId, fa
           <VStack className="flex-1" space="xs">
             <Text className="font-medium text-typography-900">{t('shifts.scheduled_for')}</Text>
             <Text size="sm" className="text-typography-800" testID="shift-day-hours">
-              {`${formatShiftTime(day.Start, locale)} – ${formatShiftTime(day.End, locale)}${overnight ? ` ${t('shifts.overnight')}` : ''}`}
+              {`${formatShiftTime(day.Start, locale)} – ${formatShiftTime(day.End, locale)}${endsLater ? ` ${endsLater}` : ''}`}
             </Text>
           </VStack>
           <VStack space="xs" className="items-end">

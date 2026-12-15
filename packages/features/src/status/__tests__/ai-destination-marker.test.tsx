@@ -109,8 +109,8 @@ describe('status destination list and Enhanced AI advice', () => {
 
     expect(fetchAdvice).toHaveBeenCalledWith('100');
     expect(screen.getByTestId('status-destination-poi-2-ai-suggested', q)).toHaveTextContent('pois.ai_advice.suggests');
-    expect(screen.getByTestId('status-destination-poi-2', q).props.accessibilityState).toEqual({ selected: false });
-    expect(screen.getByTestId('status-destination-poi-1', q).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('status-destination-poi-2', q).props.accessibilityState).toEqual({ checked: false });
+    expect(screen.getByTestId('status-destination-poi-1', q).props.accessibilityState).toEqual({ checked: true });
     expect(screen.queryByTestId('status-destination-poi-1-ai-suggested', q)).toBeNull();
   });
 

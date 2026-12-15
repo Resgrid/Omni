@@ -29,6 +29,8 @@ const Chip: React.FC<{ label: string; selected: boolean; onPress: () => void; te
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
+      // React Native Web drops accessibilityState; aria-pressed is what tells the web this toggle is on.
+      aria-pressed={selected}
       style={StyleSheet.flatten([styles.chip, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primary : 'transparent' }])}
       testID={testID}
     >

@@ -51,6 +51,7 @@ const STRING_KEYS = [
   'COUNTLY_APP_KEY',
   'COUNTLY_SERVER_URL',
 ] as const;
+
 type StringKey = (typeof STRING_KEYS)[number];
 
 // BASE_API_URL falls back to production US West, never QA (owner decision 2026-11-06, plan §15 #22): a build, Docker
@@ -75,10 +76,12 @@ type RawEnv = Record<string, unknown>;
 
 const isRecord = (value: unknown): value is RawEnv => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** An env-config.js value the entrypoint did not substitute (`'${BIGBOARD_SENTRY_DSN}'`). */
-const isPlaceholder = (value: unknown): boolean => typeof value === 'string' && value.includes('${');
+const isString = (value: unknown): value is string => typeof value === 'string';
 
-const toBoolean = (value: unknown): boolean => value === true || (typeof value === 'string' && value.trim().toLowerCase() === 'true');
+/** An env-config.js value the entrypoint did not substitute (`'${BIGBOARD_SENTRY_DSN}'`). */
+const isPlaceholder = (value: unknown): boolean => isString(value) && value.includes('${');
+
+const toBoolean = (value: unknown): boolean => value === true || (isString(value) && value.trim().toLowerCase() === 'true');
 
 /**
  * Keeps only the runtime values that should override build values: drops unsubstituted `${...}` placeholders
@@ -87,16 +90,20 @@ const toBoolean = (value: unknown): boolean => value === true || (typeof value =
 export function filterRuntimeEnv(raw: unknown): RawEnv {
   if (!isRecord(raw)) return {};
   const out: RawEnv = {};
+
   for (const [key, value] of Object.entries(raw)) {
     if (value === undefined || value === null || isPlaceholder(value)) continue;
-    if (typeof value === 'string' && value.trim() === '') continue;
+
+    if (isString(value) && value.trim() === '') continue;
     out[key] = value;
   }
+
   return out;
 }
 
 const toAppEnv = (value: unknown): AppEnv => {
-  if (typeof value === 'string' && (APP_ENVS as readonly string[]).includes(value)) return value as AppEnv;
+  if (isString(value) && (APP_ENVS as readonly string[]).includes(value)) return value as AppEnv;
+
   return isDev() ? 'development' : 'production';
 };
 
@@ -110,9 +117,10 @@ export function mergeClientEnv(buildEnv: unknown, runtimeEnv: unknown, platformO
   const merged: RawEnv = { ...build, ...runtime };
 
   const strings = {} as Record<StringKey, string>;
+
   for (const key of STRING_KEYS) {
     const value = merged[key];
-    strings[key] = typeof value === 'string' ? value : typeof value === 'number' ? String(value) : DEFAULTS[key];
+    strings[key] = isString(value) ? value : typeof value === 'number' ? String(value) : DEFAULTS[key];
   }
 
   return {
@@ -125,11 +133,13 @@ export function mergeClientEnv(buildEnv: unknown, runtimeEnv: unknown, platformO
 
 const readExtra = (): RawEnv => {
   const extra: unknown = Constants.expoConfig?.extra;
+
   return isRecord(extra) ? extra : {};
 };
 
 const readWebRuntimeEnv = (): unknown => {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
+
   return (window as unknown as { __ENV__?: unknown }).__ENV__;
 };
 
@@ -138,22 +148,38 @@ let cachedEnv: ClientEnv | null = null;
 /** The merged client env, read once and cached. */
 export function getEnv(): ClientEnv {
   if (!cachedEnv) cachedEnv = mergeClientEnv(readExtra().env, readWebRuntimeEnv(), Platform.OS);
+
   return cachedEnv;
 }
 
 /** Version info from `extra.version`, falling back to the Expo config's `version`. */
 export function getAppVersionInfo(): AppVersionInfo | null {
-  const raw = readExtra().version;
-  if (isRecord(raw) && typeof raw.version === 'string') {
+  const extra = readExtra();
+  const raw = extra.version;
+
+  if (isRecord(raw) && isString(raw.version)) {
     return {
-      version: raw.version,
+      version: isString(extra.releaseVersion) ? extra.releaseVersion : raw.version,
       buildNumber: typeof raw.buildNumber === 'number' ? raw.buildNumber : Number(raw.buildNumber) || 0,
-      electronVersion: typeof raw.electronVersion === 'string' ? raw.electronVersion : undefined,
-      tag: typeof raw.tag === 'string' ? raw.tag : undefined,
+      electronVersion: isString(raw.electronVersion) ? raw.electronVersion : undefined,
+      tag: isString(raw.tag) ? raw.tag : undefined,
     };
   }
+
   const version = Constants.expoConfig?.version;
-  return typeof version === 'string' ? { version, buildNumber: 0 } : null;
+
+  return isString(version) ? { version, buildNumber: 0 } : null;
+}
+
+/** The native marketing version used for OTA compatibility (prefers binary nativeAppVersion over OTA manifest version). */
+export function getNativeAppVersion(): string | undefined {
+  const native = Constants.nativeAppVersion;
+
+  if (isString(native) && native.trim() !== '') return native.trim();
+
+  const version = Constants.expoConfig?.version;
+
+  return isString(version) && version.trim() !== '' ? version.trim() : undefined;
 }
 
 /** Test helper: forget the cached env so the next read re-merges. Not for app code. */

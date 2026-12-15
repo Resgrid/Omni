@@ -47,7 +47,7 @@ export default function NoteListScreen() {
                   key={value ?? '__all'}
                   onPress={() => setCategory(value)}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: isSelected }}
+                  accessibilityState={{ checked: isSelected }}
                   accessibilityLabel={label}
                   className={`mr-2 rounded-full px-3 py-1 ${isSelected ? 'bg-primary-600' : 'bg-background-200'}`}
                 >

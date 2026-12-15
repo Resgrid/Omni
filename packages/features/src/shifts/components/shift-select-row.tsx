@@ -26,7 +26,7 @@ export const ShiftSelectRow: React.FC<ShiftSelectRowProps> = React.memo(({ id, t
       onPress={() => onToggle(id)}
       disabled={disabled}
       accessibilityRole={mode}
-      accessibilityState={mode === 'radio' ? { selected, disabled } : { checked: selected, disabled }}
+      accessibilityState={{ checked: selected, disabled }}
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
       testID={testID}
       className={`rounded-lg border px-3 py-3 ${selected ? 'border-primary-500 bg-primary-50' : 'border-outline-200 bg-background-0'} ${disabled ? 'opacity-50' : ''}`}

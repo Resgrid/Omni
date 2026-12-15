@@ -29,7 +29,7 @@ const SeverityPicker: React.FC<{ value: number; onChange: (value: number) => voi
           testID={`${testID}-${severity}`}
           onPress={() => onChange(severity)}
           accessibilityRole="radio"
-          accessibilityState={{ selected: value === severity }}
+          accessibilityState={{ checked: value === severity }}
           className={`mb-1 rounded-full px-3 py-1.5 ${value === severity ? 'bg-primary-500' : 'bg-background-100'}`}
         >
           <Text className={`text-sm ${value === severity ? 'text-typography-0' : 'text-typography-700'}`}>{t(severityKey(severity))}</Text>

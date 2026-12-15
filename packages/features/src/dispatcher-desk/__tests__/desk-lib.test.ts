@@ -226,6 +226,7 @@ describe('desk formatting', () => {
     expect(dispatcherDeskRoutes.itemCall('q-1')).toBe('/desk/item/q-1/call');
     expect(dispatcherDeskRoutes.deskWithItem('q-1')).toBe('/desk?itemId=q-1');
     expect(dispatcherDeskRoutes.item('../etc')).toBeNull();
-    expect(DISPATCHER_DESK_ROUTE_PATTERNS).toEqual({ desk: '/desk', item: '/desk/item/[id]', itemCall: '/desk/item/[id]/call', breaks: '/desk/breaks' });
+    expect(DISPATCHER_DESK_ROUTE_PATTERNS).toEqual({ desk: '/desk', item: '/desk/item/[id]', itemCall: '/desk/item/[id]/call', breaks: '/desk/breaks', rosters: '/desk/rosters' });
+    expect(dispatcherDeskRoutes.rosters()).toBe('/desk/rosters');
   });
 });

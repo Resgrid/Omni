@@ -43,7 +43,7 @@ export function OptionSheet<T extends string>({ isOpen, onClose, title, options,
                 onClose();
               }}
               accessibilityRole="radio"
-              accessibilityState={{ checked: isSelected, selected: isSelected }}
+              accessibilityState={{ checked: isSelected }}
               accessibilityLabel={option.description ? `${option.label}, ${option.description}` : option.label}
               testID={`${testID}-option-${option.value}`}
               className={`rounded-lg px-3 py-3 ${isSelected ? 'bg-background-100' : ''}`}

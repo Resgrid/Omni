@@ -95,6 +95,7 @@ export interface CallFormHookPoints {
   CallDetailNotice?: React.ComponentType<CallDetailActionProps>;
   /** Plays a call audio recording in the app; without it the recording opens in the platform player. */
   playAudioClip?: (url: string, onFinished: () => void) => Promise<AudioClipHandle>;
+  playRestrictedAudio?: (data: ArrayBuffer, onFinished: () => void) => Promise<AudioClipHandle>;
   /** Loads the department's call custom fields (EntityType Call = 0). */
   loadUdfFields?: () => Promise<UdfFieldResultData[]>;
 }

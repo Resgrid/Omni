@@ -11,18 +11,38 @@ import {
   type DispatcherDeskResult,
   type DispatcherDeviceInput,
   type DispatcherEndBreakInput,
+  type DispatcherIntakeReviewResult,
   type DispatcherItemInput,
+  type DispatcherLanguageProfile,
+  type DispatcherLanguageSettings,
+  type DispatcherLanguageSettingsInput,
   type DispatcherLinkCallInput,
   type DispatcherMessageInput,
   type DispatcherPlanBreaksInput,
   type DispatcherQueueItemDetailResult,
   type DispatcherQueueResult,
+  type DispatcherReporterLanguageInput,
   type DispatcherSaveBreakInput,
+  type DispatcherShiftLanguageInput,
+  type DispatcherShiftLanguageOverride,
   type DispatcherSignInInput,
   type DispatcherStartBreakInput,
   type DispatcherStatsResult,
   type DispatcherTransferInput,
   type DispatcherVoiceInput,
+  type GuidedVoiceReport,
+  type HostedLiveCaptionStatus,
+  type HostedSmsLanguageState,
+  type HostedSmsOperatorReview,
+  type HostedSmsReplyPreview,
+  type HostedSmsReplyStatus,
+  type HostedSmsTranslation,
+  type HostedVoicePlaybackStatus,
+  type HostedVoiceReplyPreview,
+  type PrivateVoiceHandoffAction,
+  type PrivateVoiceHandoffStatus,
+  type ReporterLocationInput,
+  type ReporterLocationState,
   type ShiftDayDispatcherInput,
   type ShiftDispatchersResult,
 } from '@resgrid/models';
@@ -37,7 +57,50 @@ import { type ApiContext, defineEndpoints, errorBodyString, joinUrl, request, ty
  * every entry against Swagger.
  */
 export const dispatcherDeskEndpoints = defineEndpoints('dispatcher-desk', {
+  getVoiceCaptionStatus: { method: 'GET', path: '/HostedVoiceCaptions/Status', query: ['itemId', 'locale', 'sessionId', 'afterRevision'] },
+  voiceCaptionStart: { method: 'POST', path: '/HostedVoiceCaptions/Start', body: 'json' },
+  voiceCaptionStop: { method: 'POST', path: '/HostedVoiceCaptions/Stop', body: 'json' },
+  acknowledgeVoiceCaptionRender: { method: 'POST', path: '/HostedVoiceCaptions/Rendered', body: 'json' },
+  getVoiceReplyNotice: { method: 'GET', path: '/HostedDispatchVoiceReplies/Notice', query: ['itemId', 'locale'] },
+  previewVoiceReply: { method: 'POST', path: '/HostedDispatchVoiceReplies/Preview', body: 'json' },
+  speakVoiceReply: { method: 'POST', path: '/HostedDispatchVoiceReplies/Speak', body: 'json' },
+  stopVoiceReplies: { method: 'POST', path: '/HostedDispatchVoiceReplies/OriginalOnly', body: 'json' },
+  getVoiceHandoffStatus: { method: 'GET', path: '/PrivateVoiceHandoff/Status', query: ['itemId'] },
+  voiceHandoffInvite: { method: 'POST', path: '/PrivateVoiceHandoff/Invite', body: 'json' },
+  voiceHandoffConfirm: { method: 'POST', path: '/PrivateVoiceHandoff/Confirm', body: 'json' },
+  voiceHandoffCancel: { method: 'POST', path: '/PrivateVoiceHandoff/Cancel', body: 'json' },
+  voiceHandoffStopRecording: { method: 'POST', path: '/PrivateVoiceHandoff/StopRecording', body: 'json' },
+  getIntakeEvidence: { method: 'GET', path: '/HostedDispatchVoiceEvidence/Timeline', query: ['callId', 'channel', 'afterTime', 'afterKey', 'afterRevision', 'speaker', 'question', 'flaggedOnly'] },
+  postIntakeEvidenceReview: { method: 'POST', path: '/HostedDispatchVoiceEvidence/ReviewTimeline', query: ['callId'], body: 'json' },
+  getIntakeVoiceAudio: { method: 'GET', path: '/HostedDispatchVoiceEvidence/OriginalAudio', query: ['callId', 'voiceId', 'revision'], responseType: 'arraybuffer' },
+  getIntakeCaptionAudio: { method: 'GET', path: '/HostedDispatchVoiceEvidence/CaptionAudio', query: ['callId', 'session', 'startSeconds'], responseType: 'arraybuffer' },
+  getSiteHandoffBrief: { method: 'GET', path: '/HostedDispatchVoiceEvidence/SiteHandoff', query: ['callId'] },
+  writeSiteHandoffBrief: { method: 'POST', path: '/HostedDispatchVoiceEvidence/SiteHandoff', query: ['callId'], body: 'json' },
+  getGuidedVoiceReport: { method: 'GET', path: '/HostedDispatchVoiceEvidence/DeskReport', query: ['itemId'] },
+  getHostedSmsStatus: { method: 'GET', path: '/HostedDispatchSms/Status', query: ['itemId'] },
+  reviewHostedSms: { method: 'POST', path: '/HostedDispatchSms/Review', body: 'json' },
+  hostedSmsAcknowledge: { method: 'POST', path: '/HostedDispatchSms/Acknowledge', body: 'json' },
+  hostedSmsRequest: { method: 'POST', path: '/HostedDispatchSms/RequestReporter', body: 'json' },
+  hostedSmsOriginalOnly: { method: 'POST', path: '/HostedDispatchSms/OriginalOnly', body: 'json' },
+  previewHostedSmsReply: { method: 'POST', path: '/HostedDispatchSms/PreviewReply', body: 'json' },
+  getHostedSmsReplyStatus: { method: 'GET', path: '/HostedDispatchSms/ReplyStatus', query: ['itemId', 'id'] },
+  sendHostedSmsReply: { method: 'POST', path: '/HostedDispatchSms/SendReply', body: 'json' },
+  getReporterLocation: { method: 'GET', path: '/ReporterLocation/Status', query: ['itemId'] },
+  locationRequest: { method: 'POST', path: '/ReporterLocation/Request', body: 'json' },
+  locationRevoke: { method: 'POST', path: '/ReporterLocation/Revoke', body: 'json' },
+  locationApply: { method: 'POST', path: '/ReporterLocation/ApplyIncidentPoint', body: 'json' },
+  locationReview: { method: 'POST', path: '/ReporterLocation/Review', body: 'json' },
+  getVoiceReplyPlayback: { method: 'GET', path: '/HostedDispatchVoiceReplies/Playback', query: ['itemId', 'id'] },
+  cancelVoiceReplyPlayback: { method: 'POST', path: '/HostedDispatchVoiceReplies/Cancel', body: 'json' },
+  translateHostedSms: { method: 'POST', path: '/HostedDispatchSms/Translate', body: 'json' },
+  getDispatcherLanguageSettings: { method: 'GET', path: '/DispatcherLanguages/Get', query: ['userId'] },
+  saveDispatcherLanguageSettings: { method: 'POST', path: '/DispatcherLanguages/Save', body: 'json' },
+  saveDispatcherShiftLanguage: { method: 'POST', path: '/DispatcherLanguages/SaveShiftOverride', body: 'json' },
+  setDispatcherReporterLanguage: { method: 'POST', path: '/DispatcherDesk/SetReporterLanguage', body: 'json' },
+  dismissDispatcherLanguageMatch: { method: 'POST', path: '/DispatcherDesk/DismissLanguageMatch', body: 'json' },
   getDispatcherDesk: { method: 'GET', path: '/DispatcherDesk/GetDesk' },
+  getDispatcherIntakeReview: { method: 'GET', path: '/DispatcherDesk/IntakeReview', query: ['reviewId'] },
+  completeDispatcherIntakeReview: { method: 'POST', path: '/DispatcherDesk/CompleteIntakeReview', body: 'json' },
   getDispatcherQueue: { method: 'GET', path: '/DispatcherDesk/GetQueue' },
   getDispatcherQueueItem: { method: 'GET', path: '/DispatcherDesk/GetItem', query: ['itemId'] },
   getDispatcherCoverage: { method: 'GET', path: '/DispatcherDesk/GetCoverage', query: ['from', 'to', 'slotMinutes'] },
@@ -75,6 +138,10 @@ export const dispatcherDeskEndpoints = defineEndpoints('dispatcher-desk', {
 });
 
 const E = dispatcherDeskEndpoints;
+
+export const getDispatcherIntakeReview = (ctx: ApiContext, reviewId: string): Promise<DispatcherIntakeReviewResult> => request(ctx, E.getDispatcherIntakeReview, { params: { reviewId } });
+
+export const completeDispatcherIntakeReview = (ctx: ApiContext, reviewId: string): Promise<DispatcherDeskActionResult> => request(ctx, E.completeDispatcherIntakeReview, { body: { ReviewId: reviewId } });
 
 /** A window of two ISO-8601 UTC instants; both left out = today in the department's time zone. */
 export interface DispatcherDeskWindow {
@@ -268,3 +335,185 @@ export const unregisterDispatcherDeskDeviceForEndedSession = async (session: End
     if (timer) clearTimeout(timer);
   }
 };
+
+/** Current declarations and supported languages. This request is scoped to the active department. */
+export const getDispatcherLanguageSettings = (ctx: ApiContext, params: { userId?: string } = {}, options?: RequestOptions): Promise<DispatcherLanguageSettings> =>
+  request<DispatcherLanguageSettings>(ctx, E.getDispatcherLanguageSettings, { params }, options);
+
+export const saveDispatcherLanguageSettings = (ctx: ApiContext, body: DispatcherLanguageSettingsInput, options?: RequestOptions): Promise<DispatcherLanguageProfile> =>
+  request<DispatcherLanguageProfile>(ctx, E.saveDispatcherLanguageSettings, { body }, options);
+
+export const saveDispatcherShiftLanguage = (ctx: ApiContext, body: DispatcherShiftLanguageInput): Promise<DispatcherShiftLanguageOverride> => request(ctx, E.saveDispatcherShiftLanguage, { body });
+
+export const setDispatcherReporterLanguage = (ctx: ApiContext, body: DispatcherReporterLanguageInput, options?: RequestOptions): Promise<DispatcherDeskActionResult> =>
+  asDeskAnswer(() => request<DispatcherDeskActionResult>(ctx, E.setDispatcherReporterLanguage, { body }, options));
+
+export const dismissDispatcherLanguageMatch = (ctx: ApiContext, body: DispatcherItemInput, options?: RequestOptions): Promise<DispatcherDeskActionResult> =>
+  asDeskAnswer(() => request<DispatcherDeskActionResult>(ctx, E.dismissDispatcherLanguageMatch, { body }, options));
+
+export interface IntakeEvidenceCursor {
+  RecordedOnUtc: string;
+  SubjectKey: string;
+  Revision: number;
+  OriginCallId?: number;
+}
+
+export interface IntakeEvidenceEntry {
+  Source: IntakeEvidenceCursor;
+  Channel: string;
+  Outcome?: string;
+  Original?: string;
+  Translation?: string;
+  ActorId?: string;
+  Question?: string;
+  Speaker?: string;
+  HasAudio: boolean;
+  AudioSource?: string;
+  AudioOffsetSeconds?: number;
+  ReviewRevision: number;
+}
+
+export interface IntakeEvidencePage {
+  Entries: readonly IntakeEvidenceEntry[];
+  Next?: IntakeEvidenceCursor;
+}
+
+export interface IntakeEvidenceFilter {
+  speaker?: string;
+  question?: string;
+  flaggedOnly?: boolean;
+}
+
+export interface IntakeEvidenceReview {
+  Source: IntakeEvidenceCursor;
+  ExpectedRevision: number;
+  Action: 1 | 2 | 3 | 4;
+  ReviewerId?: string;
+  Detail: string;
+  ChangesDispatchedFact: boolean;
+}
+
+export interface SiteHandoffBrief {
+  Revision: number;
+  Summary?: string;
+  Recipient?: string;
+  OutstandingQuestions?: string;
+  AcknowledgedBy?: string;
+}
+
+export interface SiteHandoffInput {
+  Revision: number;
+  Summary?: string;
+  Recipient?: string;
+  Outstanding?: string;
+  AcknowledgedBy?: string;
+}
+
+export const getIntakeEvidence = (ctx: ApiContext, callId: number, channel?: string, cursor?: IntakeEvidenceCursor, filter?: IntakeEvidenceFilter): Promise<IntakeEvidencePage> =>
+  request(ctx, E.getIntakeEvidence, { params: { callId, channel, afterTime: cursor?.RecordedOnUtc, afterKey: cursor?.SubjectKey, afterRevision: cursor?.Revision, ...filter } });
+
+export const postIntakeEvidenceReview = (ctx: ApiContext, callId: number, body: IntakeEvidenceReview): Promise<void> => request(ctx, E.postIntakeEvidenceReview, { params: { callId }, body });
+
+export const getIntakeVoiceAudio = (ctx: ApiContext, callId: number, voiceId: string, revision: number, signal?: AbortSignal): Promise<ArrayBuffer> =>
+  request(ctx, E.getIntakeVoiceAudio, { params: { callId, voiceId, revision } }, { signal });
+
+export const getIntakeCaptionAudio = (ctx: ApiContext, callId: number, session: string, startSeconds?: number, signal?: AbortSignal): Promise<ArrayBuffer> =>
+  request(ctx, E.getIntakeCaptionAudio, { params: { callId, session, startSeconds } }, { signal });
+
+export const getIntakeEvidenceAudio = (ctx: ApiContext, callId: number, entry: IntakeEvidenceEntry, signal?: AbortSignal): Promise<ArrayBuffer> => {
+  if (!entry.AudioSource) throw new Error('This timeline entry has no source audio.');
+  const origin = entry.Source.OriginCallId ?? callId;
+
+  return entry.Channel === 'captions' ? getIntakeCaptionAudio(ctx, origin, entry.AudioSource, entry.AudioOffsetSeconds, signal) : getIntakeVoiceAudio(ctx, origin, entry.AudioSource, entry.Source.Revision, signal);
+};
+
+export const getSiteHandoffBrief = (ctx: ApiContext, callId: number): Promise<SiteHandoffBrief> => request(ctx, E.getSiteHandoffBrief, { params: { callId } });
+
+export const writeSiteHandoffBrief = (ctx: ApiContext, callId: number, body: SiteHandoffInput): Promise<void> => request(ctx, E.writeSiteHandoffBrief, { params: { callId }, body });
+
+export const getGuidedVoiceReport = (ctx: ApiContext, itemId: string): Promise<GuidedVoiceReport> => request(ctx, E.getGuidedVoiceReport, { params: { itemId } });
+
+export const getHostedSmsStatus = (ctx: ApiContext, itemId: string): Promise<HostedSmsLanguageState> => request(ctx, E.getHostedSmsStatus, { params: { itemId } });
+
+export const reviewHostedSms = (ctx: ApiContext, ItemId: string, Locale: string): Promise<HostedSmsOperatorReview> => request(ctx, E.reviewHostedSms, { body: { ItemId, Locale } });
+
+type HostedSmsAcknowledgment = { Challenge: string; Keys: string[] };
+
+export const hostedSmsAcknowledge = (ctx: ApiContext, ItemId: string, acknowledgment?: HostedSmsAcknowledgment): Promise<void> => request(ctx, E.hostedSmsAcknowledge, { body: { ItemId, ...acknowledgment } });
+
+export const hostedSmsRequest = (ctx: ApiContext, ItemId: string): Promise<void> => request(ctx, E.hostedSmsRequest, { body: { ItemId } });
+
+export const hostedSmsOriginalOnly = (ctx: ApiContext, ItemId: string): Promise<void> => request(ctx, E.hostedSmsOriginalOnly, { body: { ItemId } });
+
+export const changeHostedSms = (ctx: ApiContext, ItemId: string, action: 'request' | 'original' | 'acknowledge', acknowledgment?: HostedSmsAcknowledgment): Promise<void> => {
+  switch (action) {
+    case 'acknowledge':
+      return hostedSmsAcknowledge(ctx, ItemId, acknowledgment);
+    case 'request':
+      return hostedSmsRequest(ctx, ItemId);
+    case 'original':
+      return hostedSmsOriginalOnly(ctx, ItemId);
+  }
+};
+
+export const translateHostedSms = (ctx: ApiContext, ItemId: string, MessageId: string, Target: 'en' | 'es'): Promise<HostedSmsTranslation> =>
+  request(ctx, E.translateHostedSms, { body: { ItemId, MessageId, Target, ConfirmedNoImmediateThreat: true } });
+
+export const getVoiceHandoffStatus = (ctx: ApiContext, itemId: string): Promise<PrivateVoiceHandoffStatus> => request(ctx, E.getVoiceHandoffStatus, { params: { itemId } });
+
+export const voiceHandoffInvite = (ctx: ApiContext, ItemId: string): Promise<void> => request(ctx, E.voiceHandoffInvite, { body: { ItemId, AudioConfirmed: false } });
+
+export const voiceHandoffConfirm = (ctx: ApiContext, ItemId: string): Promise<void> => request(ctx, E.voiceHandoffConfirm, { body: { ItemId, AudioConfirmed: true } });
+
+export const voiceHandoffCancel = (ctx: ApiContext, ItemId: string): Promise<void> => request(ctx, E.voiceHandoffCancel, { body: { ItemId, AudioConfirmed: false } });
+
+export const voiceHandoffStopRecording = (ctx: ApiContext, ItemId: string): Promise<void> => request(ctx, E.voiceHandoffStopRecording, { body: { ItemId, AudioConfirmed: false } });
+
+export const changeVoiceHandoff = (ctx: ApiContext, itemId: string, action: PrivateVoiceHandoffAction): Promise<void> =>
+  ({ invite: voiceHandoffInvite, confirm: voiceHandoffConfirm, cancel: voiceHandoffCancel, stopRecording: voiceHandoffStopRecording })[action](ctx, itemId);
+
+export const getVoiceReplyNotice = (ctx: ApiContext, itemId: string, locale: string): Promise<{ Text: string | null }> => request(ctx, E.getVoiceReplyNotice, { params: { itemId, locale } });
+
+export const previewVoiceReply = (ctx: ApiContext, ItemId: string, Text: string, Locale: string): Promise<HostedVoiceReplyPreview> =>
+  request(ctx, E.previewVoiceReply, { body: { ItemId, Text, Locale, AcknowledgedNotice: true, ConfirmedNoImmediateThreat: true } });
+
+export const speakVoiceReply = (ctx: ApiContext, ItemId: string, Id: string): Promise<void> => request(ctx, E.speakVoiceReply, { body: { ItemId, Id, ConfirmedNoImmediateThreat: true } });
+
+export const stopVoiceReplies = (ctx: ApiContext, ItemId: string): Promise<void> => request(ctx, E.stopVoiceReplies, { body: { ItemId } });
+
+export const getVoiceCaptionStatus = (ctx: ApiContext, itemId: string, locale: string, sessionId?: string, afterRevision?: number): Promise<HostedLiveCaptionStatus> =>
+  request(ctx, E.getVoiceCaptionStatus, { params: { itemId, locale, sessionId, afterRevision } });
+
+export const acknowledgeVoiceCaptionRender = (ctx: ApiContext, ItemId: string, Receipt: string): Promise<void> => request(ctx, E.acknowledgeVoiceCaptionRender, { body: { ItemId, Receipt } });
+
+export const voiceCaptionStart = (ctx: ApiContext, ItemId: string, Locale: string): Promise<void> =>
+  request(ctx, E.voiceCaptionStart, { body: { ItemId, Locale, AcknowledgedNotice: true, ConfirmedNoImmediateThreat: true } });
+
+export const voiceCaptionStop = (ctx: ApiContext, ItemId: string, Locale: string): Promise<void> =>
+  request(ctx, E.voiceCaptionStop, { body: { ItemId, Locale, AcknowledgedNotice: false, ConfirmedNoImmediateThreat: false } });
+
+export const changeVoiceCaptions = (ctx: ApiContext, itemId: string, locale: string, start: boolean): Promise<void> => (start ? voiceCaptionStart(ctx, itemId, locale) : voiceCaptionStop(ctx, itemId, locale));
+
+export const previewHostedSmsReply = (ctx: ApiContext, ItemId: string, Text: string): Promise<HostedSmsReplyPreview> => request(ctx, E.previewHostedSmsReply, { body: { ItemId, Text, ConfirmedNoImmediateThreat: true } });
+
+export const getHostedSmsReplyStatus = (ctx: ApiContext, itemId: string, id: string): Promise<{ Status: HostedSmsReplyStatus }> => request(ctx, E.getHostedSmsReplyStatus, { params: { itemId, id } });
+
+export const sendHostedSmsReply = (ctx: ApiContext, ItemId: string, Id: string): Promise<{ Status: HostedSmsReplyStatus }> =>
+  request(ctx, E.sendHostedSmsReply, { body: { ItemId, Id, ConfirmedNoImmediateThreat: true } });
+
+export const getReporterLocation = (ctx: ApiContext, itemId: string): Promise<ReporterLocationState> => request(ctx, E.getReporterLocation, { params: { itemId } });
+
+export const locationRequest = (ctx: ApiContext, body: ReporterLocationInput): Promise<ReporterLocationState> => request(ctx, E.locationRequest, { body });
+
+export const locationRevoke = (ctx: ApiContext, body: ReporterLocationInput): Promise<ReporterLocationState> => request(ctx, E.locationRevoke, { body });
+
+export const locationReview = (ctx: ApiContext, body: ReporterLocationInput): Promise<ReporterLocationState> => request(ctx, E.locationReview, { body });
+
+export const locationApply = (ctx: ApiContext, body: ReporterLocationInput): Promise<ReporterLocationState> => request(ctx, E.locationApply, { body });
+
+export const changeReporterLocation = (ctx: ApiContext, action: 'request' | 'revoke' | 'review' | 'apply', input: ReporterLocationInput): Promise<ReporterLocationState> =>
+  ({ request: locationRequest, revoke: locationRevoke, review: locationReview, apply: locationApply })[action](ctx, input);
+
+export const getVoiceReplyPlayback = (ctx: ApiContext, itemId: string, id?: string): Promise<HostedVoicePlaybackStatus> => request(ctx, E.getVoiceReplyPlayback, { params: { itemId, id } });
+
+export const cancelVoiceReplyPlayback = (ctx: ApiContext, ItemId: string, Id: string): Promise<HostedVoicePlaybackStatus> => request(ctx, E.cancelVoiceReplyPlayback, { body: { ItemId, Id } });

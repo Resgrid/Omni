@@ -1,4 +1,5 @@
 import { type ShiftActionOutcome, useShiftsStore } from '@resgrid/data';
+import { LaborRuleGatePanel, useLaborRuleGate } from '@resgrid/features/labor-rules';
 import { useTranslation } from '@resgrid/i18n';
 import { Button, ButtonSpinner, ButtonText, CustomBottomSheet, HStack, Text, Textarea, TextareaInput, VStack } from '@resgrid/ui';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -34,11 +35,15 @@ export const ShiftActionSheet: React.FC<ShiftActionSheetProps> = ({ action, onCl
   const { busy, run } = useShiftAction();
   const [note, setNote] = useState('');
   const [offeredSignupId, setOfferedSignupId] = useState<string>(NO_SWAP);
+  // Labor rules (Shifts SM4) on finishing and approving a trade: a refusal, a request for a reason, or notes.
+  const laborGate = useLaborRuleGate();
+  const resetLaborGate = laborGate.reset;
 
   useEffect(() => {
     setNote('');
     setOfferedSignupId(NO_SWAP);
-  }, [action]);
+    resetLaborGate();
+  }, [action, resetLaborGate]);
 
   const offersSwap = action?.kind === 'accept-trade' || action?.kind === 'apply-trade';
   const swapOptions = useMemo(() => (action && (action.kind === 'accept-trade' || action.kind === 'apply-trade') ? swapOptionsFor(action.trade, myShiftDays) : []), [action, myShiftDays]);
@@ -122,17 +127,19 @@ export const ShiftActionSheet: React.FC<ShiftActionSheetProps> = ({ action, onCl
       case 'finish-trade':
         outcome = await run(
           'confirm',
-          () => store.finishTrade(action.trade.ShiftSignupTradeId, action.user.UserId, action.offeredShift?.ShiftSignupId ?? null),
+          () => store.finishTrade(action.trade.ShiftSignupTradeId, action.user.UserId, action.offeredShift?.ShiftSignupId ?? null, ...laborGate.reasonArgs),
           (result) => (result.approvalPending ? 'shifts.toast.trade_finished_pending' : 'shifts.toast.trade_finished')
         );
         break;
       case 'review-trade':
-        outcome = await run('confirm', () => store.reviewTrade(action.trade.ShiftSignupTradeId, action.approve, trimmed), action.approve ? 'shifts.toast.approved' : 'shifts.toast.denied');
+        outcome = await run('confirm', () => store.reviewTrade(action.trade.ShiftSignupTradeId, action.approve, trimmed, ...laborGate.reasonArgs), action.approve ? 'shifts.toast.approved' : 'shifts.toast.denied');
         break;
       case 'review-signup':
         outcome = await run('confirm', () => store.reviewSignup(action.signup.ShiftSignupId, action.approve, trimmed), action.approve ? 'shifts.toast.approved' : 'shifts.toast.denied');
         break;
     }
+
+    laborGate.apply(outcome);
     if (outcome.success) {
       onClose();
       void refreshAfterShiftChange(action.kind === 'review-signup' ? { shiftDayId: action.signup.ShiftDayId } : { tradeId: action.trade.ShiftSignupTradeId });
@@ -199,11 +206,20 @@ export const ShiftActionSheet: React.FC<ShiftActionSheetProps> = ({ action, onCl
               </VStack>
             ) : null}
 
+            <LaborRuleGatePanel gate={laborGate} testID="shift-action-labor-rules" />
+
             <HStack space="sm" className="mt-2">
               <Button variant="outline" action="secondary" className="flex-1" onPress={onClose} isDisabled={isBusy} testID="shift-action-cancel">
                 <ButtonText>{t('common.cancel')}</ButtonText>
               </Button>
-              <Button action={copy.tone} className="flex-1" onPress={() => void confirm()} isDisabled={isBusy} accessibilityState={{ disabled: isBusy, busy: isBusy }} testID="shift-action-confirm">
+              <Button
+                action={copy.tone}
+                className="flex-1"
+                onPress={() => void confirm()}
+                isDisabled={isBusy || laborGate.holdsConfirm}
+                accessibilityState={{ disabled: isBusy || laborGate.holdsConfirm, busy: isBusy }}
+                testID="shift-action-confirm"
+              >
                 {isBusy ? <ButtonSpinner /> : null}
                 <ButtonText>{copy.confirm}</ButtonText>
               </Button>

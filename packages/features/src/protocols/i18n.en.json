@@ -70,5 +70,17 @@
   "protocols.ack.awaiting_step_up": "Your acknowledgment is saved and will be sent once you verify it is you.",
   "protocols.ack.verify_now": "Verify it is you",
   "protocols.ack.status_held": "Waiting for verification",
-  "protocols.ack.content_needed": "The version you are asked to read has not loaded yet. You can acknowledge it once it shows."
+  "protocols.ack.content_needed": "The version you are asked to read has not loaded yet. You can acknowledge it once it shows.",
+  "protocols.reader.appearance": "Reading appearance",
+  "protocols.reader.appearance_hint": "Changes the text size and theme of protocols on this device",
+  "protocols.reader.text_size": "Text size",
+  "protocols.reader.size_normal": "Normal",
+  "protocols.reader.size_large": "Large",
+  "protocols.reader.size_xlarge": "Extra large",
+  "protocols.reader.system_size_note": "Your device's text size setting also applies.",
+  "protocols.reader.theme": "Theme",
+  "protocols.reader.theme_app": "Follow app",
+  "protocols.reader.theme_app_help": "Uses the app's light or dark theme",
+  "protocols.reader.theme_night": "Night",
+  "protocols.reader.theme_night_help": "Dim, warm colors for reading in the dark"
 }

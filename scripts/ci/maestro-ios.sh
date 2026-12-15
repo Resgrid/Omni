@@ -25,4 +25,5 @@ udid="$(xcrun simctl list devices available -j | node -e '
 xcrun simctl boot "$udid" 2> /dev/null || true
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl install "$udid" "$app"
+# run-maestro.mjs retries once on an iOS XCUITest driver crash/timeout (e.g. Maestro #3538) after resetting the driver.
 node apps/omni/e2e/maestro/run-maestro.mjs --variant "$APP_VARIANT" --platform ios --app-env development --dev-client-url http://localhost:8081 --device "$udid" --output "$out"

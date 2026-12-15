@@ -1,14 +1,16 @@
 import { type FetchOptions, useShiftsStore } from '@resgrid/data';
 
-import { type DateRange, getMonthRange, parseWallClock, toDateParam } from './shift-time';
+import { type DateRange, departmentToday, departmentTodayDate, getMonthRange, parseWallClock, toDateParam } from './shift-time';
 
 /** The views of the Shifts screen (Responder segments). Approvals show only for supervisors. */
 export type ShiftView = 'today' | 'mine' | 'signup' | 'calendar' | 'trades' | 'approvals' | 'onduty';
 
 export const SHIFT_VIEWS: readonly ShiftView[] = ['today', 'mine', 'signup', 'calendar', 'trades', 'onduty', 'approvals'];
 
+/** The department's today as a one-day range (SF-17). */
 const todayRange = (now: Date = new Date()): DateRange => {
-  const today = toDateParam(now);
+  const today = departmentToday(now);
+
   return { start: today, end: today };
 };
 
@@ -66,9 +68,9 @@ const parseDayParam = (value: string | undefined): string | null => {
 export function resolveShiftCalendarStart(params: ShiftCalendarRouteParams, last: { start: string; end: string; shiftId: string | null } | null, now: Date = new Date()): ShiftCalendarStart {
   const date = parseDayParam(params.date);
   const month = parseMonthParam(params.month) ?? (date ? parseWallClock(date) : null);
-  const range = month ? getMonthRange(month) : last ? { start: last.start, end: last.end } : getMonthRange(now);
+  const range = month ? getMonthRange(month) : last ? { start: last.start, end: last.end } : getMonthRange(departmentTodayDate(now));
   const inRange = (day: string): boolean => day >= range.start && day <= range.end;
-  const today = toDateParam(now);
+  const today = departmentToday(now);
   const selectedDate = date && inRange(date) ? date : inRange(today) ? today : null;
 
   return { calendar: { range, shiftId: last?.shiftId ?? null }, selectedDate };
@@ -89,10 +91,10 @@ export async function loadShiftView(view: ShiftView, options?: FetchOptions, cal
       await Promise.all([store.fetchMyShifts(undefined, options), store.fetchWorkshiftDays('mine', { mine: true }, options), store.shifts.length === 0 ? store.fetchAllShifts(options) : Promise.resolve()]);
       return;
     case 'signup':
-      await store.fetchSignupDays(options);
+      await store.fetchSignupDays(options, departmentToday());
       return;
     case 'calendar': {
-      const range = calendar?.range ?? store.calendarRange ?? getMonthRange(new Date());
+      const range = calendar?.range ?? store.calendarRange ?? getMonthRange(departmentTodayDate());
       const shiftId = calendar ? calendar.shiftId : (store.calendarRange?.shiftId ?? null);
       await Promise.all([loadShiftCalendar({ start: range.start, end: range.end }, shiftId, options), store.shifts.length === 0 ? store.fetchAllShifts(options) : Promise.resolve()]);
       return;
@@ -126,7 +128,7 @@ export async function refreshAfterShiftChange(target: ShiftChangeTarget = {}): P
   const tasks: Promise<unknown>[] = [store.fetchPendingApprovals()];
   if (target.shiftDayId) tasks.push(store.fetchShiftDay(target.shiftDayId, { workshift: target.workshift === true }));
   if (target.tradeId) tasks.push(store.fetchTradeDetail(target.tradeId));
-  if (loaded('signup')) tasks.push(store.fetchSignupDays());
+  if (loaded('signup')) tasks.push(store.fetchSignupDays(undefined, departmentToday()));
   if (loaded('workshiftsToday')) tasks.push(store.fetchWorkshiftDays('today', todayRange()));
   if (loaded('workshiftsMine')) tasks.push(store.fetchWorkshiftDays('mine', { mine: true }));
   if (loaded('workshiftsCalendar') && store.calendarRange && !store.calendarRange.shiftId) tasks.push(store.fetchWorkshiftDays('calendar', store.calendarRange));

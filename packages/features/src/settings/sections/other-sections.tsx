@@ -9,6 +9,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { SettingsRow } from '../components/settings-row';
 import { useOutboxSnapshot } from '../hooks/use-storage-sync';
 import { settingsRoutes } from '../routes';
+import { WhatsNewSection } from './whats-new-section';
 
 /** Advanced: Storage & sync (plan §8.2a), with the number of changes waiting to be sent. */
 export const AdvancedSection: React.FC = () => {
@@ -45,6 +46,7 @@ export const AboutSection: React.FC = () => {
       <SettingsRow label={t('settings.app_name')} value={variant.identity.name} testID="settings-app-name" />
       <SettingsRow label={t('settings.version')} value={version ? t('settings.version_value', { version: version.version, build: version.buildNumber }) : t('common.unknown')} testID="settings-version" />
       <SettingsRow label={t('settings.environment')} value={Env.APP_ENV} testID="settings-environment" />
+      <WhatsNewSection />
       {SUPPORT_LINKS.map((link) => (
         <SettingsRow key={link.key} label={t(link.key)} onPress={() => void WebBrowser.openBrowserAsync(link.url).catch(() => undefined)} testID={`settings-link-${link.key.replace('settings.', '')}`} />
       ))}

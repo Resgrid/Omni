@@ -57,7 +57,7 @@ describe('ConsoleUnitStatusSheet without a filtered call', () => {
     await render(<ConsoleUnitStatusSheet isOpen onClose={jest.fn()} unitIds={['5']} />);
 
     await pickDeparting();
-    expect(screen.getByTestId('status-destination-poi-900', hidden).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('status-destination-poi-900', hidden).props.accessibilityState).toEqual({ checked: true });
 
     await fireEvent.press(screen.getByTestId('console-unit-status-sheet-submit', hidden));
     await waitFor(() => expect(saveUnitStatus).toHaveBeenCalledWith(expect.objectContaining({ unitId: '5', statusType: '20', respondingTo: '900', respondingToType: 3 })));
@@ -83,7 +83,7 @@ describe('ConsoleUnitStatusSheet without a filtered call', () => {
     expect(fetchCallDispatches).toHaveBeenCalledWith(['39', '40']);
 
     await pickDeparting();
-    expect(screen.getByTestId('status-destination-poi-900', hidden).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('status-destination-poi-900', hidden).props.accessibilityState).toEqual({ checked: true });
   });
 
   it('names no working call while another open call’s dispatches are not loaded', async () => {
@@ -93,7 +93,7 @@ describe('ConsoleUnitStatusSheet without a filtered call', () => {
     await render(<ConsoleUnitStatusSheet isOpen onClose={jest.fn()} unitIds={['5']} />);
 
     await pickDeparting();
-    expect(screen.getByTestId('status-destination-none', hidden).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('status-destination-none', hidden).props.accessibilityState).toEqual({ checked: true });
   });
 
   it('defaults to nothing for a unit that works no call', async () => {
@@ -101,6 +101,6 @@ describe('ConsoleUnitStatusSheet without a filtered call', () => {
     await render(<ConsoleUnitStatusSheet isOpen onClose={jest.fn()} unitIds={['5']} />);
 
     await pickDeparting();
-    expect(screen.getByTestId('status-destination-none', hidden).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('status-destination-none', hidden).props.accessibilityState).toEqual({ checked: true });
   });
 });

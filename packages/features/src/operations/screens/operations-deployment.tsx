@@ -279,7 +279,7 @@ function DeploymentWorkspace({ id, overrides, showHeader }: { id: string; overri
           onChange={workspace.setEntries}
           onSave={() => void workspace.save()}
           onSubmit={() => void workspace.submit()}
-          onSign={(crewBoss, customer) => void workspace.sign(crewBoss, customer)}
+          onSigned={() => void workspace.refreshAfterSignature()}
           onApprove={() => void workspace.approve()}
         />
       ) : null}

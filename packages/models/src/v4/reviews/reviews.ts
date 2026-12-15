@@ -12,7 +12,7 @@ import type { DepartmentTaskTimelineEntry } from '../tasks';
 /** None (nothing changes until a department turns it on), FailedOnly (runs with a failed item), All runs. */
 export const ChecklistReviewPolicyKind = { None: 0, FailedOnly: 1, All: 2 } as const;
 
-/** Who reviews: a personnel role, a group's admins, or one named member. CrewLead is reserved. */
+/** Who reviews: a personnel role, a group's admins, one named member, or the lead of an SM3 crew on duty (CrewLead, read at the moment of use). */
 export const ChecklistReviewerKind = { Role: 1, GroupAdmins: 2, Person: 3, CrewLead: 4 } as const;
 
 /** Pending (waiting on a reviewer), Acknowledged (clean run, noted), Returned (sent back for a correction run), Approved. */
@@ -31,6 +31,8 @@ export const ReviewInboxLane = {
   ShiftLogs: 6,
   TradeApprovals: 7,
   ApprovalRequests: 8,
+  /** Readiness Pro fire watches whose monitoring is over, waiting to be closed (items open the watch). */
+  FireWatchCloseOuts: 9,
 } as const;
 
 /** The Reviews v4 envelope: the standard response fields, the payload and the contract version. */

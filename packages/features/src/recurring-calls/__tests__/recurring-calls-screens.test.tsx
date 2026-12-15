@@ -262,7 +262,7 @@ describe('RecurringCallFormScreen', () => {
 
     expect(actions.fetchOptions).toHaveBeenCalledWith(true);
     expect(actions.fetchRecurringCall).not.toHaveBeenCalled();
-    expect(screen.getByTestId('recurring-call-form-lead-time-60')).toHaveProp('accessibilityState', expect.objectContaining({ selected: true }));
+    expect(screen.getByTestId('recurring-call-form-lead-time-60')).toHaveProp('accessibilityState', expect.objectContaining({ checked: true }));
   });
 
   it('starts over when the edit route is reused for another schedule', async () => {

@@ -8,6 +8,7 @@ import { NotesWidget } from './widgets/notes-widget';
 import { PersonnelStaffingSummaryWidget, PersonnelStatusSummaryWidget } from './widgets/personnel-option-summary-widget';
 import { PersonnelWidget } from './widgets/personnel-widget';
 import { ScheduledCallsWidget } from './widgets/scheduled-calls-widget';
+import { ShiftRosterWidget } from './widgets/shift-roster-widget';
 import { TimeWidget } from './widgets/time-widget';
 import type { WidgetProps } from './widgets/types';
 import { UnitAlertsWidget } from './widgets/unit-alerts-widget';
@@ -16,7 +17,7 @@ import { UnitsWidget } from './widgets/units-widget';
 import { WeatherAlertsWidget } from './widgets/weather-alerts-widget';
 import { WeatherWidget } from './widgets/weather-widget';
 
-/** The component behind each widget type (all 14). */
+/** The component behind each widget type (all 15). */
 export const WIDGET_COMPONENTS: Readonly<Record<WidgetType, React.ComponentType<WidgetProps>>> = {
   personnel: PersonnelWidget,
   units: UnitsWidget,
@@ -32,6 +33,7 @@ export const WIDGET_COMPONENTS: Readonly<Record<WidgetType, React.ComponentType<
   weather_alerts: WeatherAlertsWidget,
   scheduled_calls: ScheduledCallsWidget,
   unit_alerts: UnitAlertsWidget,
+  shift_roster: ShiftRosterWidget,
 };
 
 export interface WidgetRendererProps extends WidgetProps {

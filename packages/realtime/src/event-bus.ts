@@ -49,6 +49,8 @@ export interface RealtimeEventMap {
   recurringCallAlertsUpdated: IdEventArgs;
   /** The dispatcher's user id, then the payload `{ userId, state }`: reload the desk. */
   dispatcherDeskUpdated: IdEventArgs;
+  /** Targeted refresh only. Caption content is retrieved through the authorized API. */
+  dispatcherCaptionReady: [];
   /** The routed item's id, then the payload `{ itemId, state, assignedUserId, kind }`: reload the desk (and that item). */
   dispatcherQueueUpdated: IdEventArgs;
   /** The call id of an intake text thread, then `{ conversationId, state, handler }`: reload the desk item linked to it. */
@@ -59,6 +61,8 @@ export interface RealtimeEventMap {
    * state only — the ETA is read through `Routing/GetActiveNavigations`, which applies the viewer's visibility).
    */
   unitNavigationUpdated: [id: string | null, payload: unknown, ...rest: unknown[]];
+  /** Two hub arguments: the shift day id and a payload with the shift id and the local day (no names): reload the roster on show. */
+  shiftRosterUpdated: [id: string | null, payload: unknown, ...rest: unknown[]];
 
   chatMessageReceived: ChatEventArgs;
   chatMessageEdited: ChatEventArgs;

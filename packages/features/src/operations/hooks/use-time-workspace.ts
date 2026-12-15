@@ -24,7 +24,8 @@ export interface TimeWorkspace {
   start: () => Promise<void>;
   save: () => Promise<void>;
   submit: () => Promise<void>;
-  sign: (crewBossSigned: boolean, customerSignerName?: string | null) => Promise<void>;
+  /** After the crew boss signed (Signatures/SignPoint) or a signed-on-paper attestation was recorded: reads the reports again. */
+  refreshAfterSignature: () => Promise<void>;
   approve: () => Promise<void>;
 }
 
@@ -55,7 +56,7 @@ const toEntryData = (entry: TimeEntry): TimeEntryData => ({
 /**
  * View state of a deployment's time section (legacy operations store `scope / report / entries / dirty / issues`; view
  * state lives in features, plan §5.5). Server data comes from `useOperationsStore`: crew time entries save through the
- * outbox (offline-capable, newest save of a report wins); start, submit, sign and approve are online only.
+ * outbox (offline-capable, newest save of a report wins); start, submit, the signatures and approve are online only.
  */
 export function useTimeWorkspace(deployment: Deployment | null, reports: TimeReport[], activeUnitId: string | null): TimeWorkspace {
   const [dateKey, setDateKey] = useState(localDateKey);
@@ -193,14 +194,16 @@ export function useTimeWorkspace(deployment: Deployment | null, reports: TimeRep
     [run, deploymentId, report, fail]
   );
 
-  const sign = useCallback(
-    (crewBossSigned: boolean, customerSignerName?: string | null) =>
+  // Typed signer names are retired (Core 2026-12-07: TimeReports/SignTimeReport refuses every call): the crew boss signs the report's
+  // contractor signature point and the agency signer signs on the web or on paper, both through the signatures feature; the report is
+  // then read again for its signed-on stamps.
+  const refreshAfterSignature = useCallback(
+    () =>
       run(async () => {
-        if (!deploymentId || !report || (!crewBossSigned && !customerSignerName)) return;
-        const ok = await useOperationsStore.getState().signTimeReport({ Id: report.Id, ContractorSigned: crewBossSigned, CustomerSignerName: customerSignerName ?? null }, deploymentId);
-        if (!ok) fail();
+        if (!deploymentId) return;
+        await useOperationsStore.getState().loadTimeReports(deploymentId, { bypassCache: true });
       }),
-    [run, deploymentId, report, fail]
+    [run, deploymentId]
   );
 
   const approve = useCallback(
@@ -212,5 +215,5 @@ export function useTimeWorkspace(deployment: Deployment | null, reports: TimeRep
     [run, deploymentId, report, fail]
   );
 
-  return { dateKey, selectDay, scope, selectScope, report, openReport, entries, setEntries, dirty, issues, busy, message, start, save, submit, sign, approve };
+  return { dateKey, selectDay, scope, selectScope, report, openReport, entries, setEntries, dirty, issues, busy, message, start, save, submit, refreshAfterSignature, approve };
 }

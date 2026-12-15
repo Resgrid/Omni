@@ -4,7 +4,7 @@ import * as api from '../../index';
 const body = (config: { data?: unknown }) => JSON.parse(String(config.data));
 
 describe('Workforce Pro tasks (Tasks v4)', () => {
-  it('reads access, my lanes with repeated states, the board, counts, a task by path id, categories and record work', async () => {
+  it('reads access, my lanes with repeated states, the board, counts, a task by path id, categories, record work and crews', async () => {
     const { ctx, adapter } = createTestContext();
 
     await api.getTasksAccess(ctx);
@@ -21,6 +21,8 @@ describe('Workforce Pro tasks (Tasks v4)', () => {
     expect(lastRequest(adapter).url).toBe('/Tasks/GetCategories');
     await api.getTaskRecordWork(ctx);
     expect(lastRequest(adapter).url).toBe('/Tasks/GetRecordWork');
+    await api.getTaskCrews(ctx);
+    expect(lastRequest(adapter)).toMatchObject({ method: 'get', url: '/Tasks/GetCrews' });
   });
 
   it('posts create with its RequestId, each step at the revision read, reassign and comment as JSON', async () => {

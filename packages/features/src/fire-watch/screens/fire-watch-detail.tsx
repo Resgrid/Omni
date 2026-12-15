@@ -343,7 +343,7 @@ function WatchContent({ id }: { id: string }) {
                       onPress={() => setDraft({ ...draft, observation })}
                       disabled={busy !== null}
                       accessibilityRole="radio"
-                      accessibilityState={{ selected, disabled: busy !== null }}
+                      accessibilityState={{ checked: selected, disabled: busy !== null }}
                       className={`flex-1 items-center justify-center rounded-lg border px-3 py-3 ${selected ? (observation === FireWatchObservation.IssueFound ? 'border-error-500 bg-background-error' : 'border-success-500 bg-background-success') : 'border-outline-200 bg-background-0'}`}
                       testID={`fire-watch-observation-${observation}`}
                     >
