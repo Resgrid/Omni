@@ -13,8 +13,10 @@ module.exports = {
   transform: { '\\.mjs$': expoPreset.transform['\\.[jt]sx?$'] },
   setupFilesAfterEnv: [path.join(__dirname, 'setup-react-native.js')],
   testMatch: ['**/__tests__/**/*.test.[jt]s?(x)', '**/*.test.[jt]s?(x)'],
+  // sanitize-html 2.18 (CommonJS) requires htmlparser2 12, which is ESM-only, as are its dom*/entities dependencies; Jest
+  // cannot require() ES modules on Node 22, so they go through Babel like the React Native packages.
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|@gluestack-ui|nativewind|react-native-css|lucide-react-native|@shopify/flash-list|@livekit|livekit-client|@notifee|@novu|@legendapp|zustand))',
+    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|@gluestack-ui|nativewind|react-native-css|lucide-react-native|@shopify/flash-list|@livekit|livekit-client|@notifee|@novu|@legendapp|zustand|htmlparser2|domhandler|domutils|domelementtype|dom-serializer|entities))',
   ],
   clearMocks: true,
 };
