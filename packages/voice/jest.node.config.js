@@ -13,5 +13,6 @@ module.exports = {
     ...fakes,
     ...preset.moduleNameMapper,
   },
-  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/src/hooks/'],
+  // The hook tests run in jest.hooks.config.js. A regex, so no <rootDir> (scripts/ci/__tests__/jest-config-paths.test.mjs).
+  testPathIgnorePatterns: ['/node_modules/', '/src/hooks/'],
 };
