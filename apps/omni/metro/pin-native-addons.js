@@ -24,15 +24,21 @@ const TRANSFORM_WORKER_ADDONS = [
   { addon: 'lightningcss', via: ['react-native-css'] },
 ];
 
-/** Resolves `request` as the package at the end of `via` would, starting from `fromDir`; null when a package is missing. */
+/**
+ * Resolves `request` as the package at the end of `via` would, starting from `fromDir`; null when a package in the chain is
+ * not installed. Any other resolution error (a package that stops exporting its CommonJS entry, a malformed package.json)
+ * throws, so a broken chain stops Metro instead of silently leaving an addon unpinned.
+ */
 function resolveThrough(fromDir, via, request, resolve = require.resolve) {
   let dir = fromDir;
 
   for (const name of via) {
     try {
       dir = path.dirname(resolve(name, { paths: [dir] }));
-    } catch {
-      return null;
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'MODULE_NOT_FOUND') return null;
+
+      throw error;
     }
   }
 

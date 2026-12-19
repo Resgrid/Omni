@@ -36,6 +36,14 @@ describe('resolveThrough', () => {
     expect(resolveThrough('/app', ['missing'], 'addon', resolve)).toBeNull();
     expect(() => resolveThrough('/app', ['consumer'], 'addon', resolve)).toThrow("Cannot find module 'addon'");
   });
+
+  it('throws when a package in the chain is installed but cannot be resolved', () => {
+    const resolve: Resolve = () => {
+      throw Object.assign(new Error('Package subpath \'.\' is not defined by "exports"'), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
+    };
+
+    expect(() => resolveThrough('/app', ['esm-only'], 'addon', resolve)).toThrow('is not defined by "exports"');
+  });
 });
 
 describe('pinTransformWorkerAddons', () => {
