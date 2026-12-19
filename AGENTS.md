@@ -61,7 +61,7 @@ Tests enforce the last two and the horizontal `ScrollView` rule. Details, layer 
 ## Security and privacy
 
 - Never log or send to Sentry/analytics: passwords, tokens, login responses, usernames, protected (ADP) values. Sanitize errors.
-- Server HTML only through `HtmlRenderer` + `sanitizeHtmlContent()`; `sanitize-html` stays pinned at exactly `2.17.0`. No `originWhitelist={['*']}`, no iframe `allow-same-origin` for server HTML.
+- Server HTML only through `HtmlRenderer` + `sanitizeHtmlContent()`; `sanitize-html` stays pinned at an exact version (`2.19.0`; its htmlparser2 12 chain is ESM-only, so the React Native Jest preset transforms it). No `originWhitelist={['*']}`, no iframe `allow-same-origin` for server HTML.
 - Log out only when the token endpoint rejects a refresh (400/401); never on network errors or 5xx.
 - Server URLs: https only (http only to localhost in development).
 - Gate UI on the rights DTO, module access endpoints and feature flags (unknown flags = disabled). Details: `resgrid-auth-security` skill.

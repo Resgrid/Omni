@@ -8,9 +8,15 @@ const { withNativewind } = require('nativewind/metro');
 
 const { withDevApiProxy } = require('./metro/dev-api-proxy');
 const { syncMapLibreWorker } = require('./metro/maplibre-worker');
+const { pinTransformWorkerAddons } = require('./metro/pin-native-addons');
 
 const projectRoot = __dirname;
 const variant = process.env.APP_VARIANT || 'unit';
+
+// The transform workers are threads in this process, and Node unloads a native addon when the last thread using it ends,
+// while the addon's own thread pool still runs; holding a reference here keeps @tailwindcss/oxide and lightningcss
+// mapped (metro/pin-native-addons.js: the 0xC0000005 crash at the end of `expo export`).
+pinTransformWorkerAddons(projectRoot);
 
 const config = getSentryExpoConfig(projectRoot, { isCSSEnabled: true });
 

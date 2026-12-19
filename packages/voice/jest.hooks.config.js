@@ -7,5 +7,7 @@ module.exports = {
   displayName: 'voice-hooks',
   rootDir: __dirname,
   moduleNameMapper: { ...fakes, ...preset.moduleNameMapper },
-  testMatch: ['<rootDir>/src/hooks/__tests__/**/*.test.[jt]s?(x)'],
+  // No <rootDir> in testMatch (scripts/ci/__tests__/jest-config-paths.test.mjs): `roots` limits the run to the hook tests instead.
+  roots: ['<rootDir>/src/hooks/__tests__'],
+  testMatch: ['**/*.test.[jt]s?(x)'],
 };
