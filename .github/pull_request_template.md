@@ -1,6 +1,8 @@
 ## Summary
 
-<!-- What changes and why. Link the issue: "Fixes #123". Commit messages: RO-Txxx Summary. -->
+<!-- What changes and why. Link the issue: "Fixes #123". Commit messages: RO-Txxx Summary.
+This section alone becomes the GitHub Release text and the release notes source: keep it readable, and keep testing
+details, call or personal data out of it. -->
 
 ## Apps affected
 

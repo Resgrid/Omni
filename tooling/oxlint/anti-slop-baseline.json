@@ -5701,9 +5701,6 @@
     "anti-slop/no-runtime-typeof": 2,
     "anti-slop/require-readable-spacing": 42
   },
-  "scripts/ci/pr-summary.mjs": {
-    "anti-slop/require-readable-spacing": 23
-  },
   "scripts/ci/release-assets.mjs": {
     "anti-slop/require-readable-spacing": 17
   },

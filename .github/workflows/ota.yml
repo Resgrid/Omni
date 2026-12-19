@@ -8,7 +8,8 @@
 #                              `hotfix-ok` passes only when both did: require it on the hotfix branch so a pull request
 #                              with native changes cannot be merged. Merging is a push to hotfix, which publishes.
 #   push to hotfix           → every variant, both platforms, channel production; the message is the head commit's
-#                              subject (for a merged pull request, its number and title).
+#                              subject (for a merged pull request, its number and title). The release receipt's notes
+#                              are that pull request's Summary section (scripts/ci/pr-summary.mjs), else the message.
 #   workflow_dispatch        → chosen variants / platforms / channel (for example the internal channel first); refused
 #                              unless it is run from the hotfix branch.
 #
@@ -286,6 +287,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: ${{ matrix.variant }}
+    permissions:
+      contents: read
+      # Receipt notes: the pull request merged as this commit.
+      pull-requests: read
     # Updates for one variant and channel never interleave; a newer push waits for the one publishing.
     concurrency:
       group: ota-${{ matrix.variant }}-${{ needs.plan.outputs.channel }}
@@ -353,14 +358,18 @@ jobs:
             jq -r '.[] | "- \(.platform): group `\(.group)`, runtime `\(.runtimeVersion)`"' "$OTA_OUT"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Receipt notes, as in release.yml: only the Summary section of the pull request merged as this commit, else (no
+      # merged pull request produced it, or its Summary is empty) the update message.
       - name: Save private OTA receipt
         env:
           OTA_VERSION: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant] }}
           VARIANT: ${{ matrix.variant }}
           CHANGE_BASE_TAG: ${{ steps.guard.outputs.previous_release }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          printf '%s\n' "$MESSAGE" > ota/notes.txt
+          node scripts/ci/pr-summary.mjs --commit "$GITHUB_SHA" --out ota/notes.txt
+          if [ ! -s ota/notes.txt ]; then printf '%s\n' "$MESSAGE" > ota/notes.txt; fi
           jq --arg variant "$VARIANT" --arg version "$OTA_VERSION" \
             '[.[] | {name: ("OTA " + .group), variant: $variant, platform, version: $version}]' \
             "ota/ota-$VARIANT.json" > ota/artifacts.json

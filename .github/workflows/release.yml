@@ -825,32 +825,21 @@ jobs:
             --docker-tags "$tags" --product-name "$PRODUCT_NAME" --summary release-summary.md
           ls -lh release
 
-      # The build summary, the description of the pull request whose merge triggered this build (none for a commit no
-      # merged pull request produced), then the commits since the variant's previous release. GitHub Releases (125,000
-      # characters) and Firebase App Distribution (65,536 bytes) each get a copy cut to their own limit at a whole line.
+      # Only the Summary section of the pull request whose merge triggered this build: it is the GitHub Release text and
+      # the notes of the private release receipt (the commits reach the receipt as its change inventory). A commit no
+      # merged pull request produced, or one whose Summary is empty, gets no receipt notes and the changelog link as its
+      # release text. A pull request description is at most 65,536 characters, within both services' limits.
       - name: Release notes
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          node scripts/ci/pr-summary.mjs --commit "$GITHUB_SHA" --out pr-summary.md
-          prev="$(git tag --list "${VARIANT}-v*" --sort=-creatordate | grep -vxF "$TAG" | head -n1 || true)"
-          {
-            cat release-summary.md
-            echo
-            if [ -s pr-summary.md ]; then
-              cat pr-summary.md
-              echo
-            fi
-            echo "### Changes"
-            echo
-            if [ -n "$prev" ]; then
-              git log --no-merges --pretty='- %s (%h)' "${prev}..${GITHUB_SHA}" | head -n 200
-            else
-              git log --no-merges --pretty='- %s (%h)' -n 50 "$GITHUB_SHA"
-            fi
-          } > RELEASE_NOTES.md
-          if [ -s pr-summary.md ]; then full='the pull request linked above has the full description'; else full="all commits: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}"; fi
+          node scripts/ci/pr-summary.mjs --commit "$GITHUB_SHA" --out RELEASE_NOTES.md
+          if [ -s RELEASE_NOTES.md ]; then
+            cp RELEASE_NOTES.md RELEASE_NOTES.github.md
+          else
+            echo 'See the Resgrid Changelog at https://resgrid.com/changelog?product=omni' > RELEASE_NOTES.github.md
+          fi
           printf 'Build %s. See the Resgrid Changelog for published changes.\n' "$VERSION" > RELEASE_NOTES.firebase.md
           cat release-summary.md >> "$GITHUB_STEP_SUMMARY"
 
@@ -861,7 +850,7 @@ jobs:
           tag: ${{ env.TAG }}
           commit: ${{ github.sha }}
           name: ${{ env.PRODUCT_NAME }} ${{ env.VERSION }}
-          body: See the Resgrid Changelog at https://resgrid.com/changelog?product=omni
+          bodyFile: RELEASE_NOTES.github.md
           artifacts: release/*
           prerelease: ${{ needs.plan.outputs.channel != 'production' }}
           makeLatest: false
