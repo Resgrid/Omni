@@ -13,5 +13,7 @@ module.exports = {
     ...fakes,
     ...preset.moduleNameMapper,
   },
-  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/src/hooks/'],
+  // The hook tests run in jest.hooks.config.js. A regex, so no <rootDir> (scripts/ci/__tests__/jest-config-paths.test.mjs); the
+  // package path keeps a checkout under some other `src/hooks/` folder from ignoring every voice test.
+  testPathIgnorePatterns: ['/node_modules/', '/packages/voice/src/hooks/'],
 };
