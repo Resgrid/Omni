@@ -8,6 +8,7 @@ import { activateVariant } from '../../__tests__/helpers/variants';
 import { defineRoutes } from '../../routes/define-routes';
 import { setRouteContract } from '../../routes/href';
 import { resetShellStateForTests, setShellState } from '../../runtime/shell-state';
+import { registerShellPushModal } from '../../runtime/slots';
 import { RootProviders } from '../root-providers';
 
 const query = { includeHiddenElements: true } as const;
@@ -81,5 +82,23 @@ describe('RootProviders', () => {
 
     expect(navigateToNotificationTarget).toHaveBeenCalledWith({ kind: 'call', id: '42' });
     expect(usePushNotificationModalStore.getState().isOpen).toBe(false);
+  });
+
+  it("draws the app layer's push modal in place of its own while one is registered", async () => {
+    function AppModal() {
+      const isOpen = usePushNotificationModalStore((state) => state.isOpen);
+
+      return isOpen ? <Text testID="app-push-modal">app modal</Text> : null;
+    }
+
+    const unregister = registerShellPushModal(AppModal);
+    await render(<RootProviders />);
+    await openModal({ title: 'Communication test' });
+    expect(screen.getByTestId('app-push-modal')).toBeTruthy();
+    expect(screen.queryByTestId('push-notification-close', query)).toBeNull();
+
+    await act(() => unregister());
+    expect(screen.queryByTestId('app-push-modal')).toBeNull();
+    expect(screen.getByTestId('push-notification-close', query)).toBeTruthy();
   });
 });

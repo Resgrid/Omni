@@ -14,6 +14,7 @@ import {
   registerShellBanner,
   registerShellOverlay,
   registerShellProvider,
+  registerShellPushModal,
   registerShellScreens,
   registerSidebarContent,
   useShellStore,
@@ -25,13 +26,14 @@ import { AccessDeniedScreen, LoginScreen, MaintenanceScreen, OnboardingScreen, P
 import { AwaitingResourcesBanner, AwaitingResourcesHost, awaitingResourcesRoutes, registerAwaitingResourcesCallDetailTab } from '@resgrid/features/awaiting-resources';
 import { type LocationPickerProps, registerCallDetailTab, registerCallFormHookPoints, type StaticLocationMapProps } from '@resgrid/features/calls';
 import { createDataChecklistRunWriter, registerChecklistRunWriter } from '@resgrid/features/checklists';
-import { setDashboardStorage } from '@resgrid/features/dashboard';
+import { CallAlertsHost, registerCallAlertSettings, setDashboardStorage } from '@resgrid/features/dashboard';
 import { StepUpPromptHost } from '@resgrid/features/data-protection';
 import { setDepartmentConfig } from '@resgrid/features/department-config';
 import { DeskStatusBar, DispatcherDeskHost, registerDispatcherDeskSignOut } from '@resgrid/features/dispatcher-desk';
 import { FireWatchReminders } from '@resgrid/features/fire-watch';
 import { createIncidentCommandCallTab } from '@resgrid/features/incident-command';
 import { DispatchBoardLayers, FacilityLocationPicker } from '@resgrid/features/map';
+import { PushNotificationModal } from '@resgrid/features/notifications';
 import { registerOfflineMapsSettings } from '@resgrid/features/offline-maps';
 import { registerProtocolStepsCallDetailTab } from '@resgrid/features/protocols';
 import { CALL_RECORDS_TAB, configureRecords, registerRecordsContextHook } from '@resgrid/features/records';
@@ -39,7 +41,7 @@ import { RecurringCallAlertsBanner, RecurringCallAlertsHost, recurringCallsRoute
 import { registerRunCardCallDetailTab, registerRunCardHookPoints } from '@resgrid/features/runcards';
 import { registerLabelTargetRoutes } from '@resgrid/features/scanner';
 import { configureSettings, StartupReleaseNotes } from '@resgrid/features/settings';
-import { CallRouteLauncher, registerUnitStatusCallDetailAction, StatusTimerBanner, StatusTimerNotifications, unitStatusRoutes, UnitStatusSidebar } from '@resgrid/features/unit-status';
+import { CallRouteLauncher, DispatchCallFollower, registerUnitStatusCallDetailAction, StatusTimerBanner, StatusTimerNotifications, unitStatusRoutes, UnitStatusSidebar } from '@resgrid/features/unit-status';
 import { AudioStreamSheet, VoiceChannelSheet, VoiceMenuButtons } from '@resgrid/features/voice';
 import { StaticMap } from '@resgrid/maps';
 import { playAudioClip } from '@resgrid/voice';
@@ -142,6 +144,10 @@ registerShellScreens({
   AccessDenied: GateAccessDenied,
 });
 
+// The foreground push modal: the notification's type, "View …" where this app has its screen, and a communication test's
+// "Confirm receipt" (the shell's minimal modal had neither, so a test received with the app open could not be confirmed).
+registerShellPushModal(PushNotificationModal);
+
 registerShellOverlay('recovery-codes', RecoveryCodesSheet);
 
 registerShellOverlay('step-up-prompt', StepUpPromptHost);
@@ -186,6 +192,11 @@ registerShellOverlay('unit-status-timer-notifications', StatusTimerNotifications
 // Readiness Pro board; iOS and Android only).
 registerShellOverlay('fire-watch-reminders', FireWatchReminders);
 
+// BigBoard's station call alerts: a new call full screen with its details, who is dispatched from the board's station and
+// the drive from the station, rotating through several calls (inert without the dashboard module or until turned on in
+// Settings → Call alerts).
+registerShellOverlay('station-call-alerts', CallAlertsHost);
+
 // Where a scanned label opens, from the variant's route contract: a target this app has no screen for shows the label's
 // caption instead (Industrial ERT G5 M3).
 registerLabelTargetRoutes({
@@ -200,6 +211,10 @@ registerLabelTargetRoutes({
 // — starts the unit's run and opens navigation through its stops, and the unit's running route is picked up again at start
 // (inert where the device does not report status for a unit or the app has no routes module).
 registerShellOverlay('unit-call-route', CallRouteLauncher);
+
+// The call the unit is dispatched to becomes its active call (Settings → Unit; its route launches through 'unit-call-route'),
+// and the console's status and call stay current without a pull to refresh (inert outside a unit console or without a unit).
+registerShellOverlay('unit-dispatch-follow', DispatchCallFollower);
 
 // Unit's status console in the sidebar (only read where shell.sidebarContent is 'unit-status').
 registerSidebarContent('unit-status', UnitSidebar);
@@ -248,6 +263,9 @@ registerChecklistRunWriter(createDataChecklistRunWriter());
 
 // Settings → Offline maps follows the pack manager (shown on iOS/Android when the department offers packs).
 registerOfflineMapsSettings();
+
+// Settings → Call alerts (only where the app has the dashboard module: BigBoard).
+registerCallAlertSettings();
 
 registerOfflineMapsSteps();
 

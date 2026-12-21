@@ -96,3 +96,13 @@ export const setBackgroundGeolocationPreference = (enabled: boolean): void => wr
 export const getKeepAlivePreference = (): boolean => readBoolean(KEEP_ALIVE_STORAGE_KEY) ?? false;
 
 export const setKeepAlivePreference = (enabled: boolean): void => writeValue(KEEP_ALIVE_STORAGE_KEY, enabled);
+
+// ---- Unit: the call the unit is dispatched to becomes the active call --------------------------------------------------
+
+/** Survives logout with the other device preferences (DEVICE_PREFERENCE_KEYS). Key frozen once shipped. */
+export const FOLLOW_DISPATCH_KEY = 'UNIT_FOLLOW_DISPATCH_ENABLED';
+
+/** Unit: make the call the unit is dispatched to its active call (on until the crew turns it off). */
+export const getFollowDispatchPreference = (): boolean => readBoolean(FOLLOW_DISPATCH_KEY) ?? true;
+
+export const setFollowDispatchPreference = (enabled: boolean): void => writeValue(FOLLOW_DISPATCH_KEY, enabled);

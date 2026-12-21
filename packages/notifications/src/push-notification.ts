@@ -36,6 +36,7 @@ import { extractPushNotificationData } from './event-codes';
 import { LOCAL_NOTIFICATION_KINDS, openLocalNotification, readLocalNotificationData } from './local-notification-data';
 import { cancelAllLocalNotifications } from './local-notifications';
 import { type PushNotificationData, usePushNotificationModalStore } from './push-modal-store';
+import { announcePushReceived } from './push-received';
 import { type PushPermissionState, recordPushBlocked, recordPushPermission, recordPushRegistered, resetPushRegistrationStatus } from './push-status';
 import { clearRegisteredPushToken, notifyPushTokenRegistered } from './push-token-listeners';
 import type { PushNotificationService, PushRegistrationTrigger, RegisterOptions, SignedOutNoticeContent, UsePushNotificationsResult } from './push-types';
@@ -381,13 +382,17 @@ class NativePushNotificationService implements PushNotificationService {
       return;
     }
 
-    // The OS already played the channel sound (shouldPlaySound), so the modal stays silent.
-    void usePushNotificationModalStore.getState().showNotificationModal({
+    const received: PushNotificationData = {
       eventCode,
       data,
       ...(request.content.title ? { title: request.content.title } : {}),
       ...(request.content.body ? { body: request.content.body } : {}),
-    });
+    };
+
+    announcePushReceived(received);
+
+    // The OS already played the channel sound (shouldPlaySound), so the modal stays silent.
+    void usePushNotificationModalStore.getState().showNotificationModal(received);
   };
 
   private handleNotificationResponse = (response: Notifications.NotificationResponse): void => {

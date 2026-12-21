@@ -378,19 +378,34 @@ jobs:
             --job "ota-$VARIANT-$CHANNEL" --notes ota/notes.txt --artifacts ota/artifacts.json \
             --change-inventory release-changes.json --output ota/receipt.json
 
+      # The update's SBOM: the app's npm production packages, what an OTA update ships. Published with the release that
+      # ships this update. Advisory: a failure sends the receipt without it.
+      - name: OTA SBOM
+        continue-on-error: true
+        env:
+          OTA_VERSION: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant] }}
+          VARIANT: ${{ matrix.variant }}
+        run: node scripts/ci/package-sbom.mjs --platform npm --name "ota-$VARIANT" --version "$OTA_VERSION" --out ota/sbom.cdx.json
+
       - name: Submit private OTA receipt
         if: vars.RESGRID_RELEASE_NOTES_URL != ''
         env:
           RESGRID_RELEASE_NOTES_URL: ${{ vars.RESGRID_RELEASE_NOTES_URL }}
           RESGRID_RELEASE_PRODUCER_TOKEN: ${{ secrets.RESGRID_RELEASE_PRODUCER_TOKEN }}
-        run: python3 scripts/release-notes/submit-build.py ota/receipt.json
+        run: |
+          set -euo pipefail
+          sbom=()
+          if [ -s ota/sbom.cdx.json ]; then sbom=(--sbom ota/sbom.cdx.json); fi
+          python3 scripts/release-notes/submit-build.py ota/receipt.json "${sbom[@]}"
 
       - name: Retain OTA receipt for replay
         if: failure() || vars.RESGRID_RELEASE_NOTES_URL == ''
         uses: actions/upload-artifact@v4
         with:
           name: ota-release-receipt-${{ matrix.variant }}
-          path: ota/receipt.json
+          path: |
+            ota/receipt.json
+            ota/sbom.cdx.json
           if-no-files-found: ignore
           retention-days: 14
 

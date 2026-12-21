@@ -46,6 +46,7 @@ export {
   registerShellBanner,
   registerShellOverlay,
   registerShellProvider,
+  registerShellPushModal,
   registerShellScreens,
   registerSidebarContent,
   type ShellGateScreen,

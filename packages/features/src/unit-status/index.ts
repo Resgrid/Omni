@@ -42,6 +42,9 @@ export { UnitStatusPanel, type UnitStatusPanelProps } from './components/unit-st
 export { UnitStatusSidebar, type UnitStatusSidebarProps } from './components/unit-status-sidebar';
 export { UnitSummaryCard, type UnitSummaryCardProps } from './components/unit-summary-card';
 
+// The call the unit is dispatched to becomes its active call; keeps the console's status and call current (shell overlay).
+export { DispatchCallFollower } from './components/dispatch-call-follower';
+
 // Hooks and helpers
 export { type ActiveUnitData, useActiveUnit } from './hooks/use-active-unit';
 export { callDestinationTarget, callLocationTarget, isUsablePoint } from './lib/call-location';

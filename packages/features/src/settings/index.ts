@@ -37,6 +37,8 @@ export {
 export { buildNavigationAttempts, openMapsWithAddress, openMapsWithDirections, openNavigationTarget, toNavigationCoordinates } from './lib/navigation-handoff';
 export {
   BACKGROUND_GEOLOCATION_KEY,
+  FOLLOW_DISPATCH_KEY,
+  getFollowDispatchPreference,
   getKeepAlivePreference,
   getLocationPreferences,
   getThemeMode,
@@ -44,6 +46,7 @@ export {
   notifyPreferencesChanged,
   REALTIME_GEOLOCATION_KEY,
   setBackgroundGeolocationPreference,
+  setFollowDispatchPreference,
   setKeepAlivePreference,
   setRealtimeGeolocationPreference,
   setThemeMode,

@@ -275,6 +275,21 @@ jobs:
           path: apps/omni/dist/${{ matrix.variant }}
           retention-days: 7
           if-no-files-found: error
+      # The build's SBOM: the app's npm production packages. The release receipt attaches it for the packages that have
+      # no SBOM of their own (the web export, its Docker image, the Electron installers), and it is published with the
+      # release that ships them. Advisory, like the package SBOMs: a failure never stops the build.
+      - name: Build SBOM
+        continue-on-error: true
+        env:
+          PREFIX: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant].artifactPrefix }}
+          VERSION: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant].version }}
+        run: node scripts/ci/package-sbom.mjs --platform npm --name "$PREFIX" --version "$VERSION" --out "sbom/${PREFIX}-${VERSION}.cdx.json"
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('sbom/*.cdx.json') != ''
+        with:
+          name: sbom-${{ matrix.variant }}
+          path: sbom/
+          retention-days: 7
 
   android:
     name: android (${{ matrix.variant }})
@@ -807,6 +822,12 @@ jobs:
           pattern: '{decision,docker}-${{ matrix.variant }}'
           path: artifacts/meta
           merge-multiple: true
+      - name: Download build SBOM
+        uses: actions/download-artifact@v4
+        with:
+          pattern: sbom-${{ matrix.variant }}
+          path: artifacts/sbom
+          merge-multiple: true
 
       - name: Zip web export
         run: |
@@ -892,19 +913,34 @@ jobs:
             --status "$receipt_status" --notes RELEASE_NOTES.md --artifacts release-artifacts.json \
             --change-inventory release-changes.json --output release-build.json
 
+      # With the receipt go its SBOMs: each store package's own (<package>.cdx.json, beside it in release/) for the
+      # receipt artifact of that name, and the build SBOM for every other package. The release that ships this build
+      # publishes them.
       - name: Submit private CI receipt
         if: always() && steps.assemble.outputs.has_assets == 'true' && vars.RESGRID_RELEASE_NOTES_URL != ''
         env:
           RESGRID_RELEASE_NOTES_URL: ${{ vars.RESGRID_RELEASE_NOTES_URL }}
           RESGRID_RELEASE_PRODUCER_TOKEN: ${{ secrets.RESGRID_RELEASE_PRODUCER_TOKEN }}
-        run: python3 scripts/release-notes/submit-build.py release-build.json
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          sbom=()
+          for file in release/*.cdx.json; do
+            name="$(basename "$file" .cdx.json)"
+            if jq -e --arg name "$name" 'any(.[]; .name == $name)' release-artifacts.json > /dev/null; then sbom+=(--sbom "$name=$file"); fi
+          done
+          builds=(artifacts/sbom/*.cdx.json)
+          if [ ${#builds[@]} -gt 0 ]; then sbom+=(--sbom "${builds[0]}"); fi
+          python3 scripts/release-notes/submit-build.py release-build.json "${sbom[@]}"
 
       - name: Retain receipt for replay
         if: (failure() || vars.RESGRID_RELEASE_NOTES_URL == '') && steps.assemble.outputs.has_assets == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: release-receipt-${{ matrix.variant }}
-          path: release-build.json
+          path: |
+            release-build.json
+            artifacts/sbom/
           if-no-files-found: ignore
           retention-days: 14
 

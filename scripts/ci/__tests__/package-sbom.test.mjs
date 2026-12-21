@@ -180,6 +180,15 @@ describe('cycloneDx', () => {
     });
     assert.equal(bom.components[1].hashes, undefined);
   });
+
+  it('describes a build with no package file (the npm-only build SBOM) without a file hash', () => {
+    const bom = cycloneDx({ packageName: 'ResgridUnit', version: '2026.12.4', npm: [{ name: 'react', version: '19.3.0' }] });
+    assert.deepEqual(bom.metadata.component, { type: 'application', 'bom-ref': 'ResgridUnit', name: 'ResgridUnit', version: '2026.12.4' });
+    assert.deepEqual(
+      bom.components.map((c) => c.purl),
+      ['pkg:npm/react@19.3.0']
+    );
+  });
 });
 
 describe('findDirectory', () => {

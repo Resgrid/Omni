@@ -8,6 +8,7 @@ import { ANDROID_CHANNELS, CHECK_IN_ACTION_ID, DESK_ANDROID_CHANNELS, STATUS_TIM
 import { syncLocalNotifications } from '../local-notifications';
 import { usePushNotificationModalStore } from '../push-modal-store';
 import { HANDLED_RESPONSE_LIMIT, pushNotificationService } from '../push-notification';
+import { onPushReceived, resetPushReceivedListenersForTests } from '../push-received';
 import { configureForTest, flushAll, selectVariant, type TestContext } from './helpers';
 import { routerPushWithRetry } from './mocks/core';
 import * as audio from './mocks/expo-audio';
@@ -207,6 +208,23 @@ describe('foreground receipts', () => {
     mockDeliverNotification({ request: mockRequest('statusTimer:12:warn', LOCAL_DATA, { title: 'Status timer warning' }) });
     await flushAll();
     expect(modal().isOpen).toBe(false);
+  });
+
+  it('tells the modules that follow server state about a push, not about a notification the app scheduled', async () => {
+    resetPushReceivedListenersForTests();
+    const received = jest.fn();
+    const stop = onPushReceived(received);
+
+    mockDeliverNotification({ request: mockRequest('statusTimer:12:warn', LOCAL_DATA, { title: 'Status timer warning' }) });
+    await flushAll();
+    expect(received).not.toHaveBeenCalled();
+
+    mockDeliverNotification({ request: mockRequest('r1', { eventCode: 'C41' }, { title: 'Structure fire', body: 'Engine 10' }) });
+    await flushAll();
+    expect(received).toHaveBeenCalledWith(expect.objectContaining({ eventCode: 'C41', title: 'Structure fire', body: 'Engine 10' }));
+    // The modal shows as before.
+    expect(modal().notification).toMatchObject({ eventCode: 'C41', kind: 'call' });
+    stop();
   });
 
   it('keeps extra data fields', async () => {

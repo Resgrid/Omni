@@ -6,6 +6,8 @@
 // RNTL registers its Jest matchers when it is imported (v14 has no extend-expect entry).
 import '@testing-library/react-native';
 
+import type { MapRoutingCapabilities } from '@resgrid/maps';
+
 const mockGlobalWindow = globalThis as unknown as { window?: { screen?: object } };
 if (mockGlobalWindow.window && !mockGlobalWindow.window.screen) {
   mockGlobalWindow.window.screen = {};
@@ -89,9 +91,18 @@ jest.mock('@resgrid/maps', () => {
   // The widget's pin fit (`useFitBounds`): records each fit and reports it done.
   const mockFitPins = jest.fn(() => true);
 
+  // The server's routing (`useMapRouting`); tests set `provider` to null for a server without directions.
+  const routing: MapRoutingCapabilities = { provider: 'osrm', supportsTraffic: false, supportsIncidents: false, supportsVoice: false, navigationAvailable: false };
+
   return {
     __esModule: true,
     ...jest.requireActual('@resgrid/maps/lib/pixel-frame'),
+    computeBounds: jest.requireActual('@resgrid/maps/lib/camera').computeBounds,
+    mockMapRouting: routing,
+    useMapRouting: () => routing,
+    // The drive as JSON (`mock-route-line-<id>`), and markers as plain views.
+    RouteLine: ({ id, line }: { id: string; line: unknown }) => mockReact.createElement(Text, { testID: `mock-route-line-${id}` }, JSON.stringify(line)),
+    MarkerView: ({ children, testID }: { children: unknown; testID?: string }) => mockReact.createElement(View, { testID }, children),
     isSafeMapUrl: jest.requireActual('@resgrid/maps/provider/url-safety').isSafeMapUrl,
     mockMapContext: context,
     useMapProviderContext: () => context,

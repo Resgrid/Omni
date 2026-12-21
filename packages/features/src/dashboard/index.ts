@@ -15,6 +15,9 @@ export { WidgetContainer, type WidgetContainerProps } from './components/widget-
 export { WIDGET_COMPONENTS, WidgetRenderer, type WidgetRendererProps } from './components/widget-renderer';
 export type { WidgetProps } from './components/widgets/types';
 
+// Station call alerts: the overlay host (a shell overlay), Settings → Call alerts and their stores
+export * from './components/call-alerts';
+
 // State (per device; frozen persisted names `dashboard-widgets` and `widget-settings`)
 export { DASHBOARD_LAYOUT_STORE_NAME, type DashboardLayoutState, type DashboardWidget, normalizeLayout, useDashboardStore } from './hooks/use-dashboard-store';
 export { type DashboardViewState, useDashboardViewStore } from './hooks/use-dashboard-view-store';

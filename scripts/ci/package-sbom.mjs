@@ -11,6 +11,10 @@
 //
 // Usage: node scripts/ci/package-sbom.mjs --platform android|ios --build-dir <EAS_LOCAL_BUILD_WORKINGDIR> \
 //          --package out/<Prefix>-<version>-android.aab [--lockfile pnpm-lock.yaml] [--importer apps/omni]
+//
+// --platform npm writes the build's SBOM instead: the npm production packages alone, for the parts of a release that
+// have no package SBOM of their own (the web export, its Docker image, an OTA update). It needs no build directory:
+//   node scripts/ci/package-sbom.mjs --platform npm --name <Prefix> --version <version> --out sbom/<Prefix>-<version>.cdx.json
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -126,7 +130,7 @@ const integrityHash = (integrity) => {
   return match ? [{ alg: 'SHA-512', content: Buffer.from(match[1], 'base64').toString('hex') }] : [];
 };
 
-/** A CycloneDX 1.6 document describing one package file, with its SHA-256, and the components it ships. */
+/** A CycloneDX 1.6 document describing one package file (with its SHA-256, when there is one) and the components it ships. */
 export function cycloneDx({ packageName, packageSha256, version, npm = [], maven = [], pods = [], timestamp = new Date().toISOString() }) {
   const components = [
     ...npm.map((p) => {
@@ -144,6 +148,10 @@ export function cycloneDx({ packageName, packageSha256, version, npm = [], maven
       return { type: 'library', 'bom-ref': purl, name: p.name, version: p.version, purl };
     }),
   ];
+  const component = { type: 'application', 'bom-ref': packageName, name: packageName, version };
+
+  if (packageSha256) component.hashes = [{ alg: 'SHA-256', content: packageSha256 }];
+
   return {
     bomFormat: 'CycloneDX',
     specVersion: '1.6',
@@ -152,7 +160,7 @@ export function cycloneDx({ packageName, packageSha256, version, npm = [], maven
     metadata: {
       timestamp,
       tools: { components: [{ type: 'application', name: 'omni package-sbom', version: '1' }] },
-      component: { type: 'application', 'bom-ref': packageName, name: packageName, version, hashes: [{ alg: 'SHA-256', content: packageSha256 }] },
+      component,
     },
     components,
   };
@@ -228,12 +236,25 @@ function iosPods(buildDir) {
 async function main() {
   const args = parseArgs();
   const platform = requireArg(args, 'platform');
-  if (!['android', 'ios'].includes(platform)) throw new Error('--platform must be android or ios.');
+  if (!['android', 'ios', 'npm'].includes(platform)) throw new Error('--platform must be android, ios or npm.');
+  const lockfile = path.resolve(args.lockfile ? String(args.lockfile) : path.join(repoRoot, 'pnpm-lock.yaml'));
+  const importer = args.importer ? String(args.importer) : 'apps/omni';
+
+  if (platform === 'npm') {
+    const npm = pnpmProductionPackages(require('yaml').parse(fs.readFileSync(lockfile, 'utf8')), importer);
+    const out = path.resolve(requireArg(args, 'out'));
+    const bom = cycloneDx({ packageName: requireArg(args, 'name'), version: requireArg(args, 'version'), npm });
+
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, JSON.stringify(bom, null, 2) + '\n');
+    console.log(`${path.basename(out)}: ${npm.length} npm packages.`);
+
+    return;
+  }
+
   const buildDir = path.resolve(requireArg(args, 'build-dir'));
   const packageFile = path.resolve(requireArg(args, 'package'));
   if (!fs.existsSync(packageFile)) throw new Error(`${packageFile} does not exist.`);
-  const lockfile = path.resolve(args.lockfile ? String(args.lockfile) : path.join(repoRoot, 'pnpm-lock.yaml'));
-  const importer = args.importer ? String(args.importer) : 'apps/omni';
 
   const npm = pnpmProductionPackages(require('yaml').parse(fs.readFileSync(lockfile, 'utf8')), importer);
   const maven = platform === 'android' ? androidArtifacts(buildDir) : [];
