@@ -11,7 +11,7 @@ export interface CallAlertRouteMapProps {
   /** The drive, `[lon, lat]`; null while loading or when there is none. */
   line: readonly LonLat[] | null;
   station: LonLat | null;
-  /** The call's point; the route's end stands in when the call's own location is withheld. */
+  /** The call's point; the route's end stands in when the call has none of its own (a withheld location gets no route at all). */
   call: LonLat | null;
   testID?: string;
 }

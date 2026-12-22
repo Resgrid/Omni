@@ -109,6 +109,9 @@ export const DispatchCallFollower: React.FC = () => {
         .fetchCalls({ bypassCache: true })
         .catch(() => undefined);
 
+      // Signed out or on another unit by now: the message would be about the earlier unit's call.
+      if (disposed) return;
+
       const name = callName(target);
 
       current.toast.info(name ? current.t('unit_status.dispatch_active_call_set', { name }) : current.t('unit_status.dispatch_active_call_set_unnamed'));

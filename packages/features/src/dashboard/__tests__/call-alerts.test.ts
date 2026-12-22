@@ -1,5 +1,6 @@
 import './test-setup';
 
+import { ProtectedFieldIds } from '@resgrid/auth';
 import { CallResultData, DispatchedEventResultData, GroupResultData } from '@resgrid/models';
 
 import {
@@ -100,6 +101,11 @@ describe('stations', () => {
     expect(callPoint(call('1', { Latitude: '39.1', Longitude: '-119.7' }))).toEqual([-119.7, 39.1]);
     expect(callPoint(call('1', { Geolocation: '39.2,-119.6' }))).toEqual([-119.6, 39.2]);
     expect(callPoint(call('1'))).toBeNull();
+  });
+
+  it('has no map point for a call whose location is withheld', () => {
+    expect(callPoint(call('1', { Latitude: '39.1', Longitude: '-119.7', Geolocation: '39.1,-119.7', RedactedFields: [ProtectedFieldIds.callGeolocation] }))).toBeNull();
+    expect(callPoint(call('1', { Latitude: '39.1', Longitude: '-119.7', RedactedFields: [ProtectedFieldIds.callNotes] }))).toEqual([-119.7, 39.1]);
   });
 });
 

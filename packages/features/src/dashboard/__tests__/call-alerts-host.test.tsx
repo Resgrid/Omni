@@ -1,5 +1,6 @@
 import './test-setup';
 
+import { ProtectedFieldIds } from '@resgrid/auth';
 import { parseVariantManifest, resetActiveVariantForTests, setActiveVariant, type VariantManifest } from '@resgrid/config';
 import { useCallsStore, usePersonnelStore } from '@resgrid/data';
 import { CallResultData, DispatchedEventResultData, GroupResultData } from '@resgrid/models';
@@ -244,6 +245,20 @@ describe('CallAlertsHost', () => {
     expect(screen.queryByTestId('call-alert-overlay')).toBeNull();
   });
 
+  it('keeps rotating when a timer fires before the clock reaches the change', async () => {
+    await showIncoming([call('1'), call('2')]);
+    const first = useCallAlertsQueueStore.getState().currentCallId;
+
+    // The wall clock runs 5 ms behind the timers, as after a small clock correction.
+    jest.setSystemTime(Date.now() - 5);
+    await advance(10_000);
+    expect(useCallAlertsQueueStore.getState().currentCallId).toBe(first);
+    await advance(10);
+    expect(useCallAlertsQueueStore.getState().currentCallId).not.toBe(first);
+    await advance(10_000);
+    expect(useCallAlertsQueueStore.getState().currentCallId).toBe(first);
+  });
+
   it('closes every call at once', async () => {
     await showIncoming([call('1'), call('2')]);
     await fireEvent.press(screen.getByTestId('call-alert-dismiss-all'));
@@ -307,6 +322,17 @@ describe('the route panel', () => {
     expect(screen.getByText('call_alerts.directions_from:Station 1')).toBeTruthy();
     expect(screen.getByTestId('call-alert-direction-0')).toHaveTextContent(/Head south on Main St/);
     expect(screen.getByTestId('call-alert-direction-1')).toHaveTextContent(/Arrive at 1 Main St/);
+  });
+
+  it('never routes to or marks a call whose location is withheld', async () => {
+    useSettings({ stationGroupId: '1', stationCallsOnly: false });
+    await showIncoming([call('1', { Latitude: '39.1', Longitude: '-119.7', RedactedFields: [ProtectedFieldIds.callGeolocation] })]);
+
+    expect(mockUseStationCallRoute).toHaveBeenCalled();
+    expect(mockUseStationCallRoute.mock.calls.every(([, , , , enabled]) => enabled === false)).toBe(true);
+    expect(screen.getByTestId('call-alert-route-notice')).toHaveTextContent('data_protection.protected_value');
+    expect(screen.getByTestId('call-alert-route-map-station')).toBeTruthy();
+    expect(screen.queryByTestId('call-alert-route-map-call')).toBeNull();
   });
 
   it('flags a straight-line estimate and a route that could not be had', async () => {

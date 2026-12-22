@@ -1,4 +1,4 @@
-import { ProtectedFieldIds, revealedValue } from '@resgrid/auth';
+import { isFieldRedacted, ProtectedFieldIds } from '@resgrid/auth';
 import type { NavigationTarget } from '@resgrid/features/contacts';
 import type { CallResultData } from '@resgrid/models';
 
@@ -42,6 +42,9 @@ const callIdOf = (call: CallLocationFields): { callId: number } | Record<string,
   return Number.isInteger(id) && id > 0 ? { callId: id } : {};
 };
 
+/** ADP withheld the call's location: it is not drawn, ranked from or routed to (each of those would reveal it). */
+export const isCallLocationWithheld = (call: Pick<CallResultData, 'Geolocation' | 'RedactedFields'>): boolean => isFieldRedacted(call.RedactedFields, ProtectedFieldIds.callGeolocation, call.Geolocation);
+
 /**
  * Where "Directions" / "Route" to a call goes (call detail, Unit call sidebar): the call's coordinates, else its address. Protected
  * (withheld) location values never leave the app in a navigation URL. A point target carries the call id so in-app
@@ -49,7 +52,7 @@ const callIdOf = (call: CallLocationFields): { callId: number } | Record<string,
  */
 export function callLocationTarget(call: CallLocationFields): NavigationTarget | null {
   const label = revealedCallText(call, 'Name') || undefined;
-  const geolocationWithheld = revealedValue(call.RedactedFields, ProtectedFieldIds.callGeolocation, call.Geolocation ?? '') === null;
+  const geolocationWithheld = isCallLocationWithheld(call);
 
   if (!geolocationWithheld && isUsablePoint(call.Latitude, call.Longitude)) return { latitude: Number(call.Latitude), longitude: Number(call.Longitude), label, ...callIdOf(call) };
   const fromGeolocation = geolocationWithheld ? null : geolocationPoint(call.Geolocation);

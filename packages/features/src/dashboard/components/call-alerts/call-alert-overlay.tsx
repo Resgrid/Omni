@@ -3,6 +3,7 @@ import { selectCallById, useCallsStore, usePersonnelStore } from '@resgrid/data'
 import { readableColors } from '@resgrid/features/calls/lib/call-colors';
 import { getDispatchTypeStyle, getUniqueDispatches } from '@resgrid/features/calls/lib/call-dispatch';
 import { callDisplayName, callDisplayText } from '@resgrid/features/calls/lib/call-display';
+import { isCallLocationWithheld } from '@resgrid/features/calls/lib/call-location';
 import { TIME_AGO_KEYS, timeAgo } from '@resgrid/features/calls/lib/call-time';
 import { useTranslation } from '@resgrid/i18n';
 import { useMapRouting } from '@resgrid/maps';
@@ -186,18 +187,23 @@ interface RoutePanelProps {
   stacked: boolean;
 }
 
-/** The route map and the turn list, or why there are none (no station chosen, the station has no location, no routing). */
+/**
+ * The route map and the turn list, or why there are none (the call's location is withheld, no station chosen, the station
+ * has no location, no routing). A withheld location is never routed to: the line and its turns would reveal it.
+ */
 const RoutePanel: React.FC<RoutePanelProps> = ({ call, station, large, stacked }) => {
   const { t, i18n } = useTranslation();
   const routing = useMapRouting();
   const units = useMemo(deviceUnits, []);
   const origin = stationPoint(station);
   const routingAvailable = routing.provider !== null;
-  const route = useStationCallRoute(call.CallId, origin, i18n.language || 'en', units === 'metric', routingAvailable);
+  const locationWithheld = isCallLocationWithheld(call);
+  const route = useStationCallRoute(call.CallId, origin, i18n.language || 'en', units === 'metric', routingAvailable && !locationWithheld);
   const destination = callPoint(call);
   let notice: string | null = null;
 
-  if (!station) notice = t('call_alerts.no_station');
+  if (locationWithheld) notice = t('data_protection.protected_value');
+  else if (!station) notice = t('call_alerts.no_station');
   else if (!origin) notice = t('call_alerts.station_no_location', { station: station.Name });
   else if (!routingAvailable) notice = t('call_alerts.routing_unavailable');
 

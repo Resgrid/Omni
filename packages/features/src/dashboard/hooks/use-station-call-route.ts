@@ -2,6 +2,7 @@ import { getCallRoute } from '@resgrid/api';
 import { parseUtcMs } from '@resgrid/core/utils/dates';
 import { getDataApiContext, hasDataApiContext } from '@resgrid/data';
 import { type NavRoute, parseNavRoute } from '@resgrid/navigation/engine/route-model';
+import { registerStoreReset } from '@resgrid/offline';
 import { useEffect, useState } from 'react';
 
 import type { LonLat } from '../lib/call-alerts';
@@ -31,6 +32,9 @@ export const STATION_ROUTE_TTL_MS = 10 * 60 * 1000;
 /** No route (none found, the call has no location, an older server, offline): asked again after this long. */
 export const STATION_ROUTE_RETRY_MS = 60 * 1000;
 
+/** Routes kept at most; a board runs for months, so the oldest go first past this. */
+export const STATION_ROUTE_CACHE_LIMIT = 50;
+
 interface CachedRoute {
   value: StationCallRoute;
   until: number;
@@ -38,6 +42,33 @@ interface CachedRoute {
 
 const cache = new Map<string, CachedRoute>();
 const inFlight = new Map<string, Promise<StationCallRoute>>();
+
+/** Moves on at every reset: an answer asked for before it is not kept. */
+let generation = 0;
+
+/** Keeps a route, dropping the expired ones and, past the limit, the oldest. */
+const remember = (key: string, entry: CachedRoute): void => {
+  const now = Date.now();
+
+  for (const [other, { until }] of cache) if (until <= now) cache.delete(other);
+
+  cache.delete(key);
+  cache.set(key, entry);
+
+  for (const oldest of cache.keys()) {
+    if (cache.size <= STATION_ROUTE_CACHE_LIMIT) break;
+    cache.delete(oldest);
+  }
+};
+
+/** Forgets every route (their turns name streets): sign-out, a department or server switch, "Clear all local data". */
+export function resetStationRoutes(): void {
+  generation += 1;
+  cache.clear();
+  inFlight.clear();
+}
+
+registerStoreReset('features.station-call-routes', resetStationRoutes);
 
 const keyOf = (callId: string, origin: LonLat, language: string, metric: boolean): string => `${callId}|${origin[0].toFixed(5)},${origin[1].toFixed(5)}|${language}|${metric ? 'm' : 'i'}`;
 
@@ -47,18 +78,22 @@ const cached = (key: string, now: number): StationCallRoute | null => {
   return entry && entry.until > now ? entry.value : null;
 };
 
-/** Asks the Resgrid server for the drive from the station to the call (the server routes to the call's own location, so a withheld location still routes). */
+/** Asks the Resgrid server for the drive from the station to the call (the server routes to the call's own location, so callers never ask for a call whose location is withheld). */
 const loadRoute = async (key: string, callId: string, origin: LonLat, language: string, metric: boolean): Promise<StationCallRoute> => {
+  const startedIn = generation;
+
+  const keep = (value: StationCallRoute, until: number): StationCallRoute => {
+    if (startedIn === generation) remember(key, { value, until });
+
+    return value;
+  };
+
   try {
     const result = await getCallRoute(getDataApiContext(), { callId, latitude: origin[1], longitude: origin[0], navigation: false, language, metric });
     const data = result?.Data;
     const route = data?.Provider ? parseNavRoute(data.Route, data.Geometry) : null;
 
-    if (!data || !route) {
-      cache.set(key, { value: UNAVAILABLE, until: Date.now() + STATION_ROUTE_RETRY_MS });
-
-      return UNAVAILABLE;
-    }
+    if (!data || !route) return keep(UNAVAILABLE, Date.now() + STATION_ROUTE_RETRY_MS);
 
     const value: StationCallRoute = {
       status: 'ready',
@@ -72,16 +107,12 @@ const loadRoute = async (key: string, callId: string, origin: LonLat, language: 
 
     const expires = parseUtcMs(data.ExpiresUtc);
 
-    cache.set(key, { value, until: expires !== null && expires > Date.now() ? expires : Date.now() + STATION_ROUTE_TTL_MS });
-
-    return value;
+    return keep(value, expires !== null && expires > Date.now() ? expires : Date.now() + STATION_ROUTE_TTL_MS);
   } catch {
     // Core answers a bare 404 when it has no route for the call; a network failure is retried the same way.
-    cache.set(key, { value: UNAVAILABLE, until: Date.now() + STATION_ROUTE_RETRY_MS });
-
-    return UNAVAILABLE;
+    return keep(UNAVAILABLE, Date.now() + STATION_ROUTE_RETRY_MS);
   } finally {
-    inFlight.delete(key);
+    if (startedIn === generation) inFlight.delete(key);
   }
 };
 
@@ -124,10 +155,4 @@ export function useStationCallRoute(callId: string | null, origin: LonLat | null
   if (!key) return IDLE;
 
   return state.key === key ? state.value : (cached(key, Date.now()) ?? LOADING);
-}
-
-/** Test helper. */
-export function resetStationRouteCacheForTests(): void {
-  cache.clear();
-  inFlight.clear();
 }

@@ -6,7 +6,7 @@
  */
 import { parseUtcMs } from '@resgrid/core/utils/dates';
 import { dispatchKind } from '@resgrid/features/calls/lib/call-dispatch';
-import { isUsablePoint } from '@resgrid/features/calls/lib/call-location';
+import { callPoint as callLocationPoint, isUsablePoint } from '@resgrid/features/calls/lib/call-location';
 import { CallState, isScheduledCall } from '@resgrid/features/calls/lib/call-time';
 import type { CallResultData, DispatchedEventResultData, GroupResultData } from '@resgrid/models';
 import { z } from 'zod';
@@ -157,11 +157,10 @@ export const stationPoint = (group: Pick<GroupResultData, 'Latitude' | 'Longitud
 };
 
 /** The call's map point (its coordinates, else its "lat,lon" geolocation); null when it has none or it is withheld. */
-export const callPoint = (call: Pick<CallResultData, 'Latitude' | 'Longitude' | 'Geolocation'>): LonLat | null => {
-  if (isUsablePoint(call.Latitude, call.Longitude)) return [Number(call.Longitude), Number(call.Latitude)];
-  const [latitude, longitude] = (call.Geolocation ?? '').split(',');
+export const callPoint = (call: CallResultData): LonLat | null => {
+  const point = callLocationPoint(call);
 
-  return isUsablePoint(latitude, longitude) ? [Number(longitude), Number(latitude)] : null;
+  return point ? [point.longitude, point.latitude] : null;
 };
 
 // ---- Which calls alert --------------------------------------------------------------------------------------------

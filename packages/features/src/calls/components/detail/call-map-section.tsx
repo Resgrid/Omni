@@ -1,4 +1,3 @@
-import { isFieldRedacted, ProtectedFieldIds } from '@resgrid/auth';
 import { useTranslation } from '@resgrid/i18n';
 import type { CallResultData } from '@resgrid/models';
 import { Button, ButtonText, useThemeColors } from '@resgrid/ui';
@@ -8,18 +7,11 @@ import { StyleSheet, View } from 'react-native';
 
 import { useCallFormHookPoints } from '../../hook-points';
 import { revealedCallText } from '../../lib/call-display';
-import { callDestinationTarget, isUsablePoint } from '../../lib/call-location';
+import { callDestinationTarget, callPoint } from '../../lib/call-location';
 
 export interface CallMapSectionProps {
   call: CallResultData;
 }
-
-const callPoint = (call: CallResultData): { latitude: number; longitude: number } | null => {
-  if (isUsablePoint(call.Latitude, call.Longitude)) return { latitude: Number(call.Latitude), longitude: Number(call.Longitude) };
-  const [lat, lon] = (call.Geolocation ?? '').split(',');
-
-  return isUsablePoint(lat, lon) ? { latitude: Number(lat), longitude: Number(lon) } : null;
-};
 
 /**
  * The call's map (Dispatch call detail; the map itself comes from the app's `StaticLocationMap` hook point): the call
@@ -32,8 +24,7 @@ export const CallMapSection: React.FC<CallMapSectionProps> = ({ call }) => {
   const colors = useThemeColors();
   const { StaticLocationMap } = useCallFormHookPoints();
   const [view, setView] = useState<'call' | 'destination'>('call');
-  const locationWithheld = isFieldRedacted(call.RedactedFields, ProtectedFieldIds.callGeolocation, call.Geolocation);
-  const point = locationWithheld ? null : callPoint(call);
+  const point = callPoint(call);
   const destinationTarget = callDestinationTarget(call);
   const destination = destinationTarget && 'latitude' in destinationTarget ? destinationTarget : null;
   const hasDestination = destination !== null;

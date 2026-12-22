@@ -325,6 +325,27 @@ describe('the dispatch follower', () => {
     await waitFor(() => expect(lastToast()?.message).toBe('unit_status.dispatch_active_call_set_unnamed'));
   });
 
+  it('says nothing about the earlier unit once the unit is gone', async () => {
+    let finishCalls: () => void = () => undefined;
+
+    fetchCalls.mockImplementationOnce(
+      () =>
+        new Promise<undefined>((resolve) => {
+          finishCalls = () => resolve(undefined);
+        })
+    );
+    mockServer.activeCallId = '41';
+    const view = await render(<Shell />);
+
+    await waitFor(() => expect(activeCall()).toBe('41'));
+    await waitFor(() => expect(fetchCalls).toHaveBeenCalled());
+    await view.unmount();
+    finishCalls();
+    await settle();
+
+    expect(lastToast()).toBeUndefined();
+  });
+
   it('never acts on a failed read', async () => {
     mockServer.activeCallId = '41';
     mockServer.fail = true;
