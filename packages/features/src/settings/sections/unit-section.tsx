@@ -5,7 +5,8 @@ import { Check } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { SettingsRow } from '../components/settings-row';
+import { SettingsRow, ToggleRow } from '../components/settings-row';
+import { getFollowDispatchPreference, setFollowDispatchPreference, usePreferencesVersion } from '../lib/preferences';
 import { type ActiveUnitAdapter, getActiveUnitAdapter } from '../runtime';
 
 const noActiveUnit = (): string | null => null;
@@ -108,9 +109,14 @@ export const UnitSelectionSheet: React.FC<{ isOpen: boolean; onClose: () => void
   );
 };
 
-/** Unit: the active unit (capabilities.status.subject 'unit'). Needs the shell's active-unit adapter (`configureSettings`). */
+/**
+ * Unit: the active unit (capabilities.status.subject 'unit') and whether the call it is dispatched to becomes its active
+ * call (`DispatchCallFollower`). Needs the shell's active-unit adapter (`configureSettings`).
+ */
 export const UnitSection: React.FC = () => {
   const { t } = useTranslation();
+  usePreferencesVersion();
+  const followDispatch = getFollowDispatchPreference();
   const adapter = getActiveUnitAdapter();
   const useActiveUnitId = adapter?.useActiveUnitId ?? noActiveUnit;
   const activeUnitId = useActiveUnitId();
@@ -121,6 +127,7 @@ export const UnitSection: React.FC = () => {
   return (
     <>
       <SettingsRow label={t('settings.active_unit')} value={value} onPress={adapter ? () => setOpen(true) : undefined} isDisabled={!adapter} testID="settings-active-unit" />
+      {adapter ? <ToggleRow label={t('settings.follow_dispatch')} value={followDispatch} note={t('settings.follow_dispatch_note')} onValueChange={setFollowDispatchPreference} testID="settings-follow-dispatch" /> : null}
       {adapter ? <UnitSelectionSheet isOpen={open} onClose={() => setOpen(false)} adapter={adapter} /> : null}
     </>
   );

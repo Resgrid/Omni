@@ -35,6 +35,7 @@ export const DEVICE_PREFERENCE_KEYS: readonly string[] = [
   CONTRACT_KEYS.isFirstTime,
   'NAVIGATION_APP',
   'KEEP_ALIVE_ENABLED',
+  'UNIT_FOLLOW_DISPATCH_ENABLED',
 ];
 
 /** Session keys kept across a department switch (same user, same server). */
@@ -42,11 +43,12 @@ export const SESSION_KEYS: readonly string[] = [CONTRACT_KEYS.authResponse, CONT
 
 /**
  * Per-variant additions to the preserve list. BigBoard's widget layouts are device configuration
- * (persisted store names from BigBoard `stores/dashboard` and `stores/widget-settings`). Features can
+ * (persisted store names from BigBoard `stores/dashboard` and `stores/widget-settings`), and so are its
+ * call alert settings (Omni's `call-alert-settings`: the station the board hangs in). Features can
  * add more at runtime with `registerPreservedKeys()`.
  */
 export const VARIANT_PRESERVED_KEYS: Partial<Record<VariantId, readonly string[]>> = {
-  bigboard: ['dashboard-widgets', 'widget-settings'],
+  bigboard: ['dashboard-widgets', 'widget-settings', 'call-alert-settings'],
 };
 
 /**

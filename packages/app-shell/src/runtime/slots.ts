@@ -105,6 +105,23 @@ export function registerShellOverlay(id: string, component: ComponentType): () =
 export const useShellOverlays = (): readonly { id: string; component: ComponentType }[] => overlays.useValue();
 
 // ---------------------------------------------------------------------------------------------------------------
+// The foreground push modal, drawn by the root providers above everything else. The shell never imports features, so the
+// app layer registers the full modal (`@resgrid/features/notifications`: the notification's type, "View …" and a
+// communication test's "Confirm receipt"); the shell's minimal modal stands in until it does. Only one is ever drawn.
+
+const pushModal = createRegistryStore<{ component: ComponentType | null }>({ component: null });
+
+export function registerShellPushModal(component: ComponentType): () => void {
+  pushModal.update(() => ({ component }));
+
+  return () => {
+    pushModal.update((current) => (current.component === component ? { component: null } : current));
+  };
+}
+
+export const useShellPushModal = (): ComponentType | null => pushModal.useValue().component;
+
+// ---------------------------------------------------------------------------------------------------------------
 // Banners under the app bar (below the realtime banner), on every signed-in screen: Dispatch's awaiting-resources strip.
 // Each banner decides itself when to render (and renders nothing otherwise).
 

@@ -8,6 +8,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { configureNotificationSounds } from '../notification-sound';
 import { usePushNotificationModalStore } from '../push-modal-store';
 import * as web from '../push-notification.web';
+import { onPushReceived, resetPushReceivedListenersForTests } from '../push-received';
 import { getPushRegistrationStatus, resetPushRegistrationStatus } from '../push-status';
 import { onPushTokenRegistered, resetPushTokenListenersForTests } from '../push-token-listeners';
 import type { PushRegistrationTrigger } from '../push-types';
@@ -960,6 +961,20 @@ describe('service worker clicks and foreground pushes', () => {
     serviceWorkerListeners.forEach((listener) => listener({ data: { type: 'PUSH_RECEIVED', data: { title: 'x', body: 'y', eventCode: 'M:1' } } }));
     await flushAll();
     expect(modal().notification?.kind).toBe('message');
+  });
+
+  it('tells the modules that follow server state about a push shown in front of the person', async () => {
+    resetPushReceivedListenersForTests();
+    const received = jest.fn();
+    const stop = onPushReceived(received);
+    web.attachWebPushListeners();
+    // SAFETY: the test window's document is the plain object this file's setup gave a hasFocus field.
+    (globals.document as { hasFocus: () => boolean }).hasFocus = () => true;
+
+    serviceWorkerListeners.forEach((listener) => listener({ data: { type: 'PUSH_RECEIVED', data: { title: 'Call', body: 'Fire', eventCode: 'C:41' } } }));
+    await flushAll();
+    expect(received).toHaveBeenCalledWith(expect.objectContaining({ eventCode: 'C:41', title: 'Call', body: 'Fire' }));
+    stop();
   });
 
   it('clears the app badge through the Badging API', async () => {

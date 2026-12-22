@@ -34,8 +34,8 @@
  * colon-less legacy form is one type letter followed by digits only (`C1234`), so a multi-letter code that lost its
  * colon (`CT123`) is never read as a call. Every id must pass `isSafeRouteId` before it can become a target.
  */
-import { isSafeRouteId } from '@resgrid/core';
 import { isNumericRouteId } from '@resgrid/core/navigation/route-paths';
+import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 
 /** `unitStatusTimer` (the unit's status console) comes only from notifications the app schedules itself, never a code. */
 export type NotificationKind =

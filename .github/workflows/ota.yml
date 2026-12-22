@@ -8,7 +8,8 @@
 #                              `hotfix-ok` passes only when both did: require it on the hotfix branch so a pull request
 #                              with native changes cannot be merged. Merging is a push to hotfix, which publishes.
 #   push to hotfix           → every variant, both platforms, channel production; the message is the head commit's
-#                              subject (for a merged pull request, its number and title).
+#                              subject (for a merged pull request, its number and title). The release receipt's notes
+#                              are that pull request's Summary section (scripts/ci/pr-summary.mjs), else the message.
 #   workflow_dispatch        → chosen variants / platforms / channel (for example the internal channel first); refused
 #                              unless it is run from the hotfix branch.
 #
@@ -286,6 +287,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: ${{ matrix.variant }}
+    permissions:
+      contents: read
+      # Receipt notes: the pull request merged as this commit.
+      pull-requests: read
     # Updates for one variant and channel never interleave; a newer push waits for the one publishing.
     concurrency:
       group: ota-${{ matrix.variant }}-${{ needs.plan.outputs.channel }}
@@ -353,14 +358,18 @@ jobs:
             jq -r '.[] | "- \(.platform): group `\(.group)`, runtime `\(.runtimeVersion)`"' "$OTA_OUT"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Receipt notes, as in release.yml: only the Summary section of the pull request merged as this commit, else (no
+      # merged pull request produced it, or its Summary is empty) the update message.
       - name: Save private OTA receipt
         env:
           OTA_VERSION: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant] }}
           VARIANT: ${{ matrix.variant }}
           CHANGE_BASE_TAG: ${{ steps.guard.outputs.previous_release }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          printf '%s\n' "$MESSAGE" > ota/notes.txt
+          node scripts/ci/pr-summary.mjs --commit "$GITHUB_SHA" --out ota/notes.txt
+          if [ ! -s ota/notes.txt ]; then printf '%s\n' "$MESSAGE" > ota/notes.txt; fi
           jq --arg variant "$VARIANT" --arg version "$OTA_VERSION" \
             '[.[] | {name: ("OTA " + .group), variant: $variant, platform, version: $version}]' \
             "ota/ota-$VARIANT.json" > ota/artifacts.json
@@ -369,19 +378,34 @@ jobs:
             --job "ota-$VARIANT-$CHANNEL" --notes ota/notes.txt --artifacts ota/artifacts.json \
             --change-inventory release-changes.json --output ota/receipt.json
 
+      # The update's SBOM: the app's npm production packages, what an OTA update ships. Published with the release that
+      # ships this update. Advisory: a failure sends the receipt without it.
+      - name: OTA SBOM
+        continue-on-error: true
+        env:
+          OTA_VERSION: ${{ fromJSON(needs.plan.outputs.versions)[matrix.variant] }}
+          VARIANT: ${{ matrix.variant }}
+        run: node scripts/ci/package-sbom.mjs --platform npm --name "ota-$VARIANT" --version "$OTA_VERSION" --out ota/sbom.cdx.json
+
       - name: Submit private OTA receipt
         if: vars.RESGRID_RELEASE_NOTES_URL != ''
         env:
           RESGRID_RELEASE_NOTES_URL: ${{ vars.RESGRID_RELEASE_NOTES_URL }}
           RESGRID_RELEASE_PRODUCER_TOKEN: ${{ secrets.RESGRID_RELEASE_PRODUCER_TOKEN }}
-        run: python3 scripts/release-notes/submit-build.py ota/receipt.json
+        run: |
+          set -euo pipefail
+          sbom=()
+          if [ -s ota/sbom.cdx.json ]; then sbom=(--sbom ota/sbom.cdx.json); fi
+          python3 scripts/release-notes/submit-build.py ota/receipt.json "${sbom[@]}"
 
       - name: Retain OTA receipt for replay
         if: failure() || vars.RESGRID_RELEASE_NOTES_URL == ''
         uses: actions/upload-artifact@v4
         with:
           name: ota-release-receipt-${{ matrix.variant }}
-          path: ota/receipt.json
+          path: |
+            ota/receipt.json
+            ota/sbom.cdx.json
           if-no-files-found: ignore
           retention-days: 14
 

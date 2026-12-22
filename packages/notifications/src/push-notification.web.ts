@@ -38,6 +38,7 @@ import {
 } from './configure';
 import { openNotification } from './deep-links';
 import { type PushNotificationData, usePushNotificationModalStore } from './push-modal-store';
+import { announcePushReceived } from './push-received';
 import { type PushPermissionState, recordPushBlocked, recordPushPermission, recordPushRegistered, resetPushRegistrationStatus } from './push-status';
 import { clearRegisteredPushToken, notifyPushTokenRegistered } from './push-token-listeners';
 import type { PushNotificationService, PushRegistrationTrigger, RegisterOptions, SignedOutNoticeContent, UsePushNotificationsResult } from './push-types';
@@ -871,8 +872,12 @@ function showInApp(payload: WebPushPayload | null | undefined): void {
     return;
   }
 
+  const received = toNotificationData(payload);
+
+  announcePushReceived(received);
+
   // The browser/desktop played nothing for a push to a focused page, so the in-app alert brings its own sound.
-  void usePushNotificationModalStore.getState().showNotificationModal(toNotificationData(payload), { playSound: true });
+  void usePushNotificationModalStore.getState().showNotificationModal(received, { playSound: true });
 }
 
 /** A clicked notification goes where a tapped one does on the phone; anything that does not route shows the in-app alert. */

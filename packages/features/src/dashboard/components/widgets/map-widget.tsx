@@ -1,5 +1,5 @@
 import { useSecurity } from '@resgrid/auth';
-import { getDataApiContext, hasDataApiContext, useMapMarkersStore } from '@resgrid/data';
+import { useMapMarkersStore } from '@resgrid/data';
 import { useDepartmentConfig } from '@resgrid/features/department-config';
 import { DepartmentLayersOverlay } from '@resgrid/features/map/components/department-layers';
 import { FacilityFeatureCard, FacilityMapsOverlay } from '@resgrid/features/map/components/facility-maps-overlay';
@@ -7,11 +7,10 @@ import { type FacilitySelection, useDrawnFacilityFeature, useFacilityMapLayers }
 import { type FacilityFeature, facilityMapKey, lockedViewBounds } from '@resgrid/features/map/lib/facility-maps';
 import { useNavigationEtaPins } from '@resgrid/features/navigation-eta';
 import { useTranslation } from '@resgrid/i18n';
-import { Camera, type CameraRef, type MapCameraChangedEvent, MapPins, MapProvider, MapView, useFitBounds, useMapProviderContext } from '@resgrid/maps';
+import { Camera, type CameraRef, type MapCameraChangedEvent, MapPins, MapView, useFitBounds, useMapProviderContext } from '@resgrid/maps';
 import type { MapMakerInfoData } from '@resgrid/models';
 import { type RealtimeEventName, useMapLiveLocations, useRealtimeRefetch } from '@resgrid/realtime';
-import { useColorScheme } from 'nativewind';
-import React, { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useMapWidgetViewStore } from '../../hooks/use-map-widget-view-store';
@@ -20,6 +19,7 @@ import { useWidgetSettings } from '../../hooks/use-widget-settings-store';
 import { useWidgetTitle } from '../../hooks/use-widget-title';
 import { filterMapPins, resolveWidgetCenter } from '../../lib/map-pins';
 import { WidgetTypes } from '../../lib/widget-types';
+import { DashboardMapProvider } from '../dashboard-map-provider';
 import { WidgetContainer, WidgetLoading, WidgetMessage } from '../widget-container';
 import type { WidgetProps } from './types';
 
@@ -28,24 +28,6 @@ const MAP_EVENTS: readonly RealtimeEventName[] = ['callsUpdated', 'callAdded', '
 
 const FACILITY_PADDING = { paddingTop: 24, paddingRight: 24, paddingBottom: 24, paddingLeft: 24 };
 const NO_SELECTIONS: FacilitySelection[] = [];
-
-/**
- * Uses the app's MapProvider when the shell mounts one; until then the widget provides its own from the department
- * config, so the map works on a board either way (MapLibre via @resgrid/maps; styles come from the Resgrid server).
- */
-const WidgetMapProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const { hasProvider } = useMapProviderContext();
-  const config = useDepartmentConfig();
-  const scheme = useColorScheme().colorScheme === 'dark' ? 'dark' : 'light';
-
-  if (hasProvider) return <>{children}</>;
-
-  return (
-    <MapProvider config={config} colorScheme={scheme} apiContext={hasDataApiContext() ? getDataApiContext() : null}>
-      {children}
-    </MapProvider>
-  );
-};
 
 const DepartmentMap: React.FC<{ isEditMode: boolean }> = ({ isEditMode }) => {
   const { t } = useTranslation();
@@ -181,9 +163,9 @@ export const MapWidget: React.FC<WidgetProps> = ({ isEditMode, onRemove, onConfi
 
   return (
     <WidgetContainer title={title} testID="map-widget" isEditMode={isEditMode} onRemove={onRemove} onConfigure={onConfigure} stale={stale}>
-      <WidgetMapProvider>
+      <DashboardMapProvider>
         <DepartmentMap isEditMode={isEditMode} />
-      </WidgetMapProvider>
+      </DashboardMapProvider>
     </WidgetContainer>
   );
 };

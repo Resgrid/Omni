@@ -6,6 +6,8 @@
 // RNTL registers its Jest matchers when it is imported (v14 has no extend-expect entry).
 import '@testing-library/react-native';
 
+import type { PushNotificationData as MockPushNotification } from '@resgrid/notifications';
+
 // react-aria (pulled in by gluestack) probes window.screen at import time; the RN test window has none.
 const mockGlobalWindow = globalThis as unknown as { window?: { screen?: object } };
 if (mockGlobalWindow.window && !mockGlobalWindow.window.screen) {
@@ -136,11 +138,22 @@ jest.mock('@resgrid/voice', () => {
 jest.mock('@resgrid/features/map', () => require('../../map/hooks/use-map-lock'));
 
 // Device notifications: the scheduler is recorded and exact alarms are drivable (`jest.requireMock(...).mockExactAlarms`);
-// the gate is the real rule (the active manifest has the unit status console). The real package pulls in analytics.
+// the gate is the real rule (the active manifest has the unit status console). The real package pulls in analytics, so
+// the event-code parser comes from source and the foreground push announcement is a plain listener set.
 jest.mock('@resgrid/notifications', () => {
   const mockExactAlarms = { access: 'notNeeded', request: jest.fn(async () => undefined) };
+  const mockEventCodes = jest.requireActual<{ parseEventCode: unknown }>('../../../../notifications/src/event-codes');
+  const mockPushListeners = new Set<(mockNotification: MockPushNotification) => void>();
 
   return {
+    parseEventCode: mockEventCodes.parseEventCode,
+    onPushReceived: (listener: (mockNotification: MockPushNotification) => void) => {
+      mockPushListeners.add(listener);
+
+      return () => mockPushListeners.delete(listener);
+    },
+    announcePushReceived: (mockNotification: MockPushNotification) => mockPushListeners.forEach((listener) => listener(mockNotification)),
+    resetPushReceivedListenersForTests: () => mockPushListeners.clear(),
     hasStatusTimerNotifications: () => jest.requireActual<{ getActiveVariant: () => { modules: readonly string[] } }>('@resgrid/config').getActiveVariant().modules.includes('unit-status'),
     syncLocalNotifications: jest.fn(async () => undefined),
     useExactAlarmAccess: () => mockExactAlarms,

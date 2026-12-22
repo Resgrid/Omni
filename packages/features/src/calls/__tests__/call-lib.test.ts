@@ -26,7 +26,7 @@ import {
 import { isWhat3WordsFormat } from '../lib/call-geocoding';
 import { defaultPriorityId, priorityOptions, resolvePriority } from '../lib/call-priority';
 import { getScheduledDispatchPrefill, isDispatchTimeTooSoon } from '../lib/call-schedule';
-import { isClosedCall, isScheduledCall, timeAgo } from '../lib/call-time';
+import { elapsedSince, isClosedCall, isScheduledCall, timeAgo } from '../lib/call-time';
 import { getCallCloseErrorMessage, isActiveCommandFor } from '../lib/close-call';
 import { buildAddResourcesRequest, dispatchesToSelection, mergeDispatchSelections, shownDispatchLists } from '../lib/dispatch-selection';
 import { areAllDispatchListsHidden, canBeRequired, createFieldPolicy, describeCallFields } from '../lib/field-policy';
@@ -116,6 +116,7 @@ describe('time and state', () => {
     expect(timeAgo('2026-10-31T11:15:00Z', now)).toEqual({ unit: 'minutes', count: 45 });
     expect(timeAgo('2026-10-31T09:00:00Z', now)).toEqual({ unit: 'hours', count: 3 });
     expect(timeAgo('2026-10-28T12:00:00Z', now)).toEqual({ unit: 'days', count: 3 });
+    expect(elapsedSince(now - 45 * 60_000, now)).toEqual({ unit: 'minutes', count: 45 });
     expect(timeAgo('', now)).toBeNull();
   });
 

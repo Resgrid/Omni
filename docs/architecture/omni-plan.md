@@ -393,9 +393,9 @@ Stage 2  needs web-<v>
          electron (windows / macos / ubuntu, ~5–10 min each)  apps/desktop only (no RN install) + web-<v> → signed NSIS + portable, notarized dmg + zip (x64/arm64), AppImage + deb + rpm
 Stage 3  release per variant (ubuntu, ~3 min)
          GitHub Release <variant>-v<version> (prerelease for internal) with all assets + SHA256SUMS + fingerprints;
-           notes: build summary, description of the pull request merged as the commit, commits since the last tag
-           (cut at a whole line to GitHub's and Firebase's size limits, with a link to the full text)
-         Firebase App Distribution (APK → Android testers; iOS testers use TestFlight) · private Resgrid release receipts
+           text: only the Summary section of the pull request merged as the commit (the changelog link when there is none)
+         Firebase App Distribution (APK → Android testers; iOS testers use TestFlight; notes point to the changelog)
+         private Resgrid release receipt: notes = the same Summary section, commits as the change inventory, artifacts
          Electron update feed: latest*.yml per variant/channel to object storage (generic provider)
 ```
 

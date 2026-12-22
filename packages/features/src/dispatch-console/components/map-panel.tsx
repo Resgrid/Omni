@@ -1,5 +1,6 @@
 import { useTerm } from '@resgrid/auth';
 import { useMapMarkersStore } from '@resgrid/data';
+import { callPoint } from '@resgrid/features/calls/lib/call-location';
 import { useTranslation } from '@resgrid/i18n';
 import type { CallResultData } from '@resgrid/models';
 import { Expand, Map as MapIcon, RefreshCw } from 'lucide-react-native';
@@ -18,17 +19,6 @@ export interface MapPanelProps {
   flex?: number;
   maxHeight?: number;
 }
-
-const callPoint = (call: CallResultData | null): { latitude: number; longitude: number } | null => {
-  if (!call) return null;
-  const [lat, lon] = call.Latitude && call.Longitude ? [call.Latitude, call.Longitude] : (call.Geolocation ?? '').split(',');
-  const latitude = Number(lat);
-  const longitude = Number(lon);
-
-  if (!lat || !lon || !Number.isFinite(latitude) || !Number.isFinite(longitude) || (latitude === 0 && longitude === 0)) return null;
-
-  return { latitude, longitude };
-};
 
 /** The console's map card (Dispatch baseline map widget): live department pins, refresh, and expand to the full map. */
 export const MapPanel: React.FC<MapPanelProps> = ({ selectedCall, onExpand, mapSlot, flex, maxHeight }) => {

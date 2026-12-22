@@ -5,13 +5,21 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useShellTranslation } from '../i18n';
 import { resolveNotificationRoute } from '../routes/notification-routes';
+import { useShellPushModal } from '../runtime/slots';
 
 /**
  * The foreground push modal (Responder's behaviour; the store lives in @resgrid/notifications): a push that arrives
- * while the app is open, or a tapped one whose deep link could not land, stays visible here. "View" appears only when
- * this variant has a screen for the target (route contract).
+ * while the app is open, or a tapped one whose deep link could not land, stays visible here. The app layer's modal
+ * (`registerShellPushModal`) is drawn when one is registered, else the shell's minimal one.
  */
 export function PushNotificationModalHost() {
+  const Registered = useShellPushModal();
+
+  return Registered ? <Registered /> : <BuiltInPushNotificationModal />;
+}
+
+/** The shell's minimal modal: title, body, Close, and "View" only when this variant has a screen for the target (route contract). */
+function BuiltInPushNotificationModal() {
   const isOpen = usePushNotificationModalStore((state) => state.isOpen);
   const notification = usePushNotificationModalStore((state) => state.notification);
   const hide = usePushNotificationModalStore((state) => state.hideNotificationModal);

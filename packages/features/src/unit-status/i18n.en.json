@@ -1,5 +1,7 @@
 {
   "unit_status.console_title": "Status console",
+  "unit_status.dispatch_active_call_set": "Dispatched: {{name}} is now the active call",
+  "unit_status.dispatch_active_call_set_unnamed": "Dispatched: the new call is now the active call",
   "unit_status.responding_to": "Responding to {{name}}",
   "unit_status.route.conflict_cancel": "Cancel it and start this route",
   "unit_status.route.conflict_end": "End it and start this route",

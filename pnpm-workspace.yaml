@@ -194,6 +194,11 @@ catalog:
 # from 'react-native', so every Asset.fromModule(require(...)) on iOS and Android threw ("getAssetByID of undefined") in
 # debug and release builds, and the iOS PTT and voice-room sounds never loaded. Still missing in 3.1.0-rc.1; drop the
 # patch once upstream has it. apps/omni/__tests__/react-native-css-exports.test.ts fails if an export goes missing again.
+# expo-modules-autolinking: the "[Expo] Configure project" step of an iOS build scans every package's Swift sources for
+# @ExpoModule classes and gives up after 5 s; the build then fails ("Scanning for @ExpoModule classes didn't complete"),
+# since SDK 58 packages rely on the scan. A busy hosted macOS runner takes longer now and then, so the scan gets 120 s.
+# Drop the patch once upstream allows more time; apps/omni/__tests__/expo-module-scan-timeout.test.ts guards it.
 patchedDependencies:
   '@gluestack-ui/core@5.0.15': patches/@gluestack-ui__core@5.0.15.patch
+  'expo-modules-autolinking@58.0.17': patches/expo-modules-autolinking@58.0.17.patch
   'react-native-css@3.1.0-rc.0': patches/react-native-css@3.1.0-rc.0.patch

@@ -221,12 +221,14 @@ describe('wipeScope', () => {
     expect(await db.count('cache_calls')).toBe(0);
   });
 
-  it("keeps BigBoard's widget layouts", async () => {
+  it("keeps BigBoard's widget layouts and call alert settings", async () => {
     main.set('dashboard-widgets', '{"state":{"widgets":[]}}');
     main.set('widget-settings', '{}');
+    main.set('call-alert-settings', '{}');
     await wiper('bigboard').wipeScope('logout');
     expect(main.contains('dashboard-widgets')).toBe(true);
     expect(main.contains('widget-settings')).toBe(true);
+    expect(main.contains('call-alert-settings')).toBe(true);
   });
 
   it('honours keys registered by features, globally or per instance', async () => {

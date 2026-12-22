@@ -8,7 +8,7 @@ import { setDevicePreferencesKv } from '../../auth-ui/lib/device-kv';
 import { ageParts, formatBytes, outboxErrorLabel } from '../lib/format';
 import { getNavigationApp, getNavigationAppOptions, normalizeNavigationApp, setNavigationApp } from '../lib/navigation-app';
 import { buildNavigationAttempts, NAVIGATION_ORIGIN_MAX_AGE_MS, openMapsWithDirections, openNavigationTarget, toNavigationCoordinates } from '../lib/navigation-handoff';
-import { getKeepAlivePreference, getLocationPreferences, getThemeMode, subscribePreferences } from '../lib/preferences';
+import { getFollowDispatchPreference, getKeepAlivePreference, getLocationPreferences, getThemeMode, setFollowDispatchPreference, subscribePreferences } from '../lib/preferences';
 import { activateTestVariant } from './variant';
 
 jest.mock('@resgrid/location', () => ({ getRecentLocation: jest.fn(() => null) }));
@@ -155,6 +155,18 @@ describe('device preferences', () => {
     expect(getKeepAlivePreference()).toBe(false);
     kv.set('KEEP_ALIVE_ENABLED', true);
     expect(getKeepAlivePreference()).toBe(true);
+  });
+
+  it('follows the dispatched call until the crew turns it off, and says so to listeners', () => {
+    const listener = jest.fn();
+    const unsubscribe = subscribePreferences(listener);
+
+    expect(getFollowDispatchPreference()).toBe(true);
+    setFollowDispatchPreference(false);
+    expect(getFollowDispatchPreference()).toBe(false);
+    expect(kv.getBoolean('UNIT_FOLLOW_DISPATCH_ENABLED')).toBe(false);
+    expect(listener).toHaveBeenCalled();
+    unsubscribe();
   });
 });
 

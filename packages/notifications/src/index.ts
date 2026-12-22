@@ -110,6 +110,9 @@ export { NotificationsInboxProvider, type NotificationsInboxProviderProps, openI
 export { type ParsedNotification, parseNotificationData, type PushNotificationData, type PushNotificationModalState, type ShowNotificationOptions, usePushNotificationModalStore } from './push-modal-store';
 export { pushNotificationService, usePushNotifications } from './push-notification';
 
+// Pushes received while the app is open, for the modules that re-read server state on them (Unit's dispatch follower).
+export { announcePushReceived, onPushReceived, resetPushReceivedListenersForTests } from './push-received';
+
 // This device's push registration as Settings, the alerts-off banner and the Sentry context show it; alphabetical across this break.
 export { getPushRegistrationStatus, type PushPermissionState, type PushRegistrationBlock, type PushRegistrationStatus, usePushRegistrationStatus } from './push-status';
 
