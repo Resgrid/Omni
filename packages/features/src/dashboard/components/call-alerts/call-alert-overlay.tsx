@@ -4,7 +4,7 @@ import { readableColors } from '@resgrid/features/calls/lib/call-colors';
 import { getDispatchTypeStyle, getUniqueDispatches } from '@resgrid/features/calls/lib/call-dispatch';
 import { callDisplayName, callDisplayText } from '@resgrid/features/calls/lib/call-display';
 import { isCallLocationWithheld } from '@resgrid/features/calls/lib/call-location';
-import { TIME_AGO_KEYS, timeAgo } from '@resgrid/features/calls/lib/call-time';
+import { elapsedSince, TIME_AGO_KEYS } from '@resgrid/features/calls/lib/call-time';
 import { useTranslation } from '@resgrid/i18n';
 import { useMapRouting } from '@resgrid/maps';
 import type { CallResultData, DispatchedEventResultData, GroupResultData } from '@resgrid/models';
@@ -17,7 +17,7 @@ import { StyleSheet, View } from 'react-native';
 import { useCallAlertsQueueStore } from '../../hooks/use-call-alerts-queue-store';
 import { usePriorityLookup } from '../../hooks/use-priority-lookup';
 import { useStationCallRoute } from '../../hooks/use-station-call-route';
-import { type CallAlertSettings, callPoint, displayMs, rotationMs, splitStationDispatches, stationGroupIds, stationPoint } from '../../lib/call-alerts';
+import { type CallAlertSettings, callDispatchedAt, callPoint, displayMs, rotationMs, splitStationDispatches, stationGroupIds, stationPoint } from '../../lib/call-alerts';
 import { DashboardMapProvider } from '../dashboard-map-provider';
 import { CallAlertDirections } from './call-alert-directions';
 import { CallAlertRotationBar } from './call-alert-rotation-bar';
@@ -270,8 +270,9 @@ export const CallAlertOverlay: React.FC<CallAlertOverlayProps> = ({ settings }) 
   if (!currentCallId || !call) return null;
   const priority = priorityOf(call.Priority);
   const band = readableColors(priority.color);
-  // Elapsed from the dispatch: a call is new to the crew from when it went out, even if the board saw it later.
-  const elapsed = timeAgo(call.DispatchedOnUtc || call.LoggedOnUtc, now);
+  // Elapsed from when the call went out (as the alert selection reads it), even if the board saw it later.
+  const dispatchedAt = callDispatchedAt(call);
+  const elapsed = dispatchedAt === null ? null : elapsedSince(dispatchedAt, now);
   const elapsedLabel = elapsed ? t(TIME_AGO_KEYS[elapsed.unit], { count: elapsed.count }) : '';
   const headerText = { color: band.textColor };
   const iconSize = large ? 28 : 20;

@@ -21,11 +21,8 @@ export interface TimeAgo {
   count: number;
 }
 
-/** Elapsed time since a UTC wire value (shared parser: some `*Utc` fields arrive without "Z"); null when unparseable. */
-export function timeAgo(utc: string | null | undefined, now: number): TimeAgo | null {
-  const at = parseUtcMs(utc);
-
-  if (at === null) return null;
+/** Elapsed time since an instant (ms); one in the future reads as just now. */
+export function elapsedSince(at: number, now: number): TimeAgo {
   const minutes = Math.max(0, Math.floor((now - at) / 60000));
 
   if (minutes < 1) return { unit: 'just_now', count: 0 };
@@ -36,6 +33,13 @@ export function timeAgo(utc: string | null | undefined, now: number): TimeAgo | 
   if (hours < 24) return { unit: 'hours', count: hours };
 
   return { unit: 'days', count: Math.floor(hours / 24) };
+}
+
+/** Elapsed time since a UTC wire value (shared parser: some `*Utc` fields arrive without "Z"); null when unparseable. */
+export function timeAgo(utc: string | null | undefined, now: number): TimeAgo | null {
+  const at = parseUtcMs(utc);
+
+  return at === null ? null : elapsedSince(at, now);
 }
 
 export const TIME_AGO_KEYS: Record<TimeAgoUnit, string> = {

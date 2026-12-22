@@ -61,6 +61,9 @@ export const isFieldRedacted = (redactedFields: readonly (string | null)[] | nul
 /** True when a value is the bare sentinel, for surfaces with no field id to hand. Weaker than {@link isFieldRedacted}. */
 export const isRedactedValue = (value?: string | null): boolean => value === REDACTION_VALUE;
 
-/** The value for display, or null when it was withheld (render a shield / "protected" label instead — never the sentinel). */
+/**
+ * The value for display, or null when it was withheld (render a shield / "protected" label instead — never the sentinel).
+ * A missing value comes back as '', so null always means withheld: Core sends null for a field that is simply empty.
+ */
 export const revealedValue = (redactedFields: readonly (string | null)[] | null | undefined, fieldId: string, value: string | null | undefined): string | null =>
-  isFieldRedacted(redactedFields, fieldId, value) ? null : (value ?? null);
+  isFieldRedacted(redactedFields, fieldId, value) ? null : (value ?? '');

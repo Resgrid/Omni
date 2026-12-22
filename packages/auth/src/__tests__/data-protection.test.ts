@@ -112,5 +112,8 @@ describe('REDACTED sentinel helpers', () => {
     expect(isRedactedValue('REDACTED')).toBe(true);
     expect(revealedValue(['calls.address'], ProtectedFieldIds.callAddress, 'REDACTED')).toBeNull();
     expect(revealedValue([], ProtectedFieldIds.callAddress, 'REDACTED')).toBe('REDACTED');
+    // Null means withheld and nothing else: an empty field comes back as ''.
+    expect(revealedValue([], ProtectedFieldIds.callNotes, null)).toBe('');
+    expect(revealedValue(undefined, ProtectedFieldIds.callNotes, undefined)).toBe('');
   });
 });

@@ -178,6 +178,23 @@ describe('CallAlertsHost', () => {
     expect(useCallAlertsQueueStore.getState().entries.map((entry) => entry.callId)).toEqual(['1']);
   });
 
+  it('shows no note for a call without one, and the protected label only for a withheld note', async () => {
+    // Core sends null, not '', for a call without a note (and for every note on a protected department's board).
+    await showIncoming([Object.assign(call('1'), { Note: null })]);
+
+    expect(screen.getByTestId('call-alert-name')).toHaveTextContent('Structure fire 1');
+    expect(screen.queryByTestId('call-alert-note')).toBeNull();
+
+    await act(async () => setCalls([call('0'), call('1', { Note: 'REDACTED', RedactedFields: [ProtectedFieldIds.callNotes] })]));
+    expect(screen.getByTestId('call-alert-note')).toHaveTextContent('data_protection.protected_value');
+  });
+
+  it('counts the time since a scheduled call went out, not since it was logged', async () => {
+    await showIncoming([call('1', { LoggedOnUtc: wire(NOW - 5 * 60 * 60_000), DispatchedOnUtc: wire(NOW - 5 * 60 * 60_000), ScheduledOnUtc: wire(NOW - 5_000) })]);
+
+    expect(screen.getByTestId('call-alert-elapsed')).toHaveTextContent('calls.time.just_now:0');
+  });
+
   it("skips a call that went out longer ago than a call's display time", async () => {
     await showIncoming([call('1', { DispatchedOnUtc: wire(NOW - 60 * 60_000) })]);
 
