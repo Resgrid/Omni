@@ -30,11 +30,16 @@ curl -sf "http://localhost:$port/status" | grep -q 'packager-status:running' || 
 
 # The headers both dev launchers send (expo-dev-launcher's manifest parsers): the copy is kept per method and per these
 # values, and Forwarded makes Metro answer with URLs relative to the address the app used. iOS asks with HEAD first.
-manifest_headers=(-H "expo-platform: ${platform}" -H 'accept: application/expo+json,application/json' -H "forwarded: host=\"localhost:${port}\";proto=http" -H "x-forwarded-host: localhost:${port}" -H 'x-forwarded-proto: http')
+# Then expo-updates, which loads the app for the launcher, asks again with its own Accept (its manifest is multipart).
+# That copy is needed too: without it Metro hashes the project while the app starts, and the app gives up after 60 s.
+launcher_accept='accept: application/expo+json,application/json'
+updates_accept='accept: multipart/mixed,application/expo+json,application/json'
+manifest_headers=(-H "expo-platform: ${platform}" -H "forwarded: host=\"localhost:${port}\";proto=http" -H "x-forwarded-host: localhost:${port}" -H 'x-forwarded-proto: http')
 started=$SECONDS
-manifest="$(curl -sf --max-time 300 "${manifest_headers[@]}" "http://localhost:$port/" || true)"
+manifest="$(curl -sf --max-time 300 "${manifest_headers[@]}" -H "$launcher_accept" "http://localhost:$port/" || true)"
 if [ -n "$manifest" ]; then echo "Manifest built in $((SECONDS - started)) s (a dev client waits 10 s; it now gets this copy)."; fi
-curl -sf --max-time 300 -o /dev/null -I "${manifest_headers[@]}" "http://localhost:$port/" || echo "::warning::Metro did not answer the manifest HEAD request; the app will ask Metro itself."
+curl -sf --max-time 300 -o /dev/null -I "${manifest_headers[@]}" -H "$launcher_accept" "http://localhost:$port/" || echo "::warning::Metro did not answer the manifest HEAD request; the app will ask Metro itself."
+curl -sf --max-time 300 -o /dev/null "${manifest_headers[@]}" -H "$updates_accept" "http://localhost:$port/" || echo "::warning::Metro did not answer the expo-updates manifest request; the app will ask Metro itself."
 
 # Pre-warm exactly the bundle the dev client loads: the manifest's launchAsset URL, relative to the server root (the
 # monorepo root: apps/omni/index.ts.bundle). Its query (Hermes transform, the variant's router root) keys Metro's cache,

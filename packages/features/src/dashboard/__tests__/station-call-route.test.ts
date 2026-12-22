@@ -13,6 +13,8 @@ type RouteQuery = Parameters<typeof getCallRoute>[1];
 // The server has no route: the answer is kept (for the retry time) like any other.
 const mockGetCallRoute = jest.fn(async (_query: RouteQuery) => ({ Data: null }));
 
+let mockHasApiContext = true;
+
 jest.mock('@resgrid/api', () => ({
   ...jest.requireActual('@resgrid/api'),
   getCallRoute: (_context: RouteContext, query: RouteQuery) => mockGetCallRoute(query),
@@ -20,7 +22,7 @@ jest.mock('@resgrid/api', () => ({
 
 jest.mock('@resgrid/data', () => ({
   ...jest.requireActual('@resgrid/data'),
-  hasDataApiContext: () => true,
+  hasDataApiContext: () => mockHasApiContext,
   getDataApiContext: () => ({}),
 }));
 
@@ -38,6 +40,7 @@ const requestsFor = (callId: string): number => mockGetCallRoute.mock.calls.filt
 
 beforeEach(() => {
   resetStationRoutes();
+  mockHasApiContext = true;
   mockGetCallRoute.mockClear();
 });
 
@@ -90,6 +93,14 @@ describe('the station route cache', () => {
 
   it('asks for nothing while disabled', async () => {
     const { result } = await renderHook(() => useStationCallRoute('1', STATION, 'en', true, false));
+
+    expect(result.current.status).toBe('idle');
+    expect(mockGetCallRoute).not.toHaveBeenCalled();
+  });
+
+  it('is idle, not loading, without an API context', async () => {
+    mockHasApiContext = false;
+    const { result } = await renderHook(() => useStationCallRoute('1', STATION, 'en', true));
 
     expect(result.current.status).toBe('idle');
     expect(mockGetCallRoute).not.toHaveBeenCalled();

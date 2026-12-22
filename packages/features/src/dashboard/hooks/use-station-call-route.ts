@@ -124,11 +124,11 @@ const loadRoute = async (key: string, callId: string, origin: LonLat, language: 
 export function useStationCallRoute(callId: string | null, origin: LonLat | null, language: string, metric: boolean, enabled: boolean = true): StationCallRoute {
   const longitude = origin ? origin[0] : null;
   const latitude = origin ? origin[1] : null;
-  const key = callId && longitude !== null && latitude !== null && enabled ? keyOf(callId, [longitude, latitude], language, metric) : null;
+  const key = callId && longitude !== null && latitude !== null && enabled && hasDataApiContext() ? keyOf(callId, [longitude, latitude], language, metric) : null;
   const [state, setState] = useState<{ key: string | null; value: StationCallRoute }>(() => ({ key, value: key ? (cached(key, Date.now()) ?? LOADING) : IDLE }));
 
   useEffect(() => {
-    if (!key || !callId || longitude === null || latitude === null || !hasDataApiContext()) return undefined;
+    if (!key || !callId || longitude === null || latitude === null) return undefined;
     const hit = cached(key, Date.now());
 
     if (hit) {

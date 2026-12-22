@@ -1,5 +1,6 @@
 // node --test scripts/ci/__tests__ — scripts/ci/metro-manifest-cache.mjs (the dev client's manifest, answered from a copy).
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import { after, before, describe, it } from 'node:test';
@@ -41,6 +42,31 @@ describe('manifestCacheKey', () => {
     assert.equal(manifestCacheKey({ method: 'GET', url: '/apps/omni/index.ts.bundle?platform=ios', headers: manifestHeaders }), null);
     assert.equal(manifestCacheKey({ method: 'GET', url: '/status', headers: manifestHeaders }), null);
   });
+});
+
+// The copies are kept per Accept header, so a client whose header start-metro.sh does not send misses them: Metro then
+// hashes the project while the app starts, and on a loaded runner the app gives up first.
+describe('the manifests start-metro.sh requests up front', () => {
+  const read = (file) => fs.readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8');
+  const script = read('scripts/ci/start-metro.sh');
+
+  const clients = [
+    ['the iOS dev launcher', 'node_modules/expo-dev-launcher/ios/Manifest/EXDevLauncherManifestParser.m', /setValue:@"([^"]+)" forHTTPHeaderField:@"accept"/],
+    ['the Android dev launcher', 'node_modules/expo-dev-launcher/android/src/debug/java/expo/modules/devlauncher/launcher/manifest/DevLauncherManifestParser.kt', /"accept" to "([^"]+)"/],
+    ['expo-updates on iOS', 'node_modules/expo-updates/ios/EXUpdates/AppLoader/FileDownloader.swift', /setValue\("(multipart[^"]+)", forHTTPHeaderField: "Accept"\)/],
+    ['expo-updates on Android', 'node_modules/expo-updates/android/src/main/java/expo/modules/updates/loader/FileDownloader.kt', /header\("Accept", "(multipart[^"]+)"\)/],
+  ];
+
+  for (const [client, file, pattern] of clients) {
+    it(`include the one ${client} asks for`, () => {
+      const accept = pattern.exec(read(file))?.[1];
+      assert.ok(accept, `${file} no longer sets its Accept header the way this test reads it`);
+      const assignment = script.split('\n').find((line) => line.endsWith(`_accept='accept: ${accept}'`));
+      assert.ok(assignment, `start-metro.sh does not send "accept: ${accept}"`);
+      const variable = assignment.slice(0, assignment.indexOf('='));
+      assert.ok(script.includes(`-H "$${variable}" "http://localhost:$port/"`), `start-metro.sh never requests a manifest with ${variable}`);
+    });
+  }
 });
 
 describe('createManifestCacheProxy', () => {
