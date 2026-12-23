@@ -19,11 +19,15 @@ export const pushRoute = (href: string): void => {
   router.push(href as Href);
 };
 
-/** Back when there is somewhere to go back to (a pushed screen), else replace with the fallback (a deep link or the web). */
-export const goBackOr = (fallback: string): void => {
+/**
+ * Back when there is somewhere to go back to (a pushed screen), else replace with the fallback (a deep link or the web); a
+ * route builder that refused its path (null) goes home. Screens use this and never a bare `router.back()`, which does
+ * nothing on a screen opened from a link.
+ */
+export const goBackOr = (fallback: string | null): void => {
   if (router.canGoBack()) {
     router.back();
   } else {
-    router.replace(fallback as Href);
+    router.replace((fallback ?? homeHref()) as Href);
   }
 };

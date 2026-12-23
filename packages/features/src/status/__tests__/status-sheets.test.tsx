@@ -3,7 +3,7 @@ import './test-setup';
 import { useAuthStore } from '@resgrid/auth';
 import { useCallsStore, usePersonnelStatusStore, usePersonnelStore, usePoisStore, useUnitRolesStore, useUnitsStore, useUnitStatusStore } from '@resgrid/data';
 import { type CallResultData, type PersonnelInfoResultData, type StatusesResultData, type UnitResultData, type UnitTypeStatusResultData } from '@resgrid/models';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
 
 import { CurrentStatusBadge } from '../components/current-status-badge';
@@ -94,6 +94,35 @@ describe('UnitStatusSheet', () => {
 
     await waitFor(() => expect(saveUnitStatus).toHaveBeenCalledWith({ unitId: 'u1', statusType: '30', note: '', respondingTo: '100', respondingToType: 2, roles: [{ roleId: 'r1', userId: 'user-9', name: 'Driver' }] }));
     expect(mockAcquireLocationFix).not.toHaveBeenCalled();
+  });
+
+  it('re-reads the destinations past the cache on every open, and offers the recent ones meanwhile', async () => {
+    useUnitStatusStore.setState({ loading: { destinations: true } });
+    await render(
+      <StatusProvider activeUnitId="u1" activeCallId="100">
+        <UnitStatusSheet isOpen onClose={jest.fn()} />
+      </StatusProvider>
+    );
+
+    expect(useUnitStatusStore.getState().fetchDestinationData).toHaveBeenCalledWith('u1', { bypassCache: true });
+    await fireEvent.press(screen.getByTestId('status-option-30', q));
+    await fireEvent.press(screen.getByTestId('unit-status-sheet-submit', q));
+    await waitFor(() => expect(saveUnitStatus).toHaveBeenCalledWith(expect.objectContaining({ statusType: '30', respondingTo: '100' })));
+    useUnitStatusStore.setState({ loading: {} });
+  });
+
+  it('waits for the read when the active call is not in the cached lists yet', async () => {
+    useUnitStatusStore.setState({ loading: { destinations: true } });
+    await render(
+      <StatusProvider activeUnitId="u1" activeCallId="101">
+        <UnitStatusSheet isOpen onClose={jest.fn()} />
+      </StatusProvider>
+    );
+
+    await fireEvent.press(screen.getByTestId('status-option-30', q));
+    await fireEvent.press(screen.getByTestId('unit-status-sheet-submit', q));
+    expect(saveUnitStatus).not.toHaveBeenCalled();
+    await act(async () => useUnitStatusStore.setState({ loading: {} }));
   });
 
   it('takes a live fix for a GPS-required status and refuses it without one', async () => {

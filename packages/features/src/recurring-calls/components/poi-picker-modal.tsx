@@ -106,7 +106,11 @@ export const PoiPickerModal: React.FC<PoiPickerModalProps> = ({ isOpen, onClose,
       <Pressable onPress={() => onSelect(null)} accessibilityRole="button" className="border-b border-outline-100 px-4 py-3" testID={`${testID}-none`}>
         <Text className="text-typography-700">{t('recurring_calls.poi_none')}</Text>
       </Pressable>
-      {visible.length === 0 ? renderEmpty() : <FlatList data={visible} keyExtractor={(poi: PoiResultData) => String(poi.PoiId)} renderItem={renderItem} keyboardShouldPersistTaps="handled" testID={`${testID}-list`} />}
+      {visible.length === 0 ? (
+        renderEmpty()
+      ) : (
+        <FlatList data={visible} keyExtractor={(poi: PoiResultData) => String(poi.PoiId)} renderItem={renderItem} keyboardShouldPersistTaps="handled" avoidsKeyboard testID={`${testID}-list`} />
+      )}
     </CallModalFrame>
   );
 };

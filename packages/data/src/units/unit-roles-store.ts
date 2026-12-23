@@ -22,9 +22,14 @@ interface UnitRolesData extends SliceMeta<RolesSlice> {
 
 export interface UnitRolesState extends UnitRolesData {
   fetchRoles: (options?: FetchOptions) => Promise<void>;
-  fetchRolesForUnit: (unitId: string, options?: FetchOptions) => Promise<void>;
-  fetchAssignmentsForUnit: (unitId: string, options?: FetchOptions) => Promise<void>;
-  fetchAllForUnit: (unitId: string, options?: FetchOptions) => Promise<void>;
+  /** Resolves to whether the server answered; a failed read leaves the stored copy as it was. */
+  fetchRolesForUnit: (unitId: string, options?: FetchOptions) => Promise<boolean>;
+  fetchAssignmentsForUnit: (unitId: string, options?: FetchOptions) => Promise<boolean>;
+  /**
+   * The department's seats, this unit's seats and its crew. Resolves to whether this unit's seats and crew were both read:
+   * a save replaces the whole crew, so it may only be built on them.
+   */
+  fetchAllForUnit: (unitId: string, options?: FetchOptions) => Promise<boolean>;
   /** Online only. Throws so the caller can tell the crew the save failed (Unit); the loaded seats stay. */
   assignRoles: (input: SetUnitRolesInput) => Promise<void>;
 }
@@ -37,6 +42,7 @@ export const useUnitRolesStore = create<UnitRolesState>()(
   persist(
     (set, get) => {
       runner = createSliceRunner<RolesSlice, UnitRolesState>('unit-roles', set);
+
       return {
         ...initialData(),
 
@@ -49,25 +55,31 @@ export const useUnitRolesStore = create<UnitRolesState>()(
         },
 
         fetchRolesForUnit: async (unitId, options) => {
-          await runner.run(
+          const result = await runner.run(
             'unitRoles',
             async () => unwrapList(await getRolesForUnit(getDataApiContext(), { unitId }, cacheOptions(options))),
             (list, state) => ({ rolesByUnit: { ...state.rolesByUnit, [unitId]: list } }),
             { flightKey: `unitRoles:${unitId}` }
           );
+
+          return result.ok;
         },
 
         fetchAssignmentsForUnit: async (unitId, options) => {
-          await runner.run(
+          const result = await runner.run(
             'assignments',
             async () => unwrapList(await getRoleAssignmentsForUnit(getDataApiContext(), { unitId })),
             (list, state) => ({ assignmentsByUnit: { ...state.assignmentsByUnit, [unitId]: list } }),
             { flightKey: `assignments:${unitId}`, trailing: options?.bypassCache === true }
           );
+
+          return result.ok;
         },
 
         fetchAllForUnit: async (unitId, options) => {
-          await Promise.all([get().fetchRoles(options), get().fetchRolesForUnit(unitId, options), get().fetchAssignmentsForUnit(unitId, options)]);
+          const [seats, crew] = await Promise.all([get().fetchRolesForUnit(unitId, options), get().fetchAssignmentsForUnit(unitId, options), get().fetchRoles(options)]);
+
+          return seats && crew;
         },
 
         assignRoles: async (input) => {
@@ -86,4 +98,5 @@ export const useUnitRolesStore = create<UnitRolesState>()(
 );
 
 registerPersistedStore('omni-unit-roles-storage', useUnitRolesStore);
+
 registerDataStoreReset<UnitRolesState>('unit-roles', useUnitRolesStore, initialData, () => runner.invalidate());

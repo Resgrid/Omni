@@ -66,6 +66,21 @@ describe('CallListScreen', () => {
     expect(screen.getByText('Tomorrow call')).toBeTruthy();
   });
 
+  it('re-reads who is dispatched: the calls a push names, and every open call on a pull', async () => {
+    activateVariant('responder');
+    const fetchCallDispatches = jest.fn(async () => undefined);
+    useCallsStore.setState({ calls: [makeCall('1'), makeCall('3')], fetchCallDispatches });
+    await render(<CallListScreen />);
+    fetchCallDispatches.mockClear();
+
+    await act(async () => emitRealtimeEvent('callsUpdated', '3'));
+    expect(fetchCallDispatches.mock.calls).toEqual([[['3'], { bypassCache: true }]]);
+
+    fetchCallDispatches.mockClear();
+    await act(async () => screen.getByTestId('call-list').props.refreshControl.props.onRefresh());
+    expect(fetchCallDispatches.mock.calls).toEqual([[['1', '3'], { bypassCache: true }]]);
+  });
+
   it('shows the offline banner with the queued count while offline', async () => {
     activateVariant('unit');
     jest.mocked(useNetInfo).mockReturnValue({ isConnected: false, isInternetReachable: false } as never);

@@ -1,6 +1,6 @@
 import { safeFormatTimestamp } from '@resgrid/core/utils/dates';
 import { useTranslation } from '@resgrid/i18n';
-import { Card, HStack, Pressable, Text, VStack } from '@resgrid/ui';
+import { Card, HStack, Pressable, Text, useReadableColor, useThemeColors, VStack } from '@resgrid/ui';
 import type { LucideIcon } from 'lucide-react-native';
 import { CloudOff } from 'lucide-react-native';
 import React from 'react';
@@ -32,7 +32,9 @@ export interface MemberStateCardProps {
 
 /** One of the two cards at the top of the member home: the member's current status or staffing, its colour and time. */
 export const MemberStateCard: React.FC<MemberStateCardProps> = ({ title, icon: Icon, text, unknownText, color, timestamp, detail, pendingText, isPending = false, isLoading = false, onPress, testID }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
+  const readable = useReadableColor();
 
   if (isLoading && !text) {
     return (
@@ -47,17 +49,17 @@ export const MemberStateCard: React.FC<MemberStateCardProps> = ({ title, icon: I
   const shown = pendingText || text || unknownText;
 
   const body = (
-    <Card className="bg-background-50 p-2" style={StyleSheet.flatten([styles.card, { borderLeftColor: displayColor }])} testID={testID}>
+    <Card className="bg-background-50 p-2" style={StyleSheet.flatten([styles.card, { borderLeftColor: readable.mark(displayColor) }])} testID={testID}>
       <VStack space="xs">
         <HStack className="items-center" space="sm">
           <View style={styles.iconBox} className="rounded-lg bg-typography-500">
-            <Icon size={16} color="#ffffff" />
+            <Icon size={16} color={colors.textInverse} />
           </View>
           <Text className="flex-1 text-sm font-medium text-typography-600" numberOfLines={1}>
             {title}
           </Text>
         </HStack>
-        <Text className="text-lg font-bold" style={{ color: displayColor }} numberOfLines={2} testID={`${testID}-text`}>
+        <Text className="text-lg font-bold" style={{ color: readable.text(displayColor) }} numberOfLines={2} testID={`${testID}-text`}>
           {shown}
         </Text>
         {isPending ? (

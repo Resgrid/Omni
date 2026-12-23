@@ -1,4 +1,4 @@
-import { Pressable, ScrollRow, Text } from '@resgrid/ui';
+import { CHIP_HIT_SLOP, Pressable, ScrollRow, Text } from '@resgrid/ui';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -28,6 +28,7 @@ export interface OptionChipsProps<V extends string | number> {
 export function OptionChips<V extends string | number>({ options, selected, onToggle, mode = 'single', scroll = false, accessibilityLabel, testID = 'option-chips' }: OptionChipsProps<V>) {
   const chips = options.map((option) => {
     const isSelected = selected.includes(option.value);
+
     return (
       <Pressable
         key={String(option.value)}
@@ -36,6 +37,7 @@ export function OptionChips<V extends string | number>({ options, selected, onTo
         accessibilityState={{ checked: isSelected }}
         accessibilityLabel={option.label}
         testID={`${testID}-${String(option.value)}`}
+        hitSlop={CHIP_HIT_SLOP}
         className={`${scroll ? '' : 'mb-2 '}mr-2 flex-row items-center rounded-full border px-3 py-1.5 ${isSelected ? 'border-primary-600 bg-primary-100' : 'border-outline-300 bg-background-0'}`}
       >
         {option.color ? <View style={StyleSheet.flatten([styles.swatch, { backgroundColor: option.color }])} /> : null}

@@ -15,7 +15,7 @@ import { activateVariant, hidden } from '../../calls/__tests__/test-utils';
 import { DueChecksCard } from '../components/due-checks-card';
 import { mergeDuePages } from '../hooks/use-checklists';
 import { dueFilterCounts, filterDefinitions, filterDueChecks, filterHistory, historyOutcome, matchesQuery } from '../lib/checklist-filters';
-import { applyAnswer, checklistErrorKey, checklistFailed, missingAnswers, visibleChecklistItems } from '../lib/checklist-form';
+import { applyAnswer, checklistErrorKey, checklistFailed, invalidNumberAnswers, missingAnswers, visibleChecklistItems, withServerNumbers } from '../lib/checklist-form';
 import { registerChecklistRunWriter, resetChecklistRunWriterForTests } from '../runtime';
 import ChecklistsScreen from '../screens/checklists';
 
@@ -212,6 +212,27 @@ describe('checklist form', () => {
   });
 });
 
+describe('checklist numbers', () => {
+  const pressure = item('psi', 3, { Minimum: 5, Maximum: 12, RequireNoteOnFail: true });
+  const numberForm: ChecklistForm = { ...form, Sections: [{ Id: 's1', Name: 'Air', Items: [pressure, item('count', 4), item('why', 5, { VisibleWhen: { ItemId: 'psi', EqualsValue: '7.5' } })] }] };
+  const typed = (Value: string, ItemId = 'psi') => ({ ItemId, Status: 1, Value });
+
+  it('reads a decimal comma as the number it is and sends the server a point', () => {
+    expect(checklistFailed(pressure, typed('7,5'))).toBe(false);
+    expect(checklistFailed(pressure, typed('12,5'))).toBe(true);
+    expect(withServerNumbers(numberForm, [typed('7,5'), typed('a, b', 'why')])).toEqual([typed('7.5'), typed('a, b', 'why')]);
+    expect(visibleChecklistItems(numberForm, [typed('7,5')]).map((entry) => entry.Id)).toEqual(['psi', 'count', 'why']);
+    expect(missingAnswers(numberForm, { Revision: 0, Answers: [typed('7,5')] })).toEqual([]);
+  });
+
+  it('names text that is not a number, and a negative quantity, before the server refuses the run', () => {
+    const invalid = (...Answers: ReturnType<typeof typed>[]) => invalidNumberAnswers(numberForm, { Revision: 0, Answers }).map((entry) => entry.Id);
+    expect(invalid(typed('7 psi'), typed('-1', 'count'))).toEqual(['psi', 'count']);
+    expect(invalid(typed('7,5'), typed('1,234', 'count'))).toEqual(['count']);
+    expect(missingAnswers(numberForm, { Revision: 0, Answers: [typed('abc', 'count')] }).map((entry) => entry.Id)).toEqual(['count']);
+  });
+});
+
 describe('checklists screen', () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -311,6 +332,24 @@ describe('checklists screen', () => {
     await fireEvent.press(screen.getByTestId('checklist-submit', hidden));
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ submit: true, input: expect.objectContaining({ Answers: [{ ItemId: 'lights', Status: 1, Value: 'pass' }] }) })));
     await waitFor(() => expect(screen.getByTestId('checklist-run-state', hidden)).toHaveTextContent(/checklists.labels.Submitted/));
+  });
+
+  it('submits a number typed with a decimal comma as the server reads it', async () => {
+    const numberRun = run({ Form: { ...form, Sections: [{ Id: 's1', Name: 'Air', Items: [item('psi', 3, { Required: true })] }] } });
+    mockPreview.mockResolvedValue(numberRun);
+    const save = jest.fn(async () => ({ outcome: 'sent' as const, run: numberRun }));
+    registerChecklistRunWriter({ save });
+    await render(<ChecklistsScreen />);
+    await waitFor(() => expect(screen.getByTestId('checklist-open-occ1')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('checklist-open-occ1'));
+    await waitFor(() => expect(screen.getByTestId('checklist-answer-text', hidden)).toBeTruthy());
+    await fireEvent.changeText(screen.getByTestId('checklist-answer-text', hidden), '7,5x');
+    await fireEvent.press(screen.getByTestId('checklist-submit', hidden));
+    await waitFor(() => expect(screen.getByTestId('checklist-run-error', hidden)).toHaveTextContent('checklists.errors.number'));
+    expect(save).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByTestId('checklist-answer-text', hidden), '7,5');
+    await fireEvent.press(screen.getByTestId('checklist-submit', hidden));
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ input: expect.objectContaining({ Answers: [{ ItemId: 'psi', Status: 1, Value: '7.5' }] }) })));
   });
 
   it('starts an on-demand form locally and lets a different member witness a run from history', async () => {

@@ -3,7 +3,7 @@ import { callDisplayName, revealedCallText } from '@resgrid/features/calls';
 import { formatResponseSeconds, minutesSinceUtc, ResponseCodeChip } from '@resgrid/features/runcards';
 import { useTranslation } from '@resgrid/i18n';
 import type { AwaitingResourceRequirementData, AwaitingResourcesCallData, DispatchResponseCodeData } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, HStack, Pressable, Text, VStack } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, HStack, Pressable, Text, useThemeColors, VStack } from '@resgrid/ui';
 import { MapPin, Send } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -28,6 +28,7 @@ const FALLBACK_PRIORITY_COLOR = '#6b7280';
 
 /** One requirement of a waiting call: what is awaited, what went instead, and the units that could go now. */
 const RequirementBlock: React.FC<Omit<AwaitingCallCardProps, 'onOpenCall'> & { requirement: AwaitingResourceRequirementData }> = ({ call, requirement, canAct, busyKeys, responseCodes, now, onDispatch, onDismiss }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const waiting = minutesSinceUtc(requirement.CreatedOn, now);
   const testID = `awaiting-requirement-${requirement.CallOutstandingRequirementId}`;
@@ -85,7 +86,7 @@ const RequirementBlock: React.FC<Omit<AwaitingCallCardProps, 'onOpenCall'> & { r
                       <ButtonSpinner />
                     ) : (
                       <View>
-                        <Send size={14} color="#ffffff" />
+                        <Send size={14} color={colors.textInverse} />
                       </View>
                     )}
                     <ButtonText>{t('awaiting_resources.dispatch')}</ButtonText>

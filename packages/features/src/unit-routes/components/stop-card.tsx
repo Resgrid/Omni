@@ -8,6 +8,7 @@ import { StyleSheet } from 'react-native';
 
 import { formatRouteTime } from '../lib/route-format';
 import { type StopActionKind, stopActions, stopStatusLook } from '../lib/route-status';
+import { StatusLookBadge } from './status-look-badge';
 
 const STATUS_ICONS: Readonly<Record<number, LucideIcon>> = { 0: Circle, 1: Clock, 2: CircleCheck, 3: SkipForward };
 
@@ -60,16 +61,12 @@ export const StopCard: React.FC<StopCardProps> = React.memo(({ stop, isCurrent =
           <VStack className="flex-1" space="xs">
             <HStack space="sm" className="flex-wrap items-center">
               <Text className="text-base font-semibold text-typography-900">{stop.Name}</Text>
-              <View style={StyleSheet.flatten([styles.badge, { backgroundColor: `${look.color}33` }])}>
-                <Text className="text-xs font-semibold" style={{ color: look.color }} testID={`${cardTestId}-status`}>
-                  {t(look.labelKey)}
-                </Text>
-              </View>
+              <StatusLookBadge look={look} textTestID={`${cardTestId}-status`} />
             </HStack>
             {stop.Address ? (
               <HStack space="xs" className="items-center">
                 <View>
-                  <MapPin size={12} color="#9ca3af" />
+                  <MapPin size={12} color={colors.token('typography-500')} />
                 </View>
                 <Text className="flex-1 text-sm text-typography-600" numberOfLines={1}>
                   {stop.Address}
@@ -79,7 +76,7 @@ export const StopCard: React.FC<StopCardProps> = React.memo(({ stop, isCurrent =
             {stop.ContactId || stop.ContactName ? (
               <HStack space="xs" className="items-center">
                 <View>
-                  <User size={12} color="#9ca3af" />
+                  <User size={12} color={colors.token('typography-500')} />
                 </View>
                 <Text className="text-sm text-primary-600">{stop.ContactName || t('routes.contact')}</Text>
               </HStack>
@@ -94,6 +91,7 @@ export const StopCard: React.FC<StopCardProps> = React.memo(({ stop, isCurrent =
           {actions.map((kind) => {
             const action = ACTIONS[kind];
             const ActionIcon = action.icon;
+
             return (
               <Pressable
                 key={kind}
@@ -123,7 +121,6 @@ StopCard.displayName = 'StopCard';
 
 const styles = StyleSheet.create({
   statusIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   actionIcon: { marginRight: 6 },
   busy: { opacity: 0.5 },
 });

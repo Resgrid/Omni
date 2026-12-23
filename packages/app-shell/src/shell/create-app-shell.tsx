@@ -4,13 +4,13 @@ import { isDev, recordUserActivity } from '@resgrid/core';
 import { useBadgeCountLookup } from '@resgrid/data';
 import { AppBarExitContext, BottomInsetConsumedContext, contentOnFill, formatBadgeCount, TAB_BAR_SAFE_AREA_INSETS, useThemeColors } from '@resgrid/ui';
 import { Stack, Tabs } from 'expo-router';
-import React, { type ComponentType, useCallback, useMemo, useRef } from 'react';
-import { type ColorValue, StyleSheet, View } from 'react-native';
+import React, { type ComponentProps, type ComponentType, useCallback, useEffect, useMemo, useRef } from 'react';
+import { type ColorValue, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ShellGate } from '../gate/shell-gate';
 import { useShellTranslation } from '../i18n';
-import type { NavRegistry } from '../nav/define-nav';
+import { type NavRegistry, navRouteName } from '../nav/define-nav';
 import { buildTabScreens, findUnregisteredRoutes } from '../nav/filter';
 import { useNavFilterContext, useNavLabel } from '../nav/use-nav-items';
 import { getShellNav } from '../runtime/shell-config';
@@ -22,6 +22,7 @@ import { RegisteredProviders } from './registered-providers';
 import { ShellProvider, useShell } from './shell-context';
 import { DrawerSidebar, InlineSidebar } from './sidebar';
 import { isInlineSidebarShown } from './sidebar-mode';
+import { TabScreenVisit } from './tab-screen-visit';
 
 /**
  * Activity for the personal lock, the shared-session idle timer and the wall-display update restart, at most every 5 s
@@ -29,10 +30,15 @@ import { isInlineSidebarShown } from './sidebar-mode';
  */
 const ACTIVITY_THROTTLE_MS = 5_000;
 
+/** At a desk most work is typing and scrolling, which the shell's touch responder never sees, nor anything inside a dialog. */
+const WEB_ACTIVITY_EVENTS = ['keydown', 'pointerdown', 'wheel'] as const;
+
+const WEB_ACTIVITY_LISTENER = { capture: true, passive: true } as const;
+
 function useActivityCapture(): () => boolean {
   const last = useRef(0);
 
-  return useCallback(() => {
+  const onActivity = useCallback(() => {
     const now = Date.now();
 
     if (now - last.current >= ACTIVITY_THROTTLE_MS) {
@@ -45,12 +51,27 @@ function useActivityCapture(): () => boolean {
     // Observe only: never take the responder from the touched control.
     return false;
   }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return undefined;
+
+    for (const name of WEB_ACTIVITY_EVENTS) document.addEventListener(name, onActivity, WEB_ACTIVITY_LISTENER);
+
+    return () => {
+      for (const name of WEB_ACTIVITY_EVENTS) document.removeEventListener(name, onActivity, WEB_ACTIVITY_LISTENER);
+    };
+  }, [onActivity]);
+
+  return onActivity;
 }
+
+type TabScreenLayout = NonNullable<ComponentProps<typeof Tabs>['screenLayout']>;
 
 /**
  * Tabs generated from the nav registry: every registered route gets a screen; only available `tab` entries a button.
  * The tab bar keeps itself clear of the home indicator, so the screens above it tell their bottom controls (FABs,
- * composers) not to (`BottomInsetConsumedContext`); the shell's content already pads the sides (ShellFrame).
+ * composers) not to (`BottomInsetConsumedContext`); the shell's content already pads the sides (ShellFrame). Tabs and
+ * menu screens stay mounted; detail and form routes (placement `hidden`) live for one visit (`TabScreenVisit`).
  */
 export function RegistryTabs({ nav }: { nav: NavRegistry }) {
   const context = useNavFilterContext();
@@ -77,10 +98,15 @@ export function RegistryTabs({ nav }: { nav: NavRegistry }) {
     [nav]
   );
 
+  // Expo Router drops a `layout` given to one Tabs.Screen, so the navigator's layout picks the detail and form routes.
+  const visitRoutes = useMemo(() => new Set(nav.entries.filter((entry) => !(entry.staysMounted ?? entry.placement !== 'hidden')).map((entry) => navRouteName(entry))), [nav]);
+  const screenLayout = useCallback<TabScreenLayout>(({ route, children }) => (visitRoutes.has(route.name.replace(/\/index$/, '')) ? <TabScreenVisit route={route}>{children}</TabScreenVisit> : children), [visitRoutes]);
+
   return (
     <BottomInsetConsumedContext.Provider value>
       <Tabs
         backBehavior="history"
+        screenLayout={screenLayout}
         safeAreaInsets={TAB_BAR_SAFE_AREA_INSETS}
         screenListeners={screenListeners}
         screenOptions={{
@@ -100,6 +126,7 @@ export function RegistryTabs({ nav }: { nav: NavRegistry }) {
               name={screen.name}
               options={{
                 title: screen.title,
+                tabBarLabel: screen.tabLabel,
                 tabBarButtonTestID: screen.entry.testID ?? `${screen.entry.id}-tab`,
                 tabBarBadge: badge ? formatBadgeCount(badge) : undefined,
                 tabBarBadgeStyle: { backgroundColor: colors.error, color: contentOnFill(colors.error) },

@@ -1,7 +1,7 @@
 import type { CallListItem } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { DispatchedEventResultData } from '@resgrid/models';
-import { htmlToPlainText, Pressable, Text, TypeIcon } from '@resgrid/ui';
+import { contentOnFill, htmlToPlainText, Pressable, Text, tintOf, TypeIcon } from '@resgrid/ui';
 import { MapPin, Phone, Timer, TriangleAlert } from 'lucide-react-native';
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -178,7 +178,7 @@ export const CallCard: React.FC<CallCardProps> = React.memo(function CallCard({
             </Text>
           ) : null}
           {!isWall && nature ? (
-            <View style={styles.nature}>
+            <View style={StyleSheet.flatten([styles.nature, { backgroundColor: tintOf(contentOnFill(textColor), '40') }])} testID={`${rowTestId}-nature`}>
               <Text style={StyleSheet.flatten([styles.natureText, { color: textColor }])} numberOfLines={3}>
                 {nature}
               </Text>
@@ -224,6 +224,6 @@ const styles = StyleSheet.create({
   address: { fontSize: 14, flexShrink: 1 },
   wallAddress: { fontSize: 22, flexShrink: 1 },
   timers: { fontSize: 12, fontWeight: '700', marginTop: 4 },
-  nature: { marginTop: 8, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.35)', padding: 8 },
+  nature: { marginTop: 8, borderRadius: 8, padding: 8 },
   natureText: { fontSize: 14, lineHeight: 20 },
 });

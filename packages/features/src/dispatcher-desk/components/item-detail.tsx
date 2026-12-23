@@ -5,7 +5,25 @@ import { callRoutes, useCallDispatchNow } from '@resgrid/features/calls';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { DispatcherMessageDeliveryState, DispatcherMessageDirection, type DispatcherQueueItemData, type DispatcherQueueItemDetailData, DispatcherQueueItemOutcome } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, HStack, Input, InputField, KeyboardAwareScrollView, Loading, Pressable, Text, Textarea, TextareaInput, useThemeColors, useToast, VStack, ZeroState } from '@resgrid/ui';
+import {
+  Button,
+  ButtonSpinner,
+  ButtonText,
+  CHIP_HIT_SLOP,
+  HStack,
+  Input,
+  InputField,
+  KeyboardAwareScrollView,
+  Loading,
+  Pressable,
+  Text,
+  Textarea,
+  TextareaInput,
+  useThemeColors,
+  useToast,
+  VStack,
+  ZeroState,
+} from '@resgrid/ui';
 import { useRouter } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
 import { ArrowRightLeft, CheckCircle2, ChevronDown, ChevronRight, ExternalLink, FilePlus2, Languages, Link2, Phone, PhoneCall, Send, StickyNote, Undo2 } from 'lucide-react-native';
@@ -233,6 +251,7 @@ const Composer: React.FC<{ item: DispatcherQueueItemData; canReply: boolean }> =
             onPress={() => setMode('reply')}
             accessibilityRole="radio"
             accessibilityState={{ checked: !asNote }}
+            hitSlop={CHIP_HIT_SLOP}
             className={`rounded-full px-3 py-1 ${!asNote ? 'bg-primary-500' : 'bg-background-100'}`}
             testID="desk-composer-reply"
           >
@@ -245,6 +264,7 @@ const Composer: React.FC<{ item: DispatcherQueueItemData; canReply: boolean }> =
           onPress={() => setMode('note')}
           accessibilityRole="radio"
           accessibilityState={{ checked: asNote }}
+          hitSlop={CHIP_HIT_SLOP}
           className={`rounded-full px-3 py-1 ${asNote ? 'bg-warning-500' : 'bg-background-100'}`}
           testID="desk-composer-note"
         >

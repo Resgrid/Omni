@@ -839,7 +839,8 @@
       "retry": "تعذر إكمال المزامنة. تم الاحتفاظ بعملك المحلي.",
       "storage_full": "تم بلوغ الحد المحلي للمسودات أو الأدلة.",
       "validation": "تحقق من الإجابات المطلوبة والتواريخ والملاحظات والأدلة، ثم أعد المحاولة.",
-      "scan_not_available": "لا يمكن بدء قائمة التحقق هذه هنا. قد تكون تابعة لوحدة أخرى أو يلزم بدؤها عبر الويب."
+      "scan_not_available": "لا يمكن بدء قائمة التحقق هذه هنا. قد تكون تابعة لوحدة أخرى أو يلزم بدؤها عبر الويب.",
+      "number": "أدخل رقمًا بسيطًا مثل 12.5 دون فواصل للآلاف."
     },
     "labels": {
       "Actions": "الإجراءات",
@@ -1256,7 +1257,8 @@
       "website": "Opens the website"
     },
     "all_categories": "All",
-    "not_found": "Contact not found"
+    "not_found": "Contact not found",
+    "saved_copy": "تعذر التحديث. هذه آخر نسخة محفوظة على هذا الجهاز وقد تكون قديمة."
   },
   "data_protection": {
     "conceal": "إخفاؤها مجددًا",
@@ -2482,7 +2484,9 @@
       "unpaidBreak": "استراحة غير مدفوعة (دقيقة)",
       "queued": "Entries saved on this device. They send when you are back online.",
       "rejected": "The server refused these entries. Review them in Pending sync.",
-      "saved": "Entries saved."
+      "saved": "Entries saved.",
+      "discardTitle": "هل تريد تجاهل الإدخالات غير المحفوظة؟",
+      "discardBody": "لم يتم حفظ إدخالات الوقت التي غيّرتها هنا. سيؤدي فتح يوم أو تقرير آخر إلى تجاهلها."
     },
     "title": "عمليات النشر",
     "usage": {
@@ -3036,7 +3040,11 @@
     "no_call_records": "No Records for this call yet.",
     "remove_attachment": "Remove attachment",
     "remove_row": "Remove row",
-    "definition_missing": "هذا السجل غير مرتبط بأي نموذج، لذا لا يمكن عرض حقوله."
+    "definition_missing": "هذا السجل غير مرتبط بأي نموذج، لذا لا يمكن عرض حقوله.",
+    "field_number": "أدخل رقمًا بسيطًا مثل 12.5 دون فواصل للآلاف.",
+    "field_range": "هذه القيمة خارج النطاق المسموح به.",
+    "field_length": "هذا النص طويل جدًا.",
+    "concealed_edits": "لم تُحفظ تغييراتك على الحقول المحمية بعد. اكشف البيانات المحمية ثم احفظ مرة أخرى."
   },
   "roles": {
     "modal": {
@@ -3053,7 +3061,8 @@
     "not_qualified": "Not qualified",
     "saved_successfully": "Role assignments saved",
     "search_people": "Search people",
-    "tap_to_assign": "Tap to assign someone to {{role}}"
+    "tap_to_assign": "Tap to assign someone to {{role}}",
+    "load_error": "تعذر تحميل الطاقم الحالي. أعد تحميله قبل الحفظ."
   },
   "routes": {
     "acknowledge": "تأكيد",
@@ -3591,7 +3600,8 @@
     "webrtc_not_supported": "تشغيل WebRTC قريبًا",
     "loading": "Loading video feeds...",
     "name_required": "Enter a name for the feed",
-    "url_invalid": "Enter a valid http, https or rtsp address"
+    "url_invalid": "Enter a valid http, https or rtsp address",
+    "coordinate_invalid": "أدخل رقمًا من -{{max}} إلى {{max}}"
   },
   "weather_alerts": {
     "activeAlerts": "التنبيهات النشطة",
@@ -3705,7 +3715,8 @@
       "zone_code": "رمز المنطقة",
       "zone_name": "Name",
       "zone_radius": "Radius (miles)",
-      "zones": "Zones"
+      "zones": "Zones",
+      "radius_invalid": "أدخل نصف قطر أكبر من 0، مثل 25 أو 12.5."
     },
     "settings_title": "Weather Alert Settings",
     "errorLoading": "فشل في تحميل تنبيهات الطقس",

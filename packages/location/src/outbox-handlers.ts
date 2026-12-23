@@ -16,18 +16,20 @@ interface IdempotentBody {
 
 /**
  * Location writes (plan §8.3/§8.5): 401 and "no session" wait for auth (a 401 refusing the action itself is permanent);
- * network/timeout wait for connectivity, a department lock (423) for its release;
+ * network waits for connectivity, a timeout backs off on its own, a department lock (423) for its release;
  * 408/429/5xx retry with backoff; any other 4xx — or a 200 whose envelope says `failure` — is a permanent refusal
  * (dead-lettered; the next fix for the same target replaces it through the coalesce key).
  */
 export const classifyLocationError = (error: unknown): OutboxErrorClass => {
   if (error instanceof V4FailureError) return 'permanent';
+
   if (isApiError(error)) {
     switch (error.kind) {
       case 'no_session':
         return 'auth';
-      case 'network':
       case 'timeout':
+        return 'timeout';
+      case 'network':
       case 'canceled':
         return 'network';
       case 'http': {
@@ -38,18 +40,23 @@ export const classifyLocationError = (error: unknown): OutboxErrorClass => {
         if (isDepartmentLocked(error)) return 'network';
 
         if (status === 408 || status === 429) return 'retry';
+
         if (status >= 400 && status < 500) return 'permanent';
+
         return 'retry';
       }
+
       default:
         return 'retry';
     }
   }
+
   return defaultClassify(error);
 };
 
 const ensureSucceeded = (result: SaveUnitLocationResult): SaveUnitLocationResult => {
   if (isV4Failure(result)) throw new V4FailureError(result);
+
   return result;
 };
 
@@ -75,6 +82,7 @@ export const createPersonLocationHandler = (options: RegisterLocationOutboxHandl
   type: LOCATION_PERSON_EVENT,
   async send(event, context) {
     const body: PersonnelLocationInput & IdempotentBody = { ...event.payload, IdempotencyKey: context.idempotencyKey };
+
     return ensureSucceeded(await setPersonLocation(options.getApiContext(), body));
   },
   classify: (error) => classifyLocationError(error),
@@ -90,6 +98,7 @@ export const createUnitLocationHandler = (options: RegisterLocationOutboxHandler
   type: LOCATION_UNIT_EVENT,
   async send(event, context) {
     const body: UnitLocationInput & IdempotentBody = { ...event.payload, IdempotencyKey: context.idempotencyKey };
+
     return ensureSucceeded(await setUnitLocation(options.getApiContext(), body));
   },
   classify: (error) => classifyLocationError(error),
@@ -109,5 +118,6 @@ export function registerLocationOutboxHandlers(options: RegisterLocationOutboxHa
   const targets = options.targets ?? (['person', 'unit'] as const);
   const register = <P>(handler: OutboxHandler<P, SaveUnitLocationResult>): (() => void) => (options.registry ? options.registry.register(handler) : registerOutboxHandler(handler));
   const disposers = targets.map((target) => (target === 'person' ? register(createPersonLocationHandler(options)) : register(createUnitLocationHandler(options))));
+
   return () => disposers.forEach((dispose) => dispose());
 }

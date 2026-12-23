@@ -7,13 +7,14 @@ import { navigationRoutes } from '@resgrid/features/navigation/routes';
 import { ROUTE_START_COLOR } from '@resgrid/features/route-plans/lib/route-plan-preview';
 import { useTranslation } from '@resgrid/i18n';
 import type { RouteDirectionWaypointData } from '@resgrid/models';
-import { Button, ButtonText, HStack, Loading, Pressable, ScreenHeader, ScrollView, Text, useToast, View, VStack, ZeroState } from '@resgrid/ui';
+import { Button, ButtonText, HStack, Loading, Pressable, ScreenHeader, ScrollView, Text, useReadableColor, useThemeColors, useToast, View, VStack, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ExternalLink, Map as MapIcon, Navigation } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { RouteStats } from '../components/route-stats';
+import { StopOrderDot } from '../components/status-look-badge';
 import { isRouteStartPending } from '../lib/call-run';
 import { formatArrivalTime, formatDistance, formatDuration, formatRouteTime } from '../lib/route-format';
 import { isMappable, parseRouteGeometry } from '../lib/route-geo';
@@ -34,7 +35,9 @@ export interface RouteDirectionsScreenProps {
  * remaining stops where the install can navigate (`/navigate`), and hand-off of a stop to the crew's navigation app.
  */
 export default function RouteDirectionsScreen({ instanceId: instanceIdProp, renderMap }: RouteDirectionsScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
+  const readable = useReadableColor();
   const timeZone = useDepartmentTimeZone();
   const toast = useToast();
   const handoff = useNavigationHandoff();
@@ -119,7 +122,7 @@ export default function RouteDirectionsScreen({ instanceId: instanceIdProp, rend
           {inAppNavigation && next && instanceId ? (
             <Button onPress={() => pushRoutePath(router, navigationRoutes.toRouteStops(instanceId))} testID="route-directions-navigate" style={{ minHeight: 52 }}>
               <View style={styles.buttonIcon}>
-                <Navigation size={16} color="#ffffff" />
+                <Navigation size={16} color={colors.textInverse} />
               </View>
               <ButtonText>{t('navigation.navigate')}</ButtonText>
             </Button>
@@ -127,7 +130,7 @@ export default function RouteDirectionsScreen({ instanceId: instanceIdProp, rend
           {next ? (
             <Button variant={inAppNavigation ? 'outline' : 'solid'} onPress={() => void navigateTo(next)} testID="route-directions-open-next" style={{ minHeight: 52 }}>
               <View style={styles.buttonIcon}>
-                <ExternalLink size={16} color="#ffffff" />
+                <ExternalLink size={16} color={inAppNavigation ? colors.primaryStrong : colors.textInverse} />
               </View>
               <ButtonText>{t('unit_routes.navigate_to_next', { name: next.Name ?? '' })}</ButtonText>
             </Button>
@@ -141,13 +144,11 @@ export default function RouteDirectionsScreen({ instanceId: instanceIdProp, rend
 
               return (
                 <HStack key={id} space="md" className="items-center border-b border-outline-100 py-3" testID={`route-directions-waypoint-${id}`}>
-                  <View style={StyleSheet.flatten([styles.order, { backgroundColor: look.color }])}>
-                    <Text className="text-xs font-bold text-typography-0">{waypoint.IsRouteStart === true ? startLabel : String(waypoint.StopOrder)}</Text>
-                  </View>
+                  <StopOrderDot color={look.color} label={waypoint.IsRouteStart === true ? startLabel : String(waypoint.StopOrder)} />
                   <VStack className="flex-1">
                     <Text className={`font-semibold ${isStopDone(waypoint.Status) ? 'text-typography-400' : 'text-typography-900'}`}>{waypoint.Name || t('routes.destination')}</Text>
                     {waypoint.Address ? <Text className="text-xs text-typography-500">{waypoint.Address}</Text> : null}
-                    <Text className="text-xs" style={{ color: look.color }}>
+                    <Text className="text-xs" style={{ color: readable.text(look.color) }}>
                       {t(look.labelKey)}
                     </Text>
                     {!isStopDone(waypoint.Status) && waypoint.EtaUtc ? (
@@ -158,7 +159,7 @@ export default function RouteDirectionsScreen({ instanceId: instanceIdProp, rend
                   </VStack>
                   {isStopDone(waypoint.Status) ? null : (
                     <Pressable onPress={() => void navigateTo(waypoint)} accessibilityRole="button" accessibilityLabel={t('routes.open_in_maps')} testID={`route-directions-navigate-${id}`} className="p-3">
-                      <Navigation size={18} color="#2563eb" />
+                      <Navigation size={18} color={colors.primaryStrong} />
                     </Pressable>
                   )}
                 </HStack>
@@ -172,6 +173,5 @@ export default function RouteDirectionsScreen({ instanceId: instanceIdProp, rend
 }
 
 const styles = StyleSheet.create({
-  order: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   buttonIcon: { marginRight: 6 },
 });

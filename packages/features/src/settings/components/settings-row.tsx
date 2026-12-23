@@ -29,7 +29,8 @@ export interface SettingsRowProps {
 /** One row: a label, an optional value and, when it does something, a chevron and the button role. */
 export const SettingsRow: React.FC<SettingsRowProps> = ({ label, value, description, onPress, tone = onPress ? 'link' : 'default', isDisabled = false, badge, testID }) => {
   const colors = useThemeColors();
-  const labelClass = tone === 'danger' ? 'text-error-600' : tone === 'link' ? 'text-info-600' : 'text-typography-900';
+  const labelClass = tone === 'danger' ? 'text-error-600' : tone === 'link' ? 'text-info-700' : 'text-typography-900';
+
   const content = (
     <HStack className="items-center justify-between py-2" space="md">
       <VStack className="flex-1">
@@ -61,7 +62,9 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({ label, value, descript
       </HStack>
     </HStack>
   );
+
   const accessibilityLabel = [label, value, description, badge].filter(Boolean).join(', ');
+
   return onPress ? (
     <Pressable onPress={onPress} disabled={isDisabled} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled: isDisabled }} testID={testID} className="px-1">
       {content}

@@ -3,7 +3,7 @@ import { PENDING_SEQ_BASE, useChatStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { type ChatMessageResultData } from '@resgrid/models';
 import { useRealtimeEvent } from '@resgrid/realtime';
-import { BottomAnchoredKeyboardView, FlatList, HStack, Loading, Pressable, Text, useBottomSafeAreaInset, useThemeColors, useToast, View, ZeroState } from '@resgrid/ui';
+import { BottomAnchoredKeyboardView, CHIP_HIT_SLOP, FlatList, HStack, Loading, Pressable, Text, useBottomSafeAreaInset, useThemeColors, useToast, View, ZeroState } from '@resgrid/ui';
 import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect } from 'expo-router';
 import { RefreshCw, Sparkles } from 'lucide-react-native';
@@ -86,6 +86,7 @@ function ChatbotContent({ keyboardOffset = 0 }: ChatbotScreenProps) {
   const send = useCallback(
     async (body: string) => {
       const result = await useChatStore.getState().sendChatbotMessage(body);
+
       if (!result.ok && result.error) toast.error(t(result.error.code === 'forbidden' ? result.error.messageKey : 'chat.send_failed'));
     },
     [t, toast]
@@ -108,6 +109,7 @@ function ChatbotContent({ keyboardOffset = 0 }: ChatbotScreenProps) {
     setIsResetting(true);
     const ok = await useChatStore.getState().newChatbotSession();
     setIsResetting(false);
+
     if (!ok) toast.error(t('chatbot.new_session_failed'));
   }, [t, toast]);
 
@@ -128,7 +130,9 @@ function ChatbotContent({ keyboardOffset = 0 }: ChatbotScreenProps) {
     };
 
     const isUnavailable = initError ? initError.code === 'not_found' || initError.code === 'forbidden' : initFetchedAt > 0;
+
     if (!initError && !isUnavailable) return <Loading testID="chatbot-loading" />;
+
     return (
       <View className="flex-1 bg-background-50" testID="chatbot-screen">
         <ZeroState
@@ -157,6 +161,7 @@ function ChatbotContent({ keyboardOffset = 0 }: ChatbotScreenProps) {
           <Text className="min-w-0 flex-1 text-xs text-typography-500">{t('chatbot.subtitle')}</Text>
         </HStack>
         <Pressable
+          hitSlop={CHIP_HIT_SLOP}
           className="flex-row items-center rounded-full bg-purple-100 px-3 py-1 dark:bg-purple-900"
           onPress={() => void startNewSession()}
           disabled={isResetting}

@@ -5,7 +5,7 @@ import { CheckInSheet, type CheckInTarget, CheckInType } from '@resgrid/features
 import { CurrentStatusBadge, PersonnelStatusSheet, UnitStatusSheet } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import type { CallResultData } from '@resgrid/models';
-import { HStack, Pressable, Text, VStack } from '@resgrid/ui';
+import { chipHitSlop, HStack, Pressable, Text, VStack } from '@resgrid/ui';
 import type { LucideIcon } from 'lucide-react-native';
 import { AlertTriangle, ClipboardCheck, ExternalLink, Info, Plus, StickyNote, UserPlus, X, Zap } from 'lucide-react-native';
 import React, { useState } from 'react';
@@ -94,6 +94,7 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ selectedCall, onCrea
                 onPress={() => useConsoleStore.getState().toggleUnitInSelection(row.UnitId)}
                 accessibilityRole="button"
                 accessibilityLabel={t('dispatch.bulk_unit_actions.remove_unit', { name: row.Name })}
+                hitSlop={chipHitSlop(4)}
                 className="mb-1 mr-1 flex-row items-center rounded-full bg-background-0 px-2 py-1"
                 testID={`console-bulk-unit-${row.UnitId}`}
               >

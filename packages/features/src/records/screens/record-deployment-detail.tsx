@@ -2,6 +2,7 @@ import { useSecurity } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 import { useRecordDeploymentsStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { Badge, BadgeText, Button, ButtonText, Divider, Heading, Loading, RefreshControl, ScreenHeader, Text, ZeroState } from '@resgrid/ui';
@@ -15,7 +16,7 @@ import { DeploymentFillItem, ReconciliationListItem } from '../components/deploy
 import { ContentFrame, DetailRow, EmptyRow, Notice, RecordsSection } from '../components/records-layout';
 import { useDepartmentReconciliation } from '../hooks/use-department-reconciliation';
 import { deploymentStatusAction, formatWhen, isConnectorOwned, reconciliationFor, reconciliationKey, statusKey } from '../lib/deployment-format';
-import { recordDetail } from '../routes';
+import { recordDetail, recordRoutes } from '../routes';
 
 export interface RecordDeploymentDetailScreenProps {
   /** Defaults to the `id` route param. */
@@ -62,7 +63,7 @@ export default function RecordDeploymentDetailScreen({ orderId: idProp, showHead
 
   return (
     <View style={styles.screen} className="bg-background-0" testID="record-deployment-screen">
-      {showHeader ? <ScreenHeader title={deployment?.OrderNumber ?? t('records.deployments')} onBack={() => router.back()} /> : null}
+      {showHeader ? <ScreenHeader title={deployment?.OrderNumber ?? t('records.deployments')} onBack={() => goBackOr(recordRoutes.recordDeployments())} /> : null}
       <ScrollView refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refresh} />} contentContainerStyle={styles.content}>
         <ContentFrame>
           {error && !deployment ? (

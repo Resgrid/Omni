@@ -7,6 +7,7 @@ import { useTranslation } from '@resgrid/i18n';
 import type { PendingShiftSignupResultData, ShiftDayResultData, ShiftResultData, ShiftTradeResultData } from '@resgrid/models';
 import { useRealtimeRefetch } from '@resgrid/realtime';
 import {
+  CHIP_HIT_SLOP,
   FlatList,
   HStack,
   Input,
@@ -306,6 +307,7 @@ export default function ShiftsScreen({ initialView }: ShiftsScreenProps) {
       accessibilityRole="button"
       accessibilityState={{ selected: isActive }}
       testID={testID}
+      hitSlop={CHIP_HIT_SLOP}
       className={`mr-2 rounded-full border px-3 py-1.5 ${isActive ? 'border-primary-600 bg-primary-100' : 'border-outline-300 bg-background-0'}`}
     >
       <Text size="xs" className={`font-medium ${isActive ? 'text-primary-700' : 'text-typography-700'}`}>

@@ -23,10 +23,12 @@ import { assertV4Success, unwrapItem, unwrapList } from '../core/envelope';
 import { type DataError, toDataError } from '../core/errors';
 import { submitWrite, type WriteResult } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
+import { concealList, concealRecord, orMissing, registerProtectedStore, remembered, withFields } from '../core/protected-rows';
 import { registerQueuedMarkerSource, withoutMarkers } from '../core/queued-markers';
 import { registerDataStoreReset } from '../core/reset';
 import { dataNow, getDataApiContext, getDataSessionScope } from '../core/runtime';
 import { createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
+import { concealCall, concealCallFile, concealCallNote, concealExtraData, concealLocationHistory, concealSiteInfo } from './protected-calls';
 
 export const CALL_NOTE_ADD_EVENT = 'calls.note.add';
 export const CALL_FILE_UPLOAD_EVENT = 'calls.file.upload';
@@ -216,6 +218,30 @@ export const searchCallNotes = (notes: CallNoteResultData[], query: string): Cal
 
   return notes.filter((note) => note.Note.toLowerCase().includes(needle) || note.FullName.toLowerCase().includes(needle));
 };
+
+const concealNotes = concealList(concealCallNote);
+const concealFiles = orMissing(concealList(concealCallFile));
+
+const concealDetail = remembered<CallDetailRecord>((record) => {
+  const concealed = withFields(record, {
+    call: orMissing(concealCall)(record.call),
+    extraData: orMissing(concealExtraData)(record.extraData),
+    notes: concealNotes(record.notes),
+    images: concealFiles(record.images),
+    files: concealFiles(record.files),
+    audio: concealFiles(record.audio),
+  });
+
+  return withFields(concealed, {
+    siteInfo: record.siteInfo ? concealSiteInfo(record.siteInfo) : record.siteInfo,
+    locationHistory: record.locationHistory ? concealLocationHistory(record.locationHistory) : record.locationHistory,
+  });
+});
+
+const concealDetails = concealRecord(concealDetail);
+
+/** What a detail record leaves on the device: site info carries signed links that expire, location history is re-read online. */
+const persistedDetails = concealRecord(remembered<CallDetailRecord>((record) => ({ ...concealDetail(record), siteInfo: undefined, locationHistory: undefined })));
 
 let runner: SliceRunner<DetailSlice, CallDetailState>;
 
@@ -417,8 +443,7 @@ export const useCallDetailStore = create<CallDetailState>()(
     dataPersistOptions<CallDetailState, Pick<CallDetailData, 'details' | 'queuedNotes' | 'queuedFiles'>>({
       name: 'omni-call-detail-storage',
       partialize: (state) => ({
-        // Site info carries signed links that expire; location history is re-read online.
-        details: Object.fromEntries(Object.entries(state.details).map(([id, record]) => [id, { ...record, siteInfo: undefined, locationHistory: undefined }])),
+        details: persistedDetails(state.details),
         queuedNotes: state.queuedNotes,
         queuedFiles: state.queuedFiles,
       }),
@@ -473,6 +498,8 @@ export const toCallFileUpload = (payload: CallFilePayload, userId: string, data:
 });
 
 registerPersistedStore('omni-call-detail-storage', useCallDetailStore);
+
+registerProtectedStore<CallDetailState>(useCallDetailStore, (state) => ({ details: concealDetails(state.details) }));
 
 registerDataStoreReset<CallDetailState>('call-detail', useCallDetailStore, initialData, () => runner.invalidate());
 

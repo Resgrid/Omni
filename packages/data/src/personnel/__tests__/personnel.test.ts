@@ -1,13 +1,14 @@
-import { getAllGroups, getAllPersonnelInfos, getAllPersonnelStaffings, getAllPersonnelStatuses, getCurrentStaffing, getCurrentStatus, savePersonStaffing, savePersonStatus } from '@resgrid/api';
+import { getAllGroups, getAllPersonnelInfos, getAllPersonnelStaffings, getAllPersonnelStatuses, getCurrentStaffing, getCurrentStatus, getPersonnelInfo, savePersonStaffing, savePersonStatus } from '@resgrid/api';
 import { defaultResetRegistry } from '@resgrid/offline';
 
 import { createDataTestRuntime, type DataTestRuntime, flush, httpError, networkError, ok, persisted } from '../../__tests__/helpers';
 import { personnelStatusOrderKey, selectPendingPersonnelWrite, usePersonnelStatusStore } from '../personnel-status-store';
-import { usePersonnelStore } from '../personnel-store';
+import { selectPersonnelFor, usePersonnelStore } from '../personnel-store';
 
 jest.mock('@resgrid/api', () => ({
   ...jest.requireActual('@resgrid/api'),
   getAllPersonnelInfos: jest.fn(),
+  getPersonnelInfo: jest.fn(),
   getAllPersonnelStatuses: jest.fn(),
   getAllPersonnelStaffings: jest.fn(),
   getAllGroups: jest.fn(),
@@ -45,6 +46,56 @@ describe('personnel store', () => {
     jest.mocked(getAllPersonnelInfos).mockRejectedValue(httpError(500));
     await usePersonnelStore.getState().fetchPersonnel();
     expect(usePersonnelStore.getState().errors.personnel?.code).toBe('server');
+  });
+
+  it('keeps a filtered list apart from the roster every picker reads, and never shows one filter the answer of another', async () => {
+    await usePersonnelStore.getState().fetchPersonnel();
+    let answerFirst: (value: never) => void = () => undefined;
+
+    jest.mocked(getAllPersonnelInfos).mockReturnValueOnce(
+      new Promise<never>((resolve) => {
+        answerFirst = resolve;
+      })
+    );
+    // SAFETY: a GetAllPersonnelInfos envelope with only the field the test reads.
+    jest.mocked(getAllPersonnelInfos).mockResolvedValueOnce(ok([{ UserId: 'station-2' }]) as never);
+    const first = usePersonnelStore.getState().fetchPersonnel({ activeFilter: 'G:1' });
+
+    await usePersonnelStore.getState().fetchPersonnel({ activeFilter: 'G:2' });
+    // SAFETY: as above.
+    answerFirst(ok([{ UserId: 'station-1' }]) as never);
+    await first;
+
+    const state = usePersonnelStore.getState();
+
+    expect(state.personnel.map((person) => person.UserId)).toEqual(['user-a']);
+    expect(selectPersonnelFor(state, 'G:2').map((person) => person.UserId)).toEqual(['station-2']);
+    expect(selectPersonnelFor(state, 'G:1')).toEqual([]);
+    expect(selectPersonnelFor(state, '')).toBe(state.personnel);
+    expect(state.loading.filteredPersonnel).toBe(false);
+    expect(persisted(runtime.kv, 'omni-personnel-storage')?.state).not.toHaveProperty('filteredPersonnel');
+  });
+
+  it("re-reads one member's row without the roster, keeping its sort weight", async () => {
+    // SAFETY: personnel envelopes with only the fields the store and the test read.
+    jest.mocked(getAllPersonnelInfos).mockResolvedValue(
+      ok([
+        { UserId: 'user-a', Status: 'Available', Weight: 3 },
+        { UserId: 'user-b', Status: 'Available', Weight: 4 },
+      ]) as never
+    );
+    await usePersonnelStore.getState().fetchPersonnel();
+    jest.mocked(getAllPersonnelInfos).mockClear();
+    // SAFETY: as above.
+    jest.mocked(getPersonnelInfo).mockResolvedValue(ok({ UserId: 'user-a', Status: 'Responding', Weight: 0 }) as never);
+    await usePersonnelStore.getState().fetchPerson('user-a');
+
+    expect(getAllPersonnelInfos).not.toHaveBeenCalled();
+    expect(getPersonnelInfo).toHaveBeenCalledWith(expect.anything(), { userId: 'user-a' });
+    expect(usePersonnelStore.getState().personnel).toEqual([
+      { UserId: 'user-a', Status: 'Responding', Weight: 3 },
+      { UserId: 'user-b', Status: 'Available', Weight: 4 },
+    ]);
   });
 });
 

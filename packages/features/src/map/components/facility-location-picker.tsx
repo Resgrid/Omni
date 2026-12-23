@@ -1,7 +1,7 @@
 import { useCustomMapsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { FullScreenLocationPicker, type PickedLocation, useLocationPickerContext } from '@resgrid/maps';
-import { Pressable, ScrollView, Text, View } from '@resgrid/ui';
+import { chipHitSlop, Pressable, ScrollView, Text, View } from '@resgrid/ui';
 import React, { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -243,6 +243,7 @@ const Chip: React.FC<{ label: string; selected: boolean; onPress: () => void; te
     onPress={onPress}
     accessibilityRole="button"
     accessibilityState={{ selected }}
+    hitSlop={chipHitSlop(4)}
     className={`mb-1 mr-2 rounded-full border px-3 py-1 ${selected ? 'border-primary-500 bg-primary-50' : 'border-outline-200 bg-background-0'}`}
     testID={testID}
   >

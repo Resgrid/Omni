@@ -1,7 +1,10 @@
+import { AxiosHeaders } from 'axios';
+
 import { isRetryableError, toApiError } from './api-error';
 import { type ApiCache, type CacheParams } from './cache';
 import { type EndpointDefinition, pathParamsOf } from './endpoint';
 import { type HttpClient, type ResgridRequestConfig } from './http-client';
+import { isProtectedRead, markProtectedRead, PROTECTED_GRANT_HEADER, type ProtectedGrantSource } from './protected-read';
 import { buildPath, buildQuery, type PathParamValue, type QueryParams, type QueryValue } from './url';
 
 /** Per-variant cache policy (omni-plan §5.5: IC caches 1–2 days, the other apps 15 min–6 h). */
@@ -19,6 +22,8 @@ export interface ApiContext {
   readonly http: HttpClient;
   readonly cache?: ApiCache;
   readonly cachePolicy?: ApiCachePolicy;
+  /** The Protected Data Grant's state (from the auth layer); absent where no grant can be held. */
+  readonly protectedGrant?: ProtectedGrantSource;
 }
 
 export const createApiContext = (context: ApiContext): ApiContext => Object.freeze({ ...context });
@@ -113,7 +118,8 @@ export const request = async <T>(ctx: ApiContext, definition: EndpointDefinition
   }
   try {
     const response = await ctx.http.axios.request<T>(config);
-    return response.data;
+    // Judged by what this attempt was sent with, not by the grant now: it may have ended while the answer was on its way.
+    return AxiosHeaders.from(response.config.headers).has(PROTECTED_GRANT_HEADER) ? markProtectedRead(response.data) : response.data;
   } catch (error) {
     throw toApiError(error);
   }
@@ -162,8 +168,8 @@ export interface FetchWithCacheArgs<T> {
 /**
  * Cached-endpoint semantics (Unit's cached client + IC's offline fallback, omni-plan §7.2):
  * fresh hit → cache; otherwise fetch; a response is only stored when the cache scope (server + identity) did not
- * change while it was in flight; empty / `not_found` payloads evict instead of being stored; when the fetch fails for a
- * retryable reason (offline, timeout, 5xx) the last stored value is served as `stale`.
+ * change while it was in flight; empty / `not_found` payloads evict instead of being stored; an answer read with the
+ * Protected Data Grant is never stored (an earlier redacted copy stays for offline use); when the fetch fails for a retryable reason (offline, timeout, 5xx) the last stored value is served as `stale`.
  */
 export const fetchWithCache = async <T>({ cache, key, params, ttlMs, enabled = true, staleOnError = true, forceRefresh = false, fetcher }: FetchWithCacheArgs<T>): Promise<CachedResult<T>> => {
   if (!cache || !enabled) {
@@ -196,7 +202,7 @@ export const fetchWithCache = async <T>({ cache, key, params, ttlMs, enabled = t
   }
   if (isEmptyPayload(data)) {
     await cache.remove(key, params);
-  } else {
+  } else if (!isProtectedRead(data)) {
     await cache.set(key, data, params, ttlMs);
   }
   return { data, source: 'network' };

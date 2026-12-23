@@ -57,7 +57,7 @@ export {
   signInWithTokens,
   useAuthStore,
 } from './session/auth-store';
-export { CLIENT_HEADER, clientHeaders, ephemeralBrowser, headerSafe, OPERATOR_ACTIVITY_HEADER, PROTECTED_GRANT_HEADER, setDeviceLabelProvider, SHARED_INSTALLATION_HEADER } from './session/client-headers';
+export { CLIENT_HEADER, clientHeaders, ephemeralBrowser, headerSafe, OPERATOR_ACTIVITY_HEADER, setDeviceLabelProvider, SHARED_INSTALLATION_HEADER } from './session/client-headers';
 export { hydrateAuthSession } from './session/hydrate-session';
 export { decodeJwtPayload, getJwtExpiryMs, profileFromIdToken } from './session/jwt';
 export {
@@ -134,15 +134,7 @@ export {
   sharedSessionsEnabled,
   SHIFT_NOTICE_SECONDS,
 } from './shared-session/shared-session-controller';
-export {
-  applySharedSessionStatus,
-  consumeSessionRestoredAtLaunch,
-  markSharedSessionLocked,
-  resetSharedSession,
-  sharedLockGeneration,
-  type SharedSessionState,
-  useSharedSessionStore,
-} from './shared-session/shared-session-store';
+export { applySharedSessionStatus, markSharedSessionLocked, resetSharedSession, sharedLockGeneration, type SharedSessionState, useSharedSessionStore } from './shared-session/shared-session-store';
 
 // Personal lock
 export { INACTIVITY_CHECK_INTERVAL_MS, type InactivityMonitorOptions, startInactivityMonitor, useInactivityLock } from './personal-lock/inactivity-monitor';
@@ -225,7 +217,6 @@ export {
   waitForStepUpApproval,
 } from './data-protection/grant-store';
 export { isFieldRedacted, isRedactedValue, type ProtectedFieldId, ProtectedFieldIds, REDACTION_VALUE, revealedValue } from './data-protection/redacted';
-export { GRANT_EXPIRY_MARGIN_MS, useProtectedGrantRefresh } from './data-protection/use-protected-grant-refresh';
 
 // Step-up for an area (round 10 A5): one sheet verifies signatures, acknowledgments, approvals and protected data, in the app.
 export {

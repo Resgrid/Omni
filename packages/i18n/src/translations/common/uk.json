@@ -839,7 +839,8 @@
       "retry": "Не вдалося завершити синхронізацію. Локальну роботу збережено.",
       "storage_full": "Досягнуто локального обмеження чернеток або доказів.",
       "validation": "Перевірте обов’язкові відповіді, дати, примітки та докази й повторіть спробу.",
-      "scan_not_available": "Цей контрольний список не можна запустити тут. Можливо, він належить іншому підрозділу або його треба запустити у вебверсії."
+      "scan_not_available": "Цей контрольний список не можна запустити тут. Можливо, він належить іншому підрозділу або його треба запустити у вебверсії.",
+      "number": "Введіть просте число, наприклад 12,5, без розділювачів тисяч."
     },
     "labels": {
       "Actions": "Дії",
@@ -1256,7 +1257,8 @@
       "website": "Opens the website"
     },
     "all_categories": "All",
-    "not_found": "Contact not found"
+    "not_found": "Contact not found",
+    "saved_copy": "Не вдалося оновити. Це остання копія, збережена на цьому пристрої, і вона може бути застарілою."
   },
   "data_protection": {
     "conceal": "Приховати знову",
@@ -2482,7 +2484,9 @@
       "unpaidBreak": "Неоплачувана перерва (хв)",
       "queued": "Entries saved on this device. They send when you are back online.",
       "rejected": "The server refused these entries. Review them in Pending sync.",
-      "saved": "Entries saved."
+      "saved": "Entries saved.",
+      "discardTitle": "Відхилити незбережені записи?",
+      "discardBody": "Змінені тут записи часу не збережено. Якщо відкрити інший день або звіт, їх буде відхилено."
     },
     "title": "Розгортання",
     "usage": {
@@ -3036,7 +3040,11 @@
     "no_call_records": "No Records for this call yet.",
     "remove_attachment": "Remove attachment",
     "remove_row": "Remove row",
-    "definition_missing": "Цей запис не пов'язаний із жодною формою, тому його поля неможливо показати."
+    "definition_missing": "Цей запис не пов'язаний із жодною формою, тому його поля неможливо показати.",
+    "field_number": "Введіть просте число, наприклад 12,5, без розділювачів тисяч.",
+    "field_range": "Це значення поза дозволеним діапазоном.",
+    "field_length": "Цей текст задовгий.",
+    "concealed_edits": "Ваші зміни в захищених полях ще не збережено. Відкрийте захищені дані та збережіть знову."
   },
   "roles": {
     "modal": {
@@ -3053,7 +3061,8 @@
     "not_qualified": "Not qualified",
     "saved_successfully": "Role assignments saved",
     "search_people": "Search people",
-    "tap_to_assign": "Tap to assign someone to {{role}}"
+    "tap_to_assign": "Tap to assign someone to {{role}}",
+    "load_error": "Не вдалося завантажити поточний екіпаж. Завантажте його ще раз перед збереженням."
   },
   "routes": {
     "acknowledge": "Підтвердити",
@@ -3591,7 +3600,8 @@
     "webrtc_not_supported": "Відтворення WebRTC незабаром",
     "loading": "Loading video feeds...",
     "name_required": "Enter a name for the feed",
-    "url_invalid": "Enter a valid http, https or rtsp address"
+    "url_invalid": "Enter a valid http, https or rtsp address",
+    "coordinate_invalid": "Введіть число від -{{max}} до {{max}}"
   },
   "weather_alerts": {
     "activeAlerts": "Активні Сповіщення",
@@ -3705,7 +3715,8 @@
       "zone_code": "Код зони",
       "zone_name": "Name",
       "zone_radius": "Radius (miles)",
-      "zones": "Zones"
+      "zones": "Zones",
+      "radius_invalid": "Введіть радіус більший за 0, наприклад 25 або 12,5."
     },
     "settings_title": "Weather Alert Settings",
     "errorLoading": "Не вдалося завантажити погодні попередження",

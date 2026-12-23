@@ -1,7 +1,7 @@
 import { safeFormatDate } from '@resgrid/core/utils/dates';
 import { useTranslation } from '@resgrid/i18n';
 import { type ChatChannelResultData } from '@resgrid/models';
-import { HStack, Pressable, Text, View, VStack } from '@resgrid/ui';
+import { HStack, Pressable, Text, useThemeColors, View, VStack } from '@resgrid/ui';
 import { Bot, Hash, Lock, MessageCircle, Siren } from 'lucide-react-native';
 import React from 'react';
 
@@ -25,9 +25,11 @@ export function UnreadPill({ count, testID }: { count: number; testID: string })
 
 /** One conversation in the list: type icon, name, topic, last activity and the unread count. */
 export const ChannelListItem: React.FC<ChannelListItemProps> = React.memo(({ channel, onPress }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const Icon = ICONS[chatSectionOf(channel)];
   const unread = channel.UnreadCount ?? 0;
+
   return (
     <Pressable
       testID={`chat-channel-${channel.ChatChannelId}`}
@@ -45,7 +47,7 @@ export const ChannelListItem: React.FC<ChannelListItemProps> = React.memo(({ cha
             <Text className={`flex-1 text-base ${unread > 0 ? 'font-bold' : 'font-medium'} text-typography-900`} numberOfLines={1}>
               {channel.Name}
             </Text>
-            {channel.IsLocked ? <Lock size={12} color="#9ca3af" /> : null}
+            {channel.IsLocked ? <Lock size={12} color={colors.token('typography-500')} /> : null}
             {channel.LastMessageOn ? <Text className="text-xs text-typography-400">{safeFormatDate(channel.LastMessageOn, 'MMM d, h:mm a', '', { utc: true })}</Text> : null}
           </HStack>
           {channel.Topic ? (

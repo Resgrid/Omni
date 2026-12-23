@@ -19,7 +19,7 @@ export const ROUTE_START_CONTINUE_SECONDS = 5;
 const PENDING = 0;
 const CHECKED_IN = 1;
 
-const panelStyle = StyleSheet.create({ panel: { backgroundColor: '#ffffff', borderRadius: 12, marginBottom: 10, padding: 16 }, button: { minHeight: 52 } });
+const panelStyle = StyleSheet.create({ panel: { borderRadius: 12, marginBottom: 10, padding: 16 }, button: { minHeight: 52 } });
 
 interface PanelButtonsProps {
   onNotYet: () => void;
@@ -62,7 +62,7 @@ export const CallArrivalPanel: React.FC<CallArrivalPanelProps> = ({ unitId, offe
   const onScene = useMemo(() => (offerOnScene && unitId ? findOnSceneStatus(sets, unit) : null), [offerOnScene, sets, unit, unitId]);
 
   return (
-    <View style={panelStyle.panel} testID="navigation-arrival-call">
+    <View style={panelStyle.panel} className="bg-background-0" testID="navigation-arrival-call">
       <Text className="text-xl font-bold">{t('navigation.arrival.title')}</Text>
       {onScene ? (
         <Button className="mt-3" style={panelStyle.button} onPress={() => setSheetOpen(true)} testID="navigation-arrival-on-scene">
@@ -155,7 +155,7 @@ const RouteStartArrivalPanel: React.FC<RouteEndpointPanelProps> = ({ routeInstan
   }, [countdown, goOn]);
 
   return (
-    <View style={panelStyle.panel} testID="navigation-arrival-route-start">
+    <View style={panelStyle.panel} className="bg-background-0" testID="navigation-arrival-route-start">
       <Text className="text-xl font-bold">{name ? t('navigation.arrival.route_start_at', { name }) : t('navigation.arrival.route_start_title')}</Text>
       <Text className="mt-1 text-base" testID="navigation-arrival-route-start-auto">
         {t('navigation.arrival.route_start_auto', { seconds: countdown })}
@@ -196,7 +196,7 @@ const RouteEndArrivalPanel: React.FC<RouteEndpointPanelProps> = ({ routeInstance
   };
 
   return (
-    <View style={panelStyle.panel} testID="navigation-arrival-route-end">
+    <View style={panelStyle.panel} className="bg-background-0" testID="navigation-arrival-route-end">
       <Text className="text-xl font-bold">{name ? t('navigation.arrival.at', { name }) : t('navigation.arrival.title')}</Text>
       <Button className="mt-3" style={panelStyle.button} onPress={() => void endRoute()} isDisabled={busy} testID="navigation-arrival-end-route">
         <ButtonText>{t('navigation.arrival.end_route')}</ButtonText>
@@ -298,7 +298,7 @@ const RouteStopArrivalPanel: React.FC<RouteStopArrivalPanelProps> = ({ unitId, o
   };
 
   return (
-    <View style={panelStyle.panel} testID="navigation-arrival-stop">
+    <View style={panelStyle.panel} className="bg-background-0" testID="navigation-arrival-stop">
       <VStack>
         <Text className="text-xl font-bold">{t('navigation.arrival.stop_title', { name: legStop?.name ?? t('navigation.arrival.stop_fallback') })}</Text>
         {countdown !== null ? (
@@ -338,7 +338,7 @@ export const PointArrivalPanel: React.FC<PointArrivalPanelProps> = ({ name, onEn
   const { t } = useTranslation();
 
   return (
-    <View style={panelStyle.panel} testID="navigation-arrival-point">
+    <View style={panelStyle.panel} className="bg-background-0" testID="navigation-arrival-point">
       <Text className="text-xl font-bold">{name ? t('navigation.arrival.at', { name }) : t('navigation.arrival.title')}</Text>
       <NotYetAndEnd onNotYet={() => useNavigationStore.getState().resumeAfterArrival()} onEnd={onEnd} testID="navigation-arrival-point" />
     </View>

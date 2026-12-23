@@ -81,12 +81,17 @@ function ChatConversationContent({ channelId, keyboardOffset = 0 }: { channelId:
     async (body: string, urgent: boolean) => {
       if (editing) {
         const ok = await useChatStore.getState().editMessage(editing.ChatMessageId, channelId, body);
-        setEditing(null);
-        if (!ok) toast.error(t('chat.edit_failed'));
-        return;
+
+        // A failed edit stays open with its text, so it can be saved again; another message picked meanwhile stays picked.
+        if (ok) setEditing((current) => (current?.ChatMessageId === editing.ChatMessageId ? null : current));
+        else toast.error(t('chat.edit_failed'));
+
+        return ok;
       }
       const result = await useChatStore.getState().sendMessage({ channelId, body, priority: urgent ? ChatMessagePriority.Urgent : ChatMessagePriority.Normal, ...(asUnitId != null ? { asUnitId } : {}) });
       if (result.outcome === 'rejected') toast.error(t('chat.send_failed'));
+
+      return true;
     },
     [asUnitId, channelId, editing, t, toast]
   );
@@ -146,7 +151,7 @@ function ChatConversationContent({ channelId, keyboardOffset = 0 }: { channelId:
         )}
         <MessageComposer
           key={editing?.ChatMessageId ?? 'new'}
-          onSend={(body, urgent) => void send(body, urgent)}
+          onSend={send}
           disabled={isReadOnly}
           placeholder={isReadOnly ? t('chat.read_only') : undefined}
           initialValue={editing?.Body ?? ''}
@@ -194,7 +199,7 @@ export default function ChatConversationScreen({ channelId: channelIdProp, keybo
   return (
     <ChatGate>
       {channelId ? (
-        <ChatConversationContent channelId={channelId} keyboardOffset={keyboardOffset} />
+        <ChatConversationContent key={channelId} channelId={channelId} keyboardOffset={keyboardOffset} />
       ) : (
         <View className="flex-1 bg-background-50" testID="chat-conversation-screen">
           <ScreenHeader title={t('chat.title')} onBack={() => router.replace('/chat')} />

@@ -209,8 +209,8 @@ describe('ActiveCallCard: releasing the crew’s own unit ("we were stood down")
 
   it('reads the newer of the call list’s and the call detail’s dispatches, so an older empty list does not hide Release', async () => {
     useCallsStore.setState({ callDispatchesFetchedAt: { '7': 100 } });
-    // SAFETY: a detail record with only the dispatches and read time the card reads.
-    useCallDetailStore.setState({ details: { '7': { extraData: { Dispatches: [{ Id: 'u1', Type: 'Unit', Name: 'Engine 1' }] }, fetchedAt: 200 } as never } });
+    // SAFETY: a detail record with only the dispatches and read time the card reads, and the notes list every record has.
+    useCallDetailStore.setState({ details: { '7': { extraData: { Dispatches: [{ Id: 'u1', Type: 'Unit', Name: 'Engine 1' }] }, notes: [], fetchedAt: 200 } as never } });
     const { unmount } = await renderWithUnit([]);
 
     expect(screen.getByTestId('unit-active-call-release')).toBeTruthy();

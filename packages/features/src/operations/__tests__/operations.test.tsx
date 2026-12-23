@@ -3,6 +3,7 @@ import '../../calls/__tests__/test-setup';
 import { featureFlagsStore, useAuthStore } from '@resgrid/auth';
 import { getActiveVariant } from '@resgrid/config';
 import { useCalOesMarsStore, useOperationsStore, useSignaturesStore } from '@resgrid/data';
+import { useDepartmentConfigStore } from '@resgrid/features/department-config';
 import {
   type Deployment,
   DeploymentFinanceMode,
@@ -16,12 +17,14 @@ import {
   TimeReportStatus,
   TimeSubjectType,
 } from '@resgrid/models';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { router } from 'expo-router';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
+import { router, usePreventRemove } from 'expo-router';
 import React from 'react';
 
 import { activateVariant, hidden } from '../../calls/__tests__/test-utils';
+import { setOtherDayDepartment } from '../../department-config/__tests__/other-day-zone';
 import { ExpensesPanel } from '../components/expenses-panel';
+import { useTimeWorkspace } from '../hooks/use-time-workspace';
 import { resolveOperationsCapabilities } from '../lib/operations-capabilities';
 import { applyToCrew, availableScopes, defaultScope, endLocalFor, entryHours, operationsErrorKey, reportForScope, scopeSubjects, sumHours, validateEntries } from '../lib/time';
 import { operationsDeployment } from '../routes';
@@ -80,6 +83,8 @@ const report = (extra: Partial<TimeReport> = {}): TimeReport => ({
   ...extra,
 });
 
+const OTHER_DAY_REPORTS = [report({ Id: 'tr9', ReportDate: '2026-10-01T00:00:00' })];
+
 describe('time helpers', () => {
   it('computes hours across midnight and flags overlaps', () => {
     expect(endLocalFor('2026-10-31T20:00', '06:00')).toBe('2026-11-01T06:00');
@@ -115,8 +120,10 @@ describe('time helpers', () => {
   it('derives what each app may do from its capabilities (no per-app fork)', () => {
     const caps = (id: Parameters<typeof activateVariant>[0]) => {
       activateVariant(id);
+
       return resolveOperationsCapabilities(getActiveVariant().capabilities);
     };
+
     expect(caps('responder')).toEqual({ editTime: true, recordUsage: true, recordExpenses: true, approveTime: true, draftF42: true, usesActiveUnit: false });
     expect(caps('unit')).toEqual({ editTime: true, recordUsage: true, recordExpenses: true, approveTime: false, draftF42: true, usesActiveUnit: true });
     expect(caps('ic')).toEqual({ editTime: true, recordUsage: false, recordExpenses: false, approveTime: true, draftF42: true, usesActiveUnit: false });
@@ -139,6 +146,8 @@ describe('operations screens', () => {
       deploymentsById: { d1: deployment() },
       timeReportsByDeployment: { d1: [report()] },
       expensesByDeployment: { d1: [] },
+      queuedTimeEntries: {},
+      queuedExpenses: {},
       usageByDeployment: { d1: [] },
       loading: {},
       errors: {},
@@ -163,6 +172,7 @@ describe('operations screens', () => {
       validation: null,
       loadAccess: jest.fn(async () => {
         useCalOesMarsStore.setState({ access: { Enabled: true, CanView: true, CanManage: true, CanSubmit: false } });
+
         return useCalOesMarsStore.getState().access;
       }),
       loadQueue: jest.fn(async () => useCalOesMarsStore.getState().queue),
@@ -250,6 +260,84 @@ describe('operations screens', () => {
     expect(saved.Entries?.[1]).toEqual(expect.objectContaining({ UnpaidBreakMinutes: 60, StartLocal: '2026-10-31T08:00' }));
     expect(saved.Entries?.[1]).not.toHaveProperty('StartTime');
     expect(screen.getByTestId('operations-message')).toHaveTextContent('operations.time.queued');
+  });
+
+  it('asks before another day discards unsaved entries, and keeps them when the person stays', async () => {
+    await render(<OperationsDeploymentScreen deploymentId="d1" />);
+    await waitFor(() => expect(screen.getByTestId('operations-time-report')).toBeTruthy());
+    await fireEvent.changeText(screen.getByTestId('operations-entry-break-1'), '60');
+    await fireEvent.press(screen.getByTestId('operations-day-next'));
+    await fireEvent.press(screen.getByTestId('operations-discard-entries-cancel', hidden));
+    expect(screen.getByTestId('operations-entry-break-1').props.value).toBe('60');
+    await fireEvent.press(screen.getByTestId('operations-day-next'));
+    await fireEvent.press(screen.getByTestId('operations-discard-entries-confirm', hidden));
+    expect(screen.queryByTestId('operations-entry-break-1')).toBeNull();
+  });
+
+  it('asks before Back discards unsaved entries, then replays it', async () => {
+    let blocked: Parameters<typeof usePreventRemove>[1];
+
+    jest.mocked(usePreventRemove).mockImplementation((prevent, callback) => {
+      blocked = prevent ? callback : undefined;
+
+      return jest.fn();
+    });
+    await render(<OperationsDeploymentScreen deploymentId="d1" />);
+    await waitFor(() => expect(screen.getByTestId('operations-time-report')).toBeTruthy());
+    expect(blocked).toBeUndefined();
+    await fireEvent.changeText(screen.getByTestId('operations-entry-break-1'), '60');
+    const repeat = jest.fn();
+
+    await act(async () => blocked?.({ data: { action: { type: 'GO_BACK' } }, repeat }));
+    expect(repeat).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('operations-discard-entries-confirm', hidden));
+    expect(repeat).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows entries and expenses saved offline after a reload, and holds submitting and signing until they are sent', async () => {
+    const { Entries } = report();
+    useOperationsStore.setState({
+      queuedTimeEntries: { w1: { timeReportId: 'tr1', entries: Entries.map((row) => ({ ...row, UnpaidBreakMinutes: 90 })) } },
+      queuedExpenses: { x1: { deploymentId: 'd1', expense: { Id: 'x1', DeploymentId: 'd1', ExpenseDate: '2026-10-31', ExpenseType: 4, Amount: 12.5, PreApproved: false, Billable: false } } },
+    });
+    await render(<OperationsDeploymentScreen deploymentId="d1" />);
+    await waitFor(() => expect(screen.getByTestId('operations-entries-unsent')).toBeTruthy());
+    // The report list lands again from the server, still without them.
+    await act(() => useOperationsStore.setState({ timeReportsByDeployment: { d1: [report()] } }));
+    expect(screen.getByTestId('operations-entry-break-1').props.value).toBe('90');
+    expect(screen.getByTestId('operations-submit-report')).toBeDisabled();
+    await fireEvent.press(screen.getByTestId('operations-section-expenses'));
+    expect(screen.getByTestId('operations-expense-waiting-x1')).toBeTruthy();
+    expect(screen.queryByTestId('operations-expense-remove-x1')).toBeNull();
+  });
+
+  it('opens on the department’s day', async () => {
+    const day = setOtherDayDepartment();
+    useOperationsStore.setState({ timeReportsByDeployment: { d1: [report({ ReportDate: `${day}T00:00:00` })] } });
+    const { result } = await renderHook(() => useTimeWorkspace(deployment(), [], null));
+    expect(result.current.dateKey).toBe(day);
+    useDepartmentConfigStore.setState({ config: null });
+  });
+
+  it('does not open a started report on a deployment opened while it was being created, and keeps the day while it runs', async () => {
+    let created: (value: TimeReport | null) => void = () => undefined;
+    useOperationsStore.setState({ openTimeReport: jest.fn(() => new Promise<TimeReport | null>((resolve) => (created = resolve))) });
+    const first = deployment();
+    const second = deployment({ Id: 'd2' });
+    const { result, rerender } = await renderHook(({ current }: { current: Deployment }) => useTimeWorkspace(current, OTHER_DAY_REPORTS, null), { initialProps: { current: first } });
+    let starting: Promise<void> = Promise.resolve();
+    await act(async () => {
+      starting = result.current.start();
+    });
+    const day = result.current.dateKey;
+    await act(() => result.current.selectDay('2026-01-01'));
+    expect(result.current.dateKey).toBe(day);
+    await rerender({ current: second });
+    await act(async () => {
+      created(OTHER_DAY_REPORTS[0]);
+      await starting;
+    });
+    expect(result.current.report).toBeNull();
   });
 
   it('surfaces a refused legal step as a coded error', async () => {
@@ -398,9 +486,14 @@ describe('ExpensesPanel', () => {
   it('validates the amount, attaches a receipt and reports a queued save', async () => {
     const onAdd = jest.fn(async () => 'queued' as const);
     await render(<ExpensesPanel dateKey="2026-10-31" currency="USD" expenses={[]} reportId="tr1" userId="u1" canManage={false} canAdd busy={false} onAdd={onAdd} onRemove={jest.fn()} />);
-    await fireEvent.changeText(screen.getByTestId('operations-expense-amount'), 'abc');
-    await fireEvent.press(screen.getByTestId('operations-expense-save'));
-    await waitFor(() => expect(screen.getByTestId('operations-expense-message')).toHaveTextContent('operations.expenses.amountInvalid'));
+
+    for (const text of ['abc', '1,234']) {
+      await fireEvent.changeText(screen.getByTestId('operations-expense-amount'), text);
+      await fireEvent.press(screen.getByTestId('operations-expense-save'));
+      await waitFor(() => expect(screen.getByTestId('operations-expense-message')).toHaveTextContent('operations.expenses.amountInvalid'));
+    }
+
+    expect(onAdd).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('operations-expense-camera'));
     await waitFor(() => expect(screen.getByText('operations.expenses.receiptAttached')).toBeTruthy());
     await fireEvent.changeText(screen.getByTestId('operations-expense-amount'), '12,50');

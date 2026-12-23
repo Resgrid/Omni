@@ -59,7 +59,6 @@ export function useDeskAlerts(): DeskAlertsState {
   const router = useRouter();
   const { desk, me, queue, isAvailable, isSignedIn } = useDispatcherDeskView();
   const now = useNow(BREAK_ALERT_CHECK_MS, isSignedIn);
-  const offerTick = useNow(1000, isAvailable);
   const announcedOffers = useRef(new Set<string>());
   const announcedEscalations = useRef<Set<string> | null>(null);
   const unread = useRef<Map<string, number> | null>(null);
@@ -68,6 +67,9 @@ export function useDeskAlerts(): DeskAlertsState {
   const breakOverToast = useRef<{ toastId: string; breakId: string } | null>(null);
   const { run } = useDeskActions();
   const userId = me?.UserId ?? null;
+  const myOffers = useMemo(() => (isAvailable ? selectMyOffers(queue, userId) : []), [isAvailable, queue, userId]);
+  // The host is mounted over the whole app: it ticks each second only while an offer is open.
+  const offerTick = useNow(1000, myOffers.length > 0);
 
   // Offers: the sound once per offer (a re-offer after it went round is a new one).
   useEffect(() => {
@@ -179,8 +181,8 @@ export function useDeskAlerts(): DeskAlertsState {
   }, [desk?.Config?.AutoReturnAfterMinutes, isAvailable, me, t, toast]);
 
   return useMemo(() => {
-    const offers = isAvailable ? selectMyOffers(queue, userId).filter((item) => (parseUtcMs(item.OfferExpiresOn) ?? Number.POSITIVE_INFINITY) > offerTick - 1000) : [];
+    const offers = myOffers.filter((item) => (parseUtcMs(item.OfferExpiresOn) ?? Number.POSITIVE_INFINITY) > offerTick - 1000);
 
     return { offer: offers[0] ?? null, moreOffers: Math.max(0, offers.length - 1) };
-  }, [isAvailable, offerTick, queue, userId]);
+  }, [myOffers, offerTick]);
 }

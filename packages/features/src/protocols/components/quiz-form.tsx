@@ -108,7 +108,7 @@ export const QuizForm: React.FC<QuizFormProps> = ({ questions, onSubmit, isSubmi
         </VStack>
       ))}
       <Button onPress={() => onSubmit(submission)} isDisabled={!complete || isSubmitting} testID={`${testID}-submit`}>
-        {isSubmitting ? <ButtonSpinner color={colors.textInverse} /> : <ButtonText>{t('protocols.quiz.submit')}</ButtonText>}
+        {isSubmitting ? <ButtonSpinner /> : <ButtonText>{t('protocols.quiz.submit')}</ButtonText>}
       </Button>
     </VStack>
   );

@@ -8,7 +8,7 @@ import { Lock } from 'lucide-react-native';
 import React, { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { isRestricted, isSupportedField } from '../lib/record-schema';
+import { isRestricted, isSupportedField, type ValidationCode } from '../lib/record-schema';
 import { CheckRow } from './records-layout';
 
 // One control from the definition schema. A field type this build cannot draw renders read-only with a plain
@@ -19,7 +19,8 @@ export interface RecordFieldProps {
   value: RecordValueInput | undefined;
   required: boolean;
   disabled?: boolean;
-  invalid?: boolean;
+  /** What is wrong with the value; shown under the field. */
+  issue?: ValidationCode;
   /** The server withheld this cell (ADP sealed / restricted): shown as protected, never edited or posted. */
   withheld?: boolean;
   onChange: (next: Partial<RecordValueInput>) => void;
@@ -28,14 +29,24 @@ export interface RecordFieldProps {
 
 const keyboardFor = (type: RmsFieldType): 'default' | 'numeric' | 'decimal-pad' => {
   if (type === RmsFieldType.Integer) return 'numeric';
+
   if (type === RmsFieldType.Decimal || type === RmsFieldType.Currency || type === RmsFieldType.Quantity) return 'decimal-pad';
+
   return 'default';
 };
 
-export const RecordField: React.FC<RecordFieldProps> = ({ field, value, required, disabled = false, invalid = false, withheld = false, onChange, testID }) => {
+const ISSUE_KEYS: Record<ValidationCode, string> = {
+  required: 'records.field_required',
+  number: 'records.field_number',
+  range: 'records.field_range',
+  length: 'records.field_length',
+};
+
+export const RecordField: React.FC<RecordFieldProps> = ({ field, value, required, disabled = false, issue, withheld = false, onChange, testID }) => {
   const { t } = useTranslation();
   // A date and time is shown and picked as department time (a date alone keeps its calendar day).
   const timeZone = useDepartmentTimeZone();
+  const invalid = issue !== undefined;
   const text = value?.Value ?? '';
   const selected = value?.Values ?? [];
   const setText = useCallback((next: string) => onChange({ Value: next }), [onChange]);
@@ -67,9 +78,9 @@ export const RecordField: React.FC<RecordFieldProps> = ({ field, value, required
           {field.Help}
         </Text>
       ) : null}
-      {invalid ? (
-        <Text size="xs" className="mt-1 text-error-600" accessibilityRole="alert">
-          {t('records.field_required')}
+      {issue ? (
+        <Text size="xs" className="mt-1 text-error-600" accessibilityRole="alert" testID={testID ? `${testID}-issue` : undefined}>
+          {t(ISSUE_KEYS[issue])}
         </Text>
       ) : null}
     </View>
@@ -84,6 +95,7 @@ export const RecordField: React.FC<RecordFieldProps> = ({ field, value, required
   );
 
   if (withheld) return wrap(<ProtectedLabel size="sm" testID={testID ? `${testID}-protected` : undefined} />);
+
   // Fail closed: this build cannot represent the field, so it never pretends to author it.
   if (!isSupportedField(field)) return wrap(notice(t('records.unsupported_field')));
 

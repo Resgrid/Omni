@@ -33,6 +33,7 @@ const MAX_ROUNDS = 3;
 
 const when = (value: string | null | undefined): string => {
   const parsed = parseUtc(value);
+
   return parsed ? new Date(parsed).toLocaleString() : '';
 };
 
@@ -58,6 +59,7 @@ export function AccountSecurityScreen() {
 
   const load = useCallback(async () => {
     setLoading(true);
+
     try {
       setMethods(await getAccountMethods(authUiApi()));
       setErrorCode(null);
@@ -93,31 +95,42 @@ export function AccountSecurityScreen() {
       setBusy(true);
       setErrorCode(null);
       setNotice(null);
+
       try {
         for (let round = 0; round < MAX_ROUNDS; round++) {
           try {
             const result = await action();
+
             if ((result as { CurrentSessionEnded?: boolean; SessionEnded?: boolean } | undefined)?.CurrentSessionEnded) {
               await useAuthStore.getState().logout('Sign-in methods changed');
+
               return;
             }
+
             if (done) {
               setNotice(done);
             }
+
             await load();
+
             return;
           } catch (error) {
             if (isPasskeyCeremonyError(error)) {
               setErrorCode(`passkey_${error.reason}`);
+
               return;
             }
+
             const code = toMfaProblem(error).code;
             const needed: AccountProof | null = code === 'reauthentication_required' ? 'reauthenticate' : code === 'step_up_required' ? 'step_up' : null;
+
             // No retry is left after the last round, so asking for proof again would verify the member for nothing.
             if (!needed || round === MAX_ROUNDS - 1) {
               setErrorCode(code);
+
               return;
             }
+
             if (!(await prove(needed))) {
               return;
             }
@@ -134,6 +147,7 @@ export function AccountSecurityScreen() {
     void change(async () => {
       const ceremony = await getPasskeyRegistrationOptions(authUiApi());
       const credential = await createPasskeyCredential(ceremony.Options);
+
       return completePasskeyRegistration(authUiApi(), ceremony.RequestId, credential, '');
     }, t('mfa.account.passkey_added'));
 
@@ -209,7 +223,7 @@ export function AccountSecurityScreen() {
                   <Heading size="md">{t('mfa.account.authenticator')}</Heading>
                   <Text size="sm">{methods.Totp.Enrolled ? t('mfa.account.authenticator_on', { time: when(methods.Totp.EnrolledOn) }) : t('mfa.account.authenticator_off')}</Text>
                   {methods.Totp.Enrolled ? (
-                    <Text size="sm" className={methods.Totp.RecoveryCodeWarning ? 'text-warning-600' : ''} testID="account-recovery-codes">
+                    <Text size="sm" className={methods.Totp.RecoveryCodeWarning ? 'text-warning-700' : ''} testID="account-recovery-codes">
                       {t('mfa.account.recovery_codes_left', { count: methods.Totp.RecoveryCodesRemaining })}
                     </Text>
                   ) : null}

@@ -406,6 +406,33 @@ describe('ChatConversationScreen', () => {
     expect(useChatStore.getState().markChannelRead).toHaveBeenCalledWith('c1', undefined);
   });
 
+  it('starts another conversation empty: a draft is never sent to the wrong channel', async () => {
+    const { rerender } = await render(<ChatConversationScreen channelId="c1" />);
+    await fireEvent.changeText(screen.getByTestId('chat-composer-input'), 'For engine 1 only');
+    await rerender(<ChatConversationScreen channelId="d1" />);
+    expect(screen.getByTestId('chat-composer-input').props.value).toBe('');
+  });
+
+  it('keeps a failed edit open with its text, and closes it once saved', async () => {
+    const editMessage = jest.fn(async () => false);
+    useChatStore.setState({ editMessage });
+    await render(<ChatConversationScreen channelId="c1" />, { wrapper: ({ children }: { children?: React.ReactNode }) => <GluestackUIProvider>{children}</GluestackUIProvider> });
+    await fireEvent(screen.getByText('Message m2'), 'longPress');
+    await fireEvent.press(screen.getByTestId('message-action-edit', { includeHiddenElements: true }));
+    await fireEvent.changeText(screen.getByTestId('chat-composer-input'), 'Corrected');
+    await fireEvent.press(screen.getByTestId('chat-composer-send'));
+
+    await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.message).toBe('chat.edit_failed'));
+    expect(screen.getByTestId('chat-composer-cancel-edit')).toBeTruthy();
+    expect(screen.getByTestId('chat-composer-input').props.value).toBe('Corrected');
+
+    editMessage.mockResolvedValue(true);
+    await fireEvent.press(screen.getByTestId('chat-composer-send'));
+    await waitFor(() => expect(screen.queryByTestId('chat-composer-cancel-edit')).toBeNull());
+    expect(editMessage).toHaveBeenLastCalledWith('m2', 'c1', 'Corrected');
+    expect(screen.getByTestId('chat-composer-input').props.value).toBe('');
+  });
+
   it('searches GIFs from the composer and sends the picked one as a GIF message', async () => {
     mockSearchGifs.mockResolvedValueOnce([
       { Id: 'gif-1', Title: 'Thumbs up', PreviewUrl: 'https://media.giphy.com/up-s.gif', GifUrl: 'https://media.giphy.com/up.gif', Width: 320, Height: 240 },

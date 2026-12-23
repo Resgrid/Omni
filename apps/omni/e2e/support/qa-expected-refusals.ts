@@ -49,6 +49,10 @@ const EXPECTED: readonly ExpectedRefusal[] = [
     why: 'Records is off for this department, so Core answers 404 (RecordsGate); the sweep deep-links into the screen anyway.',
   },
   {
+    matches: (f) => path(f).includes('/releasenotes/') && f.status === 404,
+    why: "Release notes are switched off on this server; Settings then leaves the What's new section out.",
+  },
+  {
     matches: (f) => f.reason !== null && [400, 403, 404].includes(f.status),
     why: 'Core marked the refusal with X-Resgrid-Reason: the module or feature is off for this department.',
   },

@@ -18,6 +18,8 @@ export interface FeatureNavEntry {
   requiresFlag?: string | readonly string[];
   requiresCapability?: (capabilities: Capabilities) => boolean;
   requiresModule?: FeatureModuleId;
+  /** Whether the screen stays mounted after Back in a tabs shell (the shell's `NavEntry.staysMounted`). */
+  staysMounted?: boolean;
 }
 
 /**
@@ -31,6 +33,8 @@ export const navigationNav: readonly FeatureNavEntry[] = [
     labelKey: 'navigation.title',
     defaultLabel: 'Navigation',
     icon: Navigation,
+    // Guidance, voice and ETA reports go on while the crew looks at another screen.
+    staysMounted: true,
     requiresFlag: 'Navigation.InApp',
     requiresCapability: (capabilities) => capabilities.maps.navigationInApp,
   },

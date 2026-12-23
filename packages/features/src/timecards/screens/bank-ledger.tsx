@@ -1,9 +1,10 @@
 import { useTimecardsStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useProtectedReveal } from '@resgrid/features/data-protection';
 import { useTranslation } from '@resgrid/i18n';
 import { AccrualBankKind } from '@resgrid/models';
 import { Button, ButtonSpinner, ButtonText, HStack, Loading, RefreshFailedNotice, ScreenHeader, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Lock, Wallet } from 'lucide-react-native';
 import React, { useCallback, useEffect } from 'react';
 import { StyleSheet } from 'react-native';
@@ -12,7 +13,7 @@ import { TimecardScroll } from '../components/timecard-scroll';
 import { TimecardSection } from '../components/timecard-sections';
 import { TimecardsAccessBanner, TimecardsGate } from '../components/timecards-gate';
 import { accrualBankKindKey, accrualEntryKindKey, formatHours, formatLocalDate } from '../lib/timecard-format';
-import { readTimecardParam } from '../routes';
+import { readTimecardParam, timecardRoutes } from '../routes';
 
 export interface BankLedgerScreenProps {
   /** Defaults to the `id` route param (`/timecards/bank/[id]`). */
@@ -21,7 +22,6 @@ export interface BankLedgerScreenProps {
 
 function BankLedgerContent({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
-  const router = useRouter();
   const colors = useThemeColors();
   const locale = i18n.language;
   const ledger = useTimecardsStore((state) => state.ledgersByBank[id] ?? null);
@@ -44,7 +44,7 @@ function BankLedgerContent({ id }: { id: string }) {
   if (!ledger) {
     return (
       <View style={styles.fill} className="bg-background-0">
-        <ScreenHeader title={t('timecards.bank')} onBack={() => router.back()} />
+        <ScreenHeader title={t('timecards.bank')} onBack={() => goBackOr(timecardRoutes.list())} />
         {isLoading || !loadFailed ? <Loading testID="timecard-bank-loading" /> : <ZeroState isError icon={Wallet} heading={t('timecards.balances_load_failed')} onRetry={load} testID="timecard-bank-failed" />}
       </View>
     );
@@ -55,7 +55,7 @@ function BankLedgerContent({ id }: { id: string }) {
 
   return (
     <View style={styles.fill} className="bg-background-50" testID="timecard-bank-screen">
-      <ScreenHeader title={title} onBack={() => router.back()} testID="timecard-bank-header" />
+      <ScreenHeader title={title} onBack={() => goBackOr(timecardRoutes.list())} testID="timecard-bank-header" />
       <TimecardsAccessBanner />
       <TimecardScroll onRefresh={load} testID="timecard-bank-scroll">
         <VStack space="md">
@@ -130,7 +130,6 @@ function BankLedgerContent({ id }: { id: string }) {
 /** One of the member's leave or comp-time banks (Workforce Pro SM7; `/timecards/bank/[id]`): the balance and its ledger, newest first. */
 export default function BankLedgerScreen({ bankId }: BankLedgerScreenProps) {
   const { t } = useTranslation();
-  const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = bankId ?? readTimecardParam(params.id);
 
@@ -140,7 +139,7 @@ export default function BankLedgerScreen({ bankId }: BankLedgerScreenProps) {
         <BankLedgerContent id={id} />
       ) : (
         <View style={styles.fill} className="bg-background-0">
-          <ScreenHeader title={t('timecards.bank')} onBack={() => router.back()} />
+          <ScreenHeader title={t('timecards.bank')} onBack={() => goBackOr(timecardRoutes.list())} />
           <ZeroState isError icon={Wallet} heading={t('timecards.errors.BankNotFound')} testID="timecard-bank-invalid" />
         </View>
       )}

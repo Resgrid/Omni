@@ -34,7 +34,7 @@ export {
   type RetryPolicy,
   type StepPosition,
 } from './init/create-app-init';
-export { loadDepartmentConfig } from './init/default-steps';
+export { loadDepartmentConfig } from './init/department-config';
 export { completeOnboarding, setSelectedTheme } from './runtime/preferences';
 export { type ShellState, useShellStore } from './runtime/shell-state';
 

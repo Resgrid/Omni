@@ -32,7 +32,7 @@ beforeEach(() => {
   jest.mocked(router.back).mockClear();
   jest.mocked(router.replace).mockClear();
   jest.mocked(useLocalSearchParams).mockReturnValue({});
-  useNotesStore.setState({ notes: [note('1'), note('2', { Title: 'Hydrant out', Category: 'Water', Body: 'Hydrant 12 out of service' })], loading: {}, fetchNotes: mockFetchNotes });
+  useNotesStore.setState({ notes: [note('1'), note('2', { Title: 'Hydrant out', Category: 'Water', Body: 'Hydrant 12 out of service' })], loading: {}, errors: {}, fetchNotes: mockFetchNotes });
 });
 
 afterEach(async () => {
@@ -70,6 +70,19 @@ describe('NoteListScreen', () => {
     useNotesStore.setState({ notes: [] });
     await render(<NoteListScreen />);
     expect(screen.getByTestId('note-list-empty')).toBeTruthy();
+  });
+});
+
+describe('a failed read', () => {
+  it('is never shown as "no notes" or "not found"', async () => {
+    useNotesStore.setState({ notes: [], errors: { notes: { code: 'network', messageKey: 'errors.data.network' } } });
+    const list = await render(<NoteListScreen />);
+    expect(screen.getByTestId('note-list-error')).toHaveTextContent(/errors\.data\.network/);
+    expect(screen.queryByTestId('note-list-empty')).toBeNull();
+    await list.unmount();
+    await render(<NoteDetailScreen noteId="9" />);
+    expect(screen.queryByText('notes.not_found')).toBeNull();
+    expect(screen.getByText('errors.data.network')).toBeTruthy();
   });
 });
 

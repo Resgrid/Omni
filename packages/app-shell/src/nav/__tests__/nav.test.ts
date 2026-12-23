@@ -128,6 +128,22 @@ describe('buildTabScreens', () => {
     ]);
   });
 
+  it('leaves a route inside a folder layout to that layout', () => {
+    const maps = defineNav([
+      { id: 'maps', href: '/maps', placement: 'sidebar', labelKey: 'maps.custom_maps' },
+      { id: 'maps-search', href: '/maps/search', placement: 'hidden', labelKey: 'maps.search_maps', inFolderLayout: true },
+      { id: 'rosters', href: '/desk/rosters', placement: 'hidden', labelKey: 'desk.rosters' },
+    ]);
+
+    expect(buildTabScreens(maps.entries, contextFor({}), () => '').map((screen) => screen.name)).toEqual(['maps', 'desk/rosters']);
+  });
+
+  it("shows a tab's short label under its icon and keeps the full one as its title", () => {
+    const weather = defineNav([{ id: 'weather-alerts', href: '/weather-alerts', placement: 'tab', labelKey: 'weather_alerts.title', tabLabelKey: 'tabs.weather_alerts' }]);
+
+    expect(buildTabScreens(weather.entries, contextFor({}), (entry) => entry.labelKey)[0]).toMatchObject({ title: 'weather_alerts.title', tabLabel: 'tabs.weather_alerts' });
+  });
+
   it('hides a gated tab (href: null) rather than dropping its screen', () => {
     const gated = defineNav([{ id: 'calls', href: '/calls', placement: 'tab', labelKey: 'tabs.calls', requiresFlag: 'Calls.Off' }]);
     expect(buildTabScreens(gated.entries, contextFor({}), () => 'Calls')).toEqual([expect.objectContaining({ name: 'calls', visible: false })]);

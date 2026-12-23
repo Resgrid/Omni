@@ -1,6 +1,7 @@
 import { createTestContext, httpError, lastRequest, networkError, ok } from '../../__tests__/helpers';
 import { NoActiveSessionError } from '../api-error';
 import { defineEndpoints } from '../endpoint';
+import { isProtectedRead } from '../protected-read';
 import { cachedRequest, cachedRequestWithSource, createCachedEndpoint, invalidateEndpoint, isEmptyPayload, request } from '../request';
 
 const E = defineEndpoints('test', {
@@ -171,6 +172,39 @@ describe('cached requests (Unit cached client + IC offline fallback)', () => {
     });
     await cachedRequest(ctx, E.getUnits);
     expect(Object.keys(store.snapshot())).toEqual(['api_cache_next_/Units/GetAllUnits']);
+  });
+
+  it('never stores what a protected-data grant revealed: offline use keeps the redacted copy', async () => {
+    const { ctx, adapter, auth, store } = createTestContext();
+    const redacted = { Status: 'success', Data: [{ UnitId: '1', Note: 'REDACTED' }] };
+    const revealed = { Status: 'success', Data: [{ UnitId: '1', Note: 'Patient name' }] };
+    adapter.mockImplementationOnce(async (config) => ok(config, redacted));
+    await cachedRequest(ctx, E.getUnits);
+
+    auth.grant = 'grant-1';
+    adapter.mockImplementationOnce(async (config) => ok(config, revealed));
+    const read = await cachedRequest(ctx, E.getUnits, {}, { forceRefresh: true });
+    expect(read).toEqual(revealed);
+    expect(isProtectedRead(read)).toBe(true);
+    expect(JSON.stringify(store.snapshot())).not.toContain('Patient name');
+
+    auth.grant = null;
+    adapter.mockImplementation(async (config) => {
+      throw networkError(config);
+    });
+    await expect(cachedRequestWithSource(ctx, E.getUnits, {}, { forceRefresh: true })).resolves.toEqual({ data: redacted, source: 'stale' });
+  });
+
+  it('judges an answer by the grant its request was sent with, not by the one held when it lands', async () => {
+    const { ctx, adapter, auth, store } = createTestContext();
+    auth.grant = 'grant-1';
+    adapter.mockImplementationOnce(async (config) => {
+      auth.grant = null;
+
+      return ok(config, { Status: 'success', Data: [{ UnitId: '1', Note: 'Patient name' }] });
+    });
+    expect(isProtectedRead(await cachedRequest(ctx, E.getUnits))).toBe(true);
+    expect(Object.keys(store.snapshot())).toHaveLength(0);
   });
 
   it('applies the per-variant TTL policy and can bypass the cache', async () => {

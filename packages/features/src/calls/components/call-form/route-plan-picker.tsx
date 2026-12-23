@@ -87,7 +87,7 @@ export const RoutePlanPicker: React.FC<RoutePlanPickerProps> = ({ isOpen, onClos
           {t('calls.route_none_found')}
         </Text>
       ) : (
-        <FlatList data={visible} keyExtractor={(plan: CallRoutePlanResultData) => plan.RoutePlanId} renderItem={renderItem} keyboardShouldPersistTaps="handled" testID="call-route-list" />
+        <FlatList data={visible} keyExtractor={(plan: CallRoutePlanResultData) => plan.RoutePlanId} renderItem={renderItem} keyboardShouldPersistTaps="handled" avoidsKeyboard testID="call-route-list" />
       )}
     </CallModalFrame>
   );

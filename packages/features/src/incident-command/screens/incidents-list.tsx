@@ -1,7 +1,7 @@
 import { useCommandStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { IncidentCommandStatus, type IncidentCommandSummary } from '@resgrid/models';
-import { Box, FlatList, HStack, Input, InputField, Loading, Pressable, RefreshControl, Text, useToast, View, ZeroState } from '@resgrid/ui';
+import { Box, CHIP_HIT_SLOP, FlatList, HStack, Input, InputField, Loading, Pressable, RefreshControl, Text, useToast, View, ZeroState } from '@resgrid/ui';
 import { router, useFocusEffect } from 'expo-router';
 import { LayoutDashboard, Search } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -13,7 +13,9 @@ import { incidentCommandRoutes } from '../routes';
 /** Search over the card's visible fields (IC incidents screen). */
 export const matchesIncidentSearch = (summary: IncidentCommandSummary, query: string): boolean => {
   const normalized = query.trim().toLocaleLowerCase();
+
   if (!normalized) return true;
+
   return [String(summary.CallId), summary.CallNumber, summary.Name, summary.CallName, summary.CallAddress, summary.CommanderName, summary.CommandPostLocationText].some((value) =>
     value?.toLocaleLowerCase().includes(normalized)
   );
@@ -56,12 +58,17 @@ export default function IncidentsListScreen() {
   const open = useCallback(
     async (summary: IncidentCommandSummary) => {
       const callId = String(summary.CallId);
+
       if (summary.Status !== IncidentCommandStatus.Active) {
         router.push(`/call/${encodeURIComponent(callId)}` as never);
+
         return;
       }
+
       const store = useCommandStore.getState();
+
       if (!store.boards[callId]?.board) await store.refreshBoard(callId, { bypassCache: true });
+
       if (useCommandStore.getState().boards[callId]?.board) {
         useCommandStore.getState().switchCommand(callId);
         router.push(incidentCommandRoutes.board());
@@ -77,6 +84,7 @@ export default function IncidentsListScreen() {
       onPress={() => setIncludeClosed(value)}
       accessibilityRole="radio"
       accessibilityState={{ checked: includeClosed === value }}
+      hitSlop={CHIP_HIT_SLOP}
       className={`rounded-full px-4 py-2 ${includeClosed === value ? 'bg-primary-500' : 'bg-background-200'}`}
       testID={testID}
     >

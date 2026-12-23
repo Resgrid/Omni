@@ -2,7 +2,7 @@ import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import type { OnDutyPersonResultData, PendingShiftSignupResultData, ShiftTradeResultData } from '@resgrid/models';
-import { Badge, BadgeText, Button, ButtonText, FlatList, HStack, Pressable, RefreshControl, Text, VStack, ZeroState } from '@resgrid/ui';
+import { Badge, BadgeText, Button, ButtonText, CHIP_HIT_SLOP, FlatList, HStack, Pressable, RefreshControl, Text, VStack, ZeroState } from '@resgrid/ui';
 import { ArrowRightLeft, CalendarCheck, UserCheck } from 'lucide-react-native';
 import React, { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
@@ -75,6 +75,7 @@ export const ShiftTradesList: React.FC<ShiftTradesListProps> = ({ trades, openTr
         accessibilityRole="tab"
         accessibilityState={{ selected: isActive }}
         testID={`trades-filter-${value}`}
+        hitSlop={CHIP_HIT_SLOP}
         className={`mr-2 rounded-full border px-3 py-1.5 ${isActive ? 'border-primary-600 bg-primary-100' : 'border-outline-300 bg-background-0'}`}
       >
         <Text size="xs" className={`font-medium ${isActive ? 'text-primary-700' : 'text-typography-700'}`}>

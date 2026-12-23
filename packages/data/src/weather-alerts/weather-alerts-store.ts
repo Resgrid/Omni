@@ -44,6 +44,7 @@ const expiresMs = (alert: WeatherAlertResultData): number | null => parseUtcMs(a
 export const isWeatherAlertActive = (alert: WeatherAlertResultData, now = dataNow()): boolean => {
   if (alert.Status !== 0) return false;
   const expires = expiresMs(alert);
+
   return expires === null || expires > now;
 };
 
@@ -53,7 +54,9 @@ export type WeatherAlertSort = 'severity' | 'newest' | 'expiring';
 export const sortWeatherAlerts = (alerts: WeatherAlertResultData[], sortBy: WeatherAlertSort = 'severity'): WeatherAlertResultData[] =>
   [...alerts].sort((a, b) => {
     if (sortBy === 'expiring') return (expiresMs(a) ?? Number.MAX_SAFE_INTEGER) - (expiresMs(b) ?? Number.MAX_SAFE_INTEGER);
+
     if (sortBy === 'severity' && a.Severity !== b.Severity) return a.Severity - b.Severity;
+
     return effectiveMs(b) - effectiveMs(a);
   });
 
@@ -63,6 +66,24 @@ export const filterWeatherAlerts = (alerts: WeatherAlertResultData[], filter: { 
   );
 
 // ---------------------------------------------------------------- store
+
+/** Details kept for alerts that are no longer active (expired while open, opened from nearby or history). */
+const OTHER_DETAILS_KEPT = 10;
+
+/**
+ * The details worth keeping: those of the active alerts and the last few others. They are persisted, and every alert ever
+ * received adds one, so on an app that stays signed in (a wall display, a rig) they would otherwise only grow.
+ */
+const keptDetails = (details: Record<string, WeatherAlertResultData>, active: readonly WeatherAlertResultData[], added?: WeatherAlertResultData): Record<string, WeatherAlertResultData> => {
+  const activeIds = new Set(active.map((alert) => alert.WeatherAlertId));
+  // Newest last: a detail read again counts as new.
+  const entries = Object.entries(details).filter(([id]) => id !== added?.WeatherAlertId);
+
+  if (added) entries.push([added.WeatherAlertId, added]);
+  const others = entries.filter(([id]) => !activeIds.has(id)).slice(-OTHER_DETAILS_KEPT);
+
+  return Object.fromEntries([...entries.filter(([id]) => activeIds.has(id)), ...others]);
+};
 
 type WeatherSlice = 'alerts' | 'detail' | 'nearby' | 'history' | 'settings' | 'sources' | 'zones';
 
@@ -123,31 +144,41 @@ export const useWeatherAlertsStore = create<WeatherAlertsState>()(
   persist(
     (set, get) => {
       runner = createSliceRunner<WeatherSlice, WeatherAlertsState>('weather-alerts', set);
+
       const admin = async (fn: () => Promise<void>): Promise<boolean> => {
         if (!canAdministerWeatherAlerts()) {
           set({ adminError: forbidden });
+
           return false;
         }
+
         set({ adminError: null });
+
         try {
           await fn();
+
           return true;
         } catch (error) {
           set({ adminError: toDataError(error) });
+
           return false;
         }
       };
+
       const adminFetch = async (fn: () => Promise<void>): Promise<void> => {
         if (!canAdministerWeatherAlerts()) {
           set({ adminError: forbidden });
+
           return;
         }
+
         await fn();
       };
+
       const upsert = (alert: WeatherAlertResultData) =>
         set((state) => ({
           alerts: sortWeatherAlerts([alert, ...state.alerts.filter((existing) => existing.WeatherAlertId !== alert.WeatherAlertId)]),
-          alertDetailsById: { ...state.alertDetailsById, [alert.WeatherAlertId]: alert },
+          alertDetailsById: keptDetails(state.alertDetailsById, state.alerts, alert),
           lastWeatherAlertTimestamp: dataNow(),
         }));
 
@@ -158,20 +189,23 @@ export const useWeatherAlertsStore = create<WeatherAlertsState>()(
           await runner.run(
             'alerts',
             async () => sortWeatherAlerts(unwrapList(await getActiveWeatherAlerts(getDataApiContext(), cacheOptions(options)))),
-            (alerts) => ({ alerts }),
+            (alerts, state) => ({ alerts, alertDetailsById: keptDetails(state.alertDetailsById, alerts) }),
             { trailing: options?.bypassCache === true }
           );
         },
 
         fetchAlertDetail: async (alertId, options) => {
           const cached = get().alertDetailsById[alertId];
+
           if (cached && !options?.bypassCache) return cached;
+
           const result = await runner.run(
             'detail',
             async () => unwrapItem(await getWeatherAlert(getDataApiContext(), { alertId })),
-            (alert, state) => (alert ? { alertDetailsById: { ...state.alertDetailsById, [alertId]: alert } } : {}),
+            (alert, state) => (alert ? { alertDetailsById: keptDetails(state.alertDetailsById, state.alerts, alert) } : {}),
             { flightKey: `detail:${alertId}` }
           );
+
           return result.ok ? result.value : (cached ?? null);
         },
 
@@ -179,7 +213,8 @@ export const useWeatherAlertsStore = create<WeatherAlertsState>()(
           await runner.run(
             'nearby',
             async () => sortWeatherAlerts(unwrapList(await getWeatherAlertsNearLocation(getDataApiContext(), { lat, lng, radiusMiles }))),
-            (nearbyAlerts) => ({ nearbyAlerts })
+            (nearbyAlerts) => ({ nearbyAlerts }),
+            { flightKey: `nearby:${lat},${lng},${radiusMiles ?? ''}`, raceKey: 'nearby' }
           );
         },
 
@@ -187,13 +222,15 @@ export const useWeatherAlertsStore = create<WeatherAlertsState>()(
           await runner.run(
             'history',
             async () => unwrapList(await getWeatherAlertHistory(getDataApiContext(), { startDate, endDate })),
-            (history) => ({ history })
+            (history) => ({ history }),
+            { flightKey: `history:${startDate}|${endDate}`, raceKey: 'history' }
           );
         },
 
         handleAlertReceived: async (alertId) => {
           try {
             const alert = unwrapItem(await getWeatherAlert(getDataApiContext(), { alertId }));
+
             if (alert) upsert(alert);
           } catch {
             await get().fetchActiveAlerts({ bypassCache: true });
@@ -205,6 +242,10 @@ export const useWeatherAlertsStore = create<WeatherAlertsState>()(
         handleAlertExpired: (alertId) =>
           set((state) => ({
             alerts: state.alerts.filter((alert) => alert.WeatherAlertId !== alertId),
+            alertDetailsById: keptDetails(
+              state.alertDetailsById,
+              state.alerts.filter((alert) => alert.WeatherAlertId !== alertId)
+            ),
             nearbyAlerts: state.nearbyAlerts.filter((alert) => alert.WeatherAlertId !== alertId),
             lastWeatherAlertTimestamp: dataNow(),
           })),
@@ -222,6 +263,7 @@ export const useWeatherAlertsStore = create<WeatherAlertsState>()(
         saveSettings: (input) =>
           admin(async () => {
             const settings = unwrapItem(assertV4Success(await saveWeatherAlertSettings(getDataApiContext(), input)));
+
             if (settings) set({ settings });
           }),
         fetchSources: () =>
@@ -272,6 +314,7 @@ export const useWeatherAlertsStore = create<WeatherAlertsState>()(
 );
 
 registerPersistedStore('omni-weather-alerts-storage', useWeatherAlertsStore);
+
 registerDataStoreReset<WeatherAlertsState>('weather-alerts', useWeatherAlertsStore, initialData, () => runner.invalidate());
 
 /** Responder home: active severe alerts, most severe first. */

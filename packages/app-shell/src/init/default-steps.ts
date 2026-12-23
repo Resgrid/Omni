@@ -1,11 +1,13 @@
-import { type ApiCachePolicy, getConfig } from '@resgrid/api';
+import type { ApiCachePolicy } from '@resgrid/api';
 import {
   clientHeaders,
   enforceAppAccess,
   expoDeviceLabels,
   FeatureFlagKeys,
+  featureFlagsStore,
   getActiveDepartmentId,
   getBaseApiUrl,
+  getFeatureFlagStatus,
   initAuth,
   isAccessTokenExpired,
   isFeatureEnabled,
@@ -21,7 +23,7 @@ import { getActiveVariant, type VariantManifest } from '@resgrid/config';
 import { analyticsService, getAppVersionInfo, getEnv, initSentry, logger, setSentryUser } from '@resgrid/core';
 import { configureData, refreshDataWorkingSet } from '@resgrid/data';
 import { getCurrentLanguage, initI18n, isSupportedLanguage, LEGACY_LANGUAGE_STORAGE_KEY, loadLanguage } from '@resgrid/i18n';
-import { configureLocation, type LocationSettings } from '@resgrid/location';
+import { configureLocation, getLocationTransmissionStatus, getRecentLocation, type LocationSettings } from '@resgrid/location';
 import {
   configureNotifications,
   ensureLocalNotificationsCancelled,
@@ -40,7 +42,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { registerNavigationWithSentry } from '../deep-links/navigation';
 import { translateShell } from '../i18n';
 import { resolveNotificationRoute } from '../routes/notification-routes';
-import { loadActiveSession, resetActiveSession } from '../runtime/active-session';
+import { loadActiveSession, resetActiveSession, useActiveSessionStore } from '../runtime/active-session';
 import { createApiCacheBridge } from '../runtime/api-cache-bridge';
 import { getOrCreateDeviceUuid, isThemeMode, readStoredBoolean } from '../runtime/preferences';
 import { getShellRuntime, requireApiContext, requireOfflineRuntime, setShellRuntime } from '../runtime/runtime-holder';
@@ -49,6 +51,7 @@ import type { AppShellConfig } from '../runtime/shell-config';
 import { getShellState, resetShellSessionState, setShellState } from '../runtime/shell-state';
 import { registerAppUpdateSteps } from '../updates/update-steps';
 import type { AppInit, InitStep } from './create-app-init';
+import { endConfigRecovery, loadDepartmentConfig, recoverDepartmentConfig, resetDepartmentConfigForTests, scheduleConfigRecovery, watchForegroundForConfig } from './department-config';
 import { createCallKeepSetupConfig, createVoiceForegroundService, isCallKitRestrictedRegion } from './voice-session';
 
 /**
@@ -107,23 +110,6 @@ export const cachePolicyFor = (manifest: Pick<VariantManifest, 'offline'>): ApiC
   return { ttlMs: (_path, defaultTtl) => (manifest.offline.cacheTtl === 'long' && defaultTtl >= LONG_CACHE_MIN_DEFAULT_TTL_MS ? Math.max(defaultTtl, variantTtl) : defaultTtl) };
 };
 
-/**
- * Loads `Config/GetConfig` for the signed-in department (EventingUrl, Novu, web push, location thresholds, signed map
- * URLs). `forceRefresh` fetches it again even while the cached copy is fresh (its signed map URLs are about to expire).
- */
-export async function loadDepartmentConfig(options: { forceRefresh?: boolean } = {}): Promise<void> {
-  try {
-    const result = await getConfig(requireApiContext(), { key: getEnv().APP_KEY || undefined }, options.forceRefresh ? { forceRefresh: true } : undefined);
-
-    if (result?.Data) {
-      setShellState({ departmentConfig: result.Data });
-    }
-  } catch (error) {
-    // Keeps whatever config is already loaded; realtime and the inbox wait for the next attempt.
-    logger.warn({ message: 'Department config could not be loaded', context: { error } });
-  }
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Startup phase
 
@@ -179,6 +165,29 @@ const setTelemetryUser = (userId: string | null): void => {
   analyticsService.identifyUser(userId);
 };
 
+/** A position older than this is not sent as where the device is. */
+const DEVICE_LOCATION_MAX_AGE_MS = 2 * 60_000;
+
+/** While the watcher runs, it reports after 10 m of movement: a parked unit's last fix stays its position for longer. */
+const WATCHED_LOCATION_MAX_AGE_MS = 15 * 60_000;
+
+/** The device's own position for the member's statuses, notes, check-ins and route stops; null when it is not known. */
+const deviceLocation = (): ReturnType<typeof getRecentLocation> => getRecentLocation({ maxAgeMs: getLocationTransmissionStatus().watcherActive ? WATCHED_LOCATION_MAX_AGE_MS : DEVICE_LOCATION_MAX_AGE_MS });
+
+/** Sign-in changes, and the unit the device is on: a unit's position is only sent once one is selected. */
+const subscribeTrackedSession = (listener: () => void): (() => void) => {
+  const stopAuth = useAuthStore.subscribe(listener);
+
+  const stopUnit = useActiveSessionStore.subscribe((state, previous) => {
+    if (state.activeUnitId !== previous.activeUnitId) listener();
+  });
+
+  return () => {
+    stopAuth();
+    stopUnit();
+  };
+};
+
 let registrationDisposers: (() => void)[] | null = null;
 
 /**
@@ -218,7 +227,10 @@ function registerTeardowns(): void {
     // (switchServer signs out first, then changes the server).
     registerSignOutHook(({ accessToken }) => pushNotificationService.unregisterAtSignOut(accessToken)),
     defaultResetRegistry.registerTeardown('notifications', clearNotificationsForWipe, { removesData: true }),
-    defaultResetRegistry.registerStoreReset('app-shell.session', () => resetShellSessionState()),
+    defaultResetRegistry.registerStoreReset('app-shell.session', () => {
+      endConfigRecovery();
+      resetShellSessionState();
+    }),
     defaultResetRegistry.registerStoreReset('app-shell.active-session', () => resetActiveSession()),
   ];
   registerSharedSessionRealtimeControls({ stop: () => useRealtimeStore.getState().disconnectAll(), resume: () => useRealtimeStore.getState().connectAll() });
@@ -345,11 +357,13 @@ export function createStartupSteps(config: AppShellConfig): InitStep[] {
           api: auth.context,
           getSession: getSessionScope,
           outbox: offline.outbox,
+          getLocation: deviceLocation,
           storage: main,
           sync: offline.sync,
           logger,
           // The department step-up (round 10 A5): held writes (acknowledgments) open the in-app sheet and wait for it.
           stepUp: { requirementOf: stepUpRequirementOf, request: requestStepUp, onVerified: onStepUpVerified },
+          isFlagOff: (key) => getFeatureFlagStatus(featureFlagsStore.getState(), key) === 'disabled',
         });
 
         configureRealtime({
@@ -394,7 +408,7 @@ export function createStartupSteps(config: AppShellConfig): InitStep[] {
           getActiveUnitId,
           getSettings: config.options?.getLocationSettings ?? defaultLocationSettings,
           getServerConfig: () => getShellState().departmentConfig,
-          subscribeSession: (listener) => useAuthStore.subscribe(listener),
+          subscribeSession: subscribeTrackedSession,
           getApiContext: requireApiContext,
           logger,
         });
@@ -419,8 +433,13 @@ export function createStartupSteps(config: AppShellConfig): InitStep[] {
           },
           pullDeltas: () => refreshDataWorkingSet(manifest),
           drainOutbox: () => offline.outbox.drain(),
-          resumeRealtime: () => useRealtimeStore.getState().connectAll(),
+          resumeRealtime: async () => {
+            // A sign-in that lost the network before the config arrived has no EventingUrl to connect to yet.
+            await recoverDepartmentConfig();
+            await useRealtimeStore.getState().connectAll();
+          },
         });
+        watchForegroundForConfig();
       },
     },
     {
@@ -469,6 +488,9 @@ export function createSessionSteps(config: AppShellConfig): InitStep[] {
 
           return 'stop';
         }
+
+        // The app is usable without it; it is fetched again until it is there.
+        scheduleConfigRecovery();
 
         return undefined;
       },
@@ -587,4 +609,5 @@ export function resetDefaultStepsForTests(): void {
   defaultStepsRegistered = false;
   registrationDisposers?.forEach((dispose) => dispose());
   registrationDisposers = null;
+  resetDepartmentConfigForTests();
 }

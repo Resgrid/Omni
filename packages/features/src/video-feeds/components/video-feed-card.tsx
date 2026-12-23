@@ -2,7 +2,7 @@ import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { type CallVideoFeedResultData, CallVideoFeedStatus } from '@resgrid/models';
-import { Button, ButtonText, Text } from '@resgrid/ui';
+import { Button, ButtonText, Text, useThemeColors } from '@resgrid/ui';
 import { Video } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -22,18 +22,22 @@ const STATUS_COLORS: Record<number, string> = { [CallVideoFeedStatus.Active]: '#
 
 /** A call video feed: name, type/format, status, who added it; watch and copy for everyone, edit/delete for managers. */
 export const VideoFeedCard: React.FC<VideoFeedCardProps> = ({ feed, onWatch, onCopyUrl, onEdit, onDelete }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
+
   const meta = [feed.FeedType !== null ? t(FEED_TYPE_LABELS[feed.FeedType] ?? 'video_feeds.type_other') : null, feed.FeedFormat !== null ? t(FEED_FORMAT_LABELS[feed.FeedFormat] ?? 'video_feeds.format_other') : null]
     .filter((part): part is string => !!part)
     .join(' · ');
+
   const status = t(FEED_STATUS_LABELS[feed.Status] ?? 'video_feeds.status_inactive');
   const added = formatUtcInDepartmentTime(feed.AddedOnUtc, timeZone) || feed.AddedOnFormatted;
+
   return (
     <View style={styles.card} className="border-outline-100 bg-background-0" testID={`video-feed-card-${feed.CallVideoFeedId}`}>
       <View style={styles.header}>
         <View style={styles.icon}>
-          <Video size={20} color="#2563EB" />
+          <Video size={20} color={colors.primaryStrong} />
         </View>
         <View style={styles.titleBlock}>
           <Text className="font-semibold text-typography-900">{feed.Name}</Text>

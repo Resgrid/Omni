@@ -1,14 +1,15 @@
 import { useTasksStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useTranslation } from '@resgrid/i18n';
 import { KeyboardAwareScrollView, ScreenHeader, View, ZeroState } from '@resgrid/ui';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { ListTodo } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 
 import { TaskDetailPanel } from '../components/task-detail-panel';
 import { TasksAccessBanner, TasksGate } from '../components/tasks-gate';
-import { readTaskParam } from '../routes';
+import { readTaskParam, taskRoutes } from '../routes';
 
 export interface TaskDetailScreenProps {
   /** Defaults to the `id` route param (`/tasks/[id]`, a deep link or a list row). */
@@ -17,12 +18,11 @@ export interface TaskDetailScreenProps {
 
 function TaskDetailContent({ id }: { id: string }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const number = useTasksStore((state) => state.detailsById[id]?.Task.DisplayNumber ?? null);
 
   return (
     <View style={styles.fill} className="bg-background-0" testID="task-detail-screen">
-      <ScreenHeader title={number || t('tasks.task')} onBack={() => router.back()} testID="task-detail-header" />
+      <ScreenHeader title={number || t('tasks.task')} onBack={() => goBackOr(taskRoutes.list())} testID="task-detail-header" />
       <TasksAccessBanner />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <TaskDetailPanel taskId={id} />
@@ -37,7 +37,6 @@ function TaskDetailContent({ id }: { id: string }) {
  */
 export default function TaskDetailScreen({ taskId }: TaskDetailScreenProps) {
   const { t } = useTranslation();
-  const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = taskId ?? readTaskParam(params.id);
 
@@ -47,7 +46,7 @@ export default function TaskDetailScreen({ taskId }: TaskDetailScreenProps) {
         <TaskDetailContent id={id} />
       ) : (
         <View style={styles.fill} className="bg-background-0">
-          <ScreenHeader title={t('tasks.task')} onBack={() => router.back()} />
+          <ScreenHeader title={t('tasks.task')} onBack={() => goBackOr(taskRoutes.list())} />
           <ZeroState isError icon={ListTodo} heading={t('tasks.errors.TaskNotFound')} testID="task-invalid" />
         </View>
       )}

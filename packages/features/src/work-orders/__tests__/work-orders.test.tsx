@@ -2,12 +2,14 @@ import '../../status/__tests__/test-setup';
 
 import { featureFlagsStore } from '@resgrid/auth';
 import { useWorkOrdersStore } from '@resgrid/data';
+import { useDepartmentConfigStore } from '@resgrid/features/department-config';
 import { type WorkOrderDetail, WorkOrderStatus, type WorkOrderSummary } from '@resgrid/models';
 import { useToastStore } from '@resgrid/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 
+import { setOtherDayDepartment } from '../../department-config/__tests__/other-day-zone';
 import { activeWorkOrderFilterCount, EMPTY_WORK_ORDER_FILTERS, filterWorkOrders } from '../lib/work-order-filters';
 import { formatDueDate, missingField, parseHours, transitionNeeds, workOrderErrorCode, workOrderErrorKey } from '../lib/work-order-rules';
 import { workOrderRoutes } from '../routes';
@@ -21,7 +23,11 @@ const mockPicker = {
   launchCameraAsync: jest.fn(async () => ({ canceled: false, assets: [{ uri: 'file:///photo.jpg', mimeType: 'image/jpeg' }] })),
   launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: [] })),
 };
+
 // Imports are hoisted above `mockPicker`, so the factory delegates lazily.
+// The folder's entry loads the sign-in screens and their native modules; these screens only go back.
+jest.mock('@resgrid/features/auth-ui', () => jest.requireActual('@resgrid/features/auth-ui/lib/navigation'));
+
 jest.mock('expo-image-picker', () => ({
   requestCameraPermissionsAsync: () => mockPicker.requestCameraPermissionsAsync(),
   requestMediaLibraryPermissionsAsync: () => mockPicker.requestMediaLibraryPermissionsAsync(),
@@ -145,6 +151,7 @@ describe('work order filters', () => {
     summary('2', { Title: 'Ladder rung bent', Number: 'WO-0043', Status: WorkOrderStatus.Closed, Priority: 1 }),
     summary('3', { Title: 'Pump packing', Number: 'WO-0101', Status: WorkOrderStatus.Requested, Priority: 0 }),
   ];
+
   const ids = (filters: Partial<typeof EMPTY_WORK_ORDER_FILTERS>) => filterWorkOrders(items, { ...EMPTY_WORK_ORDER_FILTERS, ...filters }).map((order) => order.Id);
 
   it('searches every word in the title or number', () => {
@@ -244,6 +251,7 @@ describe('WorkOrderReportScreen', () => {
   it('reports through the outbox and opens the created order', async () => {
     store.report.mockImplementationOnce(async () => {
       useWorkOrdersStore.setState({ ordersById: { 'wo-9': detail(summary('wo-9'), { Input: { RequestId: 'req-1' } as never }) } });
+
       return { outcome: 'sent', id: 'req-1' };
     });
     await render(<WorkOrderReportScreen />);
@@ -290,6 +298,7 @@ describe('WorkOrderDetailScreen', () => {
   const open = async (overrides: Partial<WorkOrderDetail> = {}) => {
     useWorkOrdersStore.setState({ ordersById: { o1: detail(summary('o1'), overrides) } });
     (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'o1' });
+
     return render(<WorkOrderDetailScreen />);
   };
 
@@ -323,6 +332,7 @@ describe('WorkOrderDetailScreen', () => {
   it('a stale revision reloads the order and says someone else changed it', async () => {
     store.comment.mockImplementationOnce(async () => {
       useWorkOrdersStore.setState({ actionError: { code: 'conflict', status: 409, messageKey: 'errors.data.conflict' } });
+
       return false;
     });
     await open();
@@ -333,7 +343,8 @@ describe('WorkOrderDetailScreen', () => {
     expect(store.fetchWorkOrder).toHaveBeenCalledTimes(2);
   });
 
-  it('logs valid hours for today and refuses invalid ones', async () => {
+  it('logs valid hours for today (the department’s day, not the device’s) and refuses invalid ones', async () => {
+    const today = setOtherDayDepartment();
     await open();
     await fireEvent.changeText(screen.getByTestId('work-order-hours'), '30');
     await fireEvent.press(screen.getByTestId('work-order-hours-save'));
@@ -341,9 +352,8 @@ describe('WorkOrderDetailScreen', () => {
     await fireEvent.changeText(screen.getByTestId('work-order-hours'), '2,25');
     await fireEvent.changeText(screen.getByTestId('work-order-hours-note'), 'Replaced seal');
     await fireEvent.press(screen.getByTestId('work-order-hours-save'));
-    await waitFor(() =>
-      expect(store.logHours).toHaveBeenCalledWith('o1', { Revision: 3, UserId: null, WorkDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), Content: { Hours: 2.25, Note: 'Replaced seal', Currency: 'USD' } })
-    );
+    await waitFor(() => expect(store.logHours).toHaveBeenCalledWith('o1', { Revision: 3, UserId: null, WorkDate: today, Content: { Hours: 2.25, Note: 'Replaced seal', Currency: 'USD' } }));
+    useDepartmentConfigStore.setState({ config: null });
   });
 
   it('attaches a camera photo and loads an attached image on request', async () => {

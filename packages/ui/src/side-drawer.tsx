@@ -6,8 +6,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeModal } from './native-modal';
 import { useThemeColors } from './theme/use-theme-colors';
 import { useTranslation } from './utils/i18n';
+import { useReduceMotion } from './utils/reduce-motion';
 
 const MAX_DRAWER_WIDTH = 360;
+
 /** Backdrop taps are ignored for this long after opening (swallows the opening tap on Android). */
 export const SIDE_DRAWER_BACKDROP_ARM_DELAY_MS = 280;
 const OPEN_DURATION_MS = 220;
@@ -31,6 +33,8 @@ export function SideDrawer({ children, isOpen, onClose, testID }: SideDrawerProp
   const { t } = useTranslation();
   const { width: windowWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  // Reduced motion: the panel appears in place under a fading backdrop instead of sliding.
+  const slideFactor = useReduceMotion() ? 0 : 1;
 
   // Modal visibility is managed separately so the close animation can finish before unmount.
   const [modalVisible, setModalVisible] = useState(false);
@@ -62,7 +66,7 @@ export function SideDrawer({ children, isOpen, onClose, testID }: SideDrawerProp
       backdropOpacity.setValue(0);
 
       Animated.parallel([
-        Animated.timing(translateX, { toValue: 0, duration: OPEN_DURATION_MS, useNativeDriver: true }),
+        Animated.timing(translateX, { toValue: 0, duration: OPEN_DURATION_MS * slideFactor, useNativeDriver: true }),
         Animated.timing(backdropOpacity, { toValue: 0.5, duration: OPEN_DURATION_MS, useNativeDriver: true }),
       ]).start();
 
@@ -72,9 +76,10 @@ export function SideDrawer({ children, isOpen, onClose, testID }: SideDrawerProp
       }, SIDE_DRAWER_BACKDROP_ARM_DELAY_MS);
     } else if (hasBeenOpened.current) {
       setBackdropEnabled(false);
+
       if (backdropTimerRef.current) clearTimeout(backdropTimerRef.current);
       Animated.parallel([
-        Animated.timing(translateX, { toValue: 1, duration: CLOSE_DURATION_MS, useNativeDriver: true }),
+        Animated.timing(translateX, { toValue: 1, duration: CLOSE_DURATION_MS * slideFactor, useNativeDriver: true }),
         Animated.timing(backdropOpacity, { toValue: 0, duration: CLOSE_DURATION_MS, useNativeDriver: true }),
       ]).start(() => {
         // Unmount whether or not the animation finished: an interrupted close otherwise leaves a
@@ -85,6 +90,7 @@ export function SideDrawer({ children, isOpen, onClose, testID }: SideDrawerProp
         }
       });
     }
+
     return () => {
       if (backdropTimerRef.current) clearTimeout(backdropTimerRef.current);
     };
@@ -121,7 +127,7 @@ export function SideDrawer({ children, isOpen, onClose, testID }: SideDrawerProp
       </Pressable>
 
       {/* Menu panel */}
-      <Animated.View style={panelStyle} accessibilityViewIsModal testID={testID ? `${testID}-panel` : undefined}>
+      <Animated.View style={panelStyle} accessibilityViewIsModal onAccessibilityEscape={handleClose} testID={testID ? `${testID}-panel` : undefined}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
           {children}
         </ScrollView>

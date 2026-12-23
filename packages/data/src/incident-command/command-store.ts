@@ -1,5 +1,5 @@
 import { getAdHocPersonnel, getAdHocUnits, getCommandBoard, getCommandList, getCommandTimeline, getSyncBundle } from '@resgrid/api';
-import type { CommandLogEntry, IncidentAdHocPersonnel, IncidentAdHocUnit, IncidentCommandBoard, IncidentCommandSummary } from '@resgrid/models';
+import { type CommandLogEntry, type IncidentAdHocPersonnel, type IncidentAdHocUnit, type IncidentCommand, type IncidentCommandBoard, IncidentCommandStatus, type IncidentCommandSummary } from '@resgrid/models';
 import { type OfflineScope, type ResetReason, scopeKey } from '@resgrid/offline';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -8,7 +8,7 @@ import { unwrapItem, unwrapList } from '../core/envelope';
 import { submitWrite, type WriteResult } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
 import { registerDataStoreReset } from '../core/reset';
-import { dataNow, getDataApiContext } from '../core/runtime';
+import { dataNow, getDataApiContext, getDataSessionScope } from '../core/runtime';
 import { createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
 
 /** The IC event types (plan §8.5: all 26 replay through the outbox). */
@@ -62,7 +62,7 @@ export interface CommandBoardState {
   board: IncidentCommandBoard | null;
   adHocUnits: IncidentAdHocUnit[];
   adHocPersonnel: IncidentAdHocPersonnel[];
-  /** Established offline: not on the server yet. */
+  /** Established offline: not on the server yet. Its board holds what was added since, under a command without an id. */
   isProvisional: boolean;
   lastRefreshed: number | null;
   timeline?: CommandLogEntry[];
@@ -154,7 +154,10 @@ export interface CommandState extends CommandData {
    * mappings past retention).
    */
   resolveLocalId: (eventId: string, callId: string, serverId: string, scope: OfflineScope) => void;
-  markBoardEstablished: (callId: string) => void;
+  /** The establish was acknowledged: the board takes the server's command. */
+  markBoardEstablished: (callId: string, command?: IncidentCommand | null) => void;
+  /** The establish was refused or discarded: the board that stood in for the command goes, so nothing counts it as active. */
+  removeProvisionalBoard: (callId: string) => void;
 }
 
 const initialData = (): CommandData => ({ ...emptySliceMeta<CommandSlice>(), boards: {}, activeCallId: null, lastSyncTimestampMs: 0, pendingLocalRows: {}, resolvedLocalIds: {}, summaries: [] });
@@ -191,7 +194,43 @@ const migrateCommandStorage = (state: Partial<PersistedCommandData>): PersistedC
   };
 };
 
-const emptyBoardState = (callId: string, provisional: boolean): CommandBoardState => ({ callId, board: null, adHocUnits: [], adHocPersonnel: [], isProvisional: provisional, lastRefreshed: null });
+const emptyBoardState = (callId: string): CommandBoardState => ({ callId, board: null, adHocUnits: [], adHocPersonnel: [], isProvisional: false, lastRefreshed: null });
+
+/** The board of a command established offline, so what the commander adds shows before the server knows any of it. */
+const provisionalBoard = (callId: string): IncidentCommandBoard => {
+  const scope = getDataSessionScope();
+  const userId = scope?.userId ?? '';
+
+  return {
+    // No id until the server gives one: writes that need it look it up when they are sent.
+    Command: {
+      IncidentCommandId: '',
+      DepartmentId: scope?.departmentId ?? 0,
+      CallId: Number(callId) || 0,
+      EstablishedByUserId: userId,
+      EstablishedOn: new Date(dataNow()).toISOString(),
+      CurrentCommanderUserId: userId,
+      IcsLevel: 0,
+      Status: IncidentCommandStatus.Active,
+    },
+    Nodes: [],
+    Assignments: [],
+    Objectives: [],
+    Needs: [],
+    Timers: [],
+    Annotations: [],
+    Accountability: [],
+    Roles: [],
+    Notes: [],
+  };
+};
+
+/** Drops a call's board; the active one moves on to another tracked incident. */
+const withoutBoard = (state: Pick<CommandData, 'boards' | 'activeCallId'>, callId: string): Pick<CommandData, 'boards' | 'activeCallId'> => {
+  const boards = Object.fromEntries(Object.entries(state.boards).filter(([other]) => other !== callId));
+
+  return { boards, activeCallId: state.activeCallId === callId ? (Object.keys(boards)[0] ?? null) : state.activeCallId };
+};
 
 /** Writes for one incident replay strictly in order. */
 export const incidentOrderKey = (callId: string): string => `ic:${callId}`;
@@ -200,12 +239,15 @@ export const incidentOrderKey = (callId: string): string => `ic:${callId}`;
 export const withPendingLocalRows = (callId: string, board: IncidentCommandBoard | null, pending: Record<string, PendingLocalRow>): IncidentCommandBoard | null => {
   if (!board) return board;
   const rows = Object.values(pending).filter((row) => row.callId === callId);
+
   if (rows.length === 0) return board;
   const next = { ...board } as unknown as Record<string, unknown>;
+
   for (const row of rows) {
     const current = (next[row.collection] as unknown[] | undefined) ?? [];
     next[row.collection] = [...current, row.row];
   }
+
   return next as unknown as IncidentCommandBoard;
 };
 
@@ -214,6 +256,7 @@ const applyRowToBoard = (entry: CommandBoardState | undefined, row: PendingLocal
   const board = { ...entry.board } as unknown as Record<string, unknown>;
   const current = (board[row.collection] as Record<string, unknown>[] | undefined) ?? [];
   board[row.collection] = remove ? current.filter((existing) => existing !== row.row && existing.__localEventId !== row.eventId) : [...current, row.row];
+
   return { ...entry, board: board as unknown as IncidentCommandBoard };
 };
 
@@ -224,19 +267,31 @@ export const useCommandStore = create<CommandState>()(
     (set, get) => {
       runner = createSliceRunner<CommandSlice, CommandState>('incident-command', set);
       const ctx = () => getDataApiContext();
+
       return {
         ...initialData(),
 
         startCommand: async (callId, commandDefinitionId) => {
-          if (get().boards[callId]) {
+          const existing = get().boards[callId];
+
+          // An entry without either is a call that was looked up and has no command yet.
+          if (existing?.board || existing?.isProvisional) {
             set({ activeCallId: callId });
+
             return null;
           }
+
           // Provisional board now; the establish replays on reconnect if offline.
-          set((state) => ({ boards: { ...state.boards, [callId]: emptyBoardState(callId, true) }, activeCallId: callId }));
+          set((state) => ({ boards: { ...state.boards, [callId]: { ...emptyBoardState(callId), board: provisionalBoard(callId), isProvisional: true } }, activeCallId: callId }));
           const numericCallId = parseInt(callId, 10);
-          const result = await get().dispatchCommandEvent(IC_EVENT.establishCommand, { callId, body: { CallId: Number.isNaN(numericCallId) ? 0 : numericCallId, CommandDefinitionId: commandDefinitionId ?? null } });
-          return result;
+
+          try {
+            return await get().dispatchCommandEvent(IC_EVENT.establishCommand, { callId, body: { CallId: Number.isNaN(numericCallId) ? 0 : numericCallId, CommandDefinitionId: commandDefinitionId ?? null } });
+          } catch (error) {
+            // Not even queued: there is no command to stand in for.
+            get().removeProvisionalBoard(callId);
+            throw error;
+          }
         },
 
         switchCommand: (callId) => {
@@ -249,17 +304,21 @@ export const useCommandStore = create<CommandState>()(
           const entry = get().boards[callId];
           const incidentCommandId = entry?.board?.Command?.IncidentCommandId;
           let command: WriteResult | null = null;
-          if (incidentCommandId && !entry?.isProvisional) {
+
+          if (incidentCommandId) {
             command = await get().dispatchCommandEvent(IC_EVENT.closeCommand, { callId, params: { incidentCommandId } });
+          } else if (entry?.isProvisional) {
+            // Its establish, and what was logged since, are still queued or on their way: the close follows them, and finds
+            // the command's id when it is sent.
+            command = await get().dispatchCommandEvent(IC_EVENT.closeCommand, { callId });
           }
+
           // A refused close leaves the command active on the server: the board stays, and the call is not closed (the
           // server refuses to close a call whose command is still active).
           if (command?.outcome === 'rejected') return { command, call: null };
-          const boards = { ...get().boards };
-          delete boards[callId];
-          const remaining = Object.keys(boards);
-          set((state) => ({ boards, activeCallId: state.activeCallId === callId ? (remaining[0] ?? null) : state.activeCallId }));
+          set((state) => withoutBoard(state, callId));
           let call: WriteResult | null = null;
+
           if (options?.closeCall) {
             call = await get().dispatchCommandEvent(
               IC_EVENT.closeCall,
@@ -267,6 +326,7 @@ export const useCommandStore = create<CommandState>()(
               command ? { dependsOn: [command.id] } : undefined
             );
           }
+
           return { command, call };
         },
 
@@ -275,7 +335,9 @@ export const useCommandStore = create<CommandState>()(
             'board',
             async () => {
               const [board, units, personnel] = await Promise.allSettled([getCommandBoard(ctx(), { callId }), getAdHocUnits(ctx(), { callId }), getAdHocPersonnel(ctx(), { callId })]);
+
               if (board.status === 'rejected') throw board.reason;
+
               return {
                 board: unwrapItem(board.value),
                 adHocUnits: units.status === 'fulfilled' ? unwrapList(units.value).filter((unit) => !unit.ReleasedOn) : null,
@@ -283,13 +345,16 @@ export const useCommandStore = create<CommandState>()(
               };
             },
             (value, state) => {
-              const existing = state.boards[callId] ?? emptyBoardState(callId, false);
+              const existing = state.boards[callId] ?? emptyBoardState(callId);
+              // The server knows no command yet, but this device established one: its board stays until the establish lands.
+              const board = value.board ? withPendingLocalRows(callId, value.board, state.pendingLocalRows) : existing.isProvisional ? existing.board : null;
+
               return {
                 boards: {
                   ...state.boards,
                   [callId]: {
                     ...existing,
-                    board: withPendingLocalRows(callId, value.board, state.pendingLocalRows),
+                    board,
                     adHocUnits: value.adHocUnits ?? existing.adHocUnits,
                     adHocPersonnel: value.adHocPersonnel ?? existing.adHocPersonnel,
                     isProvisional: value.board ? false : existing.isProvisional,
@@ -309,9 +374,10 @@ export const useCommandStore = create<CommandState>()(
             (bundle, state) => {
               if (!bundle) return {};
               const boards = { ...state.boards };
+
               for (const board of bundle.Boards ?? []) {
                 const callId = String(board.Command.CallId);
-                const existing = boards[callId] ?? emptyBoardState(callId, false);
+                const existing = boards[callId] ?? emptyBoardState(callId);
                 boards[callId] = {
                   ...existing,
                   board: withPendingLocalRows(callId, board, state.pendingLocalRows),
@@ -321,6 +387,7 @@ export const useCommandStore = create<CommandState>()(
                   lastRefreshed: dataNow(),
                 };
               }
+
               return { boards, lastSyncTimestampMs: bundle.ServerTimestampMs || state.lastSyncTimestampMs };
             }
           );
@@ -330,7 +397,8 @@ export const useCommandStore = create<CommandState>()(
           await runner.run(
             'incidents',
             async () => unwrapList(await getCommandList(ctx(), { includeClosed: includeClosed === true })),
-            (summaries) => ({ summaries })
+            (summaries) => ({ summaries }),
+            { flightKey: `incidents:${includeClosed === true}`, raceKey: 'incidents' }
           );
         },
 
@@ -340,6 +408,7 @@ export const useCommandStore = create<CommandState>()(
             async () => unwrapList(await getCommandTimeline(ctx(), { callId })),
             (timeline, state) => {
               const existing = state.boards[callId];
+
               return existing ? { boards: { ...state.boards, [callId]: { ...existing, timeline } } } : {};
             },
             { flightKey: `timeline:${callId}` }
@@ -351,16 +420,19 @@ export const useCommandStore = create<CommandState>()(
         addLocalRow: (row) =>
           set((state) => {
             const entry = applyRowToBoard(state.boards[row.callId], row, false);
+
             return { pendingLocalRows: { ...state.pendingLocalRows, [row.eventId]: row }, ...(entry ? { boards: { ...state.boards, [row.callId]: entry } } : {}) };
           }),
 
         removeLocalRow: (eventId) =>
           set((state) => {
             const row = state.pendingLocalRows[eventId];
+
             if (!row) return {};
             const pendingLocalRows = { ...state.pendingLocalRows };
             delete pendingLocalRows[eventId];
             const entry = applyRowToBoard(state.boards[row.callId], row, true);
+
             return { pendingLocalRows, ...(entry ? { boards: { ...state.boards, [row.callId]: entry } } : {}) };
           }),
 
@@ -371,11 +443,17 @@ export const useCommandStore = create<CommandState>()(
             return { resolvedLocalIds: { ...pruneResolvedLocalIds(state.resolvedLocalIds, now), [`${LOCAL_ID_PREFIX}${eventId}`]: { callId, serverId, resolvedAt: now, scope: scopeKey(scope) } } };
           }),
 
-        markBoardEstablished: (callId) =>
+        markBoardEstablished: (callId, command) =>
           set((state) => {
             const entry = state.boards[callId];
-            return entry ? { boards: { ...state.boards, [callId]: { ...entry, isProvisional: false } } } : {};
+
+            if (!entry) return {};
+            const board = entry.board && command ? { ...entry.board, Command: command } : entry.board;
+
+            return { boards: { ...state.boards, [callId]: { ...entry, board, isProvisional: false } } };
           }),
+
+        removeProvisionalBoard: (callId) => set((state) => (state.boards[callId]?.isProvisional ? withoutBoard(state, callId) : {})),
       };
     },
     dataPersistOptions<CommandState, PersistedCommandData>({
@@ -396,11 +474,19 @@ export const useCommandStore = create<CommandState>()(
       merge: (persisted, current) => {
         const value = (persisted ?? {}) as Partial<PersistedCommandData>;
         const boards = value.boards && typeof value.boards === 'object' ? value.boards : {};
+
         // Older IC builds persisted boards before Needs existed.
         for (const [callId, entry] of Object.entries(boards)) {
           if (entry?.board) boards[callId] = { ...entry, board: { ...entry.board, Needs: Array.isArray(entry.board.Needs) ? entry.board.Needs : [] } };
         }
+
+        // Boards established offline used to be stored empty: what was queued for them shows again.
+        for (const [callId, entry] of Object.entries(boards)) {
+          if (entry?.isProvisional && !entry.board) boards[callId] = { ...entry, board: withPendingLocalRows(callId, provisionalBoard(callId), value.pendingLocalRows ?? {}) };
+        }
+
         const activeCallId = value.activeCallId && boards[value.activeCallId] ? value.activeCallId : (Object.keys(boards)[0] ?? null);
+
         return {
           ...current,
           boards,
@@ -415,6 +501,7 @@ export const useCommandStore = create<CommandState>()(
 );
 
 registerPersistedStore('command-storage', useCommandStore);
+
 /**
  * A sign-out or department switch clears the boards but keeps the placeholder ids already resolved: writes the earlier
  * session queued against rows created offline are held for its member (the outbox never sends them for anyone else) and

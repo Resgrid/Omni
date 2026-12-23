@@ -1,6 +1,7 @@
 import { getAllCallQuickTemplates, getNewCallData, getNewCallFieldPolicy } from '@resgrid/api';
 import { getDataApiContext, hasDataApiContext, unwrapItem, unwrapList, usePersonnelStore, useUnitsStore } from '@resgrid/data';
 import type { CallQuickTemplateResultData, GroupResultData, NewCallFieldRuleData, PersonnelInfoResultData, RoleResultData, UnitResultData } from '@resgrid/models';
+import { registerStoreReset } from '@resgrid/offline';
 import { useEffect, useMemo, useState } from 'react';
 
 import { createFieldPolicy, type NewCallFieldPolicy } from '../lib/field-policy';
@@ -16,12 +17,19 @@ let policyCache: NewCallFieldRuleData[] | null = null;
 let templatesCache: CallQuickTemplateResultData[] | null = null;
 let recipientsCache: DispatchRecipients | null = null;
 
-/** Test helper: forgets the session caches. */
-export function resetCallFormDataCachesForTests(): void {
+/** Bumped by every reset: an answer asked for before it belongs to the last session and is not kept. */
+let generation = 0;
+
+/** Forgets the session caches: they hold one department's fields, templates and people. */
+export function resetCallFormDataCaches(): void {
+  generation += 1;
   policyCache = null;
   templatesCache = null;
   recipientsCache = null;
 }
+
+// Logout, a department or server switch and "Clear all local data", as for every store.
+registerStoreReset('features.call-form-data', resetCallFormDataCaches);
 
 /** The department's new-call field policy; fail-open while loading, offline or on error (the server enforces it on save). */
 export function useNewCallFieldPolicy(): NewCallFieldPolicy {
@@ -34,8 +42,10 @@ export function useNewCallFieldPolicy(): NewCallFieldPolicy {
       setIsLoaded(true);
       return undefined;
     }
+    const asked = generation;
     getNewCallFieldPolicy(getDataApiContext())
       .then((result) => {
+        if (asked !== generation) return;
         const next = unwrapItem(result)?.Rules ?? [];
         policyCache = next;
         if (!cancelled) setRules(next);
@@ -63,8 +73,10 @@ export function useCallTemplates(enabled: boolean): { templates: CallQuickTempla
     if (!enabled || !hasDataApiContext()) return undefined;
     let cancelled = false;
     setIsLoading(templatesCache === null);
+    const asked = generation;
     getAllCallQuickTemplates(getDataApiContext())
       .then((result) => {
+        if (asked !== generation) return;
         const next = unwrapList(result).filter((template) => !template.IsDisabled);
         templatesCache = next;
         if (!cancelled) setTemplates(next);
@@ -99,10 +111,11 @@ export function useDispatchRecipients(enabled: boolean): { recipients: DispatchR
   useEffect(() => {
     if (!enabled || !hasDataApiContext()) return undefined;
     let cancelled = false;
+    const asked = generation;
     getNewCallData(getDataApiContext())
       .then((result) => {
         const data = unwrapItem(result);
-        if (!data) return;
+        if (!data || asked !== generation) return;
         const next: DispatchRecipients = { personnel: data.Personnel ?? [], groups: data.Groups ?? [], roles: data.Roles ?? [], units: data.Units ?? [] };
         recipientsCache = next;
         if (!cancelled) setFetched(next);

@@ -1,7 +1,7 @@
 import { isStationGroup, usePersonnelStore } from '@resgrid/data';
 import { registerSettingsSection, type SettingsSection, ToggleRow } from '@resgrid/features/settings';
 import { useTranslation } from '@resgrid/i18n';
-import { Pressable, Text, View, VStack } from '@resgrid/ui';
+import { chipHitSlop, Pressable, Text, View, VStack } from '@resgrid/ui';
 import React, { useEffect, useMemo } from 'react';
 
 import { useCallAlertSettings, useCallAlertSettingsStore } from '../../hooks/use-call-alert-settings-store';
@@ -29,6 +29,7 @@ const StationPicker: React.FC<{ options: readonly StationOption[]; selectedId: s
           <Pressable
             key={option.id || 'none'}
             onPress={() => onChange(option.id)}
+            hitSlop={chipHitSlop(6)}
             className={selected ? 'mb-1.5 mr-1.5 rounded-full border border-primary-500 bg-primary-500 px-3 py-1.5' : 'mb-1.5 mr-1.5 rounded-full border border-outline-300 bg-background-0 px-3 py-1.5'}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}

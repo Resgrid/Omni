@@ -1,9 +1,13 @@
 import '../../status/__tests__/test-setup';
 
 import { dataProtectionStore, ProtectedFieldIds, useAuthStore } from '@resgrid/auth';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { useCallDetailStore } from '@resgrid/data';
+import { CallNoteResultData, type LocationHistoryData } from '@resgrid/models';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 
+import { CallRevealBar } from '../../calls/components/detail/call-reveal-bar';
 import { ProtectedRevealBar } from '../components/protected-reveal-bar';
 import { ProtectedText } from '../components/protected-text';
 import { StepUpPrompt } from '../components/step-up-prompt';
@@ -12,8 +16,10 @@ import { displayableValue, withoutRedacted } from '../lib/redaction';
 const mockEnsureGrant = jest.fn();
 const mockOpenStepUpPrompt = jest.fn();
 const mockVerifyStepUpOtp = jest.fn();
+
 jest.mock('@resgrid/auth', () => {
   const actual = jest.requireActual('@resgrid/auth');
+
   return {
     ...actual,
     ensureGrant: () => mockEnsureGrant(),
@@ -25,6 +31,8 @@ jest.mock('@resgrid/auth', () => {
 
 const enableProtection = () =>
   dataProtectionStore.setState({ capabilities: { isProtectionEnabled: true, stepUpWindowMinutes: 10, isDepartmentLocked: false, lockReason: null }, grantToken: null, stepUpExpiresAt: null, lastError: null });
+
+const liveGrant = () => ({ grantToken: 'grant', stepUpExpiresAt: Date.now() + 60_000 });
 
 beforeEach(() => {
   mockEnsureGrant.mockReset();
@@ -65,7 +73,11 @@ describe('ProtectedRevealBar', () => {
 
   it('re-reads the screen once a grant is obtained silently', async () => {
     enableProtection();
-    mockEnsureGrant.mockResolvedValueOnce('granted');
+    mockEnsureGrant.mockImplementationOnce(async () => {
+      dataProtectionStore.setState(liveGrant());
+
+      return 'granted';
+    });
     const onRefresh = jest.fn();
     await render(<ProtectedRevealBar onRefresh={onRefresh} />);
 
@@ -93,6 +105,91 @@ describe('ProtectedRevealBar', () => {
     await fireEvent.press(screen.getByTestId('protected-conceal-button'));
     await waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1));
     expect(dataProtectionStore.getState().grantToken).toBeNull();
+  });
+});
+
+describe('a grant that comes or goes while a screen is open', () => {
+  const openScreen = async (): Promise<jest.Mock> => {
+    const onRefresh = jest.fn();
+    await render(<ProtectedRevealBar onRefresh={onRefresh} />);
+
+    return onRefresh;
+  };
+
+  const change = (state: Partial<ReturnType<typeof dataProtectionStore.getState>>) => act(async () => dataProtectionStore.setState(state));
+
+  beforeEach(() => {
+    enableProtection();
+    useAuthStore.setState({ status: 'signedIn' });
+  });
+
+  it('re-reads once when the step-up prompt brings the grant, and once when it expires or a lock takes it', async () => {
+    const onRefresh = await openScreen();
+    await change(liveGrant());
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    await change({ grantToken: null, stepUpExpiresAt: null });
+    expect(onRefresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('re-reads nothing after a sign-out', async () => {
+    dataProtectionStore.setState(liveGrant());
+    const onRefresh = await openScreen();
+    useAuthStore.setState({ status: 'signedOut' });
+    await change({ grantToken: null, stepUpExpiresAt: null });
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  it('waits for the return when leaving the app took it: a request from the background may never finish', async () => {
+    dataProtectionStore.setState(liveGrant());
+    const onRefresh = await openScreen();
+    const listeners: ((state: AppStateStatus) => void)[] = [];
+
+    const subscribe = jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, listener) => {
+      listeners.push(listener);
+
+      return { remove: jest.fn() };
+    });
+
+    const before = AppState.currentState;
+    AppState.currentState = 'background';
+    await change({ grantToken: null, stepUpExpiresAt: null });
+    expect(onRefresh).not.toHaveBeenCalled();
+    AppState.currentState = 'active';
+    await act(async () => listeners.forEach((listener) => listener('active')));
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    AppState.currentState = before;
+    subscribe.mockRestore();
+  });
+
+  it('re-reads every loaded part of a call, whichever tab is open', async () => {
+    const reads = {
+      fetchCallDetail: jest.fn(),
+      fetchCallNotes: jest.fn(),
+      fetchCallSiteInfo: jest.fn(),
+      fetchCallLocationHistory: jest.fn(),
+      fetchCallFiles: jest.fn(),
+      fetchCallImages: jest.fn(),
+      fetchCallAudio: jest.fn(),
+    };
+
+    const history: LocationHistoryData = { AddressMatchingAvailable: true, IndexComplete: true, HasMore: false, IsProtected: true, Calls: [] };
+    const before = useCallDetailStore.getState();
+    useCallDetailStore.setState({
+      ...reads,
+      details: {
+        '7': { call: null, extraData: null, notes: [new CallNoteResultData()], images: null, files: null, audio: null, siteInfo: { CallId: '7', IsProtected: true, Contacts: [] }, locationHistory: history, fetchedAt: 1 },
+      },
+    });
+    await render(<CallRevealBar callId="7" />);
+    await change(liveGrant());
+
+    for (const read of [reads.fetchCallDetail, reads.fetchCallNotes, reads.fetchCallSiteInfo, reads.fetchCallLocationHistory]) {
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(read).toHaveBeenCalledWith('7', { bypassCache: true });
+    }
+
+    expect(reads.fetchCallFiles).not.toHaveBeenCalled();
+    useCallDetailStore.setState(before, true);
   });
 });
 

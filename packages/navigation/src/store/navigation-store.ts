@@ -2,6 +2,7 @@ import { isApiError } from '@resgrid/api';
 import { type RouteDirectionLegData, type RouteIncidentData, UnitNavigationState } from '@resgrid/models';
 import { create } from 'zustand';
 
+import { haversineMeters } from '../engine/geo';
 import {
   canReroute,
   currentBanner,
@@ -122,6 +123,11 @@ interface Runtime {
   completedStops: Set<string>;
   /** The run's start was reached (before or in this session): routes are asked for without it, and a start leg is skipped. */
   startReached: boolean;
+  /**
+   * Where the crew said they are not there yet: no arrival at this leg's end until the unit moved an arrival radius on from
+   * here. Not "until it left the leg's end": a unit driving on along the route stays past that, and would never go on.
+   */
+  arrivalDismissedAt: NavFix | null;
   spoken: Set<string>;
   fallbackSpoken: Set<number>;
   lastReport: LastEtaReport | null;
@@ -134,6 +140,7 @@ interface Runtime {
 const runtime: Runtime = {
   completedStops: new Set(),
   startReached: false,
+  arrivalDismissedAt: null,
   spoken: new Set(),
   fallbackSpoken: new Set(),
   lastReport: null,
@@ -146,6 +153,7 @@ const runtime: Runtime = {
 const resetRuntime = (): void => {
   runtime.completedStops = new Set();
   runtime.startReached = false;
+  runtime.arrivalDismissedAt = null;
   runtime.spoken = new Set();
   runtime.fallbackSpoken = new Set();
   runtime.lastReport = null;
@@ -399,7 +407,12 @@ export const useNavigationStore = create<NavigationState>()((set, get) => {
 
       if (state.status === 'arrived') return;
 
-      if (hasArrived(route, progress, fix, s.arrivalRadiusMeters() || DEFAULT_ARRIVAL_RADIUS_METERS, state.activeLegIndex)) {
+      const arrivalRadius = s.arrivalRadiusMeters() || DEFAULT_ARRIVAL_RADIUS_METERS;
+      const dismissedAt = runtime.arrivalDismissedAt;
+
+      if (dismissedAt && haversineMeters([dismissedAt.longitude, dismissedAt.latitude], [fix.longitude, fix.latitude]) > arrivalRadius) runtime.arrivalDismissedAt = null;
+
+      if (!runtime.arrivalDismissedAt && hasArrived(route, progress, fix, arrivalRadius, state.activeLegIndex)) {
         set({ status: 'arrived' });
 
         // The run's start is on the way, not an arrival the desk should see: the trip to the first stop is reported next.
@@ -500,13 +513,16 @@ export const useNavigationStore = create<NavigationState>()((set, get) => {
       // The start leg marks the start reached (a reroute leaves it out from now on); a stop leg marks its stop done.
       if (reached?.isRouteStart) runtime.startReached = true;
       else if (reached?.routeInstanceStopId) runtime.completedStops.add(reached.routeInstanceStopId);
+      runtime.arrivalDismissedAt = null;
       set({ status: 'navigating', activeLegIndex: state.activeLegIndex + 1 });
       runtime.lastReport = null;
       report(UnitNavigationState.Progress);
     },
 
     resumeAfterArrival: () => {
-      if (get().status === 'arrived') set({ status: 'navigating' });
+      if (get().status !== 'arrived') return;
+      runtime.arrivalDismissedAt = runtime.lastFix;
+      set({ status: 'navigating' });
     },
 
     stop: () => {

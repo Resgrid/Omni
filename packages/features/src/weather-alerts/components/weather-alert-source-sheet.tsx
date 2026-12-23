@@ -1,7 +1,7 @@
 import { useWeatherAlertsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { type WeatherAlertSourceResultData, WeatherAlertSourceType } from '@resgrid/models';
-import { Button, ButtonText, CustomBottomSheet, HStack, Input, InputField, Pressable, ScrollView, Switch, Text, useToast, VStack } from '@resgrid/ui';
+import { Button, ButtonText, CHIP_HIT_SLOP, CustomBottomSheet, HStack, Input, InputField, Pressable, ScrollView, Switch, Text, useToast, VStack } from '@resgrid/ui';
 import React, { useEffect, useState } from 'react';
 
 export interface WeatherAlertSourceSheetProps {
@@ -46,9 +46,12 @@ export const WeatherAlertSourceSheet: React.FC<WeatherAlertSourceSheetProps> = (
   const submit = async () => {
     if (!name.trim()) {
       setError(t('weather_alerts.settings.name_required'));
+
       return;
     }
+
     setBusy(true);
+
     const ok = await useWeatherAlertsStore.getState().saveSource({
       WeatherAlertSourceId: source?.WeatherAlertSourceId || undefined,
       Name: name.trim(),
@@ -59,11 +62,15 @@ export const WeatherAlertSourceSheet: React.FC<WeatherAlertSourceSheetProps> = (
       PollIntervalMinutes: Math.max(1, parseInt(pollInterval, 10) || 15),
       Active: active,
     });
+
     setBusy(false);
+
     if (!ok) {
       setError(t('weather_alerts.settings.save_error'));
+
       return;
     }
+
     toast.success(t('weather_alerts.settings.saved'));
     onClose();
   };
@@ -87,6 +94,7 @@ export const WeatherAlertSourceSheet: React.FC<WeatherAlertSourceSheetProps> = (
                   onPress={() => setSourceType(option.value)}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: sourceType === option.value }}
+                  hitSlop={CHIP_HIT_SLOP}
                   className={`mb-1 rounded-full px-3 py-1.5 ${sourceType === option.value ? 'bg-primary-500' : 'bg-background-100'}`}
                 >
                   <Text className={`text-sm ${sourceType === option.value ? 'text-typography-0' : 'text-typography-700'}`}>{t(option.key)}</Text>
@@ -118,7 +126,7 @@ export const WeatherAlertSourceSheet: React.FC<WeatherAlertSourceSheetProps> = (
             </Input>
             <HStack className="items-center justify-between py-2">
               <Text className="text-sm text-typography-900">{t('weather_alerts.settings.active')}</Text>
-              <Switch value={active} onValueChange={setActive} testID="weather-source-active" />
+              <Switch value={active} onValueChange={setActive} accessibilityLabel={t('weather_alerts.settings.active')} testID="weather-source-active" />
             </HStack>
           </VStack>
         </ScrollView>

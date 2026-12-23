@@ -5,7 +5,8 @@ import { getDataOutbox } from './runtime';
 
 /**
  * Outbox classification for `@resgrid/api` errors (plan §8.3): no answer → `network` (wait, do not spend
- * attempts), and so does a department lock (423): it ends by itself; 401 / no session → `auth`, unless Core refused the
+ * attempts), and so does a department lock (423): it ends by itself; no answer in time → `timeout` (the same, but only this
+ * write waits); 401 / no session → `auth`, unless Core refused the
  * action itself (`isActionRefusal`), which no refresh changes and which would hold back everything queued after it;
  * 408 / 429 / 5xx → `retry`; any other 4xx or a v4 `failure` envelope → `permanent` (dead-letter: shown in Pending
  * sync, never replayed silently).
@@ -15,8 +16,9 @@ export function classifyDataWriteError(error: unknown): OutboxErrorClass {
 
   if (isApiError(error)) {
     switch (error.kind) {
-      case 'network':
       case 'timeout':
+        return 'timeout';
+      case 'network':
       case 'canceled':
         return 'network';
       case 'no_session':

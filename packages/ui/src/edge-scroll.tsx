@@ -3,6 +3,7 @@ import { type ColorValue, type LayoutChangeEvent, type NativeScrollEvent, type N
 
 import { ChevronLeft, ChevronRight } from './lucide-icons';
 import { useThemeColors } from './theme/use-theme-colors';
+import { withPressedStyle } from './utils/pressed-style';
 
 /** What a sideways scroller knows about itself: its content, where it is scrolled to and how much of it shows. */
 export interface EdgeScrollMetrics {
@@ -129,7 +130,7 @@ export const EdgeChevrons: React.FC<EdgeChevronsProps> = ({ overflow, onPage, ap
           accessibilityLabel={label}
           onPress={() => onPage(direction)}
           testID={id}
-          style={StyleSheet.flatten([styles.strip, side, { backgroundColor: stripColor ?? colors.token('background-0', 0.95) }])}
+          style={withPressedStyle([styles.strip, side, { backgroundColor: stripColor ?? colors.token('background-0', 0.95) }])}
         >
           <Icon size={20} color={colors.icon} />
         </Pressable>
@@ -145,7 +146,7 @@ export const EdgeChevrons: React.FC<EdgeChevronsProps> = ({ overflow, onPage, ap
           onPress={() => onPage(direction)}
           hitSlop={8}
           testID={id}
-          style={StyleSheet.flatten([styles.button, { backgroundColor: colors.background, borderColor: colors.borderStrong }])}
+          style={withPressedStyle([styles.button, { backgroundColor: colors.background, borderColor: colors.borderStrong }])}
         >
           <Icon size={16} color={colors.icon} />
         </Pressable>

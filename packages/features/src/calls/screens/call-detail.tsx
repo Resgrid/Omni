@@ -3,6 +3,7 @@ import { getActiveVariant } from '@resgrid/config';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 import { type QueuedCall, useCallDetailStore, useCallsStore, useCheckInTimersStore } from '@resgrid/data';
+import { goBackOr, homeHref } from '@resgrid/features/auth-ui/lib/navigation';
 import { useNavigationHandoff } from '@resgrid/features/contacts';
 import { AiDestinationAdviceCard } from '@resgrid/features/pois/components/ai-destination-advice-card';
 import { useTranslation } from '@resgrid/i18n';
@@ -39,7 +40,7 @@ import { CallMenu, type CallMenuAction, type CallMenuItem } from '../components/
 import { CloseCallSheet } from '../components/close-call-sheet';
 import { CallMapSection } from '../components/detail/call-map-section';
 import { CallQueueBanner } from '../components/detail/call-queue-banner';
-import { ProtectedRevealBar } from '../components/detail/protected-reveal-bar';
+import { CallRevealBar } from '../components/detail/call-reveal-bar';
 import { IntakeScreeningBadge } from '../components/intake-screening-badge';
 import { IntakeSourceBadge } from '../components/intake-source-badge';
 import { QueuedCallBadge } from '../components/queued-call-badge';
@@ -105,7 +106,8 @@ export default function CallDetailScreen({ callId: callIdProp, mapSlot, menuItem
 
   if (queuedCall) return <QueuedCallDetail queued={queuedCall} showHeader={showHeader} />;
 
-  return <ServerCallDetail callId={callId} mapSlot={mapSlot} menuItems={menuItems} onMenuAction={onMenuAction} onClosed={onClosed} showHeader={showHeader} />;
+  // Keyed: an open sheet, dialog or tab state of one call must never act on the next one shown here.
+  return <ServerCallDetail key={callId} callId={callId} mapSlot={mapSlot} menuItems={menuItems} onMenuAction={onMenuAction} onClosed={onClosed} showHeader={showHeader} />;
 }
 
 function ServerCallDetail({ callId, mapSlot, menuItems, onMenuAction, onClosed, showHeader }: Required<Pick<CallDetailScreenProps, 'callId' | 'showHeader'>> & Omit<CallDetailScreenProps, 'callId' | 'showHeader'>) {
@@ -186,7 +188,7 @@ function ServerCallDetail({ callId, mapSlot, menuItems, onMenuAction, onClosed, 
   // In the route's params, so Back from a chat channel opened on the Command tab lands on Command again.
   const routeTab = useRouteTab(tabs);
 
-  const back = () => router.back();
+  const back = () => goBackOr(homeHref());
   const edit = () => pushRoutePath(router, callEdit(callId));
 
   useCallShortcuts({
@@ -271,7 +273,7 @@ function ServerCallDetail({ callId, mapSlot, menuItems, onMenuAction, onClosed, 
 
   const summary = (
     <View>
-      <ProtectedRevealBar onRefresh={refresh} />
+      <CallRevealBar callId={callId} />
       <View style={styles.card} className="bg-background-0" testID="call-detail-summary">
         <View style={styles.titleRow}>
           <TypeIcon iconUrl={call.TypeIconUrl} mapIcon={call.TypeMapIcon} size={28} />
@@ -407,7 +409,7 @@ function QueuedCallDetail({ queued, showHeader }: { queued: QueuedCall; showHead
 
   return (
     <View style={styles.screen} className="bg-background-50" testID="queued-call-detail">
-      {showHeader ? <ScreenHeader title={t('call_detail.title')} onBack={() => router.back()} /> : null}
+      {showHeader ? <ScreenHeader title={t('call_detail.title')} onBack={() => goBackOr(homeHref())} /> : null}
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card} className="bg-background-0">
           <QueuedCallBadge marker={{ localId: queued.localId, state: queued.state }} />

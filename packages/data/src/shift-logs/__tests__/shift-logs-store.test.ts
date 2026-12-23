@@ -217,6 +217,8 @@ describe('shift logs store: reads and writes in flight', () => {
       .mockResolvedValueOnce(ok(detail({ Entries: [entry(), entry({ RowKey: 'e2', TimeUtc: '2026-10-31T12:05:00', Text: 'Ladder 2 back' })] })));
 
     const out = useShiftLogsStore.getState().fetchLog('l1', { bypassCache: true });
+    // The first read is already out: a refresh asked for in the same turn would share it.
+    await Promise.resolve();
     const forced = useShiftLogsStore.getState().fetchLog('l1', { bypassCache: true });
     // An entry is acknowledged while the forced read waits: it leaves after, so its copy already holds it.
     useShiftLogsStore.getState().applyDetail(detail({ Entries: [entry()] }));

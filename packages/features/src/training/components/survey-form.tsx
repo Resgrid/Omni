@@ -73,7 +73,7 @@ export const SurveyForm: React.FC<SurveyFormProps> = ({ questions, onSubmit, isS
         </VStack>
       ))}
       <Button onPress={() => onSubmit(answers)} isDisabled={!isSurveyComplete(questions, answers) || isSubmitting} testID={`${testID}-submit`}>
-        {isSubmitting ? <ButtonSpinner color={colors.textInverse} /> : <ButtonText>{t('training.survey.submit')}</ButtonText>}
+        {isSubmitting ? <ButtonSpinner /> : <ButtonText>{t('training.survey.submit')}</ButtonText>}
       </Button>
     </VStack>
   );

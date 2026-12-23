@@ -13,8 +13,10 @@ import { VideoFeedsTab } from '../components/video-feeds-tab';
 import { detectFeedFormat, feedPlayback, isAcceptedFeedUrl } from '../lib/feed-format';
 
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
+
 jest.mock('expo-video', () => {
   const mockRN = jest.requireActual('react-native');
+
   return { useVideoPlayer: jest.fn(() => ({ play: jest.fn() })), VideoView: mockRN.View };
 });
 
@@ -48,6 +50,7 @@ beforeEach(() => {
   useCallVideoFeedsStore.setState({
     feedsByCall: { '10': [feed()] },
     loading: {},
+    errors: {},
     isSaving: false,
     fetchFeeds: jest.fn(async () => undefined),
     saveFeed: mockSaveFeed,
@@ -99,6 +102,33 @@ describe('VideoFeedsTab', () => {
     await fireEvent.press(screen.getByTestId('video-feed-delete-f1'));
     await act(async () => fireEvent.press(screen.getByTestId('video-feed-delete-confirm-button', hidden)));
     expect(mockDeleteFeed).toHaveBeenCalledWith('f1', '10');
+  });
+
+  it('asks for a position it cannot read or that is incomplete, and sends a decimal comma as a point', async () => {
+    activateVariant('dispatch');
+    await render(<VideoFeedsTab callId="10" />);
+    await fireEvent.press(screen.getByTestId('video-feeds-add'));
+    await fireEvent.changeText(screen.getByTestId('video-feed-form-name', hidden), 'Traffic cam');
+    await fireEvent.changeText(screen.getByTestId('video-feed-form-url', hidden), 'https://cams.example.org/stream.mpd');
+    await fireEvent.changeText(screen.getByTestId('video-feed-form-latitude', hidden), '49,283');
+    mockSaveFeed.mockClear();
+    await act(async () => fireEvent.press(screen.getByTestId('video-feed-form-save', hidden)));
+    expect(screen.getByTestId('video-feed-form-longitude-error', hidden)).toBeTruthy();
+    expect(screen.queryByTestId('video-feed-form-latitude-error', hidden)).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('video-feed-form-longitude', hidden), '-223.1');
+    await act(async () => fireEvent.press(screen.getByTestId('video-feed-form-save', hidden)));
+    expect(mockSaveFeed).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByTestId('video-feed-form-longitude', hidden), '-123,1');
+    await act(async () => fireEvent.press(screen.getByTestId('video-feed-form-save', hidden)));
+    expect(mockSaveFeed).toHaveBeenCalledWith(expect.objectContaining({ Latitude: '49.283', Longitude: '-123.1' }));
+  });
+
+  it('shows a failed read as one, not as "no feeds"', async () => {
+    useCallVideoFeedsStore.setState({ feedsByCall: {}, errors: { feeds: { code: 'network', messageKey: 'errors.data.network' } } });
+    await render(<VideoFeedsTab callId="10" />);
+    expect(screen.queryByText('video_feeds.no_feeds')).toBeNull();
+    await fireEvent.press(screen.getByTestId('video-feeds-error-retry'));
+    expect(useCallVideoFeedsStore.getState().fetchFeeds).toHaveBeenLastCalledWith('10', { bypassCache: true });
   });
 
   it('BigBoard (videoFeeds none) can still render the tab read-only when embedded, without manage actions', async () => {

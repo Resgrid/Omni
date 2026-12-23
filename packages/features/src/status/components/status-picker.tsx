@@ -461,15 +461,20 @@ export const StatusPicker: React.FC<StatusPickerProps> = ({
     setStep(nextStep);
   }, [allowsCalls, defaultCall, fixedCall, hasDefaultPoi, holdPending, isAwaitingDestinations, isOpen, isSubmitting, selectedStatus, steps, submitStatus]);
 
-  const handleSelectStatus = useCallback((option: StatusOption) => {
-    setSelectedId(toOptionId(option.Id));
-    setSelection(NO_DESTINATION);
-    setHasExplicitChoice(false);
-    setHasShownPois(false);
-    setSuggestionWaitExpired(false);
-    setSettledSuggestion(null);
-    setError(null);
-  }, []);
+  const handleSelectStatus = useCallback(
+    (option: StatusOption) => {
+      // A note belongs to the status it was written for: never sent with another one picked after going back.
+      if (toOptionId(option.Id) !== selectedId) setNote('');
+      setSelectedId(toOptionId(option.Id));
+      setSelection(NO_DESTINATION);
+      setHasExplicitChoice(false);
+      setHasShownPois(false);
+      setSuggestionWaitExpired(false);
+      setSettledSuggestion(null);
+      setError(null);
+    },
+    [selectedId]
+  );
 
   const handleHoldStatus = useCallback(
     (option: StatusOption) => {
@@ -481,10 +486,22 @@ export const StatusPicker: React.FC<StatusPickerProps> = ({
     [handleSelectStatus]
   );
 
-  const handleSelectStaffing = useCallback((option: StatusOption) => {
-    setSelectedStaffingId(toOptionId(option.Id));
-    setError(null);
-  }, []);
+  const handleSelectStaffing = useCallback(
+    (option: StatusOption) => {
+      if (toOptionId(option.Id) !== selectedStaffingId) setNote('');
+      setSelectedStaffingId(toOptionId(option.Id));
+      setError(null);
+    },
+    [selectedStaffingId]
+  );
+
+  const handleSelectTab = useCallback(
+    (value: StatusPickerTab) => {
+      if (value !== tab) setNote('');
+      setTab(value);
+    },
+    [tab]
+  );
 
   const handleSelectDestination = useCallback((destination: StatusDestination) => {
     setHasExplicitChoice(true);
@@ -558,7 +575,7 @@ export const StatusPicker: React.FC<StatusPickerProps> = ({
               <Pressable
                 key={value}
                 testID={`${testID}-tab-${value}`}
-                onPress={() => setTab(value)}
+                onPress={() => handleSelectTab(value)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: tab === value }}
                 className={`flex-1 items-center rounded-lg px-3 py-2 ${tab === value ? 'bg-primary-500' : 'bg-background-100'}`}

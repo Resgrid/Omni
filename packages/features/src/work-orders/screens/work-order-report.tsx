@@ -1,5 +1,6 @@
 import { replaceRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useWorkOrdersStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui';
 import { useTranslation } from '@resgrid/i18n';
 import { WorkOrderPriority, WorkOrderType } from '@resgrid/models';
 import { Button, ButtonSpinner, ButtonText, HStack, Input, InputField, KeyboardAwareScrollView, ScreenHeader, Switch, Text, Textarea, TextareaInput, useToast, View, VStack } from '@resgrid/ui';
@@ -33,7 +34,9 @@ function WorkOrderReportContent() {
 
   useEffect(() => {
     const store = useWorkOrdersStore.getState();
+
     if (!store.choices) void store.fetchChoices();
+
     if (!store.access) void store.fetchAccess();
   }, []);
 
@@ -49,6 +52,7 @@ function WorkOrderReportContent() {
   const submit = async () => {
     if (!title.trim() || !canWrite) return;
     setIsSending(true);
+
     // A new order starts Requested and goes to the target's managers; the outbox id is its RequestId (idempotent create).
     const result = await useWorkOrdersStore.getState().report({
       Revision: 0,
@@ -66,26 +70,33 @@ function WorkOrderReportContent() {
         Steps: [],
       },
     });
+
     setIsSending(false);
+
     if (result.outcome === 'rejected') {
       toast.error(t('workOrders.errors.retry'));
+
       return;
     }
+
     if (result.outcome === 'queued') {
       toast.info(t('workOrders.reportQueued'));
-      router.back();
+      goBackOr(workOrderRoutes.list());
+
       return;
     }
+
     toast.success(t('workOrders.reportSent'));
     const created = Object.values(useWorkOrdersStore.getState().ordersById).find((detail) => detail.Input?.RequestId === result.id);
     void useWorkOrdersStore.getState().fetchWorkOrders();
+
     if (created) replaceRoutePath(router, workOrderRoutes.detail(created.Order.Id));
-    else router.back();
+    else goBackOr(workOrderRoutes.list());
   };
 
   return (
     <View className="flex-1 bg-background-0" testID="work-order-report-screen">
-      <ScreenHeader title={t('workOrders.report')} onBack={() => router.back()} testID="work-order-report-header" />
+      <ScreenHeader title={t('workOrders.report')} onBack={() => goBackOr(workOrderRoutes.list())} testID="work-order-report-header" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <VStack space="md">
           {!canWrite && access ? (

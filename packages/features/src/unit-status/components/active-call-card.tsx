@@ -4,7 +4,7 @@ import { CallCard, callRoutes, CallSummaryModal, isUnitDispatchedToCall, newerDi
 import { useNavigationHandoff } from '@resgrid/features/contacts';
 import { useTranslation } from '@resgrid/i18n';
 import type { DispatchedEventResultData } from '@resgrid/models';
-import { HStack, Pressable, Text, useToast, View, VStack } from '@resgrid/ui';
+import { HStack, Pressable, Text, useThemeColors, useToast, View, VStack } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { ArrowLeftRight, CircleMinus, CircleX, Eye, type LucideIcon, MapPin, Navigation, Route } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -50,6 +50,7 @@ const NO_DISPATCHES: readonly DispatchedEventResultData[] = [];
  * and deselect (confirmed). Directions hand off to the crew's navigation app — the app never calls a routing provider.
  */
 export const ActiveCallCard: React.FC<ActiveCallCardProps> = ({ activeCallId, onSelectCall, onClearCall, onNavigate, buttonMinHeight = 44, iconSize = 18, testID = 'unit-active-call' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const toast = useToast();
   const handoff = useNavigationHandoff();
@@ -182,7 +183,7 @@ export const ActiveCallCard: React.FC<ActiveCallCardProps> = ({ activeCallId, on
                 style={StyleSheet.flatten([styles.action, { minHeight: buttonMinHeight }])}
               >
                 <View>
-                  <Icon size={iconSize} color="#2563eb" />
+                  <Icon size={iconSize} color={colors.primaryStrong} />
                 </View>
               </Pressable>
             );

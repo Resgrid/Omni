@@ -19,8 +19,8 @@ import { CallFilesPanel, CallImagesPanel } from './call-media-modals';
 import { CallModalFrame } from './call-modal-frame';
 import { CallNotesPanel } from './call-notes-panel';
 import { CallProtocolsPanel } from './detail/call-protocols-panel';
+import { CallRevealBar } from './detail/call-reveal-bar';
 import { LocationHistoryPanel } from './detail/location-history-panel';
-import { ProtectedRevealBar } from './detail/protected-reveal-bar';
 import { SiteInfoPanel } from './detail/site-info-panel';
 
 export interface CallSummaryModalProps {
@@ -100,7 +100,7 @@ export const CallSummaryModal: React.FC<CallSummaryModalProps> = ({ isOpen, onCl
   return (
     <CallModalFrame isOpen={isOpen} onClose={onClose} title={title} footer={footer} testID={testID}>
       {call ? (
-        <SummaryBody call={call} priorities={priorities} tabs={tabs} tabIndex={Math.min(tabIndex, Math.max(0, tabs.length - 1))} onTabChange={setTabIndex} onRefresh={refresh} testID={testID} />
+        <SummaryBody call={call} priorities={priorities} tabs={tabs} tabIndex={Math.min(tabIndex, Math.max(0, tabs.length - 1))} onTabChange={setTabIndex} testID={testID} />
       ) : (
         <Loading text={t('call_detail.loading')} />
       )}
@@ -114,11 +114,10 @@ interface SummaryBodyProps {
   tabs: TabItem[];
   tabIndex: number;
   onTabChange: (index: number) => void;
-  onRefresh: () => Promise<void>;
   testID: string;
 }
 
-const SummaryBody: React.FC<SummaryBodyProps> = ({ call, priorities, tabs, tabIndex, onTabChange, onRefresh, testID }) => {
+const SummaryBody: React.FC<SummaryBodyProps> = ({ call, priorities, tabs, tabIndex, onTabChange, testID }) => {
   const { t } = useTranslation();
   const protectedLabel = t('data_protection.protected_value');
   const priority = resolvePriority(priorities, call.Priority);
@@ -133,7 +132,7 @@ const SummaryBody: React.FC<SummaryBodyProps> = ({ call, priorities, tabs, tabIn
 
   return (
     <View>
-      <ProtectedRevealBar onRefresh={onRefresh} />
+      <CallRevealBar callId={call.CallId} />
       <View style={styles.summary} testID={`${testID}-summary`}>
         <View style={styles.row}>
           <TypeIcon iconUrl={call.TypeIconUrl} mapIcon={call.TypeMapIcon} size={24} />

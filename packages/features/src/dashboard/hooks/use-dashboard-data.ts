@@ -4,8 +4,8 @@ import { useNavigationEtaFlag, useNavigationEtaSync } from '@resgrid/features/na
 import { useShiftsWorkspaceEnabled } from '@resgrid/features/shift-roster';
 import { useUnitAlertsSync } from '@resgrid/features/unit-status-alerts';
 import { useWeatherAlertsRealtime } from '@resgrid/features/weather-alerts';
-import { type RealtimeEventName, useRealtimeRefetch } from '@resgrid/realtime';
-import { useCallback, useEffect, useMemo } from 'react';
+import { type RealtimeEventName, useRealtimeEvent, useRealtimeRefetch } from '@resgrid/realtime';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { type DashboardDataSource, dataSourcesFor, type WidgetType } from '../lib/widget-types';
 import { useShiftRosterPanelSync } from './use-shift-roster-panel';
@@ -18,10 +18,25 @@ const CONFIG_EVENTS: readonly RealtimeEventName[] = ['departmentUpdated'];
 /** Notes have no push; a wall board re-reads them now and then. */
 export const NOTES_REFRESH_MS = 15 * 60 * 1000;
 
-/** Loads the dispatch badges of the open calls (the call rows' ticker); cached per call by the calls store. */
-const loadCallDispatches = async (bypassCache: boolean): Promise<void> => {
-  const ids = useCallsStore.getState().calls.map((call) => call.CallId);
-  if (ids.length > 0) await useCallsStore.getState().fetchCallDispatches(ids, { bypassCache });
+/** What call pings asked to read again: the calls they name, or every open call (a ping without an id, a hub join). */
+interface PingedCalls {
+  all: boolean;
+  ids: Set<string>;
+}
+
+const noPingedCalls = (): PingedCalls => ({ all: false, ids: new Set() });
+
+/**
+ * Loads the dispatch badges of the open calls (the call rows' ticker). Each call is its own request, so only the calls a
+ * ping is about are read past the store's per-call cache; the others are read again once theirs has aged out.
+ */
+const loadCallDispatches = async (pinged: PingedCalls): Promise<void> => {
+  const store = useCallsStore.getState();
+  const open = store.calls.map((call) => call.CallId);
+  const changed = pinged.all ? open : open.filter((id) => pinged.ids.has(id));
+  const rest = open.filter((id) => !changed.includes(id));
+
+  await Promise.all([changed.length > 0 ? store.fetchCallDispatches(changed, { bypassCache: true }) : Promise.resolve(), rest.length > 0 ? store.fetchCallDispatches(rest, { bypassCache: false }) : Promise.resolve()]);
 };
 
 /**
@@ -51,6 +66,17 @@ export function useDashboardData(widgetTypes: readonly WidgetType[], enabled: bo
   const shiftsWorkspace = useShiftsWorkspaceEnabled();
   const wantsShiftRoster = has('shiftRoster') && shiftsWorkspace;
 
+  const pingedCallsRef = useRef(noPingedCalls());
+
+  const notePingedCall = (id: string | null): void => {
+    if (id) pingedCallsRef.current.ids.add(id);
+    else pingedCallsRef.current.all = true;
+  };
+
+  useRealtimeEvent('callsUpdated', notePingedCall, wantsCalls);
+  useRealtimeEvent('callAdded', notePingedCall, wantsCalls);
+  useRealtimeEvent('eventingHubJoined', () => notePingedCall(null), wantsCalls);
+
   const refreshCalls = useCallback(async () => {
     const tasks: Promise<void>[] = [];
     if (wantsCalls)
@@ -58,7 +84,14 @@ export function useDashboardData(widgetTypes: readonly WidgetType[], enabled: bo
         useCallsStore
           .getState()
           .fetchCalls({ bypassCache: true })
-          .then(() => loadCallDispatches(true))
+          .then(() => {
+            // Taken once the calls are in: a new call's own ping is then among the open calls.
+            const pinged = pingedCallsRef.current;
+
+            pingedCallsRef.current = noPingedCalls();
+
+            return loadCallDispatches(pinged);
+          })
       );
     if (wantsScheduled) tasks.push(useCallsStore.getState().fetchScheduledCalls({ bypassCache: true }));
     await Promise.all(tasks);
@@ -72,7 +105,7 @@ export function useDashboardData(widgetTypes: readonly WidgetType[], enabled: bo
       void useCallsStore
         .getState()
         .fetchCalls()
-        .then(() => loadCallDispatches(false));
+        .then(() => loadCallDispatches(noPingedCalls()));
   }, [wantsCalls]);
   useEffect(() => {
     if (wantsPriorities) void useCallsStore.getState().fetchCallPriorities();

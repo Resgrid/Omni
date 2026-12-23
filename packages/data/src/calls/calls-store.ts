@@ -6,18 +6,20 @@ import { persist } from 'zustand/middleware';
 import { unwrapItem, unwrapList } from '../core/envelope';
 import { submitWrite, type WriteResult } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
+import { concealList, concealRecord, registerProtectedStore } from '../core/protected-rows';
 import { registerQueuedMarkerSource, withoutMarkers } from '../core/queued-markers';
 import { registerDataStoreReset } from '../core/reset';
 import { dataNow, getDataApiContext, getDataOutbox, getDataVariant } from '../core/runtime';
 import { cacheOptions, createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
 import { compareCallsNewestFirst, sortCallsNewestFirst } from './call-order';
+import { concealCall, concealExtraData } from './protected-calls';
 
 /** Outbox type for offline call creation (plan §8.5). */
 export const CALL_CREATE_EVENT = 'calls.create';
 
 /** Refetch a call's dispatches after this long (Unit): dispatches on an active call change over time. */
 export const CALL_DISPATCHES_TTL_MS = 5 * 60 * 1000;
-/** Responder: call extras go out a few at a time so a busy department does not bury the connection. */
+/** Per-call reads go out a few at a time so a busy department does not bury the connection (Responder). */
 export const CALL_EXTRAS_PREFETCH_CONCURRENCY = 5;
 /** A synced-call notice (with its possible-duplicate flag) is kept this long for the creator to see. */
 export const SYNCED_CALL_NOTICE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -75,7 +77,7 @@ interface CallsData extends SliceMeta<CallsSlice> {
   scheduledCalls: CallResultData[];
   callDispatches: Record<string, DispatchedEventResultData[]>;
   callDispatchesFetchedAt: Record<string, number>;
-  /** Responder call-extras prefetch: extras for every open call. */
+  /** The last extras read of each open call; its dispatches are in `callDispatches` too, which is what screens show. */
   callExtrasById: Record<string, CallExtraDataResultData>;
   queuedCalls: Record<string, QueuedCall>;
   syncedCalls: Record<string, SyncedCallNotice>;
@@ -91,13 +93,13 @@ export interface CallsState extends CallsData {
   fetchScheduledCalls: (options?: FetchOptions) => Promise<void>;
   /** After a calls push or a dispatch: the pending list always, the scheduled list once something loaded it (Dispatch). */
   refreshQueuedCallLists: () => Promise<void>;
+  /** The extras (dispatches included) of each call, a few requests at a time; without `bypassCache` only calls not read lately. */
   fetchCallDispatches: (callIds: string[], options?: FetchOptions) => Promise<void>;
   fetchCallExtraData: (callId: string, options?: FetchOptions) => Promise<CallExtraDataResultData | null>;
-  prefetchCallExtras: (callIds: string[], options?: FetchOptions) => Promise<void>;
   /** Creates a call through the outbox: sent now when online, otherwise queued as "Queued — not dispatched yet". */
   createCall: (request: CreateCallRequest) => Promise<WriteResult>;
-  /** Corrects a rejected queued call and queues it again under the same client GUID. */
-  correctQueuedCall: (localId: string, request: CreateCallRequest) => Promise<boolean>;
+  /** Corrects a rejected queued call and sends it again under the same client GUID; null when it is no longer queued. */
+  correctQueuedCall: (localId: string, request: CreateCallRequest) => Promise<WriteResult | null>;
   acknowledgeSyncedCall: (localId: string) => void;
   // Used by the `calls.create` outbox handler.
   applyQueuedCall: (call: QueuedCall) => void;
@@ -149,6 +151,31 @@ const uniqueDispatches = (dispatches: DispatchedEventResultData[]): DispatchedEv
   });
 };
 
+interface CallExtrasRead {
+  callId: string;
+  /** null when the server knows no such call (`not_found`): kept as a call nobody is dispatched to. */
+  extra: CallExtraDataResultData | null;
+  /** When the read left, not when it landed: a read that left before a release and lands after it is the older of the two. */
+  readAt: number;
+}
+
+/** Folds per-call reads into the store; reads for overlapping sets of calls can overlap in time, and the later one wins. */
+const mergeCallExtras = (state: CallsData, reads: readonly CallExtrasRead[]): Pick<CallsData, 'callDispatches' | 'callDispatchesFetchedAt' | 'callExtrasById'> => {
+  const callDispatches = { ...state.callDispatches };
+  const callDispatchesFetchedAt = { ...state.callDispatchesFetchedAt };
+  const callExtrasById = { ...state.callExtrasById };
+
+  for (const { callId, extra, readAt } of reads) {
+    if (readAt < (callDispatchesFetchedAt[callId] ?? 0)) continue;
+    callDispatches[callId] = uniqueDispatches(extra?.Dispatches ?? []);
+    callDispatchesFetchedAt[callId] = readAt;
+
+    if (extra) callExtrasById[callId] = extra;
+  }
+
+  return { callDispatches, callDispatchesFetchedAt, callExtrasById };
+};
+
 const pickByIds = <T>(record: Record<string, T>, ids: Set<string>): Record<string, T> => {
   const next: Record<string, T> = {};
   for (const id of Object.keys(record)) if (ids.has(id)) next[id] = record[id];
@@ -161,6 +188,9 @@ const pruneNotices = (notices: Record<string, SyncedCallNotice>): Record<string,
   for (const [id, notice] of Object.entries(notices)) if (now - notice.syncedAt <= SYNCED_CALL_NOTICE_TTL_MS) next[id] = notice;
   return next;
 };
+
+const concealCalls = concealList(concealCall);
+const concealExtras = concealRecord(concealExtraData);
 
 type PersistedCalls = Pick<
   CallsData,
@@ -275,34 +305,28 @@ export const useCallsStore = create<CallsState>()(
           if (due.length === 0) return;
           await runner.run(
             'dispatches',
-            async () =>
-              Promise.all(
-                due.map(async (callId) => {
-                  // Stamped when the read leaves (as the call detail's are): a read that left before a release and lands after
-                  // the detail's post-release read is the older of the two.
-                  const readAt = dataNow();
+            async () => {
+              const reads: CallExtrasRead[] = [];
 
-                  try {
-                    const extra = unwrapItem(await getCallExtraData(getDataApiContext(), { callId }));
-                    return { callId, dispatches: uniqueDispatches(extra?.Dispatches ?? []), readAt };
-                  } catch {
-                    // A failed fetch must not be cached as empty: that would hide dispatches for the life of the call (Unit).
-                    return { callId, dispatches: null, readAt };
-                  }
-                })
-              ),
-            (results, state) => {
-              const nextDispatches = { ...state.callDispatches };
-              const nextFetchedAt = { ...state.callDispatchesFetchedAt };
-              for (const { callId, dispatches, readAt } of results) {
-                // Reads for overlapping sets of calls can overlap in time: the later read of a call wins.
-                if (dispatches !== null && readAt >= (nextFetchedAt[callId] ?? 0)) {
-                  nextDispatches[callId] = dispatches;
-                  nextFetchedAt[callId] = readAt;
-                }
+              for (let index = 0; index < due.length; index += CALL_EXTRAS_PREFETCH_CONCURRENCY) {
+                const chunk = due.slice(index, index + CALL_EXTRAS_PREFETCH_CONCURRENCY);
+
+                await Promise.all(
+                  chunk.map(async (callId) => {
+                    const readAt = dataNow();
+
+                    try {
+                      reads.push({ callId, extra: unwrapItem(await getCallExtraData(getDataApiContext(), { callId })), readAt });
+                    } catch {
+                      // A failed fetch must not be cached as empty: that would hide dispatches for the life of the call (Unit).
+                    }
+                  })
+                );
               }
-              return { callDispatches: nextDispatches, callDispatchesFetchedAt: nextFetchedAt };
+
+              return reads;
             },
+            (reads, state) => mergeCallExtras(state, reads),
             { flightKey: `dispatches:${due.join(',')}`, silent: true }
           );
         },
@@ -314,11 +338,11 @@ export const useCallsStore = create<CallsState>()(
           if (existing) return existing;
           const generation = runner.generation();
           const request = (async () => {
+            const readAt = dataNow();
+
             try {
               const extra = unwrapItem(await getCallExtraData(getDataApiContext(), { callId }));
-              if (extra && generation === runner.generation()) {
-                set((state) => ({ callExtrasById: { ...state.callExtrasById, [callId]: extra } }));
-              }
+              if (extra && generation === runner.generation()) set((state) => mergeCallExtras(state, [{ callId, extra, readAt }]));
               return extra;
             } catch {
               return null;
@@ -330,13 +354,6 @@ export const useCallsStore = create<CallsState>()(
           return request;
         },
 
-        prefetchCallExtras: async (callIds, options) => {
-          for (let index = 0; index < callIds.length; index += CALL_EXTRAS_PREFETCH_CONCURRENCY) {
-            const chunk = callIds.slice(index, index + CALL_EXTRAS_PREFETCH_CONCURRENCY);
-            await Promise.all(chunk.map((callId) => get().fetchCallExtraData(callId, options)));
-          }
-        },
-
         createCall: async (request) => {
           const input = buildNewCallInput(request);
           return submitWrite<CallCreatePayload>({ type: CALL_CREATE_EVENT, payload: { request, input } });
@@ -345,13 +362,16 @@ export const useCallsStore = create<CallsState>()(
         correctQueuedCall: async (localId, request) => {
           const outbox = getDataOutbox();
           const existing = get().queuedCalls[localId];
-          if (!existing || !outbox.amend) return false;
+          if (!existing || !outbox.amend) return null;
           const input = buildNewCallInput(request);
           const amended = await outbox.amend<CallCreatePayload>(localId, { request, input });
-          if (!amended) return false;
+          if (!amended) return null;
           set((state) => ({ queuedCalls: { ...state.queuedCalls, [localId]: { ...existing, request, input, state: 'queued' } } }));
           await outbox.drain({ filter: (event) => event.id === localId });
-          return true;
+          // The handler removes the call once the server has it and marks it when it refused it again.
+          const after = get().queuedCalls[localId];
+
+          return { outcome: !after ? 'sent' : after.state === 'rejected' ? 'rejected' : 'queued', id: localId };
         },
 
         acknowledgeSyncedCall: (localId) => {
@@ -397,16 +417,16 @@ export const useCallsStore = create<CallsState>()(
       name: 'calls-storage',
       version: 1,
       partialize: (state) => ({
-        calls: state.calls,
+        calls: concealCalls(state.calls),
         callPriorities: state.callPriorities,
         callTypes: state.callTypes,
         destinationPois: state.destinationPois,
         poiTypes: state.poiTypes,
-        pendingCalls: state.pendingCalls,
-        scheduledCalls: state.scheduledCalls,
+        pendingCalls: concealCalls(state.pendingCalls),
+        scheduledCalls: concealCalls(state.scheduledCalls),
         callDispatches: state.callDispatches,
         callDispatchesFetchedAt: state.callDispatchesFetchedAt,
-        callExtrasById: state.callExtrasById,
+        callExtrasById: concealExtras(state.callExtrasById),
         queuedCalls: state.queuedCalls,
         syncedCalls: state.syncedCalls,
         fetchedAt: state.fetchedAt,
@@ -462,6 +482,12 @@ export interface CallCreatePayload {
 }
 
 registerPersistedStore('calls-storage', useCallsStore);
+registerProtectedStore<CallsState>(useCallsStore, (state) => ({
+  calls: concealCalls(state.calls),
+  pendingCalls: concealCalls(state.pendingCalls),
+  scheduledCalls: concealCalls(state.scheduledCalls),
+  callExtrasById: concealExtras(state.callExtrasById),
+}));
 registerDataStoreReset<CallsState>('calls', useCallsStore, initialData, () => runner.invalidate());
 
 registerQueuedMarkerSource('calls', {

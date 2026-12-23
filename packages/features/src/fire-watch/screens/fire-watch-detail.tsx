@@ -15,6 +15,7 @@ import {
   unscannedLabelledCheckpoints,
   useFireProtectionStore,
 } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useIsOnline } from '@resgrid/features/calls/hooks/use-connectivity';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { ConfirmDialog } from '@resgrid/features/inventory/components/confirm-dialog';
@@ -30,7 +31,7 @@ import { StyleSheet } from 'react-native';
 import { HandoverSheet } from '../components/handover-sheet';
 import { useFireWatchVisibility } from '../hooks/use-fire-watch-visibility';
 import { formatCountdown, myWatcherRow, observationKey, roundClock, roundMethodKey, watchKindKey, watchStateKey } from '../lib/watch-format';
-import { readFireWatchParam } from '../routes';
+import { fireWatchRoutes, readFireWatchParam } from '../routes';
 
 /** Keep-awake tag of a watch screen (its own, so Settings → Keep alive is never turned off by it). */
 const KEEP_AWAKE_TAG = 'fire-watch';
@@ -269,7 +270,7 @@ function WatchContent({ id }: { id: string }) {
 
   return (
     <View style={styles.screen} className="bg-background-50" testID="fire-watch-detail-screen">
-      <ScreenHeader title={watch.Title || t('fire_watch.untitled')} onBack={() => router.back()} testID="fire-watch-detail-header" />
+      <ScreenHeader title={watch.Title || t('fire_watch.untitled')} onBack={() => goBackOr(fireWatchRoutes.list())} testID="fire-watch-detail-header" />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
         <VStack space="md" className="w-full max-w-3xl self-center">
           <VStack space="xs">
@@ -438,7 +439,6 @@ function WatchContent({ id }: { id: string }) {
  */
 export default function FireWatchDetailScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = readFireWatchParam(params.id);
   const visibility = useFireWatchVisibility();
@@ -447,7 +447,7 @@ export default function FireWatchDetailScreen() {
   if (!id) {
     return (
       <View style={styles.screen} className="bg-background-50">
-        <ScreenHeader title={t('fire_watch.title')} onBack={() => router.back()} />
+        <ScreenHeader title={t('fire_watch.title')} onBack={() => goBackOr(fireWatchRoutes.list())} />
         <ZeroState isError icon={Flame} heading={t('fire_watch.not_found')} testID="fire-watch-invalid" />
       </View>
     );
@@ -456,7 +456,7 @@ export default function FireWatchDetailScreen() {
   if (visibility === 'hidden' || isFireProtectionUnavailable(boardError)) {
     return (
       <View style={styles.screen} className="bg-background-50">
-        <ScreenHeader title={t('fire_watch.title')} onBack={() => router.back()} />
+        <ScreenHeader title={t('fire_watch.title')} onBack={() => goBackOr(fireWatchRoutes.list())} />
         <ZeroState icon={Flame} heading={t('fire_watch.unavailable')} description={t('fire_watch.unavailable_help')} testID="fire-watch-unavailable" />
       </View>
     );

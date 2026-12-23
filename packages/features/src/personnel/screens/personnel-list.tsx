@@ -1,6 +1,6 @@
 import { useSecurity, useTerm } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
-import { selectPendingPersonnelWrite, usePersonnelStatusStore, usePersonnelStore } from '@resgrid/data';
+import { selectPendingPersonnelWrite, selectPersonnelFor, usePersonnelStatusStore, usePersonnelStore } from '@resgrid/data';
 import { AvailabilityFilterChips } from '@resgrid/features/status';
 import { FilterOptionsSheet, toActiveFilter } from '@resgrid/features/units';
 import { useTranslation } from '@resgrid/i18n';
@@ -28,15 +28,16 @@ export default function PersonnelListScreen({ onSelectPerson }: PersonnelListScr
   const { t } = useTranslation();
   const title = useTerm('module.personnel', t('personnel.title'));
   const { canUserViewPII } = useSecurity();
-  const personnel = usePersonnelStore((state) => state.personnel);
   const filterOptions = usePersonnelStore((state) => state.filterOptions);
-  const isLoading = usePersonnelStore((state) => state.loading.personnel === true);
-  const hasError = usePersonnelStore((state) => !!state.errors.personnel);
   const queuedWrites = usePersonnelStatusStore((state) => state.queuedWrites);
   const { query, selectedFilters, availability, setQuery, toggleFilter, clearFilters, setAvailability } = usePersonnelViewStore();
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const activeFilter = toActiveFilter(selectedFilters);
+  const listSlice = activeFilter ? 'filteredPersonnel' : 'personnel';
+  const personnel = usePersonnelStore((state) => selectPersonnelFor(state, activeFilter));
+  const isLoading = usePersonnelStore((state) => state.loading[listSlice] === true);
+  const hasError = usePersonnelStore((state) => !!state.errors[listSlice]);
 
   const load = useCallback((bypassCache: boolean) => usePersonnelStore.getState().fetchPersonnel({ activeFilter, bypassCache }), [activeFilter]);
 

@@ -8,8 +8,9 @@ const preset = require('../../tooling/jest-preset/react-native');
 const offlineFake = (name) => path.join(__dirname, '..', 'offline', 'src', '__tests__', 'fakes', `${name}.ts`);
 const authFake = (name) => path.join(__dirname, '..', 'auth', 'src', '__tests__', 'fakes', `${name}.ts`);
 
-// gluestack's overlays animate with @legendapp/motion, which ships untranspiled ESM.
-const transformIgnorePatterns = preset.transformIgnorePatterns.map((pattern) => pattern.replace('|@gluestack-ui|', '|@gluestack-ui|@legendapp/motion|'));
+// gluestack's overlays animate with @legendapp/motion, and the real expo-router (tab-screen-visit.test.tsx) loads
+// standard-navigation: both ship untranspiled ESM.
+const transformIgnorePatterns = preset.transformIgnorePatterns.map((pattern) => pattern.replace('|@gluestack-ui|', '|@gluestack-ui|@legendapp/motion|standard-navigation|'));
 
 module.exports = {
   ...preset,

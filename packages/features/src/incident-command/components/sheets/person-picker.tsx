@@ -1,5 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
-import { HStack, Input, InputField, Pressable, Text, VStack } from '@resgrid/ui';
+import { HStack, Input, InputField, Pressable, Text, useThemeColors, VStack } from '@resgrid/ui';
 import { Check } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -23,10 +23,13 @@ const MAX_ROWS = 60;
 
 /** Searchable single-select member list (role assignment, transfer of command). */
 export const PersonPicker: React.FC<PersonPickerProps> = ({ people, selectedUserId, onSelect, excludeUserIds = [], testID }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
+
   const rows = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
+
     return people
       .filter((person) => !excludeUserIds.includes(person.userId))
       .filter((person) => !normalized || person.name.toLocaleLowerCase().includes(normalized) || person.detail.toLocaleLowerCase().includes(normalized))
@@ -44,6 +47,7 @@ export const PersonPicker: React.FC<PersonPickerProps> = ({ people, selectedUser
         <VStack space="xs">
           {rows.map((person) => {
             const isSelected = person.userId === selectedUserId;
+
             return (
               <Pressable
                 key={person.userId}
@@ -67,7 +71,7 @@ export const PersonPicker: React.FC<PersonPickerProps> = ({ people, selectedUser
                   </VStack>
                   {isSelected ? (
                     <View>
-                      <Check size={18} color="#2563eb" />
+                      <Check size={18} color={colors.primaryStrong} />
                     </View>
                   ) : null}
                 </HStack>

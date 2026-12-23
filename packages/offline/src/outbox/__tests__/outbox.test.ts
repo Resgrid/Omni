@@ -22,6 +22,7 @@ describe.each(engines())('Outbox (%s)', (_engine, openDb) => {
   const build = async (overrides: Partial<OutboxOptions> = {}): Promise<Outbox> => {
     const instance = createOutbox({ db, getScope: () => scope, registry, connectivity, now: clock.now, generateId: sequentialIds(), ...overrides });
     await instance.init();
+
     return instance;
   };
 
@@ -121,9 +122,11 @@ describe.each(engines())('Outbox (%s)', (_engine, openDb) => {
         await flush();
         order.push((event.payload as { n: number }).n);
         inFlight--;
+
         return { saved: true };
       });
       registry.register(handler);
+
       for (const n of [1, 2, 3]) await outbox.enqueue({ type: 'note.add', payload: { n } });
 
       const result = await outbox.drain();
@@ -270,10 +273,12 @@ describe.each(engines())('Outbox (%s)', (_engine, openDb) => {
       handler.send.mockRejectedValue(httpError(500));
       registry.register(handler);
       await outbox.enqueue({ type: 'status.set', payload: {} });
+
       for (let i = 0; i < 3; i++) {
         await outbox.drain();
         clock.advance(10_000);
       }
+
       expect((await rows())[0]).toMatchObject({ state: 'dead', retryFailures: 3 });
       expect(handler.rollback).toHaveBeenCalledWith(expect.anything(), 'dead');
     });
@@ -330,6 +335,75 @@ describe.each(engines())('Outbox (%s)', (_engine, openDb) => {
       expect((await rows())[0]).toMatchObject({ state: 'failed', retryFailures: 0, attempts: 1 });
     });
 
+    describe('a write that times out while online', () => {
+      const timeoutError = () => Object.assign(new Error('timeout of 15000ms exceeded'), { code: 'ECONNABORTED', isAxiosError: true });
+
+      it('waits by itself: later writes go out, the ones behind it do not', async () => {
+        const upload = createTestHandler('file.upload', () => 'timeout');
+        const status = createTestHandler('status.set');
+        upload.send.mockRejectedValue(timeoutError());
+        registry.register(upload);
+        registry.register(status);
+        await outbox.enqueue({ type: 'file.upload', payload: {}, orderKey: 'call:1' });
+        await outbox.enqueue({ type: 'status.set', payload: { n: 1 }, orderKey: 'call:1' });
+        await outbox.enqueue({ type: 'status.set', payload: { n: 2 }, dependsOn: ['evt-1'] });
+        await outbox.enqueue({ type: 'status.set', payload: { n: 3 } });
+
+        const result = await outbox.drain();
+
+        expect(result).toMatchObject({ status: 'completed', failed: ['evt-1'], sent: ['evt-4'] });
+        expect(status.send).toHaveBeenCalledTimes(1);
+        upload.send.mockResolvedValue({});
+        clock.advance(60_000);
+        expect((await outbox.drain()).sent).toEqual(['evt-1', 'evt-2', 'evt-3']);
+      });
+
+      it('backs off longer each time, up to a minute, and is never dead-lettered for it', async () => {
+        const upload = createTestHandler('file.upload', () => 'timeout');
+        upload.send.mockRejectedValue(timeoutError());
+        registry.register(upload);
+        await outbox.enqueue({ type: 'file.upload', payload: {} });
+        const waits: number[] = [];
+
+        for (let i = 0; i < 12; i++) {
+          await outbox.drain();
+          const wait = Number((await rows())[0].nextAttemptAt) - clock.now();
+          waits.push(wait);
+          clock.advance(wait);
+        }
+
+        expect(waits.slice(0, 7)).toEqual([2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000]);
+        expect((await rows())[0]).toMatchObject({ state: 'failed', retryFailures: 0, attempts: 12 });
+        expect(upload.rollback).not.toHaveBeenCalled();
+      });
+
+      it('stops the pass after two in a row, and the next pass starts with the writes not tried yet', async () => {
+        const note = createTestHandler('note.add', () => 'timeout');
+        note.send.mockRejectedValueOnce(timeoutError()).mockRejectedValueOnce(timeoutError());
+        registry.register(note);
+
+        for (let n = 1; n <= 4; n++) await outbox.enqueue({ type: 'note.add', payload: { n } });
+
+        expect(await outbox.drain()).toMatchObject({ status: 'stopped-network', failed: ['evt-1', 'evt-2'] });
+        expect(note.send).toHaveBeenCalledTimes(2);
+        expect((await outbox.drain()).sent).toEqual(['evt-3', 'evt-4']);
+      });
+
+      it('is a lost connection when the device went offline meanwhile', async () => {
+        const note = createTestHandler('note.add', () => 'timeout');
+        note.send.mockImplementationOnce(async () => {
+          connectivity.setOnline(false);
+          throw timeoutError();
+        });
+        registry.register(note);
+        await outbox.enqueue({ type: 'note.add', payload: { n: 1 } });
+        await outbox.enqueue({ type: 'note.add', payload: { n: 2 } });
+
+        expect((await outbox.drain()).status).toBe('stopped-network');
+        expect(note.send).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('stops on 401, keeps the event pending and asks for a token refresh', async () => {
       const onAuthRequired = jest.fn();
       outbox = await build({ onAuthRequired });
@@ -380,6 +454,7 @@ describe.each(engines())('Outbox (%s)', (_engine, openDb) => {
       const handler = createTestHandler('note.add');
       handler.send.mockImplementation(async () => {
         await flush(3);
+
         return {};
       });
       registry.register(handler);
@@ -454,6 +529,7 @@ describe.each(engines())('Outbox (%s)', (_engine, openDb) => {
       const handler = createTestHandler('unit.status');
       handler.send.mockImplementation(async (event) => {
         if ((event.payload as { n: number }).n === 1 && event.attempts === 1) throw httpError(502);
+
         return {};
       });
       registry.register(handler);
@@ -832,6 +908,7 @@ describe.each(engines())('Outbox (%s)', (_engine, openDb) => {
 
     it('drops dead letters past 14 days or beyond 200, with records, and never touches unsent events', async () => {
       registry.register(createTestHandler('status.set'));
+
       for (let i = 0; i < 5; i++) await outbox.enqueue({ type: 'status.set', payload: {} });
       await db.update(OUTBOX_TABLE, { id: { in: ['evt-1', 'evt-2', 'evt-3'] } }, { state: 'dead', stateChangedAt: clock.now() });
       await db.update(OUTBOX_TABLE, { id: 'evt-1' }, { stateChangedAt: clock.now() - 15 * DAY });

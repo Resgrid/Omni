@@ -9,6 +9,7 @@ import { NativeModal } from '../native-modal';
 import { Pressable } from '../pressable';
 import { Text } from '../text';
 import { useTranslation } from '../utils/i18n';
+import { isReduceMotionEnabled } from '../utils/reduce-motion';
 import { clampOffset, clampZoom, DOUBLE_TAP_MS, DOUBLE_TAP_ZOOM, MIN_ZOOM, TAP_SLOP, touchDistance } from './zoom';
 
 export interface ImageViewerProps {
@@ -57,7 +58,8 @@ const usePinchZoom = () =>
       zoom.x = x;
       zoom.y = y;
 
-      if (!animate) {
+      // Reduced motion: a double tap goes straight to the new zoom.
+      if (!animate || isReduceMotionEnabled()) {
         values.scale.setValue(scale);
         values.x.setValue(x);
         values.y.setValue(y);

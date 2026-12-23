@@ -3,7 +3,7 @@ import '../../status/__tests__/test-setup';
 import { usePoisStore } from '@resgrid/data';
 import { NavigationHandoffProvider } from '@resgrid/features/contacts';
 import { type PoiResultData, type PoiTypeResultData } from '@resgrid/models';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
@@ -40,6 +40,17 @@ beforeEach(() => {
     fetchPois: jest.fn(async () => undefined),
     fetchPoiTypes: jest.fn(async () => undefined),
     fetchPoi: jest.fn(async (id: number) => usePoisStore.getState().pois.find((item) => item.PoiId === id) ?? null),
+  });
+});
+
+describe('PoiDetailScreen availability', () => {
+  it('follows the store: a refreshed list replaces what was read when the page opened', async () => {
+    const hospital = (AvailabilityStatus: number) => poi(1, 'General Hospital', { IsDestination: true, AvailabilityStatus, AvailabilityNote: 'ED full' });
+    usePoisStore.setState({ pois: [hospital(2)], fetchPoi: jest.fn(async () => hospital(2)) });
+    await render(<PoiDetailScreen poiId={1} />);
+    await waitFor(() => expect(screen.getByText('ED full')).toBeTruthy());
+    await act(() => usePoisStore.setState({ pois: [hospital(0)] }));
+    expect(screen.queryByText('ED full')).toBeNull();
   });
 });
 

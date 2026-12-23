@@ -132,11 +132,11 @@ export const ZeroState: React.FC<ZeroStateProps> = ({
             <Icon size={iconSize} color={isError ? colors.error : (iconColor ?? colors.textSubtle)} />
           </Box>
 
-          <Heading size="lg" className={`mb-2 text-center ${isError ? 'text-error-500' : 'text-info-500'}`}>
+          <Heading size="lg" className={`mb-2 text-center ${isError ? 'text-error-600' : 'text-typography-800'}`}>
             {heading || defaultHeading}
           </Heading>
 
-          <Text className="mb-6 text-center text-info-400">{description || defaultDescription}</Text>
+          <Text className="mb-6 text-center text-typography-500">{description || defaultDescription}</Text>
 
           {/* An error's first move is to try again; an empty state's is the screen's own action (Add, Compose), then Refresh. */}
           {isError ? retryButton : null}

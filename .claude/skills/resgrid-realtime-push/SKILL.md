@@ -16,7 +16,7 @@ Server sources: `../Core/Web/Resgrid.Web.Eventing` (hubs, `Worker.cs`), `../Core
 - **Weather alerts:** as of 2026-10-31 no Core code emits `weatherAlertReceived/Updated/Expired` (alerts arrive only as `M` inbox messages). Owner decision: Omni needs realtime weather alerts, so Core will publish those three id-only events on `/eventingHub` (omni-plan §8.6). Subscribe to them, refetch on receipt, and keep the inbox path working for servers that don't emit them yet.
 - **Events are id-only pings: refetch, and the refetch must bypass caches** (single-flight with a trailing re-run). Stale caches once showed old unit status for 15 minutes.
 - **After every reconnect re-invoke** `Connect(departmentId)`, `GeolocationConnect()`, chat `Connect` and `SetActiveChannel`. Register listeners before `start()`. Forward all event arguments; wrap each listener so one failure doesn't stop the rest.
-- Lifecycle: on web force the app state to "active" (react-native-web reports background when a tab is hidden, which would drop hubs on Electron/desktop); hubs that exhaust retries are retried when NetInfo reports the network back; always-on screens (BigBoard) run a hub watchdog.
+- Lifecycle: on web force the app state to "active" (react-native-web reports background when a tab is hidden, which would drop hubs on Electron/desktop); hubs that exhaust retries (10 attempts, about 5 minutes) are retried at once when NetInfo reports the network back, and otherwise once every 1–5 minutes at random (an Eventing outage never changes NetInfo) until they connect or the app disconnects them; always-on screens (BigBoard) run a hub watchdog.
 - Chat push is suppressed only for a recipient who has that channel active — call `SetActiveChannel` on open and on close.
 
 ## Push (Novu)

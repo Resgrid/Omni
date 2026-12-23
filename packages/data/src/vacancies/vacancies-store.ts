@@ -258,7 +258,7 @@ export const useVacanciesStore = create<VacanciesState>()((set, get) => {
         'vacancies',
         async () => unwrapList(await getVacancies(ctx(), params)),
         (vacancies) => ({ vacancies, availability: 'available' as const }),
-        { trailing: options?.bypassCache === true }
+        { flightKey: `vacancies:${wanted.status}`, raceKey: 'vacancies', trailing: options?.bypassCache === true }
       );
 
       if (result.ok) return result.value;

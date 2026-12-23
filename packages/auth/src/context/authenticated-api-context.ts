@@ -1,10 +1,10 @@
 import { type ApiCache, type ApiCachePolicy, type ApiContext, type AuthRejection, createApiContext, createHttpClient, DEFAULT_TIMEOUT_MS, type HttpClient } from '@resgrid/api';
 import { toDevProxyUrl } from '@resgrid/core/env/dev-proxy';
 
-import { readProtectedGrantHeaders } from '../data-protection/grant-provider';
+import { protectedGrantSource, readProtectedGrantHeaders } from '../data-protection/grant-provider';
 import { setAuthApiContext } from '../runtime/api-context';
 import { authLogger } from '../runtime/logger';
-import { isAccessTokenExpired, useAuthStore } from '../session/auth-store';
+import { isAccessTokenExpired, signInNumber, useAuthStore } from '../session/auth-store';
 import { clientHeaders } from '../session/client-headers';
 import { getBaseApiUrl } from '../session/server-url';
 import { markSharedSessionLocked, resetSharedSession } from '../shared-session/shared-session-store';
@@ -57,12 +57,13 @@ export function createAuthenticatedApiContext(options: AuthenticatedApiContextOp
       const state = useAuthStore.getState();
       return state.status === 'signedIn' && !!state.accessToken;
     },
+    getSessionKey: () => `${getBaseApiUrl()}#${signInNumber()}`,
     isAccessTokenExpired: () => isAccessTokenExpired() && !!useAuthStore.getState().refreshToken,
     timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     logger: { warn: (message, context) => authLogger.warn({ message, context }) },
     transformUrl: toDevProxyUrl,
   });
-  const context = createApiContext({ http, cache: options.cache, cachePolicy: options.cachePolicy });
+  const context = createApiContext({ http, cache: options.cache, cachePolicy: options.cachePolicy, protectedGrant: protectedGrantSource });
   if (options.register !== false) {
     setAuthApiContext(context);
   }

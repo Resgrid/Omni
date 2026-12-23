@@ -1,6 +1,7 @@
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonText, HStack, Pressable, ScrollRow, ScrollView, Text, useThemeColors, View, VStack } from '@resgrid/ui';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Button, ButtonText, CHIP_HIT_SLOP, HStack, Pressable, ScrollRow, ScrollView, Text, useThemeColors, View, VStack } from '@resgrid/ui';
+import { useLocalSearchParams } from 'expo-router';
 import { ArrowDown, ArrowUp, LayoutGrid, Plus, RotateCcw, Trash2 } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -12,7 +13,7 @@ import { useDashboardStore } from '../hooks/use-dashboard-store';
 import { useGridConfig } from '../hooks/use-grid-config';
 import { useWidgetSettingsStore } from '../hooks/use-widget-settings-store';
 import { WIDGET_ICONS, WIDGET_LABEL_KEYS, WIDGET_TYPES, type WidgetType } from '../lib/widget-types';
-import { parseConfigureWidgetParam } from '../routes';
+import { dashboardRoutes, parseConfigureWidgetParam } from '../routes';
 
 export interface ConfigureDashboardScreenProps {
   /** Widget type to open on (else `?widget=`, else the first widget on the board). */
@@ -45,7 +46,7 @@ export default function ConfigureDashboardScreen({ initialWidget, onDone }: Conf
   const index = widget ? widgets.indexOf(widget) : -1;
   const section = WIDGET_SETTINGS_SECTION[selected];
   const label = t(WIDGET_LABEL_KEYS[selected]);
-  const handleDone = useCallback(() => (onDone ? onDone() : router.back()), [onDone]);
+  const handleDone = useCallback(() => (onDone ? onDone() : goBackOr(dashboardRoutes.home())), [onDone]);
 
   return (
     <View className="flex-1 bg-background-50" testID="configure-dashboard-screen">
@@ -54,10 +55,12 @@ export default function ConfigureDashboardScreen({ initialWidget, onDone }: Conf
           {availableTypes.map((type) => {
             const Icon = WIDGET_ICONS[type];
             const active = type === selected;
+
             return (
               <Pressable
                 key={type}
                 onPress={() => setSelected(type)}
+                hitSlop={CHIP_HIT_SLOP}
                 className={
                   active
                     ? 'mr-2 flex-row items-center rounded-full bg-primary-500 px-3 py-1.5'

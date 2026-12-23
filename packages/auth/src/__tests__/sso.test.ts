@@ -264,6 +264,24 @@ describe('SAML (Responder)', () => {
   });
 });
 
+describe('SAML callbacks that are not the pending sign-in’s', () => {
+  it('a link another app opens does not end the sign-in: its own callback still signs in', async () => {
+    const h = setupHarness('responder');
+    // SAFETY: an https start address always gives a URL; the test fails on its first use if it does not.
+    const url = (await prepareSamlSignIn('https://api.resgrid.com/start', 'dt-stored')) as string;
+    const relayState = decodeURIComponent(url.split('RelayState=')[1]);
+    h.server.on('POST', '/connect/external-token', { data: tokenResponse() });
+
+    await expect(handleSamlCallbackUrl('resgrid://auth/callback?saml_response=x&relay_state=responder.forged')).resolves.toBe(false);
+    await expect(handleSamlCallbackUrl('resgrid://auth/callback?saml_response=x')).resolves.toBe(false);
+    expect(h.server.requestsTo('POST', '/connect/external-token')).toHaveLength(0);
+
+    await expect(handleSamlCallbackUrl(`resgrid://auth/callback?saml_response=relay-token&relay_state=${encodeURIComponent(relayState)}`)).resolves.toBe(true);
+    expect(h.server.requestsTo('POST', '/connect/external-token')[0].body).toMatchObject({ external_token: 'relay-token', department_token: 'dt-stored' });
+    refreshEngine.endSession();
+  });
+});
+
 describe('SSO discovery (Unit + Responder, with a timeout)', () => {
   it('reads PascalCase and camelCase, null-safe', () => {
     expect(

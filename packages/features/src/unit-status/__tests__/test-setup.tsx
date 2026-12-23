@@ -10,51 +10,12 @@ import type { PushNotificationData as MockPushNotification } from '@resgrid/noti
 
 // react-aria (pulled in by gluestack) probes window.screen at import time; the RN test window has none.
 const mockGlobalWindow = globalThis as unknown as { window?: { screen?: object } };
+
 if (mockGlobalWindow.window && !mockGlobalWindow.window.screen) {
   mockGlobalWindow.window.screen = {};
 }
 
-jest.mock('react-native-worklets', () => ({ __esModule: true, scheduleOnRN: (fn: () => void) => fn(), runOnJS: (fn: unknown) => fn }));
-jest.mock('react-native-reanimated', () => {
-  const RN = require('react-native');
-  const passthrough = (value: unknown) => value;
-  const animated = { View: RN.View, Text: RN.Text, Image: RN.Image, ScrollView: RN.ScrollView, FlatList: RN.FlatList, createAnimatedComponent: passthrough };
-  const layoutAnimation: unknown = new Proxy(function mockLayoutAnimation() {}, { get: () => layoutAnimation, apply: () => layoutAnimation });
-  return {
-    __esModule: true,
-    default: animated,
-    ...animated,
-    useSharedValue: (value: unknown) => ({ value }),
-    useAnimatedStyle: () => ({}),
-    useDerivedValue: (fn: () => unknown) => ({ value: fn() }),
-    useAnimatedProps: () => ({}),
-    useAnimatedReaction: () => undefined,
-    withTiming: passthrough,
-    withSpring: passthrough,
-    withRepeat: passthrough,
-    withSequence: (...values: unknown[]) => values[values.length - 1],
-    withDelay: (_delay: number, value: unknown) => value,
-    cancelAnimation: () => undefined,
-    runOnJS: (fn: unknown) => fn,
-    interpolate: () => 0,
-    Extrapolation: { CLAMP: 'clamp' },
-    Easing: { linear: passthrough, ease: passthrough, in: passthrough, out: passthrough, inOut: passthrough, bezier: () => passthrough },
-    FadeIn: layoutAnimation,
-    FadeOut: layoutAnimation,
-    ZoomIn: layoutAnimation,
-    ZoomOut: layoutAnimation,
-    SlideInDown: layoutAnimation,
-    SlideOutDown: layoutAnimation,
-    SlideInUp: layoutAnimation,
-    SlideOutUp: layoutAnimation,
-    SlideInLeft: layoutAnimation,
-    SlideOutLeft: layoutAnimation,
-    SlideInRight: layoutAnimation,
-    SlideOutRight: layoutAnimation,
-    Layout: layoutAnimation,
-    LinearTransition: layoutAnimation,
-  };
-});
+jest.mock('react-native-reanimated', () => require('../../../../../tooling/jest-preset/reanimated-mock'));
 
 jest.mock('react-native-keyboard-controller', () => require('react-native-keyboard-controller/jest'));
 
@@ -62,6 +23,7 @@ jest.mock('react-native-safe-area-context', () => {
   const mockReact = require('react');
   const mockInsets = { top: 0, bottom: 0, left: 0, right: 0 };
   const mockFrame = { x: 0, y: 0, width: 375, height: 667 };
+
   return {
     SafeAreaView: ({ children, ...props }: { children?: unknown }) => mockReact.createElement(require('react-native').View, props, children),
     SafeAreaProvider: ({ children }: { children?: unknown }) => children,
@@ -82,22 +44,26 @@ jest.mock('react-native-webview', () => {
   const mockReact = require('react');
   const { View } = require('react-native');
   const MockWebView = (props: Record<string, unknown>) => mockReact.createElement(View, { testID: 'native-webview', ...props });
+
   return { __esModule: true, default: MockWebView, WebView: MockWebView };
 });
 
 jest.mock('expo-image', () => {
   const mockReact = require('react');
   const { View } = require('react-native');
+
   return { Image: (props: Record<string, unknown>) => mockReact.createElement(View, { ...props, testID: props.testID ?? 'expo-image' }) };
 });
 
 jest.mock('@shopify/flash-list', () => {
   const { FlatList } = require('react-native');
+
   return { FlashList: FlatList };
 });
 
 jest.mock('expo-router', () => {
   const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), navigate: jest.fn(), setParams: jest.fn(), canGoBack: jest.fn(() => true) };
+
   return {
     useIsFocused: jest.fn(() => true),
     router: mockRouter,
@@ -121,6 +87,7 @@ jest.mock('@react-native-community/netinfo', () => ({
 // LiveKit and the audio streams (voice) have native modules: small zustand stand-ins with the fields the console reads.
 jest.mock('@resgrid/voice', () => {
   const { create } = require('zustand');
+
   const mockLiveKitStore = create(() => ({
     isConnected: false,
     isTalking: false,
@@ -128,6 +95,7 @@ jest.mock('@resgrid/voice', () => {
     ensureMicrophonePermission: jest.fn(async () => 'granted'),
     setIsBottomSheetVisible: jest.fn(),
   }));
+
   const noStream: { Id: string; Name: string } | null = null;
   const mockAudioStreamStore = create(() => ({ currentStream: noStream, isPlaying: false, setIsBottomSheetVisible: jest.fn() }));
 
@@ -171,8 +139,10 @@ jest.mock('@resgrid/i18n', () => {
   const mockT = (key: string, options?: Record<string, unknown>) => {
     if (options && typeof options.defaultValue === 'string' && !key.includes('.')) return options.defaultValue;
     const values = options ? Object.entries(options).filter(([name]) => name !== 'defaultValue') : [];
+
     return values.length > 0 ? `${key}:${values.map(([, value]) => String(value)).join(',')}` : key;
   };
+
   return {
     useTranslation: () => ({ t: mockT, i18n: { language: 'en', exists: () => true } }),
     translate: mockT,

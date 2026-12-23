@@ -16,9 +16,12 @@ import {
   checklistFailed,
   ChecklistItemType,
   ChecklistRunState,
+  invalidNumberAnswers,
   isChecklistRequired,
+  isInvalidNumberAnswer,
   missingAnswers,
   visibleChecklistItems,
+  withServerNumbers,
 } from '../lib/checklist-form';
 import { fetchChecklistEvidence } from '../lib/checklists-api';
 import { useChecklistRunWriter } from '../runtime';
@@ -95,23 +98,31 @@ function RunBody({ run, onClose, onSaved, onOpenRun }: { run: ChecklistRun; onCl
     act(async () => {
       if (!writer) return;
 
-      if (submit) {
-        const missing = missingAnswers(run.Form, input);
+      const missing = submit ? missingAnswers(run.Form, input) : invalidNumberAnswers(run.Form, input);
 
-        if (missing.length > 0) {
-          setErrorKey('validation');
-          setStep(
-            Math.max(
-              0,
-              items.findIndex((candidate) => candidate.Id === missing[0].Id)
-            )
-          );
+      if (missing.length > 0) {
+        const first = missing[0];
+        setErrorKey(
+          isInvalidNumberAnswer(
+            first,
+            input.Answers.find((candidate) => candidate.ItemId === first.Id)
+          )
+            ? 'number'
+            : 'validation'
+        );
+        setStep(
+          Math.max(
+            0,
+            items.findIndex((candidate) => candidate.Id === first.Id)
+          )
+        );
 
-          return;
-        }
+        return;
       }
 
-      const result = await writer.save({ run, input: submit ? { ...input, ClientCompletedOn: input.ClientCompletedOn ?? new Date().toISOString() } : input, submit });
+      // The field keeps the text as typed; the server gets its decimal comma as a point.
+      const posted = { ...input, Answers: withServerNumbers(run.Form, input.Answers) };
+      const result = await writer.save({ run, input: submit ? { ...posted, ClientCompletedOn: posted.ClientCompletedOn ?? new Date().toISOString() } : posted, submit });
 
       if (result.outcome === 'rejected') {
         setErrorKey('validation');
@@ -180,7 +191,7 @@ function RunBody({ run, onClose, onSaved, onOpenRun }: { run: ChecklistRun; onCl
           {item ? (
             <View className="mt-3 rounded-lg border border-outline-200 p-3" testID={`checklist-item-${item.Id}`}>
               <Text size="sm" className="text-typography-500">{`${index + 1} / ${items.length}`}</Text>
-              <Text className="font-bold text-typography-900">{isChecklistRequired(item, input.Answers) ? `${item.Name} (${t('checklists.labels.Required')})` : item.Name}</Text>
+              <Text className="font-bold text-typography-900">{isChecklistRequired(item, withServerNumbers(run.Form, input.Answers)) ? `${item.Name} (${t('checklists.labels.Required')})` : item.Name}</Text>
               {item.Critical ? <Text className="text-error-600">{t('checklists.labels.Critical')}</Text> : null}
               {item.Instructions ? <Text className="text-typography-700">{item.Instructions}</Text> : null}
 

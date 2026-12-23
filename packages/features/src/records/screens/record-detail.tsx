@@ -1,14 +1,15 @@
 import { useTerm } from '@resgrid/auth';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 import { useRecordsStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useIsOnline } from '@resgrid/features/calls';
 import { ProtectedRevealBar } from '@resgrid/features/data-protection';
 import { useTranslation } from '@resgrid/i18n';
 import { type RecordData, RmsRecordState } from '@resgrid/models';
 import { Badge, BadgeText, Button, ButtonText, Heading, KeyboardAwareScrollView, Loading, ScreenHeader, Text, ZeroState } from '@resgrid/ui';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { FileText } from 'lucide-react-native';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { RecordAttachments } from '../components/record-attachments';
@@ -18,7 +19,8 @@ import { CheckRow, ContentFrame } from '../components/records-layout';
 import { useRecord } from '../hooks/use-record';
 import { useDefinitionDisplayName } from '../lib/definition-name';
 import { stageAndSendDraft } from '../lib/drafts';
-import { toValueList, toValueMap, unsupportedFieldKeys, validate, type ValidationIssue, type ValueMap, withheldCellKeys } from '../lib/record-schema';
+import { mergeEdits, toValueList, toValueMap, unsupportedFieldKeys, validate, type ValidationIssue, type ValueMap, withheldCellKeys } from '../lib/record-schema';
+import { recordRoutes } from '../routes';
 import { type LegalCommandOutcome, runLegalCommand } from '../runtime';
 
 export interface RecordDetailScreenProps {
@@ -42,12 +44,20 @@ export default function RecordDetailScreen({ recordId: idProp, showHeader = true
   const recordsTitle = useTerm('module.records', t('records.title'));
 
   if (!id) return <ZeroState icon={FileText} isError heading={t('records.not_found')} testID="record-detail-invalid" />;
+
   return <RecordDetail id={id} showHeader={showHeader} recordsTitle={recordsTitle} />;
 }
 
+/** What the form's edits started from: the server's values and row version when nothing was unsaved. */
+interface EditBase {
+  values: ValueMap;
+  rowVersion: number | null;
+}
+
+const NO_BASE: EditBase = { values: {}, rowVersion: null };
+
 function RecordDetail({ id, showHeader, recordsTitle }: { id: string; showHeader: boolean; recordsTitle: string }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const isOnline = useIsOnline();
   const { record, schema, isLoading, errorKey, reload } = useRecord(id);
   const submitForReview = useRecordsStore((state) => state.submitForReview);
@@ -63,12 +73,29 @@ function RecordDetail({ id, showHeader, recordsTitle }: { id: string; showHeader
   // Edits made since the record was last loaded; they exist only here until saved.
   const [dirty, setDirty] = useState(false);
 
+  const base = useRef<EditBase>(NO_BASE);
+  // What the form holds right now, for a re-read that lands between renders.
+  const form = useRef<{ values: ValueMap; dirty: boolean }>({ values: {}, dirty: false });
+
+  const showValues = useCallback((next: ValueMap, isDirty: boolean) => {
+    form.current = { values: next, dirty: isDirty };
+    setValues(next);
+    setDirty(isDirty);
+  }, []);
+
+  // A reveal, a conceal and the grant running out all re-read the record: unsaved edits are carried over. They keep the row
+  // version they started from, so somebody else's save in between is still answered as a conflict.
   useEffect(() => {
-    setValues(toValueMap(record?.Values));
-    setDirty(false);
-  }, [record]);
+    const fresh = toValueMap(record?.Values);
+    const keepEdits = record !== null && form.current.dirty;
+
+    showValues(keepEdits ? mergeEdits(base.current.values, form.current.values, fresh) : fresh, keepEdits);
+    base.current = { values: fresh, rowVersion: (keepEdits ? base.current.rowVersion : null) ?? record?.RowVersion ?? null };
+  }, [record, showValues]);
 
   const withheld = useMemo(() => withheldCellKeys(record?.Values), [record]);
+  // Edits of cells that were concealed again before they were saved: held here, neither shown nor posted until revealed.
+  const hasConcealedEdits = useMemo(() => Object.keys(values).some((key) => withheld.has(key)), [values, withheld]);
   const unsupported = useMemo(() => unsupportedFieldKeys(schema), [schema]);
   const editable = record ? record.State === RmsRecordState.Draft || record.State === RmsRecordState.Returned : false;
   const canAct = editable && schema !== null && unsupported.length === 0;
@@ -78,17 +105,16 @@ function RecordDetail({ id, showHeader, recordsTitle }: { id: string; showHeader
     await reload();
   }, [reload]);
 
-  const handleChange = useCallback((next: ValueMap) => {
-    setValues(next);
-    setDirty(true);
-  }, []);
+  const handleChange = useCallback((next: ValueMap) => showValues(next, true), [showValues]);
 
   const check = useCallback(
     (forFinalize: boolean): boolean => {
       if (!schema) return false;
       const found = validate(schema, values, forFinalize, withheld);
       setIssues(found);
+
       if (found.length > 0) setMessage(t('records.fix_fields'));
+
       return found.length === 0;
     },
     [schema, values, withheld, t]
@@ -97,30 +123,44 @@ function RecordDetail({ id, showHeader, recordsTitle }: { id: string; showHeader
   /** Sends the edited values; resolves to the record as the server now holds it, or null when it was not saved. */
   const persist = useCallback(
     async (current: RecordData): Promise<RecordData | null> => {
+      const rowVersion = base.current.rowVersion ?? current.RowVersion;
+      const clientRecordId = `edit-${current.RecordId}-${rowVersion}`;
+
       const outcome = await stageAndSendDraft({
         // Deterministic per row version: the same edit of the same version replays once and never twice.
-        clientRecordId: `edit-${current.RecordId}-${current.RowVersion}`,
+        clientRecordId,
         recordId: current.RecordId,
         definitionKey: current.DefinitionKey ?? '',
         definitionVersion: current.DefinitionVersion,
         name: current.RecordNumber ?? current.DraftReference ?? (typeName || t('records.untitled')),
-        values: toValueList(values, withheld),
+        values: toValueList(schema, values, withheld),
         callId: current.CallId ?? null,
         stationGroupId: current.StationGroupId ?? null,
-        rowVersion: current.RowVersion,
+        rowVersion,
         updatedOn: new Date().toISOString(),
       });
-      if (outcome.kind === 'sent') return reload();
+
+      if (outcome.kind === 'sent') {
+        // Saved: what was posted is the new base. Text typed while it was sent, and concealed edits, are still unsaved.
+        base.current = { values: Object.fromEntries(Object.entries(values).filter(([key]) => !withheld.has(key))), rowVersion: null };
+        showValues(form.current.values, form.current.values !== values || hasConcealedEdits);
+
+        return reload();
+      }
+
       if (outcome.kind === 'queued') {
         setMessage(t('records.saved_locally'));
+
         return null;
       }
+
       // A conflict is shown, never resolved by overwriting: the person reloads and decides.
-      const refused = useRecordsStore.getState().pendingDrafts[`edit-${current.RecordId}-${current.RowVersion}`];
+      const refused = useRecordsStore.getState().pendingDrafts[clientRecordId];
       setMessage(refused?.conflict ? t(`records.conflict_${refused.conflict.replace('-', '_')}`) : t('records.save_failed'));
+
       return null;
     },
-    [values, withheld, typeName, reload, t]
+    [schema, values, withheld, hasConcealedEdits, typeName, reload, showValues, t]
   );
 
   const commandMessage = useCallback(
@@ -131,45 +171,66 @@ function RecordDetail({ id, showHeader, recordsTitle }: { id: string; showHeader
   const save = useCallback(async () => {
     if (!record || !check(false)) return;
     setIsBusy(true);
+
     try {
-      if (await persist(record)) setMessage(t('records.saved'));
+      if (await persist(record)) setMessage(t(hasConcealedEdits ? 'records.concealed_edits' : 'records.saved'));
     } finally {
       setIsBusy(false);
     }
-  }, [record, check, persist, t]);
+  }, [record, check, persist, hasConcealedEdits, t]);
 
   const submit = useCallback(async () => {
     if (!record || !schema) return;
+
+    if (hasConcealedEdits) {
+      setMessage(t('records.concealed_edits'));
+
+      return;
+    }
+
     if (dirty && !check(false)) return;
     setIsBusy(true);
+
     try {
       // Unsaved edits go first; otherwise the server's older copy is what would be put up for review.
       const current = dirty ? await persist(record) : record;
+
       if (!current) return;
       const outcome = await runLegalCommand(() => submitForReview(current.RecordId, current.RowVersion), isOnline);
       setMessage(commandMessage(outcome, 'records.submitted'));
+
       if (outcome === 'sent') await reload();
     } finally {
       setIsBusy(false);
     }
-  }, [record, schema, dirty, check, persist, submitForReview, isOnline, reload, commandMessage]);
+  }, [record, schema, dirty, check, persist, submitForReview, isOnline, reload, commandMessage, hasConcealedEdits, t]);
 
   const complete = useCallback(async () => {
     if (!record || !check(true)) return;
+
+    if (hasConcealedEdits) {
+      setMessage(t('records.concealed_edits'));
+
+      return;
+    }
+
     setIsBusy(true);
+
     try {
       // The values just validated are the ones finalized, so unsaved edits are sent first.
       const current = dirty ? await persist(record) : record;
+
       if (!current) return;
       const outcome = await runLegalCommand(() => finalize(current.RecordId, current.RowVersion, attested), isOnline);
       setMessage(commandMessage(outcome, 'records.finalized'));
+
       if (outcome === 'sent') await reload();
     } finally {
       setIsBusy(false);
     }
-  }, [record, dirty, check, persist, finalize, attested, isOnline, reload, commandMessage]);
+  }, [record, dirty, check, persist, finalize, attested, isOnline, reload, commandMessage, hasConcealedEdits, t]);
 
-  const header = (title: string) => (showHeader ? <ScreenHeader title={title} onBack={() => router.back()} testID="record-detail-header" /> : null);
+  const header = (title: string) => (showHeader ? <ScreenHeader title={title} onBack={() => goBackOr(recordRoutes.recordsHome())} testID="record-detail-header" /> : null);
 
   if (!record) {
     return (

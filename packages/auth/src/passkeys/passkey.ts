@@ -4,6 +4,7 @@ import type { WebAuthnOptions } from '../mfa/types';
 import { authLogger } from '../runtime/logger';
 import { PasskeyCeremonyError, type PasskeyCeremonyReason } from './passkey-errors';
 import { isRelyingPartyAssociated, passkeysEnabledForVariant } from './passkey-policy';
+import { duringSystemCeremony } from './system-ceremony';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Passkeys on iOS and Android (passkey workbook section 3: react-native-passkey over Credential Manager and
@@ -59,7 +60,7 @@ const ensureUsable = (options: WebAuthnOptions): void => {
 export const getPasskeyAssertion = async (options: WebAuthnOptions): Promise<Record<string, unknown>> => {
   ensureUsable(options);
   try {
-    const result = await Passkey.get(options as unknown as PasskeyGetRequest);
+    const result = await duringSystemCeremony(() => Passkey.get(options as unknown as PasskeyGetRequest));
     return {
       id: result.id,
       rawId: result.rawId ?? result.id,
@@ -82,7 +83,7 @@ export const getPasskeyAssertion = async (options: WebAuthnOptions): Promise<Rec
 export const createPasskeyCredential = async (options: WebAuthnOptions): Promise<Record<string, unknown>> => {
   ensureUsable(options);
   try {
-    const result = await Passkey.create(options as unknown as PasskeyCreateRequest);
+    const result = await duringSystemCeremony(() => Passkey.create(options as unknown as PasskeyCreateRequest));
     return {
       id: result.id,
       rawId: result.rawId ?? result.id,

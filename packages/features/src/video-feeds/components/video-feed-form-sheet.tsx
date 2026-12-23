@@ -1,7 +1,8 @@
+import { normalizeDecimalText } from '@resgrid/core/utils/decimal-text';
 import { useCallVideoFeedsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { CallVideoFeedResultData } from '@resgrid/models';
-import { Button, ButtonText, CustomBottomSheet, Input, InputField, Pressable, Text, Textarea, TextareaInput, useToast } from '@resgrid/ui';
+import { Button, ButtonText, CHIP_HIT_SLOP, CustomBottomSheet, Input, InputField, Pressable, Text, Textarea, TextareaInput, useToast } from '@resgrid/ui';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -35,7 +36,19 @@ const fromFeed = (feed: CallVideoFeedResultData | null | undefined): FormState =
   longitude: feed?.Longitude !== null && feed?.Longitude !== undefined ? String(feed.Longitude) : '',
 });
 
-const coordinate = (value: string): string | null => (value.trim() && Number.isFinite(Number(value)) ? value.trim() : null);
+interface FormErrors {
+  name?: string;
+  url?: string;
+  latitude?: string;
+  longitude?: string;
+}
+
+/** A coordinate as the server reads it (decimal point); null when it is not a number or is off the globe. */
+const coordinate = (value: string, largest: number): string | null => {
+  const text = normalizeDecimalText(value, { largest });
+
+  return text !== null && Math.abs(Number(text)) <= largest ? text : null;
+};
 
 /** Add/edit a call video feed (Dispatch form; `videoFeeds: manage` only). Online write: a refusal keeps the form open. */
 export const VideoFeedFormSheet: React.FC<VideoFeedFormSheetProps> = ({ isOpen, onClose, callId, feed }) => {
@@ -45,7 +58,7 @@ export const VideoFeedFormSheet: React.FC<VideoFeedFormSheetProps> = ({ isOpen, 
   const editFeed = useCallVideoFeedsStore((state) => state.editFeed);
   const isSaving = useCallVideoFeedsStore((state) => state.isSaving);
   const [form, setForm] = useState<FormState>(fromFeed(feed));
-  const [errors, setErrors] = useState<{ name?: string; url?: string }>({});
+  const [errors, setErrors] = useState<FormErrors>({});
 
   useEffect(() => {
     if (isOpen) {
@@ -59,11 +72,23 @@ export const VideoFeedFormSheet: React.FC<VideoFeedFormSheetProps> = ({ isOpen, 
   const onUrlChange = (url: string) => setForm((current) => ({ ...current, url, feedFormat: current.feedFormat ?? detectFeedFormat(url) }));
 
   const submit = async () => {
-    const nextErrors: { name?: string; url?: string } = {};
+    const nextErrors: FormErrors = {};
+    // The server keeps a position only with both halves, so one alone is asked for, never dropped.
+    const hasPosition = form.latitude.trim() !== '' || form.longitude.trim() !== '';
+    const latitude = coordinate(form.latitude, 90);
+    const longitude = coordinate(form.longitude, 180);
+
     if (!form.name.trim()) nextErrors.name = t('video_feeds.name_required');
+
     if (!isAcceptedFeedUrl(form.url)) nextErrors.url = t('video_feeds.url_invalid');
+
+    if (hasPosition && latitude === null) nextErrors.latitude = t('video_feeds.coordinate_invalid', { max: 90 });
+
+    if (hasPosition && longitude === null) nextErrors.longitude = t('video_feeds.coordinate_invalid', { max: 180 });
     setErrors(nextErrors);
+
     if (Object.keys(nextErrors).length > 0) return;
+
     const common = {
       CallId: callId,
       Name: form.name.trim(),
@@ -71,10 +96,12 @@ export const VideoFeedFormSheet: React.FC<VideoFeedFormSheetProps> = ({ isOpen, 
       FeedType: form.feedType,
       FeedFormat: form.feedFormat ?? detectFeedFormat(form.url),
       Description: form.description.trim() || null,
-      Latitude: coordinate(form.latitude),
-      Longitude: coordinate(form.longitude),
+      Latitude: latitude,
+      Longitude: longitude,
     };
+
     const ok = feed ? await editFeed({ ...common, CallVideoFeedId: feed.CallVideoFeedId, Status: feed.Status, SortOrder: feed.SortOrder }) : (await saveFeed(common)) !== null;
+
     if (ok) {
       toast.success(t('video_feeds.save_success'));
       onClose();
@@ -91,6 +118,7 @@ export const VideoFeedFormSheet: React.FC<VideoFeedFormSheetProps> = ({ isOpen, 
       accessibilityState={{ checked: selected }}
       accessibilityLabel={label}
       testID={testID}
+      hitSlop={CHIP_HIT_SLOP}
       className={`mb-2 mr-2 rounded-full border px-3 py-1 ${selected ? 'border-primary-600 bg-primary-100' : 'border-outline-300'}`}
     >
       <Text size="sm">{label}</Text>
@@ -154,16 +182,38 @@ export const VideoFeedFormSheet: React.FC<VideoFeedFormSheetProps> = ({ isOpen, 
               {t('video_feeds.latitude')}
             </Text>
             <Input variant="outline">
-              <InputField value={form.latitude} onChangeText={(value: string) => update('latitude', value)} keyboardType="numbers-and-punctuation" accessibilityLabel={t('video_feeds.latitude')} />
+              <InputField
+                value={form.latitude}
+                onChangeText={(value: string) => update('latitude', value)}
+                keyboardType="numbers-and-punctuation"
+                accessibilityLabel={t('video_feeds.latitude')}
+                testID="video-feed-form-latitude"
+              />
             </Input>
+            {errors.latitude ? (
+              <Text size="xs" className="mt-1 text-error-600" testID="video-feed-form-latitude-error">
+                {errors.latitude}
+              </Text>
+            ) : null}
           </View>
           <View style={styles.half}>
             <Text size="sm" className="mb-1 mt-3 text-typography-600">
               {t('video_feeds.longitude')}
             </Text>
             <Input variant="outline">
-              <InputField value={form.longitude} onChangeText={(value: string) => update('longitude', value)} keyboardType="numbers-and-punctuation" accessibilityLabel={t('video_feeds.longitude')} />
+              <InputField
+                value={form.longitude}
+                onChangeText={(value: string) => update('longitude', value)}
+                keyboardType="numbers-and-punctuation"
+                accessibilityLabel={t('video_feeds.longitude')}
+                testID="video-feed-form-longitude"
+              />
             </Input>
+            {errors.longitude ? (
+              <Text size="xs" className="mt-1 text-error-600" testID="video-feed-form-longitude-error">
+                {errors.longitude}
+              </Text>
+            ) : null}
           </View>
         </View>
 

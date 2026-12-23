@@ -1,10 +1,11 @@
 import { useActiveVariant } from '@resgrid/config';
 import { useShiftLogsStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useProtectedReveal } from '@resgrid/features/data-protection';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { Button, ButtonSpinner, ButtonText, HStack, KeyboardAwareScrollView, Loading, ScreenHeader, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Lock, NotebookPen } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
@@ -14,7 +15,7 @@ import { ShiftLogEntries } from '../components/shift-log-entries';
 import { ShiftLogHandover } from '../components/shift-log-handover';
 import { ShiftLogsAccessBanner, ShiftLogsGate } from '../components/shift-logs-gate';
 import { formatLogWindow, type ShiftLogTargets } from '../lib/shift-log-format';
-import { readShiftLogParam } from '../routes';
+import { readShiftLogParam, shiftLogRoutes } from '../routes';
 
 export interface ShiftLogDetailScreenProps {
   /** Defaults to the `id` route param (`/shift-logs/[id]`). */
@@ -23,7 +24,6 @@ export interface ShiftLogDetailScreenProps {
 
 function ShiftLogDetailContent({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
-  const router = useRouter();
   const colors = useThemeColors();
   const timeZone = useDepartmentTimeZone();
   const variant = useActiveVariant();
@@ -62,7 +62,7 @@ function ShiftLogDetailContent({ id }: { id: string }) {
 
     return (
       <View style={styles.fill} className="bg-background-0">
-        <ScreenHeader title={t('shift_logs.log')} onBack={() => router.back()} />
+        <ScreenHeader title={t('shift_logs.log')} onBack={() => goBackOr(shiftLogRoutes.list())} />
         {isLoading ? (
           <Loading testID="shift-log-loading" />
         ) : failed ? (
@@ -80,7 +80,7 @@ function ShiftLogDetailContent({ id }: { id: string }) {
 
   return (
     <View style={styles.fill} className="bg-background-50" testID="shift-log-detail-screen">
-      <ScreenHeader title={log.RecordNumber || t('shift_logs.log')} onBack={() => router.back()} testID="shift-log-detail-header" />
+      <ScreenHeader title={log.RecordNumber || t('shift_logs.log')} onBack={() => goBackOr(shiftLogRoutes.list())} testID="shift-log-detail-header" />
       <ShiftLogsAccessBanner />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <VStack space="md">
@@ -130,7 +130,6 @@ function ShiftLogDetailContent({ id }: { id: string }) {
  */
 export default function ShiftLogDetailScreen({ logId }: ShiftLogDetailScreenProps) {
   const { t } = useTranslation();
-  const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = logId ?? readShiftLogParam(params.id);
 
@@ -140,7 +139,7 @@ export default function ShiftLogDetailScreen({ logId }: ShiftLogDetailScreenProp
         <ShiftLogDetailContent id={id} />
       ) : (
         <View style={styles.fill} className="bg-background-0">
-          <ScreenHeader title={t('shift_logs.log')} onBack={() => router.back()} />
+          <ScreenHeader title={t('shift_logs.log')} onBack={() => goBackOr(shiftLogRoutes.list())} />
           <ZeroState isError icon={NotebookPen} heading={t('shift_logs.errors.LogNotFound')} testID="shift-log-invalid" />
         </View>
       )}

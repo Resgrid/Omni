@@ -1,6 +1,7 @@
 import * as api from '@resgrid/api';
 import { defaultResetRegistry } from '@resgrid/offline';
 
+import { dataNow } from '../core/runtime';
 import { usePoisStore } from '../pois/pois-store';
 import { createDataTestRuntime, httpError, ok } from './helpers';
 
@@ -139,6 +140,38 @@ describe('pois store destinations', () => {
     jest.mocked(api.getPois).mockResolvedValueOnce(ok([hospital(0)]) as never);
     await usePoisStore.getState().fetchDestinationPois({ bypassCache: true });
 
+    expect(usePoisStore.getState().destinationPois[0].AvailabilityStatus).toBe(0);
+  });
+
+  it('reads an opened POI again, and a list read replaces the copy it left behind', async () => {
+    usePoisStore.setState({ pois: [hospital(2)], destinationPois: [hospital(2)], poiDetailsById: { 3: hospital(2) }, fetchedAt: {} });
+    // SAFETY: the mocked endpoints return the v4 envelope the store unwraps; the test builds only the fields it checks.
+    jest.mocked(api.getPoi).mockResolvedValueOnce(ok(hospital(0)) as never);
+    await usePoisStore.getState().fetchPoi(3);
+    expect(usePoisStore.getState().poiDetailsById[3].AvailabilityStatus).toBe(0);
+
+    // SAFETY: as above.
+    jest.mocked(api.getPois).mockResolvedValueOnce(ok([hospital(3)]) as never);
+    await usePoisStore.getState().fetchPois({ bypassCache: true });
+    expect(usePoisStore.getState().poiDetailsById[3].AvailabilityStatus).toBe(3);
+  });
+
+  it('asks again for a destination list older than a minute, keeping it on screen, and not for a fresh one', async () => {
+    usePoisStore.setState({ destinationPois: [hospital(2)], fetchedAt: { destinationPois: dataNow() - 10_000 } });
+    jest.mocked(api.getPois).mockClear();
+    await usePoisStore.getState().fetchDestinationPois();
+    expect(api.getPois).not.toHaveBeenCalled();
+
+    usePoisStore.setState({ fetchedAt: { destinationPois: dataNow() - 61_000 } });
+    const answer = deferred<unknown>();
+    // SAFETY: the mocked endpoint returns the v4 envelope the store unwraps; the test builds only the fields it checks.
+    jest.mocked(api.getPois).mockReturnValueOnce(answer.promise as never);
+    const reading = usePoisStore.getState().fetchDestinationPois();
+    expect(usePoisStore.getState().destinationPois).toHaveLength(1);
+    expect(usePoisStore.getState().loading.destinationPois).not.toBe(true);
+    answer.resolve(ok([hospital(0)]));
+    await reading;
+    expect(api.getPois).toHaveBeenCalledWith(expect.anything(), { destinationOnly: true }, { forceRefresh: true });
     expect(usePoisStore.getState().destinationPois[0].AvailabilityStatus).toBe(0);
   });
 

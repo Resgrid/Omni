@@ -23,11 +23,13 @@
     "nativewind": "catalog:",
     "react": "catalog:",
     "react-native": "catalog:",
+    "react-native-gesture-handler": "catalog:",
     "react-native-keyboard-controller": "catalog:",
     "react-native-reanimated": "catalog:",
     "react-native-safe-area-context": "catalog:",
     "react-native-svg": "catalog:",
     "react-native-webview": "catalog:",
+    "react-native-worklets": "catalog:",
     "sanitize-html": "catalog:",
     "tailwind-merge": "catalog:",
     "zustand": "catalog:"

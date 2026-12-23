@@ -117,7 +117,7 @@ export const DestinationPoiPicker: React.FC<DestinationPoiPickerProps> = ({ isOp
           {t('calls.destination_poi_none_found')}
         </Text>
       ) : (
-        <FlatList data={visible} keyExtractor={(poi: PoiResultData) => String(poi.PoiId)} renderItem={renderItem} keyboardShouldPersistTaps="handled" testID="call-destination-list" />
+        <FlatList data={visible} keyExtractor={(poi: PoiResultData) => String(poi.PoiId)} renderItem={renderItem} keyboardShouldPersistTaps="handled" avoidsKeyboard testID="call-destination-list" />
       )}
     </CallModalFrame>
   );

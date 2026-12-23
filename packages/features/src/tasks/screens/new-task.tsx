@@ -1,17 +1,18 @@
 import { securityStore } from '@resgrid/auth';
 import { parseApiUtcDate } from '@resgrid/core/utils/dates';
 import { generateDataId, personnelFullName, usePersonnelStore, useTasksStore, useUnitsStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { DEPARTMENT_TASK_ANY_CREW, DepartmentTaskAudienceKind } from '@resgrid/models';
 import { Button, ButtonSpinner, ButtonText, DateTimeField, Input, InputField, KeyboardAwareScrollView, ScreenHeader, showToast, Text, Textarea, TextareaInput, View, VStack } from '@resgrid/ui';
-import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { TaskChoiceChips, type TaskChoiceOption } from '../components/task-choice-chips';
 import { TasksAccessBanner, TasksGate } from '../components/tasks-gate';
 import { TASK_PRIORITIES, taskErrorCode, taskErrorKey, taskPriorityKey } from '../lib/task-format';
+import { taskRoutes } from '../routes';
 
 /**
  * Who a new task is for: the member (default, no seat needed) or, for a seated manager, a member, group, unit, an SM3 crew or whoever
@@ -43,7 +44,6 @@ const matching = (options: readonly TaskChoiceOption[], query: string): TaskChoi
 
 function NewTaskContent() {
   const { t } = useTranslation();
-  const router = useRouter();
   const timeZone = useDepartmentTimeZone();
   const access = useTasksStore((state) => state.access);
   const categories = useTasksStore((state) => state.categories);
@@ -155,7 +155,7 @@ function NewTaskContent() {
       }
 
       showToast(result.outcome === 'sent' ? 'success' : 'info', t(result.outcome === 'sent' ? 'tasks.created' : 'tasks.create_queued'));
-      router.back();
+      goBackOr(taskRoutes.list());
     } finally {
       setBusy(false);
     }
@@ -163,7 +163,7 @@ function NewTaskContent() {
 
   return (
     <View style={styles.fill} className="bg-background-0" testID="new-task-screen">
-      <ScreenHeader title={t('tasks.new')} onBack={() => router.back()} testID="new-task-header" />
+      <ScreenHeader title={t('tasks.new')} onBack={() => goBackOr(taskRoutes.list())} testID="new-task-header" />
       <TasksAccessBanner />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <VStack space="md">

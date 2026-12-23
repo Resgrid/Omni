@@ -55,14 +55,20 @@ describe('ScreenHeader', () => {
     expect(slot.show).toHaveBeenLastCalledWith(expect.any(String), { title: 'New Call', right: save });
   });
 
-  it('keeps its row and back button when the app bar has no way out (below the top level, no history: a deep link)', async () => {
+  it('gives the app bar its back when the bar has no way out (below the top level, no history: a deep link)', async () => {
     const slot = makeSlot();
-    const onBack = jest.fn();
-    await render(inShell(slot, 'none', <ScreenHeader title="Call Details" onBack={onBack} />));
-    expect(screen.getByRole('header', { name: 'Call Details' })).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('back-button'));
-    expect(onBack).toHaveBeenCalledTimes(1);
-    expect(slot.show).not.toHaveBeenCalled();
+    const first = jest.fn();
+    const latest = jest.fn();
+    const view = await render(inShell(slot, 'none', <ScreenHeader title="Call Details" onBack={first} />));
+    expect(screen.queryByTestId('screen-header')).toBeNull();
+    expect(slot.show).toHaveBeenCalledTimes(1);
+
+    // A screen's handler is a new function each render: the bar is not titled again, and still calls the latest one.
+    await view.rerender(inShell(slot, 'none', <ScreenHeader title="Call Details" onBack={latest} />));
+    expect(slot.show).toHaveBeenCalledTimes(1);
+    slot.show.mock.calls[0][1].onBack?.();
+    expect(latest).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
   });
 
   it.each<AppBarExit>(['back', 'menu'])('draws no back arrow without an app bar slot when the bar covers leaving (%s)', async (exit) => {

@@ -24,6 +24,11 @@ export interface NavEntry {
   icon?: NavIcon;
   /** Translation key for the label, e.g. `tabs.calls`. */
   labelKey: string;
+  /**
+   * A shorter label for the bottom tab only (`tabs.weather_alerts`), where the menu's own is cut off. Screen readers and the
+   * menu keep `labelKey`; a department's own name (`termKey`) wins over both.
+   */
+  tabLabelKey?: string;
   /** English fallback while the key is missing. Defaults to the id. */
   defaultLabel?: string;
   /** Department terminology key (`TermKeys.*`): the department's own name wins over the translated label. */
@@ -40,10 +45,21 @@ export interface NavEntry {
   routeName?: string;
   testID?: string;
   /**
+   * The route is a screen of its folder's own layout (`/maps/search` in the maps stack), so a tabs shell must not declare
+   * a tab for it. Not for a folder without a `_layout` (`/desk/rosters`): those routes are tabs of the shell.
+   */
+  inFolderLayout?: boolean;
+  /**
    * The entry's route is a nested tab layout (Responder's `/home` with Personnel, Units, Calls): the routes below its href
    * are top-level screens too, so the header shows the menu button there rather than back.
    */
   nestedTabs?: boolean;
+  /**
+   * Whether a tabs shell keeps the screen mounted after it was left with Back. By default tab and menu entries do, and
+   * `hidden` routes (details, forms) do not. True for one that works on (`/navigate`: guidance, voice, ETA reports), false
+   * for a menu entry each visit starts anew (`/scan`).
+   */
+  staysMounted?: boolean;
   /**
    * The count beside the entry in the menu and on its tab (open calls, unread messages / chats / notifications, severe
    * weather alerts, expiring certifications…), from `@resgrid/data`'s badge counts store; several keys show their sum.

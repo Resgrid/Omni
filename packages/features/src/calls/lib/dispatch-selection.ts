@@ -4,6 +4,7 @@ import { richTextForSave, richTextToPlain } from '@resgrid/ui';
 
 import { dispatchKind } from './call-dispatch';
 import type { DispatchListKey } from './field-policy';
+import { keepWithheldEditFieldsUnchanged } from './withheld-fields';
 
 /** Who a call goes to, as the dispatch picker produces it. An empty selection dispatches nobody; "everyone" is its own switch. */
 export interface DispatchSelection {
@@ -97,7 +98,7 @@ const storedRichText = (value: string | null | undefined): string => richTextFor
  * `buildAddResourcesUpdateRequest`). The picked resources are unioned with the call's CURRENT dispatches, so nothing is
  * un-dispatched and the server notifies only the new resources (RebroadcastCall stays false). Linked call and protocols
  * are left out (no picker here: EditCall then neither changes nor enforces them); CallFormData is threaded through so it
- * is not blanked.
+ * is not blanked, and what ADP withheld from this reader goes back as "keep what is stored", never as the sentinel or a blank.
  */
 export function buildAddResourcesRequest(call: CallResultData, current: DispatchSelection, added: DispatchSelection, extras: { callFormData?: string; unitResponseCodes?: string } = {}): UpdateCallRequest {
   const merged = mergeDispatchSelections(current, added);
@@ -129,5 +130,5 @@ export function buildAddResourcesRequest(call: CallResultData, current: Dispatch
 
   if (extras.unitResponseCodes) request.unitResponseCodes = extras.unitResponseCodes;
 
-  return request;
+  return keepWithheldEditFieldsUnchanged(request, call);
 }

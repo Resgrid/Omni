@@ -1,6 +1,6 @@
 import type { Breadcrumb, ErrorEvent, StackFrame, TransactionEvent } from '@sentry/react-native';
 
-import { sanitizeUrl, scrubText } from '../logging/sanitize';
+import { isSensitiveKey, sanitizeUrl, scrubText } from '../logging/sanitize';
 
 // Pure Sentry hooks, kept apart from init so they can be tested without the SDK.
 
@@ -64,12 +64,45 @@ export function sentryBeforeSend(event: ErrorEvent, platformOS: string): ErrorEv
   return next;
 }
 
+/** The query string or fragment of an address inside other text, as in a request span's "GET https://host/path?token=…". */
+const ADDRESS_QUERY = /(\/[^\s?#]*)[?#]\S*/g;
+
+const scrubSpanText = (text: string): string => scrubText(text).replace(ADDRESS_QUERY, '$1');
+
+/** Span attributes that hold nothing but a query string or a fragment (OpenTelemetry names). */
+const QUERY_ATTRIBUTES = new Set(['http.query', 'url.query', 'http.fragment', 'url.fragment']);
+
+/** Span attributes without credentials: tokens, one-time codes and signed links travel in request addresses. */
+const scrubSpanData = <T>(data: Record<string, T>): Record<string, T | string> =>
+  Object.fromEntries(
+    Object.entries(data)
+      .filter(([name]) => !QUERY_ATTRIBUTES.has(name) && !isSensitiveKey(name))
+      .map(([name, value]) => [name, Object.is(String(value), value) ? scrubSpanText(String(value)) : value])
+  );
+
 /**
  * Navigation transactions without a route produce "fallback timestamp" errors (U/I/D). Responder ran this check
- * in beforeSend, where transactions never arrive, so it never applied there.
+ * in beforeSend, where transactions never arrive, so it never applied there. What is sent has the same scrubbing as an
+ * error: every request a transaction timed is a span that carries the full address.
  */
 export function sentryBeforeSendTransaction(event: TransactionEvent): TransactionEvent | null {
   const trace = event.contexts?.trace;
   if (trace?.op === 'navigation' && !trace.data?.route) return null;
-  return event;
+
+  const next: TransactionEvent = { ...event };
+
+  if (event.transaction) next.transaction = scrubSpanText(event.transaction);
+
+  if (event.request) {
+    const { data: _data, cookies: _cookies, query_string: _query, ...request } = event.request;
+    next.request = { ...request, url: sanitizeUrl(request.url) };
+  }
+
+  if (trace?.data) next.contexts = { ...event.contexts, trace: { ...trace, data: scrubSpanData(trace.data) } };
+
+  if (event.spans) {
+    next.spans = event.spans.map((span) => ({ ...span, description: span.description ? scrubSpanText(span.description) : span.description, data: scrubSpanData(span.data) }));
+  }
+
+  return next;
 }

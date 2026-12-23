@@ -7,6 +7,8 @@ import { refreshBadgeCountsSoon } from '../badge-counts/badge-counts-store';
 import { assertV4Success, unwrapItem, unwrapList } from '../core/envelope';
 import { type DataError, toDataError } from '../core/errors';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
+import { concealCertification } from '../core/protected-fields';
+import { concealList, concealRecord, registerProtectedStore } from '../core/protected-rows';
 import { registerDataStoreReset } from '../core/reset';
 import { getDataApiContext } from '../core/runtime';
 import { createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
@@ -37,13 +39,18 @@ const initialData = (): CertificationsData => ({ ...emptySliceMeta<Certification
 
 let runner: SliceRunner<CertificationsSlice, CertificationsState>;
 
+const concealCertifications = concealList(concealCertification);
+const concealCertificationDetails = concealRecord(concealCertification);
+
 export const useCertificationsStore = create<CertificationsState>()(
   persist(
     (set, get) => {
       runner = createSliceRunner<CertificationsSlice, CertificationsState>('certifications', set);
       const ctx = () => getDataApiContext();
+
       const act = async <T>(fn: () => Promise<T>): Promise<T | null> => {
         set({ actionError: null });
+
         try {
           const result = await fn();
 
@@ -53,17 +60,21 @@ export const useCertificationsStore = create<CertificationsState>()(
           return result;
         } catch (error) {
           set({ actionError: toDataError(error) });
+
           return null;
         }
       };
+
       const keep = (certification: Certification | null) => {
         if (certification)
           set((state) => ({
             certificationsById: { ...state.certificationsById, [certification.Id]: certification },
             certifications: [certification, ...state.certifications.filter((existing) => existing.Id !== certification.Id)],
           }));
+
         return certification;
       };
+
       return {
         ...initialData(),
         fetchTypes: async (options) => {
@@ -83,7 +94,9 @@ export const useCertificationsStore = create<CertificationsState>()(
         },
         fetchCertification: async (id, options) => {
           const cached = get().certificationsById[id];
+
           if (cached && !options?.bypassCache) return cached;
+
           const result = await runner.run(
             'detail',
             async () => unwrapItem(await getCertification(ctx(), { id })),
@@ -92,6 +105,7 @@ export const useCertificationsStore = create<CertificationsState>()(
               flightKey: `detail:${id}`,
             }
           );
+
           return result.ok ? result.value : (cached ?? null);
         },
         fetchCredits: async (certificationId) => {
@@ -110,22 +124,31 @@ export const useCertificationsStore = create<CertificationsState>()(
           (await act(async () => {
             assertV4Success(await deleteCertification(ctx(), { id }));
             set((state) => ({ certifications: state.certifications.filter((certification) => certification.Id !== id) }));
+
             return true;
           })) === true,
         addCredit: async (input) =>
           (await act(async () => {
             const credits = unwrapList(assertV4Success(await addCertificationCredit(ctx(), input)));
+
             if (input.CertificationId) set((state) => ({ creditsByCertification: { ...state.creditsByCertification, [input.CertificationId as number]: credits } }));
+
             return true;
           })) === true,
       };
     },
     dataPersistOptions<CertificationsState, Pick<CertificationsData, 'types' | 'certifications' | 'fetchedAt'>>({
       name: 'omni-certifications-storage',
-      partialize: (state) => ({ types: state.types, certifications: state.certifications, fetchedAt: state.fetchedAt }),
+      partialize: (state) => ({ types: state.types, certifications: concealCertifications(state.certifications), fetchedAt: state.fetchedAt }),
     })
   )
 );
 
+registerProtectedStore<CertificationsState>(useCertificationsStore, (state) => ({
+  certifications: concealCertifications(state.certifications),
+  certificationsById: concealCertificationDetails(state.certificationsById),
+}));
+
 registerPersistedStore('omni-certifications-storage', useCertificationsStore);
+
 registerDataStoreReset<CertificationsState>('certifications', useCertificationsStore, initialData, () => runner.invalidate());

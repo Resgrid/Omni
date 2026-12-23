@@ -19,7 +19,6 @@ import {
   parseQuantityText,
   pendingObservations,
   SAVE_COUNT_MAX_LINES,
-  todayKey,
   variances,
 } from './lib/count';
 import {
@@ -92,6 +91,5 @@ export {
   remainingQuantity,
   SAVE_COUNT_MAX_LINES,
   searchInventory,
-  todayKey,
   variances,
 };

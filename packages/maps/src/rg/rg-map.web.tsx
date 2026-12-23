@@ -62,6 +62,7 @@ import { useViewStyle } from './use-view-style';
 const { createPortal } = require('react-dom') as { createPortal: (children: ReactNode, container: Element) => ReactPortal };
 
 const WebMapContext = createContext<GLMap | null>(null);
+
 /** The id of the enclosing source once it exists in the current style (null while it is being (re-)added). */
 const SourceContext = createContext<string | null>(null);
 
@@ -72,6 +73,7 @@ const DEFAULT_QUERY_RADIUS = 10;
 
 const removedMaps = new WeakSet<GLMap>();
 const PROGRAMMATIC = { resgridProgrammatic: true };
+
 /** Back-off between attempts to load maplibre-gl after a failed load (doubling up to the cap); going online retries at once. */
 const MAPLIBRE_RETRY_BASE_MS = 2_000;
 const MAPLIBRE_RETRY_MAX_MS = 30_000;
@@ -86,7 +88,9 @@ const warn = (message: string, error: unknown): void => {
 /** maplibre-gl for code that runs only inside a created map (MapView loaded the module before creating it). */
 const maplibre = (): MapLibreModule => {
   const module = getLoadedMapLibre();
+
   if (!module) throw new Error('maplibre-gl is not loaded');
+
   return module;
 };
 
@@ -108,6 +112,7 @@ const safeRemoveSource = (map: GLMap, id: string): void => {
 
 const resolveAssetUri = (source: string | number | { uri: string }): string | null => {
   if (typeof source === 'string') return source;
+
   if (typeof source === 'number') {
     try {
       return Asset.fromModule(source).uri ?? null;
@@ -115,11 +120,13 @@ const resolveAssetUri = (source: string | number | { uri: string }): string | nu
       return null;
     }
   }
+
   return typeof source.uri === 'string' ? source.uri : null;
 };
 
 const toPressEvent = (event: MapMouseEvent): MapPressEvent => {
   const coordinates: LngLat = [event.lngLat.lng, event.lngLat.lat];
+
   return { coordinates, point: [event.point.x, event.point.y], geometry: { type: 'Point', coordinates } };
 };
 
@@ -152,6 +159,7 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
     styleRevision = 0,
     unavailableFallback,
   } = props;
+
   const view = useViewStyle(props);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<GLMap | null>(null);
@@ -182,11 +190,13 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
     () => ({
       getCenter: async () => {
         const center = mapRef.current?.getCenter();
+
         return center ? [center.lng, center.lat] : null;
       },
       getZoom: async () => mapRef.current?.getZoom() ?? null,
       getVisibleBounds: async () => {
         const bounds = mapRef.current?.getBounds();
+
         return bounds ? { ne: [bounds.getEast(), bounds.getNorth()], sw: [bounds.getWest(), bounds.getSouth()] } : null;
       },
       queryRenderedFeatures: async (point, { layerIds, radius = DEFAULT_QUERY_RADIUS }) => {
@@ -222,19 +232,27 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
   // maplibre-gl throws in its projection maths on a 0×0 container: wait for layout.
   useEffect(() => {
     const element = containerRef.current;
+
     if (!ready || !element) return undefined;
+
     const check = (): boolean => {
       if (element.clientWidth > 0 && element.clientHeight > 0) {
         setHasSize(true);
+
         return true;
       }
+
       return false;
     };
+
     if (check() || typeof ResizeObserver === 'undefined') return undefined;
+
     const observer = new ResizeObserver(() => {
       if (check()) observer.disconnect();
     });
+
     observer.observe(element);
+
     return () => observer.disconnect();
   }, [ready]);
 
@@ -242,8 +260,10 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
   const createMap = (gl: MapLibreModule, element: HTMLDivElement): GLMap | null => {
     const initial = latest.current;
     const { mapStyle, styleKey } = latestView.current;
+
     if (!mapStyle) return null;
     let instance: GLMap;
+
     try {
       instance = new gl.Map({
         container: element,
@@ -259,8 +279,10 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
     } catch (error) {
       warn('Failed to initialize maplibre-gl', error);
       latest.current.onDidFailLoadingMap?.();
+
       return null;
     }
+
     mapRef.current = instance;
     appliedStyleKey.current = styleKey;
     baseSources.current = styleSourceIds(mapStyle);
@@ -272,12 +294,14 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
     instance.on('style.load', () => {
       // The style document's own sources, read before the app's sources are re-added (they mount after this event).
       baseSources.current = new Set([...baseSources.current, ...loadedStyleSourceIds(instance)]);
+
       if (loadedRef.current) setInternalRevision((value) => value + 1);
     });
     instance.on('click', (event: MapMouseEvent) => latest.current.onPress?.(toPressEvent(event)));
     instance.on('contextmenu', (event: MapMouseEvent) => latest.current.onLongPress?.(toPressEvent(event)));
     instance.on('moveend', (event: { originalEvent?: unknown; resgridProgrammatic?: boolean }) => {
       const handler = latest.current.onCameraChanged;
+
       if (!handler) return;
       const center = instance.getCenter();
       const bounds = instance.getBounds();
@@ -294,6 +318,7 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
     });
     instance.on('error', (event: { error?: unknown; sourceId?: string; tile?: unknown }) => {
       warn('maplibre-gl error', event.error);
+
       // A base-style tile or source that failed counts towards the switch; an error before the first load means the style
       // failed. Errors of sources the app added (traffic, custom maps, indoor floors, routes) are not a network signal.
       if (event.sourceId !== undefined) {
@@ -302,6 +327,7 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
         latestReport.current?.('style');
       }
     });
+
     return instance;
   };
 
@@ -311,18 +337,23 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
   // back online, so the map does not stay blank until the screen remounts.
   useEffect(() => {
     const element = containerRef.current;
+
     if (!hasSize || !element || mapRef.current || !view.mapStyle) return undefined;
     let cancelled = false;
     let instance: GLMap | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
     const retry = (): void => {
       if (!cancelled) setLoadAttempt((attempt) => attempt + 1);
     };
+
     const create = (gl: MapLibreModule): void => {
       if (cancelled || mapRef.current) return;
       instance = createMap(gl, element);
     };
+
     const loadedModule = getLoadedMapLibre();
+
     if (loadedModule) {
       create(loadedModule);
     } else {
@@ -332,22 +363,29 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
           if (cancelled) return;
           warn('Failed to load maplibre-gl', error);
           latest.current.onDidFailLoadingMap?.();
+
           // Only a failed import is retried (the loader forgets it); a map that failed to build would fail again.
           if (getLoadedMapLibre()) return;
           retryTimer = setTimeout(retry, Math.min(MAPLIBRE_RETRY_BASE_MS * 2 ** loadAttempt, MAPLIBRE_RETRY_MAX_MS));
+
           if (typeof window !== 'undefined') window.addEventListener('online', retry);
         });
     }
+
     return () => {
       cancelled = true;
+
       if (retryTimer) clearTimeout(retryTimer);
+
       if (typeof window !== 'undefined') window.removeEventListener('online', retry);
       const created = instance;
+
       if (!created) return;
       removedMaps.add(created);
       loadedRef.current = false;
       mapRef.current = null;
       setMap(null);
+
       try {
         created.remove();
       } catch {
@@ -361,9 +399,11 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
   // Theme / server / offline switch: full style rebuild (diff: false) so `style.load` fires and children re-add.
   useEffect(() => {
     const instance = mapRef.current;
+
     if (!instance || !view.mapStyle || appliedStyleKey.current === view.styleKey) return;
     appliedStyleKey.current = view.styleKey;
     baseSources.current = styleSourceIds(view.mapStyle);
+
     try {
       instance.setStyle(view.mapStyle, { diff: false });
     } catch (error) {
@@ -374,7 +414,9 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
   // Keep the canvas in step with its container.
   useEffect(() => {
     const element = containerRef.current;
+
     if (!map || !element || typeof ResizeObserver === 'undefined') return undefined;
+
     const observer = new ResizeObserver(() => {
       if (element.clientWidth > 0 && element.clientHeight > 0) {
         try {
@@ -384,13 +426,16 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
         }
       }
     });
+
     observer.observe(element);
+
     return () => observer.disconnect();
   }, [map]);
 
   // Gesture handlers follow the props (the home map locks/unlocks at runtime).
   useEffect(() => {
     if (!map) return;
+
     const apply = (handler: { enable(): void; disable(): void } | undefined, enabled: boolean): void => {
       try {
         if (enabled) handler?.enable();
@@ -399,6 +444,7 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
         // Handler missing on this build.
       }
     };
+
     apply(map.dragPan, interactive && scrollEnabled);
     apply(map.scrollZoom, interactive && zoomEnabled);
     apply(map.doubleClickZoom, interactive && zoomEnabled);
@@ -415,6 +461,7 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
     const { AttributionControl } = maplibre();
     const control = new AttributionControl({ compact: true, customAttribution: view.attribution || undefined });
     map.addControl(control, attributionCorner(attributionPosition));
+
     return () => {
       try {
         map.removeControl(control);
@@ -429,6 +476,7 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
     const { NavigationControl } = maplibre();
     const control = new NavigationControl({ showCompass: true, showZoom: false });
     map.addControl(control, 'top-right');
+
     return () => {
       try {
         map.removeControl(control);
@@ -471,13 +519,17 @@ export const Camera = forwardRef<CameraRef, CameraProps>(function Camera(props, 
       setCamera: (options) => {
         if (!map) return;
         const duration = isJumpMode(options.animationMode, options.animationDuration) ? 0 : (options.animationDuration ?? 1000);
+
         try {
           if (validBounds(options.bounds)) {
             map.fitBounds([options.bounds.sw, options.bounds.ne], { padding: toEdgePadding(options.bounds, 40), duration }, PROGRAMMATIC);
+
             return;
           }
+
           const center = isValidLngLat(options.centerCoordinate) ? options.centerCoordinate : undefined;
           const camera = { center, zoom: options.zoomLevel, bearing: options.heading, pitch: options.pitch, padding: options.padding ? toEdgePadding(options.padding) : undefined };
+
           if (duration === 0) map.jumpTo(camera, PROGRAMMATIC);
           else if (options.animationMode === 'flyTo') map.flyTo({ ...camera, duration }, PROGRAMMATIC);
           else map.easeTo({ ...camera, duration }, PROGRAMMATIC);
@@ -490,6 +542,7 @@ export const Camera = forwardRef<CameraRef, CameraProps>(function Camera(props, 
       },
       moveTo: (coordinate, animationDuration = 0) => {
         if (!map || !isValidLngLat(coordinate)) return;
+
         if (animationDuration > 0) map.easeTo({ center: coordinate, duration: animationDuration }, PROGRAMMATIC);
         else map.jumpTo({ center: coordinate }, PROGRAMMATIC);
       },
@@ -498,6 +551,7 @@ export const Camera = forwardRef<CameraRef, CameraProps>(function Camera(props, 
       },
       fitBounds: (ne, sw, padding, animationDuration = 1000) => {
         if (!map || !isValidLngLat(ne) || !isValidLngLat(sw)) return;
+
         try {
           map.fitBounds([sw, ne], { padding: paddingFromArgument(padding), duration: animationDuration }, PROGRAMMATIC);
         } catch {
@@ -532,8 +586,10 @@ export const Camera = forwardRef<CameraRef, CameraProps>(function Camera(props, 
   useEffect(() => {
     if (!map || initialized.current) return;
     const initial = toInitialView(latest.current);
+
     if (!initial) return;
     initialized.current = true;
+
     try {
       map.jumpTo({ center: initial.center, zoom: initial.zoom, bearing: initial.bearing, pitch: initial.pitch }, PROGRAMMATIC);
     } catch {
@@ -545,6 +601,7 @@ export const Camera = forwardRef<CameraRef, CameraProps>(function Camera(props, 
   const targetKey = JSON.stringify(target);
   useEffect(() => {
     if (!map) return;
+
     try {
       if (target.bounds) {
         map.fitBounds(
@@ -555,10 +612,13 @@ export const Camera = forwardRef<CameraRef, CameraProps>(function Camera(props, 
           { padding: target.padding, duration: target.duration ?? 0 },
           PROGRAMMATIC
         );
+
         return;
       }
+
       if (!target.center && target.zoom === undefined) return;
       const camera = { center: target.center, zoom: target.zoom, bearing: target.bearing, pitch: target.pitch, padding: target.padding };
+
       if (target.duration === 0 || target.easing === undefined) map.jumpTo(camera, PROGRAMMATIC);
       else if (target.easing === 'fly') map.flyTo({ ...camera, duration: target.duration }, PROGRAMMATIC);
       else map.easeTo({ ...camera, duration: target.duration }, PROGRAMMATIC);
@@ -578,6 +638,7 @@ export const Camera = forwardRef<CameraRef, CameraProps>(function Camera(props, 
     map.addControl(control);
     control.on('trackuserlocationstart', () => latest.current.onUserTrackingModeChange?.(true));
     control.on('trackuserlocationend', () => latest.current.onUserTrackingModeChange?.(false));
+
     const timer = setTimeout(() => {
       try {
         control.trigger();
@@ -585,8 +646,10 @@ export const Camera = forwardRef<CameraRef, CameraProps>(function Camera(props, 
         // Geolocation unavailable.
       }
     }, 100);
+
     return () => {
       clearTimeout(timer);
+
       try {
         map.removeControl(control);
       } catch {
@@ -610,12 +673,14 @@ const useWebSource = (id: string, build: () => SourceSpecification, deps: readon
   useEffect(() => {
     if (!map) return undefined;
     const token = ++addToken.current;
+
     try {
       if (!map.getSource(id)) map.addSource(id, buildRef.current());
       setReadyRevision(revision);
     } catch (error) {
       warn(`Failed to add map source ${id}`, error);
     }
+
     return () => {
       setReadyRevision(-1);
       // Deferred so child layers are removed first; skipped when a newer add (style swap) claimed the id. Reading the
@@ -642,6 +707,7 @@ export function ShapeSource({ id, shape, onPress, cluster, clusterRadius, cluste
 
   useEffect(() => {
     if (!map || !ready) return;
+
     try {
       (map.getSource(id) as GLGeoJSONSource | undefined)?.setData(shape ?? EMPTY_COLLECTION);
     } catch {
@@ -652,8 +718,10 @@ export function ShapeSource({ id, shape, onPress, cluster, clusterRadius, cluste
   const hasPress = !!onPress;
   useEffect(() => {
     if (!map || !hasPress) return undefined;
+
     const handleClick = (event: MapMouseEvent): void => {
       const { x, y } = event.point;
+
       try {
         const features = map
           .queryRenderedFeatures([
@@ -661,6 +729,7 @@ export function ShapeSource({ id, shape, onPress, cluster, clusterRadius, cluste
             [x + 8, y + 8],
           ])
           .filter((feature) => feature.source === id);
+
         if (features.length > 0) {
           onPressRef.current?.({ features: features as unknown as GeoJSON.Feature[], coordinates: [event.lngLat.lng, event.lngLat.lat], point: [x, y] });
         }
@@ -668,7 +737,9 @@ export function ShapeSource({ id, shape, onPress, cluster, clusterRadius, cluste
         // Style mid-swap.
       }
     };
+
     map.on('click', handleClick);
+
     return () => {
       map.off('click', handleClick);
     };
@@ -688,8 +759,10 @@ const useWebTiles = (id: string, tileUrlTemplates: string[], ready: boolean): vo
   tilesRef.current = tileUrlTemplates;
   useEffect(() => {
     if (!map || !ready) return;
+
     try {
       const source = map.getSource(id) as (Pick<VectorTileSource, 'setTiles'> & { tiles?: string[] }) | undefined;
+
       if (source && typeof source.setTiles === 'function' && (source.tiles ?? []).join('|') !== tilesKey) source.setTiles(tilesRef.current);
     } catch {
       // Source mid-swap.
@@ -700,6 +773,7 @@ const useWebTiles = (id: string, tileUrlTemplates: string[], ready: boolean): vo
 export function RasterSource({ id, tileUrlTemplates, tileSize = 256, minZoomLevel, maxZoomLevel, attribution, scheme, children }: RasterSourceProps) {
   const tilesRef = useRef(tileUrlTemplates);
   tilesRef.current = tileUrlTemplates;
+
   const ready = useWebSource(id, () => ({ type: 'raster', tiles: tilesRef.current, tileSize, minzoom: minZoomLevel, maxzoom: maxZoomLevel, attribution, scheme }), [
     tileSize,
     minZoomLevel,
@@ -707,7 +781,9 @@ export function RasterSource({ id, tileUrlTemplates, tileSize = 256, minZoomLeve
     attribution,
     scheme,
   ]);
+
   useWebTiles(id, tileUrlTemplates, ready);
+
   return <SourceContext.Provider value={ready ? id : null}>{children}</SourceContext.Provider>;
 }
 
@@ -716,6 +792,7 @@ export function VectorSource({ id, tileUrlTemplates, minZoomLevel, maxZoomLevel,
   tilesRef.current = tileUrlTemplates;
   const ready = useWebSource(id, () => ({ type: 'vector', tiles: tilesRef.current, minzoom: minZoomLevel, maxzoom: maxZoomLevel, attribution, scheme }), [minZoomLevel, maxZoomLevel, attribution, scheme]);
   useWebTiles(id, tileUrlTemplates, ready);
+
   return <SourceContext.Provider value={ready ? id : null}>{children}</SourceContext.Provider>;
 }
 
@@ -726,6 +803,7 @@ export function ImageSource({ id, url, coordinates, children }: ImageSourceProps
   const ready = useWebSource(id, () => ({ type: 'image', url: uri, coordinates }), [uri]);
   useEffect(() => {
     if (!map || !ready) return;
+
     try {
       (map.getSource(id) as GLImageSource | undefined)?.updateImage({ url: uri, coordinates });
     } catch {
@@ -734,6 +812,7 @@ export function ImageSource({ id, url, coordinates, children }: ImageSourceProps
     // coordinatesKey is the serialized coordinates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, id, uri, coordinatesKey, ready]);
+
   return <SourceContext.Provider value={ready ? id : null}>{children}</SourceContext.Provider>;
 }
 
@@ -745,12 +824,16 @@ type AnyLayerProps = LineLayerProps | FillLayerProps | SymbolLayerProps | Circle
  */
 const resolveBeforeId = (map: GLMap, below?: string, above?: string, belowLabels?: boolean): string | undefined => {
   if (below && map.getLayer(below)) return below;
+
   if (above) {
     const layers = map.getStyle()?.layers ?? [];
     const index = layers.findIndex((layer) => layer.id === above);
+
     if (index >= 0 && index + 1 < layers.length) return layers[index + 1].id;
   }
+
   if (belowLabels && !below) return (map.getStyle()?.layers ?? []).find((layer) => layer.type === 'symbol')?.id;
+
   return undefined;
 };
 
@@ -770,18 +853,25 @@ const useWebLayer = (type: LayerType, props: AnyLayerProps): null => {
   useEffect(() => {
     if (!map || !sourceId) return undefined;
     const current = latest.current;
+
     if (!map.getLayer(props.id)) {
       const spec: Record<string, unknown> = { id: props.id, type, source: sourceId, paint: current.paint, layout: current.layout };
+
       if (current.props.sourceLayerID) spec['source-layer'] = current.props.sourceLayerID;
+
       if (current.props.filter) spec.filter = current.props.filter;
+
       if (typeof current.props.minZoomLevel === 'number') spec.minzoom = current.props.minZoomLevel;
+
       if (typeof current.props.maxZoomLevel === 'number') spec.maxzoom = current.props.maxZoomLevel;
+
       try {
         map.addLayer(spec as unknown as LayerSpecification, resolveBeforeId(map, current.props.belowLayerID, current.props.aboveLayerID, current.props.belowLabels));
       } catch (error) {
         warn(`Failed to add map layer ${props.id}`, error);
       }
     }
+
     return () => safeRemoveLayer(map, props.id);
     // Re-added when the source (re)appears or the style revision changes; property updates go through the effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -789,8 +879,10 @@ const useWebLayer = (type: LayerType, props: AnyLayerProps): null => {
 
   useEffect(() => {
     if (!map || !sourceId || !map.getLayer(props.id)) return;
+
     try {
       for (const [key, value] of Object.entries(paint)) map.setPaintProperty(props.id, key as Parameters<GLMap['setPaintProperty']>[1], value as Parameters<GLMap['setPaintProperty']>[2]);
+
       for (const [key, value] of Object.entries(layout)) map.setLayoutProperty(props.id, key as Parameters<GLMap['setLayoutProperty']>[1], value as Parameters<GLMap['setLayoutProperty']>[2]);
       map.setFilter(props.id, (props.filter ?? null) as FilterSpecification | null);
       map.setLayerZoomRange(props.id, props.minZoomLevel ?? 0, props.maxZoomLevel ?? 24);
@@ -846,16 +938,20 @@ export function MarkerView({ id, coordinate, anchor, offset, onPress, testID, ch
     if (!map || !valid) return undefined;
     const container = document.createElement('div');
     container.style.cursor = 'pointer';
+
     if (testID) container.setAttribute('data-testid', testID);
+
     const handleClick = (event: MouseEvent): void => {
       event.stopPropagation();
       onPressRef.current?.();
     };
+
     container.addEventListener('click', handleClick);
     const { Marker } = maplibre();
     const marker = new Marker({ element: container, anchor: namedAnchor, offset }).setLngLat(latestPosition.current).addTo(map);
     markerRef.current = marker;
     setElement(container);
+
     return () => {
       container.removeEventListener('click', handleClick);
       marker.remove();
@@ -881,60 +977,109 @@ export function PointAnnotation({ onSelected, ...props }: MarkerViewProps & { on
 
 const entryUri = (entry: MapImageEntry): { uri: string | null; sdf: boolean } => {
   if (typeof entry === 'string' || typeof entry === 'number') return { uri: resolveAssetUri(entry), sdf: false };
+
   if ('uri' in entry) return { uri: resolveAssetUri(entry), sdf: false };
+
   return { uri: resolveAssetUri(entry.source), sdf: !!entry.sdf };
 };
 
+interface StyleImage {
+  uri: string;
+  sdf: boolean;
+  /** Still decoding: added to the style when it loads. */
+  loading: boolean;
+}
+
+const removeStyleImage = (map: GLMap, name: string): void => {
+  try {
+    if (!removedMaps.has(map) && map.hasImage(name)) map.removeImage(name);
+  } catch {
+    // Map gone or style mid-swap: the image went with it.
+  }
+};
+
+/**
+ * Callers build a new `images` object with every pin update, so it is compared by content: an icon already in the style
+ * stays there. Removing and adding it again reloads every tile that draws it, and the pins flicker.
+ */
 export function Images({ images, onImageMissing }: ImagesProps) {
   const map = useContext(WebMapContext);
   const revision = useStyleRevision();
   const onMissingRef = useRef(onImageMissing);
   onMissingRef.current = onImageMissing;
+  const styleImagesRef = useRef(new Map<string, StyleImage>());
 
   useEffect(() => {
-    if (!map) return undefined;
-    const added: string[] = [];
-    // Image decoding is async: a late onload after cleanup must not leak the image into the style.
-    let cancelled = false;
+    if (!map) return;
+    const styleImages = styleImagesRef.current;
+    const wanted = new Set<string>();
+
     for (const [name, entry] of Object.entries(images)) {
       const { uri, sdf } = entryUri(entry);
+
       if (!uri) continue;
+      wanted.add(name);
+      const current = styleImages.get(name);
+      const isSame = current?.uri === uri && current.sdf === sdf;
+
+      if (isSame && current.loading) continue;
+
+      if (current && !isSame) removeStyleImage(map, name);
+
       try {
+        // In the style already: this icon, or one of the same name another component added.
         if (map.hasImage(name)) continue;
       } catch {
         continue;
       }
+
+      const styleImage: StyleImage = { uri, sdf, loading: true };
+      styleImages.set(name, styleImage);
       const image = new window.Image();
       image.crossOrigin = 'anonymous';
       image.onload = () => {
+        styleImage.loading = false;
+
+        // Dropped, replaced or unmounted while it decoded.
+        if (styleImages.get(name) !== styleImage || removedMaps.has(map)) return;
+
         try {
-          if (removedMaps.has(map) || cancelled) return;
-          if (!map.hasImage(name)) {
-            map.addImage(name, image, { sdf });
-            added.push(name);
-          }
+          if (!map.hasImage(name)) map.addImage(name, image, { sdf });
         } catch {
-          // Map gone or style mid-swap.
+          // Map gone or style mid-swap (the next style revision adds it).
         }
       };
+
+      image.onerror = () => {
+        // Forgotten, so the next update asks for it again.
+        if (styleImages.get(name) === styleImage) styleImages.delete(name);
+      };
+
       image.src = uri;
     }
-    return () => {
-      cancelled = true;
-      for (const name of added) {
-        try {
-          if (!removedMaps.has(map) && map.hasImage(name)) map.removeImage(name);
-        } catch {
-          // Ignore.
-        }
-      }
-    };
+
+    for (const name of [...styleImages.keys()]) {
+      if (wanted.has(name)) continue;
+      styleImages.delete(name);
+      removeStyleImage(map, name);
+    }
   }, [map, images, revision]);
+
+  useEffect(() => {
+    if (!map) return undefined;
+    const styleImages = styleImagesRef.current;
+
+    return () => {
+      for (const name of styleImages.keys()) removeStyleImage(map, name);
+      styleImages.clear();
+    };
+  }, [map]);
 
   useEffect(() => {
     if (!map) return undefined;
     const handleMissing = (event: MapStyleImageMissingEvent): void => onMissingRef.current?.(event.id);
     map.on('styleimagemissing', handleMissing);
+
     return () => {
       map.off('styleimagemissing', handleMissing);
     };
@@ -950,6 +1095,7 @@ export function UserLocation({ visible = true, showsAccuracy = true }: UserLocat
     const { GeolocateControl } = maplibre();
     const control = new GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true, showAccuracyCircle: showsAccuracy, showUserLocation: true });
     map.addControl(control);
+
     const timer = setTimeout(() => {
       try {
         control.trigger();
@@ -957,8 +1103,10 @@ export function UserLocation({ visible = true, showsAccuracy = true }: UserLocat
         // Geolocation unavailable.
       }
     }, 0);
+
     return () => {
       clearTimeout(timer);
+
       try {
         map.removeControl(control);
       } catch {
@@ -966,6 +1114,7 @@ export function UserLocation({ visible = true, showsAccuracy = true }: UserLocat
       }
     };
   }, [map, visible, showsAccuracy]);
+
   return null;
 }
 

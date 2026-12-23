@@ -1,7 +1,7 @@
 import { formatDistance, formatEta } from '@resgrid/features/calls/lib/dispatch-board';
 import { useTranslation } from '@resgrid/i18n';
 import { PoiAvailabilityStatuses, type PoiResultData } from '@resgrid/models';
-import { HStack, Pressable, ScrollRow, Text } from '@resgrid/ui';
+import { CHIP_HIT_SLOP, HStack, Pressable, ScrollRow, Text } from '@resgrid/ui';
 import React from 'react';
 
 import { availabilityLabelKey, isPoiCapabilityUnavailable, poiAvailabilityStatus, type PoiCapabilityOption, type RankedDestination } from '../lib/poi-availability';
@@ -63,7 +63,14 @@ export interface CapabilityFilterChipsProps {
 
 /** A filter chip of the destination lists (capability, status, type). */
 export const DestinationFilterChip: React.FC<{ label: string; selected: boolean; onPress: () => void; testID: string }> = ({ label, selected, onPress, testID }) => (
-  <Pressable testID={testID} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }} className={`rounded-full px-3 py-1.5 ${selected ? 'bg-primary-500' : 'bg-background-100'}`}>
+  <Pressable
+    testID={testID}
+    onPress={onPress}
+    accessibilityRole="button"
+    accessibilityState={{ selected }}
+    hitSlop={CHIP_HIT_SLOP}
+    className={`rounded-full px-3 py-1.5 ${selected ? 'bg-primary-500' : 'bg-background-100'}`}
+  >
     <Text className={`text-sm ${selected ? 'text-typography-0' : 'text-typography-700'}`}>{label}</Text>
   </Pressable>
 );

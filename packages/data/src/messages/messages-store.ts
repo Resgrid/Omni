@@ -8,6 +8,8 @@ import { assertV4Success, unwrapItem, unwrapList } from '../core/envelope';
 import { type DataError, toDataError } from '../core/errors';
 import { defineDataHandler, submitWrite, type WriteResult } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
+import { concealMessage } from '../core/protected-fields';
+import { concealList, concealRecord, registerProtectedStore } from '../core/protected-rows';
 import { registerQueuedMarkerSource, withoutMarkers } from '../core/queued-markers';
 import { registerDataStoreReset } from '../core/reset';
 import { dataNow, getDataApiContext } from '../core/runtime';
@@ -79,6 +81,9 @@ export const retainMessages = (messages: MessageResultData[], now = dataNow()): 
     .map(({ message }) => message);
 
 let runner: SliceRunner<MessagesSlice, MessagesState>;
+
+const concealMessages = concealList(concealMessage);
+const concealMessageDetails = concealRecord(concealMessage);
 
 export const useMessagesStore = create<MessagesState>()(
   persist(
@@ -192,8 +197,8 @@ export const useMessagesStore = create<MessagesState>()(
     dataPersistOptions<MessagesState, Pick<MessagesData, 'inboxMessages' | 'sentMessages' | 'recipients' | 'readMessageIds' | 'queuedMessages' | 'fetchedAt'>>({
       name: 'omni-messages-storage',
       partialize: (state) => ({
-        inboxMessages: retainMessages(state.inboxMessages),
-        sentMessages: retainMessages(state.sentMessages),
+        inboxMessages: concealMessages(retainMessages(state.inboxMessages)),
+        sentMessages: concealMessages(retainMessages(state.sentMessages)),
         recipients: state.recipients,
         readMessageIds: state.readMessageIds,
         queuedMessages: state.queuedMessages,
@@ -202,6 +207,12 @@ export const useMessagesStore = create<MessagesState>()(
     })
   )
 );
+
+registerProtectedStore<MessagesState>(useMessagesStore, (state) => ({
+  inboxMessages: concealMessages(state.inboxMessages),
+  sentMessages: concealMessages(state.sentMessages),
+  messageDetailsById: concealMessageDetails(state.messageDetailsById),
+}));
 
 registerPersistedStore('omni-messages-storage', useMessagesStore);
 

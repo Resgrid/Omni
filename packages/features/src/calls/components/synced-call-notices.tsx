@@ -1,6 +1,6 @@
 import { type SyncedCallNotice, useCallsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonText, Text } from '@resgrid/ui';
+import { Button, ButtonText, Text, useThemeColors } from '@resgrid/ui';
 import { CircleCheck, TriangleAlert } from 'lucide-react-native';
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -18,7 +18,9 @@ export const SyncedCallNotices: React.FC<SyncedCallNoticesProps> = ({ onOpenCall
   const syncedCalls = useCallsStore((state) => state.syncedCalls);
   const acknowledge = useCallsStore((state) => state.acknowledgeSyncedCall);
   const notices = useMemo(() => Object.values(syncedCalls).filter((notice) => !notice.acknowledged), [syncedCalls]);
+
   if (notices.length === 0) return null;
+
   return (
     <View testID={testID}>
       {notices.map((notice) => (
@@ -36,18 +38,21 @@ interface RowProps {
 
 export const SyncedCallNoticeRow: React.FC<RowProps> = ({ notice, onDismiss, onOpenCall }) => {
   const { t } = useTranslation();
+  const colors = useThemeColors();
   const duplicate = notice.possibleDuplicate;
+
   return (
     <View
-      style={StyleSheet.flatten([styles.row, duplicate ? styles.duplicate : styles.synced])}
+      style={styles.row}
+      className={duplicate ? 'border-warning-300 bg-background-warning' : 'border-success-300 bg-background-success'}
       accessibilityRole={duplicate ? 'alert' : 'summary'}
       testID={duplicate ? `possible-duplicate-${notice.localId}` : `synced-call-${notice.localId}`}
     >
       <View style={styles.header}>
-        <View style={styles.icon}>{duplicate ? <TriangleAlert size={18} color="#92400E" /> : <CircleCheck size={18} color="#166534" />}</View>
-        <Text style={styles.title}>{notice.number ? t('calls.queued.synced_with_number', { number: notice.number }) : t('calls.queued.synced')}</Text>
+        <View style={styles.icon}>{duplicate ? <TriangleAlert size={18} color={colors.token('warning-800')} /> : <CircleCheck size={18} color={colors.token('success-700')} />}</View>
+        <Text className="flex-1 text-sm font-bold text-typography-900">{notice.number ? t('calls.queued.synced_with_number', { number: notice.number }) : t('calls.queued.synced')}</Text>
       </View>
-      {duplicate ? <Text style={styles.body}>{t('calls.queued.possible_duplicate', { count: notice.duplicateCallIds.length })}</Text> : null}
+      {duplicate ? <Text className="mt-1 text-sm text-typography-800">{t('calls.queued.possible_duplicate', { count: notice.duplicateCallIds.length })}</Text> : null}
       <View style={styles.actions}>
         {duplicate && onOpenCall && notice.duplicateCallIds[0] ? (
           <Button size="xs" variant="outline" className="mr-2" onPress={() => onOpenCall(notice.duplicateCallIds[0])} accessibilityLabel={t('calls.queued.view_duplicate')}>
@@ -69,11 +74,7 @@ export const SyncedCallNoticeRow: React.FC<RowProps> = ({ notice, onDismiss, onO
 
 const styles = StyleSheet.create({
   row: { borderRadius: 8, borderWidth: 1, padding: 10, marginHorizontal: 12, marginVertical: 4 },
-  synced: { backgroundColor: '#DCFCE7', borderColor: '#16A34A' },
-  duplicate: { backgroundColor: '#FEF3C7', borderColor: '#D97706' },
   header: { flexDirection: 'row', alignItems: 'center' },
   icon: { marginRight: 6 },
-  title: { flex: 1, fontSize: 14, fontWeight: '700', color: '#1F2937' },
-  body: { fontSize: 13, color: '#78350F', marginTop: 4 },
   actions: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
 });

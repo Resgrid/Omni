@@ -23,7 +23,7 @@ import { isValidLngLat } from '../types';
 import { isJumpMode, paddingFromArgument, toCameraTarget, toEdgePadding, toInitialView, toNamedAnchor, toTrackUserLocation, validBounds } from './camera-utils';
 import { MapPlaceholder } from './map-placeholder';
 import { OfflineMapBadge } from './offline-map-badge';
-import { firstSymbolLayerId, MapRenderContext, useBelowLabelsLayerId, useStyleRevision } from './render-context';
+import { firstSymbolLayerId, MapRenderContext, styleDrawsText, useBelowLabelsLayerId, useHasGlyphs, useStyleRevision } from './render-context';
 import { styleSignature, toPaintAndLayout } from './style-props';
 import type {
   AttributionPosition,
@@ -53,6 +53,7 @@ import { useViewStyle } from './use-view-style';
 /** iOS / Android renderer of the wrapper API over `@maplibre/maplibre-react-native` 11. */
 
 const EMPTY_COLLECTION: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+
 /** Empty layer added before the app's layers when the style is a URL (its label layers are unknown here). */
 const OVERLAY_ANCHOR_LAYER_ID = 'rg-overlay-anchor';
 
@@ -88,6 +89,7 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
     onDidFailLoadingMap,
     unavailableFallback,
   } = props;
+
   const view = useViewStyle(props);
   const { reportMapError } = useMapProviderContext();
   // The provider's style (not one passed in): its load failures feed the D16 offline switch, and the offline badge is its.
@@ -103,6 +105,7 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
       getZoom: async () => (await mapRef.current?.getZoom()) ?? null,
       getVisibleBounds: async () => {
         const bounds = await mapRef.current?.getBounds();
+
         return bounds ? { ne: [bounds[2], bounds[3]], sw: [bounds[0], bounds[1]] } : null;
       },
       queryRenderedFeatures: async (point, { layerIds, radius = DEFAULT_QUERY_RADIUS }) => {
@@ -132,11 +135,16 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
     if (loadedStyleKey.current !== null && loadedStyleKey.current !== view.styleKey) {
       setInternalRevision((value) => value + 1);
     }
+
     loadedStyleKey.current = view.styleKey;
   }, [view.styleKey]);
 
+  const hasGlyphs = styleDrawsText(view.mapStyle);
   const firstLabelLayerId = useMemo(() => firstSymbolLayerId(view.mapStyle), [view.mapStyle]);
-  const renderContext = useMemo(() => ({ styleRevision: internalRevision + styleRevision, belowLabelsLayerId: firstLabelLayerId ?? OVERLAY_ANCHOR_LAYER_ID }), [internalRevision, styleRevision, firstLabelLayerId]);
+  const renderContext = useMemo(
+    () => ({ styleRevision: internalRevision + styleRevision, belowLabelsLayerId: firstLabelLayerId ?? OVERLAY_ANCHOR_LAYER_ID, hasGlyphs }),
+    [internalRevision, styleRevision, firstLabelLayerId, hasGlyphs]
+  );
   const canPan = interactive ? scrollEnabled : false;
   const canZoom = interactive ? zoomEnabled : false;
   const canRotate = interactive ? rotateEnabled : false;
@@ -203,6 +211,7 @@ const OVERLAY_ANCHOR_LAYER = { id: OVERLAY_ANCHOR_LAYER_ID, type: 'line' } as un
 /** The `belowLabels` target on URL styles: mounted first, so it sits above the base style and below every app layer. */
 function OverlayAnchor() {
   const revision = useStyleRevision();
+
   return (
     <GeoJSONSource key={`${OVERLAY_ANCHOR_LAYER_ID}:${revision}`} id={`${OVERLAY_ANCHOR_LAYER_ID}-source`} data={EMPTY_COLLECTION}>
       <Layer {...OVERLAY_ANCHOR_LAYER} />
@@ -219,14 +228,19 @@ export const Camera = forwardRef<CameraRef, CameraProps>(function Camera(props, 
     () => ({
       setCamera: (options) => {
         const camera = inner.current;
+
         if (!camera) return;
         const duration = isJumpMode(options.animationMode, options.animationDuration) ? 0 : (options.animationDuration ?? 1000);
+
         if (validBounds(options.bounds)) {
           camera.fitBounds([options.bounds.sw[0], options.bounds.sw[1], options.bounds.ne[0], options.bounds.ne[1]], { padding: toEdgePadding(options.bounds, 40), duration });
+
           return;
         }
+
         if (isValidLngLat(options.centerCoordinate)) {
           const stop = { center: options.centerCoordinate, zoom: options.zoomLevel, bearing: options.heading, pitch: options.pitch, padding: options.padding ? toEdgePadding(options.padding) : undefined };
+
           if (duration === 0) {
             camera.jumpTo(stop);
           } else if (options.animationMode === 'flyTo') {
@@ -234,8 +248,10 @@ export const Camera = forwardRef<CameraRef, CameraProps>(function Camera(props, 
           } else {
             camera.easeTo({ ...stop, duration });
           }
+
           return;
         }
+
         if (typeof options.zoomLevel === 'number' && Number.isFinite(options.zoomLevel)) {
           camera.zoomTo(options.zoomLevel, { duration });
         }
@@ -245,6 +261,7 @@ export const Camera = forwardRef<CameraRef, CameraProps>(function Camera(props, 
       },
       moveTo: (coordinate, animationDuration = 0) => {
         if (!isValidLngLat(coordinate)) return;
+
         if (animationDuration > 0) {
           inner.current?.easeTo({ center: coordinate, duration: animationDuration });
         } else {
@@ -282,6 +299,7 @@ export const Camera = forwardRef<CameraRef, CameraProps>(function Camera(props, 
 
 export function ShapeSource({ id, shape, onPress, cluster, clusterRadius, clusterMaxZoomLevel, hitbox, children }: ShapeSourceProps) {
   const revision = useStyleRevision();
+
   return (
     <GeoJSONSource
       key={`${id}:${revision}`}
@@ -309,6 +327,7 @@ export function ShapeSource({ id, shape, onPress, cluster, clusterRadius, cluste
 // traffic reload) re-add the source: the tiles are part of the key.
 export function RasterSource({ id, tileUrlTemplates, tileSize = 256, minZoomLevel, maxZoomLevel, attribution, scheme, children }: RasterSourceProps) {
   const revision = useStyleRevision();
+
   return (
     <MLRasterSource key={`${id}:${revision}:${tileUrlTemplates.join('|')}`} id={id} tiles={tileUrlTemplates} tileSize={tileSize} minzoom={minZoomLevel} maxzoom={maxZoomLevel} attribution={attribution} scheme={scheme}>
       {children}
@@ -318,6 +337,7 @@ export function RasterSource({ id, tileUrlTemplates, tileSize = 256, minZoomLeve
 
 export function VectorSource({ id, tileUrlTemplates, minZoomLevel, maxZoomLevel, attribution, scheme, children }: VectorSourceProps) {
   const revision = useStyleRevision();
+
   return (
     <MLVectorSource key={`${id}:${revision}:${tileUrlTemplates.join('|')}`} id={id} tiles={tileUrlTemplates} minzoom={minZoomLevel} maxzoom={maxZoomLevel} attribution={attribution} scheme={scheme}>
       {children}
@@ -327,6 +347,7 @@ export function VectorSource({ id, tileUrlTemplates, minZoomLevel, maxZoomLevel,
 
 export function ImageSource({ id, url, coordinates, children }: ImageSourceProps) {
   const revision = useStyleRevision();
+
   return (
     <MLImageSource key={`${id}:${revision}`} id={id} url={url} coordinates={coordinates}>
       {children}
@@ -344,6 +365,7 @@ const useNativeLayerProps = (type: LayerType, props: (LineLayerProps | FillLayer
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const { paint, layout } = useMemo(() => toPaintAndLayout(type, props.style), [type, signature]);
   const labelsBelow = props.belowLabels ? (labelLayerId ?? undefined) : undefined;
+
   const spec = {
     id: props.id,
     type,
@@ -358,11 +380,13 @@ const useNativeLayerProps = (type: LayerType, props: (LineLayerProps | FillLayer
     afterId: props.aboveLayerID,
     layerIndex: props.layerIndex,
   };
+
   return spec as unknown as LayerProps;
 };
 
 function NativeLayer({ layer }: { layer: LayerProps }) {
   const revision = useStyleRevision();
+
   return <Layer key={`${layer.id ?? ''}:${revision}`} {...layer} />;
 }
 
@@ -375,7 +399,10 @@ export function FillLayer(props: FillLayerProps & InjectedSource) {
 }
 
 export function SymbolLayer(props: SymbolLayerProps & InjectedSource) {
-  return <NativeLayer layer={useNativeLayerProps('symbol', props)} />;
+  const hasGlyphs = useHasGlyphs();
+  const { textField, ...iconStyle } = props.style ?? {};
+
+  return <NativeLayer layer={useNativeLayerProps('symbol', hasGlyphs || textField === undefined ? props : { ...props, style: iconStyle })} />;
 }
 
 export function CircleLayer(props: CircleLayerProps & InjectedSource) {
@@ -394,6 +421,7 @@ export function MarkerView({ id, coordinate, anchor, offset, selected, onPress, 
   if (!isValidLngLat(coordinate)) {
     return null;
   }
+
   return (
     <Marker id={id} lngLat={coordinate} anchor={toNamedAnchor(anchor)} offset={offset} selected={selected} onPress={onPress ? () => onPress() : undefined} testID={testID}>
       <View collapsable={false}>{children}</View>
@@ -410,15 +438,18 @@ const toNativeImage = (entry: MapImageEntry): ImageEntry => {
   if (typeof entry === 'string' || typeof entry === 'number') {
     return entry;
   }
+
   if ('uri' in entry) {
     return { source: { uri: entry.uri } };
   }
+
   return { source: typeof entry.source === 'string' ? { uri: entry.source } : entry.source, sdf: entry.sdf };
 };
 
 export function Images({ images, onImageMissing }: ImagesProps) {
   const revision = useStyleRevision();
   const converted = useMemo(() => Object.fromEntries(Object.entries(images).map(([name, entry]) => [name, toNativeImage(entry)])), [images]);
+
   return <MLImages key={`images:${revision}`} images={converted} onImageMissing={onImageMissing ? (event) => onImageMissing(event.nativeEvent.image) : undefined} />;
 }
 

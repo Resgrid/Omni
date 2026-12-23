@@ -34,6 +34,7 @@ const KEEP_AWAKE_TAG = 'resgrid-navigation';
 /** Keeps the screen on while guiding (§9.2); a separate component so the hook runs only during a session. */
 const KeepAwake: React.FC = () => {
   useKeepAwake(KEEP_AWAKE_TAG);
+
   return null;
 };
 
@@ -74,6 +75,7 @@ export const NavigationSessionView: React.FC<NavigationSessionViewProps> = ({ un
   }, []);
 
   if (!route) return null;
+
   const vehicleNote =
     meta?.vehicleRestricted === true
       ? t(meta.vehicleLimitsEnforced === 'all' ? 'navigation.vehicle_limits_all' : meta.vehicleLimitsEnforced === 'size' ? 'navigation.vehicle_limits_size' : 'navigation.vehicle_limits_none')
@@ -119,7 +121,7 @@ export const NavigationSessionView: React.FC<NavigationSessionViewProps> = ({ un
       </View>
       <NativeModal visible={noticeOpen} transparent={true} animationType="fade" onRequestClose={acknowledge}>
         <View style={styles.backdrop}>
-          <VStack style={styles.dialog} testID={`${testID}-safety-notice`}>
+          <VStack className="bg-background-0" style={styles.dialog} testID={`${testID}-safety-notice`}>
             <Text className="mb-2 text-xl font-bold">{t('navigation.safety_title')}</Text>
             <Text className="mb-4 text-base">{t('navigation.safety_body')}</Text>
             <Button onPress={acknowledge} testID={`${testID}-safety-ok`} style={styles.dialogButton}>
@@ -139,6 +141,6 @@ const styles = StyleSheet.create({
   notice: { backgroundColor: '#b45309', borderRadius: 10, marginTop: 8, padding: 10 },
   simulation: { alignSelf: 'flex-start', backgroundColor: '#7c3aed', borderRadius: 8, marginTop: 8, paddingHorizontal: 8, paddingVertical: 4 },
   backdrop: { alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.5)', flex: 1, justifyContent: 'center', padding: 24 },
-  dialog: { backgroundColor: '#ffffff', borderRadius: 12, maxWidth: 480, padding: 20, width: '100%' },
+  dialog: { borderRadius: 12, maxWidth: 480, padding: 20, width: '100%' },
   dialogButton: { minHeight: 52 },
 });

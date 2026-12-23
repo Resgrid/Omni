@@ -5,7 +5,7 @@ import { defaultResetRegistry } from '@resgrid/offline';
 import { createDataTestRuntime, type DataTestRuntime, flush, httpError, manifest, networkError, notFound, ok, persisted } from '../../__tests__/helpers';
 import { setDataStorage } from '../../core/persist';
 import { setDataVariant } from '../../core/runtime';
-import { CALL_CREATE_EVENT, configureCallsCachePolicy, selectActiveCalls, selectCallListWithQueued, selectUnacknowledgedSyncedCalls, useCallsStore } from '../calls-store';
+import { CALL_CREATE_EVENT, CALL_EXTRAS_PREFETCH_CONCURRENCY, configureCallsCachePolicy, selectActiveCalls, selectCallListWithQueued, selectUnacknowledgedSyncedCalls, useCallsStore } from '../calls-store';
 
 jest.mock('@resgrid/api', () => ({
   ...jest.requireActual('@resgrid/api'),
@@ -127,9 +127,52 @@ describe('calls store: fetch', () => {
     expect(useCallsStore.getState().callDispatches['1']).toBeUndefined();
   });
 
+  it('reads each open call once, a few at a time, into both the dispatches and the extras', async () => {
+    const ids = Array.from({ length: 12 }, (_, index) => `${index + 1}`);
+    let inFlight = 0;
+    let peak = 0;
+
+    jest.mocked(getCallExtraData).mockClear();
+    jest.mocked(getCallExtraData).mockImplementation(async () => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await flush();
+      inFlight -= 1;
+
+      // SAFETY: a GetCallExtraData envelope with only the field the store reads.
+      return ok({ Dispatches: [{ Id: 'u1', Name: 'Engine 1' }] }) as never;
+    });
+    await useCallsStore.getState().fetchCallDispatches(ids, { bypassCache: true });
+
+    expect(getCallExtraData).toHaveBeenCalledTimes(12);
+    expect(peak).toBeLessThanOrEqual(CALL_EXTRAS_PREFETCH_CONCURRENCY);
+    expect(Object.keys(useCallsStore.getState().callDispatches)).toHaveLength(12);
+    expect(Object.keys(useCallsStore.getState().callExtrasById)).toHaveLength(12);
+  });
+
+  it('shows a unit added after the first extras read: a later read replaces dispatches and extras together', async () => {
+    // SAFETY: GetCallExtraData envelopes with only the field the store reads.
+    jest.mocked(getCallExtraData).mockResolvedValue(ok({ Dispatches: [{ Id: 'u1', Name: 'Engine 1' }] }) as never);
+    await useCallsStore.getState().fetchCallExtraData('1');
+    // SAFETY: as above.
+    jest.mocked(getCallExtraData).mockResolvedValue(
+      ok({
+        Dispatches: [
+          { Id: 'u1', Name: 'Engine 1' },
+          { Id: 'u2', Name: 'Medic 2' },
+        ],
+      }) as never
+    );
+    runtime.clock.advance(1000);
+    await useCallsStore.getState().fetchCallDispatches(['1'], { bypassCache: true });
+
+    expect(useCallsStore.getState().callDispatches['1']).toHaveLength(2);
+    expect(useCallsStore.getState().callExtrasById['1'].Dispatches).toHaveLength(2);
+  });
+
   it('evicts per-call extras for calls that are no longer open', async () => {
     await useCallsStore.getState().fetchCalls();
-    await useCallsStore.getState().prefetchCallExtras(['1', '2']);
+    await useCallsStore.getState().fetchCallDispatches(['1', '2']);
     expect(Object.keys(useCallsStore.getState().callExtrasById)).toEqual(['1', '2']);
     jest.mocked(getActiveCalls).mockResolvedValue(ok([call('2')]) as never);
     await useCallsStore.getState().fetchCalls();
@@ -297,10 +340,18 @@ describe('offline call creation', () => {
     jest.mocked(saveCall).mockResolvedValue({ Id: '502', Status: 'success' } as never);
     jest.mocked(getCall).mockResolvedValue(ok(call('502')) as never);
     const corrected = await useCallsStore.getState().correctQueuedCall(result.id, { ...request, name: 'Structure fire (corrected)' });
-    expect(corrected).toBe(true);
+    expect(corrected).toEqual({ outcome: 'sent', id: result.id });
     await flush();
     expect(saveCall).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ Name: 'Structure fire (corrected)', IdempotencyKey: result.id }));
     expect(useCallsStore.getState().queuedCalls[result.id]).toBeUndefined();
+  });
+
+  it('says when the server refuses the corrected call too, and that a call no longer queued cannot be corrected', async () => {
+    jest.mocked(saveCall).mockRejectedValue(httpError(422));
+    const result = await useCallsStore.getState().createCall(request);
+    await expect(useCallsStore.getState().correctQueuedCall(result.id, { ...request, name: 'Still wrong' })).resolves.toEqual({ outcome: 'rejected', id: result.id });
+    expect(useCallsStore.getState().queuedCalls[result.id]).toMatchObject({ state: 'rejected', request: { name: 'Still wrong' } });
+    await expect(useCallsStore.getState().correctQueuedCall('gone', request)).resolves.toBeNull();
   });
 
   it('discarding a rejected call from Pending sync removes the local record', async () => {

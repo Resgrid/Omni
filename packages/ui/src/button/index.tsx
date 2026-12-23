@@ -1,12 +1,15 @@
 'use client';
+
 import { createButton } from '@gluestack-ui/core/button/creator';
 import { UIIcon } from '@gluestack-ui/core/icon/creator';
 import { tva, useStyleContext, type VariantProps, withStyleContext } from '@gluestack-ui/utils/nativewind-utils';
 import { styled } from 'nativewind';
 import React from 'react';
-import { ActivityIndicator, type Insets, Platform, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, type Insets, type Platform, Pressable, Text, View } from 'react-native';
 
+import { type ThemeColors, useThemeColors } from '../theme/use-theme-colors';
 import { type AriaPressedProps, ariaStateProps } from '../utils/aria-state';
+import { touchHitSlop } from '../utils/touch-target';
 
 const SCOPE = 'BUTTON';
 
@@ -134,7 +137,7 @@ const buttonTextStyle = tva({
     {
       variant: 'solid',
       action: 'secondary',
-      class: 'text-typography-800 data-[hover=true]:text-typography-800 data-[active=true]:text-typography-800',
+      class: 'text-typography-0 data-[hover=true]:text-typography-0 data-[active=true]:text-typography-0',
     },
     {
       variant: 'solid',
@@ -159,12 +162,12 @@ const buttonTextStyle = tva({
     {
       variant: 'outline',
       action: 'positive',
-      class: 'text-primary-500 data-[hover=true]:text-primary-500 data-[active=true]:text-primary-500',
+      class: 'text-success-600 data-[hover=true]:text-success-600 data-[active=true]:text-success-700',
     },
     {
       variant: 'outline',
       action: 'negative',
-      class: 'text-primary-500 data-[hover=true]:text-primary-500 data-[active=true]:text-primary-500',
+      class: 'text-error-600 data-[hover=true]:text-error-600 data-[active=true]:text-error-700',
     },
   ],
 });
@@ -201,7 +204,7 @@ const buttonIconStyle = tva({
     {
       variant: 'solid',
       action: 'secondary',
-      class: 'text-typography-800 data-[hover=true]:text-typography-800 data-[active=true]:text-typography-800',
+      class: 'text-typography-0 data-[hover=true]:text-typography-0 data-[active=true]:text-typography-0',
     },
     {
       variant: 'solid',
@@ -245,9 +248,6 @@ type IButtonProps = Omit<React.ComponentPropsWithoutRef<typeof UIButton>, 'conte
 
 type ButtonSize = NonNullable<IButtonProps['size']>;
 
-/** The smallest touch target on a touch screen (Apple HIG and Material both ask for 44 pt / 48 dp). */
-export const MIN_TOUCH_TARGET = 44;
-
 /** The drawn heights of the sizes below MIN_TOUCH_TARGET (`h-8`, `h-9`). */
 const SMALL_BUTTON_HEIGHTS: Partial<Record<ButtonSize, number>> = { xs: 32, sm: 36 };
 
@@ -255,20 +255,15 @@ const SMALL_BUTTON_HEIGHTS: Partial<Record<ButtonSize, number>> = { xs: 32, sm: 
  * The touch area a small button gets beyond what it draws on a touch screen, so `xs` (32) and `sm` (36) are still 44 pt
  * tall to a finger. Web and Electron have a precise pointer and get none; neither does a size already tall enough.
  */
-export const buttonHitSlop = (size: ButtonSize, platform: typeof Platform.OS = Platform.OS): Insets | undefined => {
+export const buttonHitSlop = (size: ButtonSize, platform?: typeof Platform.OS): Insets | undefined => {
   const height = SMALL_BUTTON_HEIGHTS[size];
 
-  if (platform === 'web' || height === undefined) {
-    return undefined;
-  }
-
-  const slop = (MIN_TOUCH_TARGET - height) / 2;
-
-  return { top: slop, bottom: slop };
+  return height === undefined ? undefined : touchHitSlop(height, undefined, platform);
 };
 
 const Button = React.forwardRef<React.ComponentRef<typeof UIButton>, IButtonProps>(function Button({ className, variant = 'solid', size = 'md', action = 'primary', hitSlop, ...props }, ref) {
   const contextValue = React.useMemo(() => ({ variant, size, action }), [variant, size, action]);
+
   // Its role is `button` unless one is given (gluestack's default); the web reads its state from these aria props.
   return <UIButton ref={ref} {...props} {...ariaStateProps(props, 'button')} hitSlop={hitSlop ?? buttonHitSlop(size)} className={buttonStyle({ variant, size, action, class: className })} context={contextValue} />;
 });
@@ -297,7 +292,31 @@ const ButtonText = React.forwardRef<React.ComponentRef<typeof UIButton.Text>, IB
   );
 });
 
-const ButtonSpinner = UIButton.Spinner;
+type ButtonAction = NonNullable<IButtonProps['action']>;
+
+/** The colour `ButtonText` draws for a button's action and variant, for the spinner beside it (which takes no class). */
+export const buttonContentColor = (colors: ThemeColors, variant: IButtonProps['variant'], action: ButtonAction): string => {
+  if (variant === 'solid') return colors.textInverse;
+
+  switch (action) {
+    case 'secondary':
+      return colors.token('typography-500');
+    case 'positive':
+      return colors.token('success-600');
+    case 'negative':
+      return colors.token('error-600');
+    default:
+      return colors.primaryStrong;
+  }
+};
+
+/** The button's spinner, in the colour of its text: on its own it is the platform's grey, or the accent on Android. */
+const ButtonSpinner = React.forwardRef<React.ComponentRef<typeof UIButton.Spinner>, React.ComponentPropsWithoutRef<typeof UIButton.Spinner>>(function ButtonSpinner({ color, ...props }, ref) {
+  const { variant = 'solid', action = 'primary' } = useStyleContext(SCOPE);
+  const colors = useThemeColors();
+
+  return <UIButton.Spinner ref={ref} {...props} color={color ?? buttonContentColor(colors, variant, action)} />;
+});
 
 type IButtonIcon = React.ComponentPropsWithoutRef<typeof UIButton.Icon> &
   VariantProps<typeof buttonIconStyle> & {
@@ -315,6 +334,7 @@ const ButtonIcon = React.forwardRef<React.ComponentRef<typeof UIButton.Icon>, IB
   } else if ((props.height !== undefined || props.width !== undefined) && size === undefined) {
     return <UIButton.Icon ref={ref} {...props} className={buttonIconStyle({ class: className })} />;
   }
+
   return (
     <UIButton.Icon
       {...props}
@@ -350,9 +370,13 @@ const ButtonGroup = React.forwardRef<React.ComponentRef<typeof UIButton.Group>, 
 });
 
 Button.displayName = 'Button';
+
 ButtonText.displayName = 'ButtonText';
+
 ButtonSpinner.displayName = 'ButtonSpinner';
+
 ButtonIcon.displayName = 'ButtonIcon';
+
 ButtonGroup.displayName = 'ButtonGroup';
 
 export { Button, ButtonGroup, ButtonIcon, ButtonSpinner, ButtonText };

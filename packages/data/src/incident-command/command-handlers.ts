@@ -14,6 +14,7 @@ import {
   deleteNode,
   establishCommand,
   getCommandBoard,
+  isV4NotFound,
   moveResource,
   releaseAdHocPersonnel,
   releaseAdHocUnit,
@@ -27,6 +28,7 @@ import {
   startIncidentTimer,
   updateCommandDetails,
   updateObjectiveProgress,
+  V4FailureError,
 } from '@resgrid/api';
 import type {
   AddIncidentNoteInput,
@@ -35,6 +37,8 @@ import type {
   EstablishCommandInput,
   IncidentAdHocPersonnel,
   IncidentAdHocUnit,
+  IncidentCommand,
+  IncidentCommandResult,
   IncidentMapAnnotation,
   IncidentNeed,
   IncidentRoleAssignment,
@@ -105,6 +109,11 @@ const serverIdsFor = (scope: OfflineScope): ToServerId => {
 /** How Core answers a board create: the saved row, its id field holding the id the server gave it. */
 interface CreateAck {
   Data?: Partial<Record<string, string | null>> | null;
+}
+
+/** How Core answers an establish: the command it created, or the one already active for the call. */
+interface EstablishAck {
+  Data?: IncidentCommand | null;
 }
 
 const createdId = (ack: CreateAck | null, idField: string): string | null => ack?.Data?.[idField] || null;
@@ -201,6 +210,42 @@ const SENDERS: Record<IcEventType, Sender> = {
   [IC_EVENT.addNote]: (ctx, _payload, body) => addIncidentNote(ctx, body as unknown as AddIncidentNoteInput),
 };
 
+/**
+ * Closes a command that was ended before this device knew its id (established offline). The establish has settled by the
+ * time this is sent (writes for one incident go in order). Refused, there is nothing to close. When another member had
+ * already taken command, Core answered the establish with theirs: it is not this member's to end, so the close is refused
+ * and shows in Pending sync (Core refuses to close a call whose command is still active).
+ */
+const closeOwnCommand = async (ctx: ApiContext, callId: string, userId: string): Promise<IncidentCommandResult | null> => {
+  const command = unwrapItem(await getCommandBoard(ctx, { callId }))?.Command;
+
+  if (!command) return null;
+
+  if (command.EstablishedByUserId?.toLowerCase() !== userId.toLowerCase()) throw new V4FailureError({ Status: 'failure' });
+
+  return closeCommand(ctx, { incidentCommandId: command.IncidentCommandId });
+};
+
+/**
+ * Creates Core saves under the id they carry (IncidentCommandService upserts by it; the ad hoc creates answer a repeated id
+ * with the saved row), and the field it goes in. Sent with the outbox id, a create whose answer was lost is saved once when
+ * it goes again, instead of leaving a second lane, need or unit on the board. Notes are not here: Core gives each one a new id.
+ */
+const CLIENT_ID_FIELDS: Partial<Record<IcEventType, string>> = {
+  [IC_EVENT.assignRole]: 'IncidentRoleAssignmentId',
+  [IC_EVENT.createAdHocUnit]: 'IncidentAdHocUnitId',
+  [IC_EVENT.createAdHocPersonnel]: 'IncidentAdHocPersonnelId',
+  [IC_EVENT.saveNode]: 'CommandStructureNodeId',
+  [IC_EVENT.assignResource]: 'ResourceAssignmentId',
+  [IC_EVENT.saveObjective]: 'TacticalObjectiveId',
+  [IC_EVENT.saveNeed]: 'IncidentNeedId',
+  [IC_EVENT.startTimer]: 'IncidentTimerId',
+  [IC_EVENT.saveAnnotation]: 'IncidentMapAnnotationId',
+};
+
+/** Whether a `not_found` answer means the entry was not saved: the command was closed meanwhile, or the call is gone. */
+const isCreate = (type: IcEventType): boolean => type in CLIENT_ID_FIELDS || type === IC_EVENT.establishCommand || type === IC_EVENT.addNote;
+
 /** Types whose acknowledgement does not refresh a board (the board is gone, or it is the call). */
 const NO_REFRESH = new Set<IcEventType>([IC_EVENT.closeCommand, IC_EVENT.closeCall]);
 
@@ -234,23 +279,43 @@ const createIcHandler = (type: IcEventType): OutboxHandler<IcEventPayload, unkno
 
       if (event.payload.resolveCommandId) body.IncidentCommandId = await resolveIncidentCommandId(ctx, event.payload.callId);
 
-      const result = assertV4Success(await SENDERS[type](ctx, event.payload, body, serverIdsFor(event.scope)));
+      const idField = CLIENT_ID_FIELDS[type];
+
+      if (idField) body[idField] ||= event.id;
+
+      const isUnknownClose = type === IC_EVENT.closeCommand && !event.payload.params?.incidentCommandId;
+      const answer = isUnknownClose ? await closeOwnCommand(ctx, event.payload.callId, event.scope.userId) : await SENDERS[type](ctx, event.payload, body, serverIdsFor(event.scope));
+      const result = assertV4Success(answer);
+
+      // Refused, not delivered: it shows in Pending sync instead of vanishing from the board.
+      if (isCreate(type) && isV4NotFound(result)) throw new V4FailureError({ Status: 'not_found' });
 
       // SAFETY: a board create answers the v4 envelope with the saved row in `Data`, whose id fields are strings; other writes are not read.
       recordCreatedId(event, result as CreateAck | null);
 
       return result;
     },
-    afterAck: async (event) => {
+    afterAck: async (event, result) => {
       const store = useCommandStore.getState();
 
       store.removeLocalRow(event.id);
 
-      if (type === IC_EVENT.establishCommand) store.markBoardEstablished(event.payload.callId);
+      if (type === IC_EVENT.establishCommand) {
+        // SAFETY: an establish answers the v4 envelope with the command in `Data`.
+        const established = result as EstablishAck | null;
+
+        store.markBoardEstablished(event.payload.callId, established?.Data);
+      }
 
       if (!NO_REFRESH.has(type) && store.boards[event.payload.callId]) await store.refreshBoard(event.payload.callId);
     },
-    rollback: (event) => useCommandStore.getState().removeLocalRow(event.id),
+    rollback: (event) => {
+      const store = useCommandStore.getState();
+
+      store.removeLocalRow(event.id);
+
+      if (type === IC_EVENT.establishCommand) store.removeProvisionalBoard(event.payload.callId);
+    },
   });
 
 /** The 26 IC outbox handlers. */

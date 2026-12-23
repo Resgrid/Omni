@@ -1,5 +1,6 @@
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useInventoryStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { scannerRoutes } from '@resgrid/features/scanner/routes';
 import { useTranslation } from '@resgrid/i18n';
 import { Button, ButtonText, HStack, Input, InputField, KeyboardAwareScrollView, Loading, Pressable, RefreshControl, ScreenHeader, Text, useThemeColors, View, VStack } from '@resgrid/ui';
@@ -59,7 +60,7 @@ export default function InventoryLookupScreen() {
 
   return (
     <View style={styles.screen} className="bg-background-0" testID="inventory-lookup-screen">
-      <ScreenHeader title={t('inventory.member.lookup_title')} onBack={() => router.back()} testID="inventory-lookup-header" />
+      <ScreenHeader title={t('inventory.member.lookup_title')} onBack={() => goBackOr(inventoryRoutes.list())} testID="inventory-lookup-header" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
         <VStack space="md" className="w-full max-w-3xl self-center">
           <HStack space="sm" className="items-center">

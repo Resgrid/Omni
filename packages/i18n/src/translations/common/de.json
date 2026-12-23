@@ -839,7 +839,8 @@
       "retry": "Die Synchronisierung konnte nicht abgeschlossen werden. Ihre lokalen Daten bleiben erhalten.",
       "storage_full": "Die lokale Grenze für Entwürfe oder Nachweise wurde erreicht.",
       "validation": "Prüfen Sie Pflichtantworten, Datumsangaben, Notizen und Nachweise und versuchen Sie es erneut.",
-      "scan_not_available": "Diese Checkliste kann hier nicht gestartet werden. Sie gehört möglicherweise zu einer anderen Einheit oder muss im Web gestartet werden."
+      "scan_not_available": "Diese Checkliste kann hier nicht gestartet werden. Sie gehört möglicherweise zu einer anderen Einheit oder muss im Web gestartet werden.",
+      "number": "Geben Sie eine einfache Zahl ohne Tausendertrennzeichen ein, zum Beispiel 12,5."
     },
     "labels": {
       "Actions": "Aktionen",
@@ -1256,7 +1257,8 @@
       "website": "Opens the website"
     },
     "all_categories": "All",
-    "not_found": "Contact not found"
+    "not_found": "Contact not found",
+    "saved_copy": "Aktualisierung nicht möglich. Dies ist die letzte auf diesem Gerät gespeicherte Kopie; sie kann veraltet sein."
   },
   "data_protection": {
     "conceal": "Wieder ausblenden",
@@ -2482,7 +2484,9 @@
       "unpaidBreak": "Unbezahlte Pause (Min.)",
       "queued": "Entries saved on this device. They send when you are back online.",
       "rejected": "The server refused these entries. Review them in Pending sync.",
-      "saved": "Entries saved."
+      "saved": "Entries saved.",
+      "discardTitle": "Nicht gespeicherte Einträge verwerfen?",
+      "discardBody": "Die hier geänderten Zeiteinträge wurden nicht gespeichert. Wenn Sie einen anderen Tag oder Bericht öffnen, werden sie verworfen."
     },
     "title": "Einsätze",
     "usage": {
@@ -3036,7 +3040,11 @@
     "no_call_records": "No Records for this call yet.",
     "remove_attachment": "Remove attachment",
     "remove_row": "Remove row",
-    "definition_missing": "Dieser Datensatz ist mit keinem Formular verknüpft, daher können seine Felder nicht angezeigt werden."
+    "definition_missing": "Dieser Datensatz ist mit keinem Formular verknüpft, daher können seine Felder nicht angezeigt werden.",
+    "field_number": "Geben Sie eine einfache Zahl ohne Tausendertrennzeichen ein, zum Beispiel 12,5.",
+    "field_range": "Dieser Wert liegt außerhalb des zulässigen Bereichs.",
+    "field_length": "Dieser Text ist zu lang.",
+    "concealed_edits": "Ihre Änderungen an geschützten Feldern sind noch nicht gespeichert. Zeigen Sie die geschützten Daten an und speichern Sie erneut."
   },
   "roles": {
     "modal": {
@@ -3053,7 +3061,8 @@
     "not_qualified": "Not qualified",
     "saved_successfully": "Role assignments saved",
     "search_people": "Search people",
-    "tap_to_assign": "Tap to assign someone to {{role}}"
+    "tap_to_assign": "Tap to assign someone to {{role}}",
+    "load_error": "Die aktuelle Besatzung konnte nicht geladen werden. Laden Sie sie vor dem Speichern erneut."
   },
   "routes": {
     "acknowledge": "Bestätigen",
@@ -3591,7 +3600,8 @@
     "webrtc_not_supported": "WebRTC-Wiedergabe kommt bald",
     "loading": "Loading video feeds...",
     "name_required": "Enter a name for the feed",
-    "url_invalid": "Enter a valid http, https or rtsp address"
+    "url_invalid": "Enter a valid http, https or rtsp address",
+    "coordinate_invalid": "Geben Sie eine Zahl von -{{max}} bis {{max}} ein"
   },
   "weather_alerts": {
     "activeAlerts": "Aktive Warnungen",
@@ -3705,7 +3715,8 @@
       "zone_code": "Zonencode",
       "zone_name": "Name",
       "zone_radius": "Radius (miles)",
-      "zones": "Zones"
+      "zones": "Zones",
+      "radius_invalid": "Geben Sie einen Radius größer als 0 ein, z. B. 25 oder 12,5."
     },
     "settings_title": "Weather Alert Settings",
     "errorLoading": "Wetterwarnungen konnten nicht geladen werden",

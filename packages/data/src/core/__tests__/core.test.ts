@@ -88,6 +88,32 @@ describe('keyed flight', () => {
     await expect(c).resolves.toBe(2);
     expect(calls).toBe(2);
   });
+
+  it('reads once for several screens that refresh for the same ping, and again for a later one', async () => {
+    const flight = createKeyedFlight();
+    const fn = jest.fn(async () => 'fresh');
+
+    // Two components answer one ping in the same turn: the read that just started is as new as what the second one wants.
+    const first = flight.run('k', fn, { trailing: true });
+    const second = flight.run('k', fn, { trailing: true });
+    expect(second).toBe(first);
+
+    // The next ping arrives while that read is out: the change may be newer than it, so it reads again.
+    await Promise.resolve();
+    const later = flight.run('k', fn, { trailing: true });
+    expect(later).not.toBe(first);
+    await Promise.all([first, later]);
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not let a plain read, which may answer from the cache, stand in for a refresh in the same turn', async () => {
+    const flight = createKeyedFlight();
+    const cached = jest.fn(async () => 'cached');
+    const fresh = jest.fn(async () => 'fresh');
+
+    void flight.run('k', cached);
+    await expect(flight.run('k', fresh, { trailing: true })).resolves.toBe('fresh');
+  });
 });
 
 describe('slice runner race lanes', () => {
@@ -107,7 +133,7 @@ describe('slice runner race lanes', () => {
     const store = create<State>(() => ({ ...emptySliceMeta<'items'>(), applied: [] }));
     const runner = createSliceRunner<'items', State>('test', store.setState);
 
-    const run = (fetched: Promise<string>, options: { flightKey: string; raceKey?: string }) =>
+    const run = (fetched: Promise<string>, options: { flightKey: string; raceKey?: string; trailing?: boolean }) =>
       runner.run(
         'items',
         () => fetched,
@@ -143,6 +169,37 @@ describe('slice runner race lanes', () => {
     await refreshed;
     expect(applied()).toEqual(['refresh', 'older page', 'refresh 2']);
   });
+
+  it('shows the choice made last when it is the one still loading from before', async () => {
+    const { applied, run } = setup();
+    const monday = deferred();
+    const tuesday = deferred();
+    const first = run(monday.promise, { flightKey: 'monday', raceKey: 'day' });
+    const other = run(tuesday.promise, { flightKey: 'tuesday', raceKey: 'day' });
+    // Back to Monday while its first read is still out: it shares that read, and it is what the screen shows.
+    const back = run(monday.promise, { flightKey: 'monday', raceKey: 'day' });
+
+    monday.resolve('monday');
+    tuesday.resolve('tuesday');
+    await expect(other).resolves.toEqual({ ok: false, stale: true });
+    await expect(first).resolves.toEqual({ ok: true, value: 'monday' });
+    await back;
+    expect(applied()).toEqual(['monday']);
+  });
+
+  it('does not let a refresh queued for the earlier choice land over the later one', async () => {
+    const { applied, run } = setup();
+    const monday = deferred();
+    const first = run(monday.promise, { flightKey: 'monday', raceKey: 'day' });
+    const queued = run(Promise.resolve('monday again'), { flightKey: 'monday', raceKey: 'day', trailing: true });
+    const other = run(Promise.resolve('tuesday'), { flightKey: 'tuesday', raceKey: 'day' });
+
+    await other;
+    monday.resolve('monday');
+    await first;
+    await expect(queued).resolves.toEqual({ ok: false, stale: true });
+    expect(applied()).toEqual(['tuesday']);
+  });
 });
 
 describe('late-bound persistence', () => {
@@ -160,6 +217,55 @@ describe('late-bound persistence', () => {
     expect(useStore.getState().value).toBe(41);
     useStore.getState().bump();
     expect(JSON.parse(kv.getString('omni-test') ?? '{}')).toEqual({ state: { value: 42 }, version: 0 });
+    await setDataStorage(null);
+  });
+
+  it('writes a store only when a persisted field changed, and again after its key was wiped', async () => {
+    interface CountState {
+      value: number;
+      list: string[];
+      loading: boolean;
+    }
+
+    const useStore = create<CountState>()(
+      persist((): CountState => ({ value: 0, list: [], loading: false }), dataPersistOptions<CountState, Pick<CountState, 'value' | 'list'>>({ name: 'omni-writes', partialize: ({ value, list }) => ({ value, list }) }))
+    );
+
+    registerPersistedStore('omni-writes', useStore);
+    const kv = new DurableKv(createMemoryKvBackend('persist-writes'));
+
+    await setDataStorage(kv);
+    useStore.setState({ value: 1 });
+    const write = jest.spyOn(kv, 'setJSON');
+
+    useStore.setState({ loading: true });
+    useStore.setState({ loading: false });
+    expect(write).not.toHaveBeenCalled();
+
+    useStore.setState({ list: ['a'] });
+    expect(write).toHaveBeenCalledTimes(1);
+
+    kv.delete('omni-writes');
+    useStore.setState({ loading: true });
+    expect(kv.getString('omni-writes')).toContain('"a"');
+
+    // A write the device refused is tried again with the next change, whatever it is.
+    write.mockReturnValueOnce(false);
+    useStore.setState({ value: 2 });
+    useStore.setState({ loading: false });
+    expect(kv.getString('omni-writes')).toContain('"value":2');
+    await setDataStorage(null);
+  });
+
+  it('drops a stored value that is not JSON and starts the store clean', async () => {
+    const useStore = create<{ value: number }>()(persist(() => ({ value: 7 }), dataPersistOptions({ name: 'omni-corrupt', partialize: ({ value }) => ({ value }) })));
+
+    registerPersistedStore('omni-corrupt', useStore);
+    const kv = new DurableKv(createMemoryKvBackend('persist-corrupt', { 'omni-corrupt': '{"state":' }));
+
+    await setDataStorage(kv);
+    expect(useStore.getState().value).toBe(7);
+    expect(kv.contains('omni-corrupt')).toBe(false);
     await setDataStorage(null);
   });
 });

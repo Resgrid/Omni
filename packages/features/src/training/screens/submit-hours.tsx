@@ -1,7 +1,9 @@
+import { zonedToday } from '@resgrid/core/utils/dates';
 import { useTrainingStore } from '@resgrid/data';
 import { OptionSheet } from '@resgrid/features/auth-ui/components/option-sheet';
 import { FormField } from '@resgrid/features/certifications/components/form-field';
 import { SectionCard } from '@resgrid/features/certifications/components/section-card';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { Button, ButtonSpinner, ButtonText, DateTimeField, Input, InputField, KeyboardAwareScrollView, Pressable, ScreenHeader, showToast, Text, Textarea, TextareaInput, useThemeColors, View } from '@resgrid/ui';
 import { router } from 'expo-router';
@@ -25,6 +27,7 @@ type Sheet = 'category' | 'method' | null;
  */
 export default function SubmitHoursScreen() {
   const { t } = useTranslation();
+  const timeZone = useDepartmentTimeZone();
   const colors = useThemeColors();
   const categories = useTrainingStore((state) => state.categories);
   const [title, setTitle] = useState('');
@@ -53,7 +56,7 @@ export default function SubmitHoursScreen() {
 
   const save = async () => {
     const values = { title, completedOn, hours, categoryId, method, ceProvider, ceCourseNumber, ceHours, notes, files };
-    const found = validateSubmission(values);
+    const found = validateSubmission(values, zonedToday(timeZone));
     setErrors(found);
 
     if (Object.keys(found).length > 0) return;
@@ -136,7 +139,7 @@ export default function SubmitHoursScreen() {
           <EvidencePicker files={files} onChange={setFiles} max={MAX_EVIDENCE_FILES} error={errors.files ? t(errors.files) : null} testID="submit-hours" />
         </SectionCard>
         <Button size="lg" onPress={() => void save()} isDisabled={isSaving} testID="submit-hours-save">
-          {isSaving ? <ButtonSpinner color={colors.textInverse} /> : <ButtonText>{t('training.submit.send')}</ButtonText>}
+          {isSaving ? <ButtonSpinner /> : <ButtonText>{t('training.submit.send')}</ButtonText>}
         </Button>
       </KeyboardAwareScrollView>
       <OptionSheet

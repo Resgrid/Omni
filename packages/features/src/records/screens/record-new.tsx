@@ -1,12 +1,13 @@
 import { replaceRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useRecordsStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useIsOnline } from '@resgrid/features/calls';
 import { useTranslation } from '@resgrid/i18n';
 import type { FieldRecordCatalogEntry, RecordDefinitionSchema } from '@resgrid/models';
 import { Badge, BadgeText, Button, ButtonText, Divider, Heading, KeyboardAwareScrollView, Loading, Pressable, ScreenHeader, Text } from '@resgrid/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronRight, CloudOff } from 'lucide-react-native';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { RecordForm } from '../components/record-form';
@@ -15,7 +16,7 @@ import { useRecordsContext } from '../hooks/use-records-context';
 import { useDefinitionDisplayName } from '../lib/definition-name';
 import { newClientRecordId, stageAndSendDraft } from '../lib/drafts';
 import { canAuthorOffline, prefillToValueMap, toValueList, unsupportedFieldKeys, validate, type ValidationIssue, valueListToMap, type ValueMap } from '../lib/record-schema';
-import { recordDetail } from '../routes';
+import { recordDetail, recordRoutes } from '../routes';
 
 export interface RecordNewScreenProps {
   /** Defaults to the `draft` route param: resume a draft staged on this device. */
@@ -105,23 +106,30 @@ export default function RecordNewScreen({ draftId: draftProp, showHeader = true 
   const offlineCapable = canAuthorOffline(entry);
   const blocked = isBusy || !schema || unsupported.length > 0;
 
+  // One id for this form, however often it is saved: it is the idempotency key, and a new one per press created a second
+  // record when a queued or refused save was pressed again.
+  const clientRecordId = useRef<string | null>(null);
+
   const buildDraft = useCallback(() => {
     if (!entry) return null;
+    clientRecordId.current ??= resumed?.clientRecordId ?? newClientRecordId();
+    // A queued save may have been sent meanwhile: the next save then changes that record.
+    const staged = useRecordsStore.getState().pendingDrafts[clientRecordId.current] ?? resumed;
 
     return {
-      clientRecordId: resumed?.clientRecordId ?? newClientRecordId(),
-      recordId: resumed?.recordId ?? null,
+      clientRecordId: clientRecordId.current,
+      recordId: staged?.recordId ?? null,
       definitionKey: entry.DefinitionKey,
       definitionVersion: entry.Version,
       name: entry.Name,
-      values: toValueList(values),
+      values: toValueList(schema, values),
       callId: context.CallId ?? null,
       stationGroupId: context.GroupId ?? null,
-      rowVersion: resumed?.rowVersion ?? null,
+      rowVersion: staged?.rowVersion ?? null,
       updatedOn: new Date().toISOString(),
       requiresProtectedGrant: entry.RequiresProtectedGrant === true,
     };
-  }, [entry, resumed, values, context.CallId, context.GroupId]);
+  }, [entry, resumed, schema, values, context.CallId, context.GroupId]);
 
   const checkValues = useCallback((): boolean => {
     if (!schema) return false;
@@ -173,7 +181,7 @@ export default function RecordNewScreen({ draftId: draftProp, showHeader = true 
     setMessage(t('records.saved_locally'));
   }, [checkValues, offlineCapable, buildDraft, stageDraft, t]);
 
-  const back = () => router.back();
+  const back = () => goBackOr(recordRoutes.recordsHome());
   const header = (title: string) => (showHeader ? <ScreenHeader title={title} onBack={back} testID="record-new-header" /> : null);
 
   if (!entry) {
@@ -195,7 +203,7 @@ export default function RecordNewScreen({ draftId: draftProp, showHeader = true 
                   className="mt-2 self-start"
                   onPress={() => {
                     discardDraft(resumed.clientRecordId);
-                    router.back();
+                    goBackOr(recordRoutes.recordsHome());
                   }}
                   testID="record-new-discard"
                 >

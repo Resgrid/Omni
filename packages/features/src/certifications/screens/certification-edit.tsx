@@ -1,6 +1,8 @@
 import { replaceRoutePath } from '@resgrid/core/navigation/route-paths';
+import { zonedToday } from '@resgrid/core/utils/dates';
 import { useCertificationsStore } from '@resgrid/data';
 import { goBackOr, OptionSheet } from '@resgrid/features/auth-ui';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import type { Certification, CertificationType } from '@resgrid/models';
 import {
@@ -64,7 +66,9 @@ export default function CertificationEditScreen({ certificationId }: Certificati
 
   useEffect(() => {
     const store = useCertificationsStore.getState();
+
     if (store.types.length === 0) void store.fetchTypes({ appliesTo: 0 });
+
     if (!id || store.certificationsById[id] || store.certifications.some((item) => item.Id === id)) return;
     let active = true;
     void store.fetchCertification(id).finally(() => {
@@ -122,6 +126,7 @@ interface Failure {
 
 const CertificationForm: React.FC<CertificationFormProps> = ({ existing, title, onBack }) => {
   const { t } = useTranslation();
+  const today = zonedToday(useDepartmentTimeZone());
   const colors = useThemeColors();
   const types = useCertificationsStore((state) => state.types);
   const typesLoading = useCertificationsStore((state) => state.loading.types === true);
@@ -160,9 +165,14 @@ const CertificationForm: React.FC<CertificationFormProps> = ({ existing, title, 
     ],
     [t, typeId, types]
   );
+
   const typeLabel = typeId ? (typeOptions.find((option) => option.value === typeId)?.label ?? existing?.TypeName ?? t('certifications.form.otherType')) : null;
 
-  const errors = useMemo(() => validateCertificationForm({ isOther, hasType: typeId !== null, name, receivedOn, expiresOn: neverExpires ? '' : expiresOn }), [expiresOn, isOther, name, neverExpires, receivedOn, typeId]);
+  const errors = useMemo(
+    () => validateCertificationForm({ isOther, hasType: typeId !== null, name, receivedOn, expiresOn: neverExpires ? '' : expiresOn }, today),
+    [expiresOn, isOther, name, neverExpires, receivedOn, today, typeId]
+  );
+
   const shown = submitted ? errors : {};
   const hasErrors = Object.keys(errors).length > 0;
   const typeError = shown.type ? t(shown.type) : typeRefused ? t('certifications.errors.typeUnavailable') : null;
@@ -179,10 +189,12 @@ const CertificationForm: React.FC<CertificationFormProps> = ({ existing, title, 
     setTypeRefused(false);
     setIsTypeSheetOpen(false);
     const type = value === OTHER ? undefined : types.find((item) => String(item.Id) === value);
+
     if (expiresAuto && !type?.DefaultValidityMonths) {
       setExpiresOn('');
       setExpiresAuto(false);
     }
+
     if (type && !type.NeverExpires) suggestExpiry(type.DefaultValidityMonths ?? null, receivedOn);
   };
 
@@ -198,13 +210,18 @@ const CertificationForm: React.FC<CertificationFormProps> = ({ existing, title, 
 
   const pick = async (source: 'camera' | 'library') => {
     setPhotoError(null);
+
     try {
       const next = await capturePhoto(source, 'certificate.jpg');
+
       if (!next) return;
+
       if (Math.floor((next.base64.length * 3) / 4) > MAX_PHOTO_BYTES) {
         setPhotoError(t('certifications.errors.certifications_file_too_large'));
+
         return;
       }
+
       setPhoto(next);
     } catch (problem) {
       setPhotoError(problem instanceof PhotoPermissionError ? t('certifications.photoDenied') : t('certifications.photoFailed'));
@@ -215,14 +232,19 @@ const CertificationForm: React.FC<CertificationFormProps> = ({ existing, title, 
     if (isSaving) return;
     setSubmitted(true);
     setFailure(null);
+
     if (hasErrors) {
       // The certification and its name are the first card; bring them into view when they are what needs fixing.
       if (errors.type || errors.name) scrollRef.current?.scrollTo({ y: 0, animated: true });
+
       return;
     }
+
     setIsSaving(true);
+
     try {
       const store = useCertificationsStore.getState();
+
       const saved = await store.save({
         Id: existing?.Id ?? 0,
         TypeId: isOther ? null : Number(typeId),
@@ -236,18 +258,23 @@ const CertificationForm: React.FC<CertificationFormProps> = ({ existing, title, 
         FileName: photo?.name ?? null,
         FileType: photo?.contentType ?? null,
       });
+
       if (saved) {
         showToast('success', t('certifications.saved'));
         replaceRoutePath(router, certificationsRoutes.detail(saved.Id));
+
         return;
       }
+
       const error = useCertificationsStore.getState().actionError;
       const reason = error?.problemType ?? '';
+
       // Point at the field Core refused, as well as saying so.
       if (reason === 'certifications_type_not_found' || reason === 'certifications_type_scope') {
         setTypeRefused(true);
         scrollRef.current?.scrollTo({ y: 0, animated: true });
       }
+
       if (reason === 'certifications_file_invalid' || reason === 'certifications_file_too_large') setPhotoError(t(`certifications.errors.${reason}`));
       setFailure({ title: t('certifications.saveFailedTitle'), message: t(error ? certificationErrorKey(error) : 'errors.data.unknown') });
     } finally {
@@ -402,7 +429,7 @@ const CertificationForm: React.FC<CertificationFormProps> = ({ existing, title, 
 
         <VStack space="sm">
           <Button size="lg" onPress={() => void save()} isDisabled={isSaving} testID="certification-save">
-            {isSaving ? <ButtonSpinner color={colors.textInverse} /> : <ButtonText>{existing ? t('certifications.form.saveChanges') : t('certifications.form.save')}</ButtonText>}
+            {isSaving ? <ButtonSpinner /> : <ButtonText>{existing ? t('certifications.form.saveChanges') : t('certifications.form.save')}</ButtonText>}
           </Button>
           <Button size="lg" variant="link" action="secondary" onPress={onBack} isDisabled={isSaving} testID="certification-cancel">
             <ButtonText>{t('certifications.cancel')}</ButtonText>

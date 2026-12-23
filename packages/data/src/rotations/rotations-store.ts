@@ -266,7 +266,7 @@ export const useRotationsStore = create<RotationsState>()((set, get) => {
         'reliefDays',
         async () => unwrapList(await getReliefDays(ctx(), { from: range.from, to: range.to })),
         (reliefDays) => ({ reliefDays, reliefRange: { from: range.from, to: range.to } }),
-        { trailing: options?.bypassCache === true }
+        { flightKey: `reliefDays:${range.from}|${range.to}`, raceKey: 'reliefDays', trailing: options?.bypassCache === true }
       );
 
       if (result.ok) return result.value;

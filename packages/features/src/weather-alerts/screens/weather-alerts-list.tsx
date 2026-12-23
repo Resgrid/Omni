@@ -29,6 +29,7 @@ export default function WeatherAlertsListScreen() {
   const { admin } = useCapability('weatherAlerts');
   const alerts = useWeatherAlertsStore((state) => state.alerts);
   const isLoading = useWeatherAlertsStore((state) => state.loading.alerts === true);
+  const error = useWeatherAlertsStore((state) => state.errors.alerts ?? null);
   const [tab, setTab] = useState<SeverityTab>('all');
   const [sort, setSort] = useState<WeatherAlertSort>('severity');
   const [query, setQuery] = useState('');
@@ -51,14 +52,17 @@ export default function WeatherAlertsListScreen() {
     alerts.forEach((alert) => {
       result[String(alert.Severity)] = (result[String(alert.Severity)] ?? 0) + 1;
     });
+
     return result;
   }, [alerts]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
+
     const filtered = alerts.filter(
       (alert) => (tab === 'all' || alert.Severity === tab) && (!needle || [alert.Event, alert.Headline, alert.AreaDescription, alert.Sender].some((value) => (value ?? '').toLowerCase().includes(needle)))
     );
+
     return sortWeatherAlerts(filtered, sort);
   }, [alerts, query, sort, tab]);
 
@@ -101,6 +105,9 @@ export default function WeatherAlertsListScreen() {
         </HStack>
         {isLoading && !isRefreshing && alerts.length === 0 ? (
           <Loading text={t('weather_alerts.loading')} />
+        ) : error && alerts.length === 0 ? (
+          // Never "no weather alerts" when the server could not be asked.
+          <ZeroState heading={t('weather_alerts.errorLoading')} description={t(error.messageKey)} isError onRetry={handleRefresh} testID="weather-alerts-error" />
         ) : visible.length === 0 ? (
           <ZeroState icon={CloudSun} heading={t('weather_alerts.no_alerts')} description={t('weather_alerts.no_alerts_description')} onRetry={handleRefresh} testID="weather-alerts-empty">
             {admin ? (
