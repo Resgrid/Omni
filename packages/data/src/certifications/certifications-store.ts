@@ -78,7 +78,7 @@ export const useCertificationsStore = create<CertificationsState>()(
             'mine',
             async () => unwrapList(await getUserCertifications(ctx(), userId ? { userId } : {})),
             (certifications) => ({ certifications }),
-            { flightKey: `mine:${userId ?? ''}` }
+            { flightKey: `mine:${userId ?? ''}`, raceKey: 'mine' }
           );
         },
         fetchCertification: async (id, options) => {

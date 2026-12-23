@@ -30,7 +30,7 @@ import { type DataError, toDataError } from '../core/errors';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
 import { registerDataStoreReset } from '../core/reset';
 import { dataNow, getDataApiContext, getDataVariant } from '../core/runtime';
-import { createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
+import { cacheOptions, createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
 
 // ---------------------------------------------------------------- pure helpers (Unit filter/sort, Responder severe selectors)
 
@@ -157,7 +157,7 @@ export const useWeatherAlertsStore = create<WeatherAlertsState>()(
         fetchActiveAlerts: async (options) => {
           await runner.run(
             'alerts',
-            async () => sortWeatherAlerts(unwrapList(await getActiveWeatherAlerts(getDataApiContext()))),
+            async () => sortWeatherAlerts(unwrapList(await getActiveWeatherAlerts(getDataApiContext(), cacheOptions(options)))),
             (alerts) => ({ alerts }),
             { trailing: options?.bypassCache === true }
           );
@@ -214,7 +214,8 @@ export const useWeatherAlertsStore = create<WeatherAlertsState>()(
             async () =>
               void (await runner.run(
                 'settings',
-                async () => unwrapItem(await getWeatherAlertSettings(getDataApiContext())),
+                // The admin screen edits what it reads: never a cached copy.
+                async () => unwrapItem(await getWeatherAlertSettings(getDataApiContext(), { forceRefresh: true })),
                 (settings) => ({ settings })
               ))
           ),
@@ -247,7 +248,7 @@ export const useWeatherAlertsStore = create<WeatherAlertsState>()(
             async () =>
               void (await runner.run(
                 'zones',
-                async () => unwrapList(await getWeatherAlertZones(getDataApiContext())),
+                async () => unwrapList(await getWeatherAlertZones(getDataApiContext(), { forceRefresh: true })),
                 (zones) => ({ zones })
               ))
           ),

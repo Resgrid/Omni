@@ -4262,6 +4262,12 @@
     },
     "configure_title": "Configure Dashboard",
     "configure_widget": "Configure {{name}}",
+    "connection": {
+      "offline": "Frånkopplad – senast mottagna data visas.",
+      "offline_since": "Frånkopplad sedan {{time}} – senast mottagna data visas.",
+      "paused": "Liveuppdateringar ligger nere – senast mottagna data visas. Återansluter…",
+      "paused_since": "Liveuppdateringar har legat nere sedan {{time}} – senast mottagna data visas. Återansluter…"
+    },
     "decrease": "Decrease {{name}}",
     "empty_description": "Add widgets to show calls, units, personnel, the map and more on this screen.",
     "empty_title": "Welcome to your dashboard",

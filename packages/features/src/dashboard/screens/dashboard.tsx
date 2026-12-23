@@ -7,6 +7,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, StyleSheet } from 'react-native';
 
 import { AddWidgetMenu } from '../components/add-widget-menu';
+import { DashboardConnectionBanner } from '../components/connection-banner';
 import { DashboardGrid } from '../components/dashboard-grid';
 import { DashboardHeaderActions } from '../components/dashboard-header-actions';
 import { useAvailableWidgetTypes } from '../hooks/use-available-widget-types';
@@ -64,6 +65,7 @@ export default function DashboardScreen({ showToolbar = true, onOpenConfigure }:
           <DashboardHeaderActions onConfigure={() => openConfigure(null)} numColumns={config.numColumns} />
         </HStack>
       ) : null}
+      <DashboardConnectionBanner />
       {showAddMenu ? <AddWidgetMenu usedTypes={types} onAdd={handleAdd} onClose={() => setShowAddMenu(false)} /> : null}
       {widgets.length === 0 ? (
         <ZeroState icon={LayoutDashboard} heading={t('dashboard.empty_title')} description={t('dashboard.empty_description')} testID="dashboard-empty">

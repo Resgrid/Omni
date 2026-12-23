@@ -210,7 +210,7 @@ export const useRecordsStore = create<RecordsState>()(
                 syncedContextKey: key,
               };
             },
-            { flightKey: `sync:${key}` }
+            { flightKey: `sync:${key}`, raceKey: 'sync' }
           );
           if (resetAndRetry) await get().sync({ full: true });
         },

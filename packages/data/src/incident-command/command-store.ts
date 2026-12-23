@@ -159,6 +159,38 @@ export interface CommandState extends CommandData {
 
 const initialData = (): CommandData => ({ ...emptySliceMeta<CommandSlice>(), boards: {}, activeCallId: null, lastSyncTimestampMs: 0, pendingLocalRows: {}, resolvedLocalIds: {}, summaries: [] });
 
+/** Legacy IC's `command-storage` version: v1 device-local boards, v2 server boards, v3 `adHocPersonnel`, v4 `board.Needs`. */
+const COMMAND_STORAGE_VERSION = 4;
+
+type PersistedCommandData = Pick<CommandData, 'boards' | 'activeCallId' | 'lastSyncTimestampMs' | 'pendingLocalRows' | 'resolvedLocalIds'>;
+
+/**
+ * Brings older `command-storage` content to version 4, as legacy IC did: v1 entries (no `adHocUnits` list) are dropped,
+ * `adHocPersonnel` and `board.Needs` are filled in. Omni itself stored the version 4 shape as version 0 before this, so
+ * its queued rows and placeholder ids are kept.
+ */
+const migrateCommandStorage = (state: Partial<PersistedCommandData>): PersistedCommandData => {
+  const boards: Record<string, CommandBoardState> = {};
+
+  for (const [callId, entry] of Object.entries(state.boards ?? {})) {
+    if (!Array.isArray(entry?.adHocUnits)) continue;
+
+    boards[callId] = {
+      ...entry,
+      adHocPersonnel: Array.isArray(entry.adHocPersonnel) ? entry.adHocPersonnel : [],
+      board: entry.board ? { ...entry.board, Needs: Array.isArray(entry.board.Needs) ? entry.board.Needs : [] } : entry.board,
+    };
+  }
+
+  return {
+    boards,
+    activeCallId: state.activeCallId && boards[state.activeCallId] ? state.activeCallId : (Object.keys(boards)[0] ?? null),
+    lastSyncTimestampMs: state.lastSyncTimestampMs ?? 0,
+    pendingLocalRows: state.pendingLocalRows ?? {},
+    resolvedLocalIds: state.resolvedLocalIds ?? {},
+  };
+};
+
 const emptyBoardState = (callId: string, provisional: boolean): CommandBoardState => ({ callId, board: null, adHocUnits: [], adHocPersonnel: [], isProvisional: provisional, lastRefreshed: null });
 
 /** Writes for one incident replay strictly in order. */
@@ -346,10 +378,14 @@ export const useCommandStore = create<CommandState>()(
           }),
       };
     },
-    dataPersistOptions<CommandState, Pick<CommandData, 'boards' | 'activeCallId' | 'lastSyncTimestampMs' | 'pendingLocalRows' | 'resolvedLocalIds'>>({
+    dataPersistOptions<CommandState, PersistedCommandData>({
       // Frozen: IC's persisted command store (boards, activeCallId, lastSyncTimestampMs); pendingLocalRows and
       // resolvedLocalIds are additive.
       name: 'command-storage',
+      // IC persisted it at version 4: without the same version zustand drops the boards IC's web and Electron builds stored.
+      version: COMMAND_STORAGE_VERSION,
+      // SAFETY: every version stored an object with these fields or fewer; the migration checks each one it reads.
+      migrate: (persisted) => migrateCommandStorage((persisted ?? {}) as Partial<PersistedCommandData>),
       partialize: (state) => ({
         boards: state.boards,
         activeCallId: state.activeCallId,
@@ -358,7 +394,7 @@ export const useCommandStore = create<CommandState>()(
         resolvedLocalIds: state.resolvedLocalIds,
       }),
       merge: (persisted, current) => {
-        const value = (persisted ?? {}) as Partial<Pick<CommandData, 'boards' | 'activeCallId' | 'lastSyncTimestampMs' | 'pendingLocalRows' | 'resolvedLocalIds'>>;
+        const value = (persisted ?? {}) as Partial<PersistedCommandData>;
         const boards = value.boards && typeof value.boards === 'object' ? value.boards : {};
         // Older IC builds persisted boards before Needs existed.
         for (const [callId, entry] of Object.entries(boards)) {

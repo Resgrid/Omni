@@ -125,6 +125,14 @@ describe('CallFormScreen: create', () => {
     expect(screen.queryByTestId('call-form-scheduling')).toBeNull();
   });
 
+  it('asks for a dispatch time the policy requires without calls.queues too, and offers no pending switch there', async () => {
+    mockRules = [{ Key: 'dispatchOn', Visible: true, Required: true }];
+    activateVariant('unit');
+    await render(<CallFormScreen mode="create" />);
+    expect(screen.getByTestId('call-form-dispatch-on')).toBeTruthy();
+    expect(screen.queryByTestId('call-form-pending')).toBeNull();
+  });
+
   it('honours the field policy: hidden fields are not rendered, a quick form shows fields the policy requires', async () => {
     mockRules = [
       { Key: 'contactName', Visible: true, Required: true },

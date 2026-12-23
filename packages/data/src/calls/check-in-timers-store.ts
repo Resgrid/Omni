@@ -206,7 +206,7 @@ export const useCheckInTimersStore = create<CheckInTimersState>()(
               return counts.reduce((total, count) => total + count, 0);
             },
             (globalOverdueCount) => ({ globalOverdueCount }),
-            { flightKey: `globalOverdue:${withTimers.map((call) => call.CallId).join(',')}`, silent: true }
+            { flightKey: `globalOverdue:${withTimers.map((call) => call.CallId).join(',')}`, raceKey: 'globalOverdue', silent: true }
           );
         },
 

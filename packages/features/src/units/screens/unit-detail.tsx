@@ -99,7 +99,7 @@ export default function UnitDetailScreen({ unitId: unitIdProp, renderMap }: Unit
           </HStack>
           <CurrentStatusBadge text={unit.CurrentStatus} color={unit.CurrentStatusColor} baseType={unit.CurrentStatusBaseType} isPending={hasPending} showAvailability testID="unit-detail-status" />
           <Row label={t('units.destination')} value={unit.CurrentDestinationName || t('status.no_destination')} />
-          <Row label={t('units.status_updated')} value={unit.CurrentStatusTimestampUtc ? safeFormatDate(unit.CurrentStatusTimestampUtc, 'MMM d, yyyy h:mm a') : null} />
+          <Row label={t('units.status_updated')} value={unit.CurrentStatusTimestampUtc ? safeFormatDate(unit.CurrentStatusTimestampUtc, 'MMM d, yyyy h:mm a', '--', { utc: true }) : null} />
           <Row label={t('units.note')} value={unit.Note} />
         </Box>
 

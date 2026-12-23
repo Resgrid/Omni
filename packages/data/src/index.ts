@@ -251,6 +251,9 @@ export {
   type WeatherAlertsState,
 } from './weather-alerts/weather-alerts-store';
 
+// Chat hub payloads
+export { type ChatChannelEvent, type ChatChannelEventKind, chatChannelEventSchema } from './chat/chat-channel-event';
+
 // Communication
 export {
   CHAT_MESSAGE_SEND_EVENT,

@@ -2,6 +2,12 @@
 import { isSensitiveKey, REDACTED, sanitizeLogContext, sanitizeLogMessage, sanitizeUrl, scrubText, stripControlCharacters, toCaptureableError } from '../sanitize';
 
 describe('sanitizeLogContext', () => {
+  it('scrubs the signature of signed map resource URLs', () => {
+    const url = 'https://api.example.org/api/v4/Mapping/GetCustomMapTile/7/3/1/2?d=12&e=1790000000&sig=';
+
+    expect(sanitizeLogContext({ reason: `Failed to load ${url}abc-DEF_123` })).toEqual({ reason: `Failed to load ${url}${REDACTED}` });
+  });
+
   it('redacts sensitive keys', () => {
     expect(sanitizeLogContext({ accessToken: 'abc', refresh_token: 'def', password: 'hunter2', unitId: 'unit-123' })).toEqual({
       accessToken: REDACTED,

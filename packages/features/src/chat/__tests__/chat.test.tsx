@@ -292,6 +292,55 @@ describe('ChatConversationScreen', () => {
     expect(loadNewerMessages).toHaveBeenCalledWith('c1');
   });
 
+  it('shows edits, deletions and reactions that arrive over the chat hub, and what a lost connection missed', async () => {
+    const loadNewerMessages = jest.fn(async () => undefined);
+
+    useChatStore.setState({ loadNewerMessages });
+    await render(<ChatConversationScreen channelId="c1" />);
+    const [first] = useChatStore.getState().messagesByChannel.c1;
+    const event = (fields: { Body?: string; Emoji?: string; UserId?: string; UnitId?: null; Added?: boolean }) => JSON.stringify({ ChatMessageId: first.ChatMessageId, ChatChannelId: 'c1', ...fields });
+
+    await act(() => emitRealtimeEvent('chatMessageEdited', event({ Body: 'Hydrant 12 in use' })));
+    expect(screen.getByText('Hydrant 12 in use')).toBeOnTheScreen();
+
+    await act(() => emitRealtimeEvent('chatReactionUpdated', event({ Emoji: '👍', UserId: 'other', UnitId: null, Added: true })));
+    expect(useChatStore.getState().messagesByChannel.c1.find((m) => m.ChatMessageId === first.ChatMessageId)?.Reactions).toContainEqual({ Emoji: '👍', ParticipantType: 0, UserId: 'other', UnitId: null });
+
+    await act(() => emitRealtimeEvent('chatMessageDeleted', event({})));
+    expect(screen.queryByText('Hydrant 12 in use')).toBeNull();
+
+    loadNewerMessages.mockClear();
+    await act(() => emitRealtimeEvent('chatHubJoined', { hub: 'chat', rejoin: true, at: 1 }));
+    expect(loadNewerMessages).toHaveBeenCalledWith('c1');
+  });
+
+  it('joins again when Core renames the channel group, and leaves when access is taken away', async () => {
+    const invoke = jest.spyOn(signalRService, 'invoke').mockResolvedValue(undefined);
+    const fetchChannels = jest.fn(async () => undefined);
+
+    useChatStore.setState({ loadNewerMessages: jest.fn(async () => undefined), fetchChannels });
+
+    try {
+      await render(<ChatConversationScreen channelId="c1" />);
+      invoke.mockClear();
+      await act(() => emitRealtimeEvent('chatChannelUpdated', JSON.stringify({ ChatChannelId: 'other' })));
+      expect(invoke).not.toHaveBeenCalled();
+      await act(() => emitRealtimeEvent('chatChannelUpdated', JSON.stringify({ ChatChannelId: 'c1' })));
+      expect(invoke).toHaveBeenCalledWith(expect.any(String), 'JoinChannel', 'c1', null);
+
+      const leaves = () => jest.mocked(router.back).mock.calls.length + jest.mocked(router.replace).mock.calls.length;
+      const before = leaves();
+
+      await act(() => emitRealtimeEvent('chatAccessRevoked', JSON.stringify({ ChannelId: 'other', UserId: 'me' })));
+      expect(leaves()).toBe(before);
+      await act(() => emitRealtimeEvent('chatAccessRevoked', JSON.stringify({ ChannelId: 'c1', UserId: 'me' })));
+      expect(fetchChannels).toHaveBeenCalledWith(undefined, { bypassCache: true });
+      expect(leaves()).toBe(before + 1);
+    } finally {
+      invoke.mockRestore();
+    }
+  });
+
   it('shows the AI prompt PII/PHI warning only on an assistant channel', async () => {
     const { unmount } = await render(<ChatConversationScreen channelId="c1" />);
     expect(screen.queryByTestId('ai-prompt-warning')).toBeNull();

@@ -1,4 +1,4 @@
-import { type ApiContext, isApiError, isV4Failure, setPersonLocation, setUnitLocation, V4FailureError } from '@resgrid/api';
+import { type ApiContext, isActionRefusal, isApiError, isDepartmentLocked, isV4Failure, setPersonLocation, setUnitLocation, V4FailureError } from '@resgrid/api';
 import type { PersonnelLocationInput, SaveUnitLocationResult, UnitLocationInput } from '@resgrid/models';
 import { defaultClassify, type OutboxErrorClass, type OutboxEvent, type OutboxHandler, type OutboxHandlerRegistry, registerOutboxHandler, type RollbackReason } from '@resgrid/offline';
 
@@ -15,7 +15,8 @@ interface IdempotentBody {
 }
 
 /**
- * Location writes (plan §8.3/§8.5): 401 and "no session" wait for auth; network/timeout wait for connectivity;
+ * Location writes (plan §8.3/§8.5): 401 and "no session" wait for auth (a 401 refusing the action itself is permanent);
+ * network/timeout wait for connectivity, a department lock (423) for its release;
  * 408/429/5xx retry with backoff; any other 4xx — or a 200 whose envelope says `failure` — is a permanent refusal
  * (dead-lettered; the next fix for the same target replaces it through the coalesce key).
  */
@@ -31,7 +32,11 @@ export const classifyLocationError = (error: unknown): OutboxErrorClass => {
         return 'network';
       case 'http': {
         const status = error.status ?? 0;
-        if (status === 401) return 'auth';
+
+        if (status === 401) return isActionRefusal(error) ? 'permanent' : 'auth';
+
+        if (isDepartmentLocked(error)) return 'network';
+
         if (status === 408 || status === 429) return 'retry';
         if (status >= 400 && status < 500) return 'permanent';
         return 'retry';

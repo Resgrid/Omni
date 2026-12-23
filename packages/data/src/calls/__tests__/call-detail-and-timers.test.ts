@@ -271,7 +271,7 @@ describe('call detail', () => {
 });
 
 describe('call video feeds (Unit shape + Dispatch race guard)', () => {
-  it('keeps only the newest request when the call changes mid-flight', async () => {
+  it('keeps each call its own feeds when the call changes mid-flight', async () => {
     let resolveFirst: (value: unknown) => void = () => undefined;
     jest
       .mocked(getCallVideoFeeds)
@@ -279,10 +279,10 @@ describe('call video feeds (Unit shape + Dispatch race guard)', () => {
       .mockResolvedValueOnce(ok([{ CallVideoFeedId: 'b', SortOrder: 2 }]) as never);
     const first = useCallVideoFeedsStore.getState().fetchFeeds('1');
     await useCallVideoFeedsStore.getState().fetchFeeds('2');
-    resolveFirst(ok([{ CallVideoFeedId: 'stale', SortOrder: 1 }]));
+    resolveFirst(ok([{ CallVideoFeedId: 'a', SortOrder: 1 }]));
     await first;
     const state = useCallVideoFeedsStore.getState();
-    expect(state.feedsByCall['1']).toBeUndefined();
+    expect(state.feedsByCall['1'].map((feed) => feed.CallVideoFeedId)).toEqual(['a']);
     expect(state.feedsByCall['2'].map((feed) => feed.CallVideoFeedId)).toEqual(['b']);
   });
 

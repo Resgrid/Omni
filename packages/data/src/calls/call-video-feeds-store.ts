@@ -50,7 +50,7 @@ export const useCallVideoFeedsStore = create<CallVideoFeedsState>()((set, get) =
     ...initialData(),
 
     fetchFeeds: async (callId, options) => {
-      // Dispatch race guard: the newest request wins even when the call changes mid-flight.
+      // Stored per call, each in its own race lane: a slower answer for the call left behind never replaces the open call's feeds.
       await runner.run(
         'feeds',
         async () => sortFeeds(unwrapList(await getCallVideoFeeds(getDataApiContext(), { callId }))),

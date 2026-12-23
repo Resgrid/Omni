@@ -79,7 +79,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
           {message.PinnedOn ? <Pin size={10} color={isOwn ? colors.textInverse : colors.token('typography-500')} /> : null}
           {message.EditedOn && !isDeleted ? <Text className={`text-[10px] ${isOwn ? 'text-typography-0' : 'text-typography-500'}`}>{t('chat.edited')}</Text> : null}
           {status === 'pending' ? <Clock size={10} color={isOwn ? colors.textInverse : colors.token('typography-500')} /> : null}
-          <Text className={`text-[10px] ${isOwn ? 'text-typography-0' : 'text-typography-500'}`}>{safeFormatDate(message.SentOn, 'h:mm a', '')}</Text>
+          <Text className={`text-[10px] ${isOwn ? 'text-typography-0' : 'text-typography-500'}`}>{safeFormatDate(message.SentOn, 'h:mm a', '', { utc: true })}</Text>
         </HStack>
       </VStack>
       {status === 'failed' ? (

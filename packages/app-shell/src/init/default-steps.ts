@@ -94,11 +94,17 @@ const webPushConfigFromDepartment = (): WebPushFirebaseConfig | null => {
   };
 };
 
-/** Per-variant cache TTL policy (IC keeps cached data far longer than the others). */
-const cachePolicyFor = (manifest: VariantManifest): ApiCachePolicy => {
+/** Endpoints cached for at least this long hold reference data (statuses, priorities, types); shorter ones hold live data. */
+const LONG_CACHE_MIN_DEFAULT_TTL_MS = 15 * 60 * 1000;
+
+/**
+ * Per-variant cache TTL policy: Unit and IC keep reference data far longer than the others. Live data (active calls,
+ * weather alerts, map pins) keeps its endpoint's own TTL in every app, or a screen would show hours-old calls as current.
+ */
+export const cachePolicyFor = (manifest: Pick<VariantManifest, 'offline'>): ApiCachePolicy => {
   const variantTtl = apiCacheTtlFromManifest(manifest.offline);
 
-  return { ttlMs: (_path, defaultTtl) => (manifest.offline.cacheTtl === 'long' ? Math.max(defaultTtl, variantTtl) : defaultTtl) };
+  return { ttlMs: (_path, defaultTtl) => (manifest.offline.cacheTtl === 'long' && defaultTtl >= LONG_CACHE_MIN_DEFAULT_TTL_MS ? Math.max(defaultTtl, variantTtl) : defaultTtl) };
 };
 
 /**

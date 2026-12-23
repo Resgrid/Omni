@@ -48,9 +48,10 @@ const CONTROL_CHARACTERS = /\u001b\[[0-9;?]*[ -/]*[@-~]|[\u0000-\u0008\u000b-\u0
 export const stripControlCharacters = (value: string): string => value.replace(CONTROL_CHARACTERS, '');
 
 // Credentials and identities that show up inside free text: bearer headers and token/password/username query or
-// form parameters (a urlencoded sign-in body carries all three).
+// form parameters (a urlencoded sign-in body carries all three), and the signature of Core's signed map resource URLs
+// (`sig`: anyone holding the URL can fetch the tile or image until it expires).
 const BEARER = /\b(Bearer|Basic)\s+[A-Za-z0-9\-._~+/]+=*/gi;
-const SECRET_PARAMS = /\b(access_token|refresh_token|id_token|token|password|username|email|client_secret|code_verifier|otp)=([^&\s"']+)/gi;
+const SECRET_PARAMS = /\b(access_token|refresh_token|id_token|token|password|username|email|client_secret|code_verifier|otp|sig)=([^&\s"']+)/gi;
 
 /** Removes control characters and inline credentials from a string. */
 export const scrubText = (value: string): string =>

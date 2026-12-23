@@ -222,7 +222,7 @@ export const useCustomMapsStore = create<CustomMapsState>()(
             async () => unwrapList(await searchAllMapFeatures(getDataApiContext(), { term: trimmed, type: scope })),
             // A slower answer for an older term must not replace a newer one.
             (searchResults, state) => (state.searchTerm === trimmed ? { searchResults } : {}),
-            { flightKey: `search:${scope}:${trimmed}` }
+            { flightKey: `search:${scope}:${trimmed}`, raceKey: 'search' }
           );
         },
 

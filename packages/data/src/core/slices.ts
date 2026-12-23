@@ -31,8 +31,10 @@ export interface RunOptions {
   /** Do not flip the loading flag (poll rounds, background prefetch). */
   silent?: boolean;
   /**
-   * Race-guard lane; defaults to the slice key. The newest request in a lane wins and older answers in it are dropped.
-   * A page merged into a list (older history) takes its own lane, so a refresh of the same slice does not drop it.
+   * Race-guard lane; defaults to the flight key, or the slice key without one. The newest request in a lane wins and older
+   * answers in it are dropped. Fetches stored per id each have their own flight key, so ids loaded together never drop each
+   * other. Fetches with different flight keys that replace one shared field (a date range, the open route) name the slice
+   * as their lane, so a slower answer for the earlier choice cannot land over the later one.
    */
   raceKey?: string;
 }
@@ -53,10 +55,9 @@ const metaPatch = <K extends string, S extends SliceMeta<K>>(state: S, key: K, p
 };
 
 /**
- * Runs fetches for a store's slices with loading/error bookkeeping, de-duplication, a per-slice race guard
- * (the newest request for a slice wins — Dispatch video-feed guard, Unit records guards; `raceKey` splits a slice into
- * lanes) and a generation
- * guard so a response that lands after sign-out is dropped.
+ * Runs fetches for a store's slices with loading/error bookkeeping, de-duplication, a race guard per lane
+ * (the newest request in a lane wins — Dispatch video-feed guard, Unit records guards; see `RunOptions.raceKey`) and a
+ * generation guard so a response that lands after sign-out is dropped.
  */
 export function createSliceRunner<K extends string, S extends SliceMeta<K>>(storeName: string, set: SetState<S>): SliceRunner<K, S> {
   let generation = 0;
@@ -73,7 +74,7 @@ export function createSliceRunner<K extends string, S extends SliceMeta<K>>(stor
         options.flightKey ?? key,
         async () => {
           if (startedIn !== generation) return { ok: false, stale: true };
-          const lane = options.raceKey ?? key;
+          const lane = options.raceKey ?? options.flightKey ?? key;
           const sequence = (sequences.get(lane) ?? 0) + 1;
           sequences.set(lane, sequence);
           const isCurrent = (): boolean => startedIn === generation && sequences.get(lane) === sequence;

@@ -3669,7 +3669,7 @@
   },
   "packages/location/src/outbox-handlers.ts": {
     "anti-slop/no-unknown-parameters": 1,
-    "anti-slop/require-readable-spacing": 11
+    "anti-slop/require-readable-spacing": 9
   },
   "packages/location/src/payload.ts": {
     "anti-slop/no-runtime-typeof": 2
@@ -3901,7 +3901,7 @@
     "anti-slop/require-safety-comment-for-type-assertion": 5
   },
   "packages/maps/src/lib/pin-features.ts": {
-    "anti-slop/require-readable-spacing": 13
+    "anti-slop/require-readable-spacing": 12
   },
   "packages/maps/src/lib/pin-ids.ts": {
     "anti-slop/no-known-value-widening": 1,
@@ -4141,7 +4141,7 @@
   },
   "packages/maps/src/provider/map-provider.tsx": {
     "anti-slop/no-unknown-parameters": 1,
-    "anti-slop/require-readable-spacing": 10
+    "anti-slop/require-readable-spacing": 9
   },
   "packages/maps/src/provider/mapbox-compat.ts": {
     "anti-slop/no-chained-type-assertions": 1,
@@ -4845,7 +4845,7 @@
   },
   "packages/offline/src/kv/web-backend.ts": {
     "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/require-readable-spacing": 22,
+    "anti-slop/require-readable-spacing": 21,
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/offline/src/kv/zustand-storage.ts": {

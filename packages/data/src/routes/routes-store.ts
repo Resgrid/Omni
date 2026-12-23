@@ -392,7 +392,7 @@ export const useRoutesStore = create<RoutesState>()(
             'plan',
             async () => unwrapItem(await getRoutePlan(ctx(), { id: routePlanId })),
             (activePlan) => ({ activePlan }),
-            { flightKey: `plan:${routePlanId}`, trailing: options?.bypassCache === true }
+            { flightKey: `plan:${routePlanId}`, raceKey: 'plan', trailing: options?.bypassCache === true }
           );
         },
 
@@ -474,6 +474,7 @@ export const useRoutesStore = create<RoutesState>()(
             (data) => (data?.Instance ? applyRouteProgress(data) : {}),
             {
               flightKey: `progress:${instanceId}`,
+              raceKey: 'progress',
               trailing: options?.bypassCache === true,
             }
           );
@@ -483,19 +484,19 @@ export const useRoutesStore = create<RoutesState>()(
             'stops',
             async () => unwrapList(await getStopsForInstance(ctx(), { instanceId })),
             (stopDetails) => ({ stopDetails }),
-            { flightKey: `stops:${instanceId}`, trailing: options?.bypassCache === true }
+            { flightKey: `stops:${instanceId}`, raceKey: 'stops', trailing: options?.bypassCache === true }
           );
         },
         fetchDirections: async (instanceId, position, options) => {
           const from = position ?? positionOrFix();
           const includeStart = options?.includeStart === true;
           // One flight per variant: a call for the other `includeStart` must not share (and commit) the in-flight answer. The
-          // slice's race guard then keeps the newest request's answer, so the start leg follows the latest ask.
+          // slice's race lane then keeps the newest request's answer, so the start leg follows the latest ask.
           await runner.run(
             'directions',
             async () => unwrapItem(await getInstanceDirections(ctx(), directionsQuery(instanceId, from, includeStart))),
             (directions) => ({ directions }),
-            { flightKey: `directions:${instanceId}:${includeStart ? 'start' : 'plain'}` }
+            { flightKey: `directions:${instanceId}:${includeStart ? 'start' : 'plain'}`, raceKey: 'directions' }
           );
         },
 
@@ -533,7 +534,7 @@ export const useRoutesStore = create<RoutesState>()(
             'history',
             async () => unwrapList(await getRouteHistory(ctx(), { routePlanId })),
             (routeHistory) => ({ routeHistory }),
-            { flightKey: `history:${routePlanId}` }
+            { flightKey: `history:${routePlanId}`, raceKey: 'history' }
           );
         },
         fetchStopContact: async (routeStopId, options) => {

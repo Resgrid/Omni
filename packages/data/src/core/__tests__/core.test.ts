@@ -1,4 +1,4 @@
-import { V4FailureError } from '@resgrid/api';
+import { ApiError, V4FailureError } from '@resgrid/api';
 import { DurableKv } from '@resgrid/offline';
 import { createMemoryKvBackend } from '@resgrid/offline/testing';
 import { create } from 'zustand';
@@ -43,6 +43,15 @@ describe('errors and classification', () => {
     expect(classifyDataWriteError(networkError())).toBe('network');
     expect(classifyDataWriteError(httpError(401))).toBe('auth');
     expect(classifyDataWriteError(httpError(400))).toBe('permanent');
+    // Core refusing the action itself (a controller's `Unauthorized()`): no refresh changes it, and it must not hold up the queue.
+    const refusedAction = 'https://tools.ietf.org/html/rfc9110#section-15.5.2';
+
+    expect(classifyDataWriteError(new ApiError({ kind: 'http', status: 401, problemType: refusedAction, data: { type: refusedAction, status: 401 } }))).toBe('permanent');
+    // A session that ended, a verification or a shared-session lock is fixed by signing in, verifying or unlocking: the write waits.
+    expect(classifyDataWriteError(new ApiError({ kind: 'http', status: 401, problemType: 'session_revoked', data: { type: 'session_revoked' } }))).toBe('auth');
+    expect(classifyDataWriteError(new ApiError({ kind: 'http', status: 401, code: 'shared_session_locked', data: { error: 'shared_session_locked' } }))).toBe('auth');
+    // A department lock ends by itself: wait without spending attempts.
+    expect(classifyDataWriteError(new ApiError({ kind: 'http', status: 423, problemType: 'department_locked' }))).toBe('network');
     expect(classifyDataWriteError(httpError(429))).toBe('retry');
     expect(classifyDataWriteError(httpError(500))).toBe('retry');
     expect(classifyDataWriteError(new V4FailureError({ Status: 'failure' }))).toBe('permanent');
@@ -113,8 +122,8 @@ describe('slice runner race lanes', () => {
     const { applied, run } = setup();
     const page = deferred();
     const refresh = deferred();
-    const sameLane = run(page.promise, { flightKey: 'page' });
-    const newer = run(refresh.promise, { flightKey: 'refresh' });
+    const sameLane = run(page.promise, { flightKey: 'page', raceKey: 'items' });
+    const newer = run(refresh.promise, { flightKey: 'refresh', raceKey: 'items' });
 
     page.resolve('page');
     refresh.resolve('refresh');
@@ -124,7 +133,8 @@ describe('slice runner race lanes', () => {
 
     const ownLanePage = deferred();
     const laterRefresh = deferred();
-    const ownLane = run(ownLanePage.promise, { flightKey: 'older', raceKey: 'older' });
+    // The flight key is the lane unless one is named, so ids fetched together never drop each other.
+    const ownLane = run(ownLanePage.promise, { flightKey: 'older' });
     const refreshed = run(laterRefresh.promise, { flightKey: 'refresh' });
 
     ownLanePage.resolve('older page');

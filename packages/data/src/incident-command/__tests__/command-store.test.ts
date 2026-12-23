@@ -358,6 +358,29 @@ describe('incident command board (IC stores/command/*)', () => {
     expect(useCommandStore.getState().activeCallId).toBe('9');
   });
 
+  it('keeps the boards legacy IC stored at version 4 (web and Electron) and those Omni stored before it had a version', async () => {
+    const entry = { callId: '9', board: board(9), adHocUnits: [], adHocPersonnel: [], isProvisional: false, lastRefreshed: 1 };
+    const resolvedLocalIds = { 'local-e1': { callId: '9', serverId: 's1', resolvedAt: Date.now() } };
+    const pendingLocalRows = { e2: { eventId: 'e2', callId: '9', collection: 'Needs', row: { IncidentNeedId: 'local-e2' } } };
+
+    runtime.kv.set('command-storage', JSON.stringify({ state: { boards: { '9': entry }, activeCallId: '9', lastSyncTimestampMs: 5 }, version: 4 }));
+    await setDataStorage(runtime.kv);
+    expect(useCommandStore.getState()).toMatchObject({ activeCallId: '9', lastSyncTimestampMs: 5 });
+    expect(Object.keys(useCommandStore.getState().boards)).toEqual(['9']);
+
+    runtime.kv.set('command-storage', JSON.stringify({ state: { boards: { '9': entry }, activeCallId: '9', lastSyncTimestampMs: 6, pendingLocalRows, resolvedLocalIds }, version: 0 }));
+    await setDataStorage(runtime.kv);
+    expect(useCommandStore.getState()).toMatchObject({ lastSyncTimestampMs: 6, pendingLocalRows, resolvedLocalIds });
+    expect(persisted(runtime.kv, 'command-storage')?.version).toBe(4);
+  });
+
+  it('drops the device-local boards of the first IC builds and fills in what later versions added', async () => {
+    runtime.kv.set('command-storage', JSON.stringify({ state: { boards: { '1': { assignments: [], resources: [] }, '2': { callId: '2', board: null, adHocUnits: [] } }, activeCallId: '1' }, version: 1 }));
+    await setDataStorage(runtime.kv);
+    expect(useCommandStore.getState()).toMatchObject({ activeCallId: '2', lastSyncTimestampMs: 0, pendingLocalRows: {}, resolvedLocalIds: {} });
+    expect(useCommandStore.getState().boards).toEqual({ '2': { callId: '2', board: null, adHocUnits: [], adHocPersonnel: [] } });
+  });
+
   it('withPendingLocalRows only carries rows of the same call', () => {
     const merged = withPendingLocalRows('7', board(7), { e1: { eventId: 'e1', callId: '7', collection: 'Needs', row: { IncidentNeedId: 'local-e1' } }, e2: { eventId: 'e2', callId: '8', collection: 'Needs', row: {} } });
     expect(merged?.Needs).toHaveLength(1);

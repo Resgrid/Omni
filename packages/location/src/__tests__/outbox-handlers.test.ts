@@ -92,6 +92,8 @@ describe('classifyLocationError', () => {
     [new ApiError({ kind: 'http', status: 400 }), 'permanent'],
     [new ApiError({ kind: 'http', status: 404 }), 'permanent'],
     [new ApiError({ kind: 'http', status: 401 }), 'auth'],
+    [new ApiError({ kind: 'http', status: 401, problemType: 'https://tools.ietf.org/html/rfc9110#section-15.5.2' }), 'permanent'],
+    [new ApiError({ kind: 'http', status: 423, problemType: 'department_locked' }), 'network'],
     [new ApiError({ kind: 'http', status: 408 }), 'retry'],
     [new ApiError({ kind: 'http', status: 429 }), 'retry'],
     [new ApiError({ kind: 'http', status: 503 }), 'retry'],

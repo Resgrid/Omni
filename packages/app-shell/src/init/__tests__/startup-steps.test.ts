@@ -16,7 +16,7 @@ import { setRouteContract } from '../../routes/href';
 import { getShellRuntime, resetShellRuntimeForTests } from '../../runtime/runtime-holder';
 import { getShellState, resetShellStateForTests } from '../../runtime/shell-state';
 import { createAppInit } from '../create-app-init';
-import { createStartupSteps, LANGUAGE_LOAD_BUDGET_MS, registerDefaultInitSteps, resetDefaultStepsForTests } from '../default-steps';
+import { cachePolicyFor, createStartupSteps, LANGUAGE_LOAD_BUDGET_MS, registerDefaultInitSteps, resetDefaultStepsForTests } from '../default-steps';
 
 const LEGACY_KEY = '9f066882-5c07-47a4-9bf3-783074b590d5';
 const DEVICE_KEY = 'DEVICEKEY0123456';
@@ -338,5 +338,17 @@ describe('startup steps', () => {
     await init.run();
     expect(getShellRuntime().offline).toBe(offline);
     expect(pushNotificationService.initialize).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('per-variant API cache policy', () => {
+  it('keeps reference data a day in Unit and IC, never live data', () => {
+    const minute = 60_000;
+    const long = cachePolicyFor(activateVariant('ic'));
+
+    expect(long.ttlMs?.('/Calls/GetActiveCalls', minute / 2)).toBe(minute / 2);
+    expect(long.ttlMs?.('/WeatherAlerts/GetActiveAlerts', minute)).toBe(minute);
+    expect(long.ttlMs?.('/Statuses/GetAllStatuses', 15 * minute)).toBeGreaterThan(15 * minute);
+    expect(cachePolicyFor(activateVariant('dispatch')).ttlMs?.('/Statuses/GetAllStatuses', 15 * minute)).toBe(15 * minute);
   });
 });

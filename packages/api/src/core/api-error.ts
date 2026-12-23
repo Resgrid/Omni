@@ -10,13 +10,14 @@ export const ProblemTypes = {
   ProtectedAccessDenied: 'protected_access_denied',
   /** 409 from `Routes/StartRoute` / `Routes/StartCallRoute` (Core M0322): the unit runs or has paused another route; `detail` = its instance id. */
   RouteInProgress: 'route_in_progress',
+  /** 423 on any department write while Core's department operation lock is held (ADP key work); reads still answer. */
+  DepartmentLocked: 'department_locked',
 } as const;
 
 /** OAuth-style `error` codes the API puts in 4xx bodies that the client reacts to. */
 export const ApiErrorCodes = {
   SharedSessionLocked: 'shared_session_locked',
   SharedSessionExpired: 'shared_session_expired',
-  DepartmentLocked: 'department_locked',
 } as const;
 
 /**
@@ -222,5 +223,16 @@ export const isRetryableError = (error: unknown): boolean => {
   }
   return apiError.kind === 'http' && apiError.status !== undefined && (apiError.status >= 500 || apiError.status === 429);
 };
+
+/**
+ * A 401 that refuses this caller this action, whoever refreshes the token: a v4 controller's `Unauthorized()` (no right to
+ * the call, not its author…), which ASP.NET answers with its default RFC link as the problem `type`. A session problem
+ * never looks like this: an expired or revoked token has no problem body, a shared-session lock carries `error`, and
+ * step-up and session refusals name their own type (`session_revoked`, `invalid_totp`…).
+ */
+export const isActionRefusal = (error: ApiError): boolean => error.kind === 'http' && error.status === 401 && /^https?:\/\//i.test(error.problemType ?? '');
+
+/** The department's data is locked for a moment (423): the same write is accepted once the lock is released. */
+export const isDepartmentLocked = (error: ApiError): boolean => error.kind === 'http' && error.status === 423;
 
 export const hasProblemType = (error: unknown, problemType: string): boolean => toApiError(error).problemType === problemType;

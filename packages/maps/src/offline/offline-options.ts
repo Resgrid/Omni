@@ -47,6 +47,7 @@ export function createOfflineMapOptions({ installed, isOnline, preferLocal, comp
   let used = false;
   return {
     mode,
+    revision: installed.revision,
     attribution: installed.attribution || OFFLINE_MAP_ATTRIBUTION,
     updatedAt: installed.updatedAt,
     staleAfterMs: installed.staleDays > 0 ? installed.staleDays * DAY_MS : null,

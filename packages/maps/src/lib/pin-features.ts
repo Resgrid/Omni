@@ -1,6 +1,7 @@
 import type { MapMakerInfoData } from '@resgrid/models';
 
 import type { MapIconRegistry, MapIconSource } from '../provider/context';
+import { isSafeMapUrl } from '../provider/url-safety';
 import { getPinEntityId, isPersonnelPin, MapPinType } from './pin-ids';
 import { isPoiMarker } from './poi';
 
@@ -11,12 +12,11 @@ import { isPoiMarker } from './poi';
  * uploaded type/role icon (`IconUrl`) → status/priority pin (`PinIconUrl`) → bundled `ImagePath` icon → default.
  */
 
-const HTTP_URL = /^https?:\/\/\S+$/i;
-
-/** An absolute http(s) URL, else null (blank, relative or other schemes are never loaded). */
+/** An absolute https URL (plain http only to localhost in development), else null: blank, relative or other schemes are never loaded. */
 export const getRemoteIconUrl = (value?: string | null): string | null => {
   const url = value?.trim();
-  return url && HTTP_URL.test(url) ? url : null;
+
+  return isSafeMapUrl(url) && !/\s/.test(url) ? url : null;
 };
 
 /** Short stable hash for image names (djb2, base 36). */

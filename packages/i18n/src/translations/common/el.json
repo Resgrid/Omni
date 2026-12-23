@@ -4262,6 +4262,12 @@
     },
     "configure_title": "Configure Dashboard",
     "configure_widget": "Configure {{name}}",
+    "connection": {
+      "offline": "Εκτός σύνδεσης — εμφανίζονται τα τελευταία δεδομένα που ελήφθησαν.",
+      "offline_since": "Εκτός σύνδεσης από {{time}} — εμφανίζονται τα τελευταία δεδομένα που ελήφθησαν.",
+      "paused": "Οι ζωντανές ενημερώσεις δεν λειτουργούν — εμφανίζονται τα τελευταία δεδομένα που ελήφθησαν. Επανασύνδεση…",
+      "paused_since": "Οι ζωντανές ενημερώσεις δεν λειτουργούν από {{time}} — εμφανίζονται τα τελευταία δεδομένα που ελήφθησαν. Επανασύνδεση…"
+    },
     "decrease": "Decrease {{name}}",
     "empty_description": "Add widgets to show calls, units, personnel, the map and more on this screen.",
     "empty_title": "Welcome to your dashboard",

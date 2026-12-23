@@ -578,7 +578,7 @@ export const useInventoryStore = create<InventoryState>()(
             'issuances',
             () => readInventoryPages((page) => getInventoryIssuances(ctx(), { page, userId }), 2),
             (rows) => ({ myIssuances: rows.filter((row) => !row.IssuedToUserId || row.IssuedToUserId.toLowerCase() === userId.toLowerCase()).sort(byOutstandingFirst) }),
-            { flightKey: `issuances:${userId}` }
+            { flightKey: `issuances:${userId}`, raceKey: 'issuances' }
           );
         },
         recordUsage: (input) =>

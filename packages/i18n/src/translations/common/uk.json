@@ -4262,6 +4262,12 @@
     },
     "configure_title": "Configure Dashboard",
     "configure_widget": "Configure {{name}}",
+    "connection": {
+      "offline": "Немає з’єднання — показано останні отримані дані.",
+      "offline_since": "Немає з’єднання з {{time}} — показано останні отримані дані.",
+      "paused": "Оновлення наживо не працюють — показано останні отримані дані. Повторне підключення…",
+      "paused_since": "Оновлення наживо не працюють з {{time}} — показано останні отримані дані. Повторне підключення…"
+    },
     "decrease": "Decrease {{name}}",
     "empty_description": "Add widgets to show calls, units, personnel, the map and more on this screen.",
     "empty_title": "Welcome to your dashboard",

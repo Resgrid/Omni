@@ -295,7 +295,8 @@ export const useCallsStore = create<CallsState>()(
               const nextDispatches = { ...state.callDispatches };
               const nextFetchedAt = { ...state.callDispatchesFetchedAt };
               for (const { callId, dispatches, readAt } of results) {
-                if (dispatches !== null) {
+                // Reads for overlapping sets of calls can overlap in time: the later read of a call wins.
+                if (dispatches !== null && readAt >= (nextFetchedAt[callId] ?? 0)) {
                   nextDispatches[callId] = dispatches;
                   nextFetchedAt[callId] = readAt;
                 }

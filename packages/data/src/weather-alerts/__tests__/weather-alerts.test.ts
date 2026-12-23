@@ -65,6 +65,14 @@ describe('weather alerts store (Dispatch baseline)', () => {
     expect(getActiveWeatherAlerts).toHaveBeenCalled();
   });
 
+  it('reads past the API cache on refresh (pull to refresh, realtime), and uses it otherwise', async () => {
+    jest.mocked(getActiveWeatherAlerts).mockRejectedValue(networkError());
+    await useWeatherAlertsStore.getState().fetchActiveAlerts();
+    expect(getActiveWeatherAlerts).toHaveBeenLastCalledWith(expect.anything(), { forceRefresh: false });
+    await useWeatherAlertsStore.getState().fetchActiveAlerts({ bypassCache: true });
+    expect(getActiveWeatherAlerts).toHaveBeenLastCalledWith(expect.anything(), { forceRefresh: true });
+  });
+
   it('refuses the admin slice locally without weatherAlerts.admin, and allows it on Dispatch', async () => {
     expect(await useWeatherAlertsStore.getState().saveZone({ Name: 'Z' } as never)).toBe(false);
     expect(useWeatherAlertsStore.getState().adminError?.code).toBe('forbidden');

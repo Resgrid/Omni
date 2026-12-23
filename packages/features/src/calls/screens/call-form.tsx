@@ -152,7 +152,7 @@ const mergeUdfValues = (initial: readonly UdfFieldValueInput[], current: readonl
  * Create / edit a call for every variant (omni-plan §7.10, Dispatch baseline + Unit location fields): templates, contact
  * picker, linked call, protocols, custom fields, run-card recommendation (`calls.runCards`), server geocoding of an
  * address, what3words or plus code, coordinate entry, a map picker, POI destination, scheduling and pending
- * (`calls.queues`), honouring the department's new-call field policy — which also holds the save back until it has
+ * (`calls.queues`; the dispatch time also where the policy requires one), honouring the department's new-call field policy — which also holds the save back until it has
  * loaded. `calls.create` `quick` shows the core fields plus whatever the policy requires; `full` shows everything the
  * policy allows. An edit adds protocols and a linked call (EditCall keeps the ones the call has), resends only a newly
  * picked dispatch time, can tell resources taken off the call, and leaves the fields the policy hides as stored. The
@@ -764,8 +764,10 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   const isPendingCall = isEdit ? detail?.call?.State === CallState.Pending : values.isPending;
   // Like "Everyone", All Call is not offered for a pending call: the dispatcher who sends it picks its recipients.
   const allCallOffered = allCall && !isPendingCall;
-  const pendingSwitchShown = !isEdit && policy.isVisible(NewCallFieldKeys.PendingCall);
-  const scheduleShown = isEdit ? policy.isVisible(NewCallFieldKeys.DispatchOn) : show(NewCallFieldKeys.DispatchOn);
+  const canSchedule = calls.queues && isFull;
+  const pendingSwitchShown = canSchedule && !isEdit && policy.isVisible(NewCallFieldKeys.PendingCall);
+  // An app without the queues offers no scheduling, except where the policy requires a dispatch time: hidden, no call could be saved.
+  const scheduleShown = isEdit ? canSchedule && policy.isVisible(NewCallFieldKeys.DispatchOn) : canSchedule ? show(NewCallFieldKeys.DispatchOn) : policy.isRequired(NewCallFieldKeys.DispatchOn);
   const storedContactName = isEdit && values.contactId ? detail?.call?.Contacts?.find((contact) => contact.ContactId === values.contactId)?.Name : undefined;
 
   const linkedContactName = !values.contactId
@@ -1383,7 +1385,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
               )
             : null}
 
-        {calls.queues && isFull && (pendingSwitchShown || scheduleShown)
+        {pendingSwitchShown || scheduleShown
           ? section(
               'calls.scheduling.title',
               <>

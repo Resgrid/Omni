@@ -114,6 +114,9 @@ export const deriveMapStyleState = (
       const mapStyle = fallback ? withRemoteFallback(offlineStyle, fallback) : offlineStyle;
       // Null when nothing was added (no known coverage).
       const remote = mapStyle !== offlineStyle ? fallback : null;
+      // Maps re-add their live layers when the key changes, so a recomposed style (new packs or data) needs a new one.
+      const offlineKey = `offline:${offline.revision ?? 0}:${scheme}`;
+
       return {
         ...base,
         status: 'ready',
@@ -122,7 +125,7 @@ export const deriveMapStyleState = (
         attribution: joinAttribution(offline.attribution ?? OFFLINE_MAP_ATTRIBUTION, remote ? remote.attribution : ''),
         isAvailable: true,
         isOffline: true,
-        styleKey: remote ? `offline:${scheme}:${styleSourceKey(remote)}` : `offline:${scheme}`,
+        styleKey: remote ? `${offlineKey}:${styleSourceKey(remote)}` : offlineKey,
       };
     }
   }

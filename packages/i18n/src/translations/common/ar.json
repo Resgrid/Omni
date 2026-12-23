@@ -4262,6 +4262,12 @@
     },
     "configure_title": "Configure Dashboard",
     "configure_widget": "Configure {{name}}",
+    "connection": {
+      "offline": "انقطع الاتصال — تُعرض آخر البيانات المستلمة.",
+      "offline_since": "انقطع الاتصال منذ {{time}} — تُعرض آخر البيانات المستلمة.",
+      "paused": "التحديثات المباشرة متوقفة — تُعرض آخر البيانات المستلمة. جارٍ إعادة الاتصال…",
+      "paused_since": "التحديثات المباشرة متوقفة منذ {{time}} — تُعرض آخر البيانات المستلمة. جارٍ إعادة الاتصال…"
+    },
     "decrease": "Decrease {{name}}",
     "empty_description": "Add widgets to show calls, units, personnel, the map and more on this screen.",
     "empty_title": "Welcome to your dashboard",

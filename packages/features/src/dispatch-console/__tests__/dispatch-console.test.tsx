@@ -577,6 +577,10 @@ describe('DispatchConsoleScreen realtime, PTT and map', () => {
     await act(() => emitRealtimeEvent('unitStatusUpdated', '1'));
     expect(mocks.fetchUnitInfos).toHaveBeenCalledWith({ bypassCache: true });
     expect(useConsoleStore.getState().activityLog[0]).toMatchObject({ type: 'unit', description: 'dispatch.unit_status_updated' });
+    // Crew changes read the units again too: their rows show the roles.
+    mocks.fetchUnitInfos.mockClear();
+    await act(() => emitRealtimeEvent('unitActiveRolesUpdated', '1'));
+    expect(mocks.fetchUnitInfos).toHaveBeenCalledWith({ bypassCache: true });
     await act(() => emitRealtimeEvent('callAdded', '11'));
     expect(mocks.fetchCalls).toHaveBeenCalledWith({ bypassCache: true });
     expect(mocks.refreshQueuedCallLists).toHaveBeenCalled();

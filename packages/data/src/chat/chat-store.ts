@@ -29,6 +29,7 @@ import { dataPersistOptions, registerPersistedStore } from '../core/persist';
 import { registerDataStoreReset } from '../core/reset';
 import { dataNow, generateDataId, getDataApiContext, getDataLogger, getDataOutbox, getDataSessionScope, hasDataOutbox } from '../core/runtime';
 import { createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
+import { applyReactionEvent, type ChatChannelEvent, type ChatChannelEventKind } from './chat-channel-event';
 
 export const CHAT_MESSAGE_SEND_EVENT = 'chat.message.send';
 
@@ -111,6 +112,8 @@ export interface ChatState extends ChatData {
   handleMessageEdited: (message: ChatMessageResultData) => void;
   handleMessageDeleted: (channelId: string, messageId: string) => void;
   handleChannelUpdated: () => Promise<void>;
+  /** A chat hub event about a channel's messages (sent to the channel's group only): a new message is fetched, the others change the loaded message. */
+  handleChannelEvent: (kind: ChatChannelEventKind, event: ChatChannelEvent) => void;
   // Assistant (chatbot). Online only: a question is useless once stale, so a failed send stays visible for a retry
   // (same ClientMessageId, so Core never stores it twice) instead of waiting in the outbox.
   /** Gets (creating if needed) the assistant channel, then loads its latest messages. Resolves to the channel id. */
@@ -419,7 +422,8 @@ export const useChatStore = create<ChatState>()(
             'messages',
             async () => unwrapList(await getChatMessagesAfter(getDataApiContext(), { channelId, afterSeq, limit: CHAT_PAGE_SIZE })),
             (list, state) => ({ messagesByChannel: { ...state.messagesByChannel, [channelId]: mergeMessages(state.messagesByChannel[channelId] ?? [], list) } }),
-            { flightKey: `newer:${channelId}`, silent: true, trailing: true }
+            // The initial load's lane: that page replaces the list, so one asked for earlier must not land over these messages.
+            { flightKey: `newer:${channelId}`, raceKey: `messages:${channelId}`, silent: true, trailing: true }
           );
         },
 
@@ -506,6 +510,26 @@ export const useChatStore = create<ChatState>()(
         handleMessageDeleted: (channelId, messageId) =>
           set((state) => ({ messagesByChannel: { ...state.messagesByChannel, [channelId]: (state.messagesByChannel[channelId] ?? []).filter((m) => m.ChatMessageId !== messageId) } })),
         handleChannelUpdated: () => get().fetchChannels(undefined, { bypassCache: true }),
+        handleChannelEvent: (kind, event) => {
+          const { ChatChannelId: channelId, ChatMessageId: messageId } = event;
+
+          if (kind === 'chatMessageReceived') {
+            void get().loadNewerMessages(channelId);
+
+            return;
+          }
+
+          const message = (get().messagesByChannel[channelId] ?? []).find((m) => m.ChatMessageId === messageId);
+
+          // A change to a message this device never loaded comes with that message's page.
+          if (!message) return;
+
+          if (kind === 'chatMessageDeleted') get().handleMessageDeleted(channelId, message.ChatMessageId);
+          else if (kind === 'chatReactionUpdated') get().upsertMessage(applyReactionEvent(message, event));
+          // The hub cut the new body: the message is read again.
+          else if (event.BodyTruncated === true) void get().loadInitialMessages(channelId, { bypassCache: true });
+          else get().upsertMessage({ ...message, Body: event.Body ?? null, EditedOn: event.EditedOn ?? message.EditedOn });
+        },
 
         initChatbot: async () => {
           const result = await runner.run(

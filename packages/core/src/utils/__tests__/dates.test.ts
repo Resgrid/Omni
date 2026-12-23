@@ -26,6 +26,12 @@ import {
 } from '../dates';
 
 describe('parseApiUtcDate', () => {
+  it('reads .NET DateTime.MinValue (a date that was never set) as no date', () => {
+    expect(parseApiUtcDate('0001-01-01T00:00:00')).toBeNull();
+    expect(parseApiUtcDate('0001-01-01T00:00:00Z')).toBeNull();
+    expect(safeFormatDate('0001-01-01T00:00:00', 'MMM d, yyyy', '--', { utc: true })).toBe('--');
+  });
+
   it('treats a zone-less *Utc value as UTC, not device-local', () => {
     expect(parseApiUtcDate('2025-08-06T17:30:00')?.toISOString()).toBe('2025-08-06T17:30:00.000Z');
   });

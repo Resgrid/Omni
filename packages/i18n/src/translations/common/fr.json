@@ -4262,6 +4262,12 @@
     },
     "configure_title": "Configure Dashboard",
     "configure_widget": "Configure {{name}}",
+    "connection": {
+      "offline": "Déconnecté : affichage des dernières données reçues.",
+      "offline_since": "Déconnecté depuis {{time}} : affichage des dernières données reçues.",
+      "paused": "Les mises à jour en direct sont interrompues : affichage des dernières données reçues. Reconnexion…",
+      "paused_since": "Mises à jour en direct interrompues depuis {{time}} : affichage des dernières données reçues. Reconnexion…"
+    },
     "decrease": "Decrease {{name}}",
     "empty_description": "Add widgets to show calls, units, personnel, the map and more on this screen.",
     "empty_title": "Welcome to your dashboard",

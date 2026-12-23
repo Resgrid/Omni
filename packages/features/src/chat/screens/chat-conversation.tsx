@@ -1,9 +1,8 @@
 import { useAuthStore, useSecurity } from '@resgrid/auth';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
-import { parseChatEventPayload, useChatStore } from '@resgrid/data';
+import { useChatStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { ChatChannelType, ChatMessagePriority, type ChatMessageResultData, ChatMessageType, type GifResultData } from '@resgrid/models';
-import { useRealtimeEvent } from '@resgrid/realtime';
 import { BottomAnchoredKeyboardView, FlatList, Loading, ScreenHeader, useBottomSafeAreaInset, useToast, View, ZeroState } from '@resgrid/ui';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -19,7 +18,7 @@ import { MessageActionsSheet } from '../components/message-actions-sheet';
 import { MessageBubble } from '../components/message-bubble';
 import { MessageComposer } from '../components/message-composer';
 import { useActiveChatChannel } from '../hooks/use-active-chat-channel';
-import { useJoinedChatChannel } from '../hooks/use-joined-chat-channel';
+import { useChatChannelRealtime } from '../hooks/use-chat-channel-realtime';
 import { flagMessage, moderatorDeleteMessage, setMessagePinned } from '../lib/chat-actions';
 import { buildGifMetadata, isOwnMessage, orderMessages } from '../lib/chat-format';
 import { messageBodyText } from '../lib/message-text';
@@ -31,6 +30,8 @@ export interface ChatConversationScreenProps {
 }
 
 const NO_MESSAGES: ChatMessageResultData[] = [];
+
+const leaveConversation = (): void => (router.canGoBack() ? router.back() : router.replace('/chat'));
 
 function ChatConversationContent({ channelId, keyboardOffset = 0 }: { channelId: string; keyboardOffset?: number }) {
   const { t } = useTranslation();
@@ -62,18 +63,7 @@ function ChatConversationContent({ channelId, keyboardOffset = 0 }: { channelId:
   const isResolved = !!channel || resolveAttempted;
 
   useActiveChatChannel(channelId, asUnitId, isResolved && !isChatbot);
-  // Core sends chatMessageReceived only to connections in the channel's group.
-  useJoinedChatChannel(channelId, asUnitId, isResolved && !isChatbot);
-
-  useRealtimeEvent(
-    'chatMessageReceived',
-    (payload) => {
-      if (parseChatEventPayload(payload)?.ChatChannelId === channelId) {
-        void useChatStore.getState().loadNewerMessages(channelId);
-      }
-    },
-    isResolved && !isChatbot
-  );
+  useChatChannelRealtime(channelId, asUnitId, isResolved && !isChatbot, leaveConversation);
 
   useEffect(() => {
     if (!isResolved || isChatbot) return;
@@ -129,7 +119,6 @@ function ChatConversationContent({ channelId, keyboardOffset = 0 }: { channelId:
     [t, toast]
   );
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/chat'));
   const isFrozen = !!channel?.IsArchived;
   const isReadOnly = isFrozen || !!channel?.IsLocked;
   const showSender = channel?.ChannelType !== ChatChannelType.DirectMessage;
@@ -138,7 +127,7 @@ function ChatConversationContent({ channelId, keyboardOffset = 0 }: { channelId:
 
   return (
     <View className="flex-1 bg-background-50" testID="chat-conversation-screen">
-      <ScreenHeader title={channel?.Name ?? t('chat.title')} onBack={back} />
+      <ScreenHeader title={channel?.Name ?? t('chat.title')} onBack={leaveConversation} />
       <BottomAnchoredKeyboardView offset={keyboardOffset + bottomInset}>
         {isLoading && ordered.length === 0 ? (
           <Loading />

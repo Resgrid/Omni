@@ -28,11 +28,11 @@ export {
 } from './kv/keys';
 export { createMemoryKvBackend, createMemoryKvBackendFactory } from './kv/memory-backend';
 export { createMmkvBackend, createMmkvBackendFactory, createMmkvStorageFiles } from './kv/mmkv-backend';
-export { defaultWebKeyLayout, openVariantStorage, type OpenVariantStorageOptions, type StorageManifest, type VariantStorage } from './kv/open-storage';
+export { openVariantStorage, type OpenVariantStorageOptions, type StorageManifest, type VariantStorage } from './kv/open-storage';
 export { createDefaultKvBackendFactory, createDefaultKvStorageFiles, KV_PLATFORM } from './kv/platform';
 export { createExpoSecureKeyStore, createMemorySecureKeyStore, getOrCreateSecureKey, type SecureKeyStore } from './kv/secure-store';
 export type { KvBackend, KvBackendConfig, KvBackendFactory, KvPlatform, KvStorageFiles } from './kv/types';
-export { createWebKvBackend, createWebKvBackendFactory, getDefaultWebStorage, RAW_LAYOUT_LEDGER_KEY, type StorageLike, type WebKeyLayout, type WebKvBackendOptions } from './kv/web-backend';
+export { createWebKvBackend, createWebKvBackendFactory, defaultWebKeyLayout, getDefaultWebStorage, RAW_LAYOUT_LEDGER_KEY, type StorageLike, type WebKeyLayout, type WebKvBackendOptions } from './kv/web-backend';
 export { createGuardedStateStorage, type GuardedStateStorageOptions } from './kv/zustand-storage';
 
 // DB (SQLite / memory engine)

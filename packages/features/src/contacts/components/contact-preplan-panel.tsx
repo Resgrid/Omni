@@ -104,7 +104,7 @@ export const ContactPreplanPanel: React.FC<{ contactId: string }> = ({ contactId
         <Field label={t('contacts.preplan.secondary_contact')} value={preplan.SecondaryContactName} />
         <Field label={t('contacts.preplan.secondary_contact_phone')} value={preplan.SecondaryContactPhone} />
       </Section>
-      <Text className="text-xs text-typography-400">{`${t('contacts.preplan.last_reviewed')}: ${preplan.LastReviewedOnUtc ? safeFormatDate(preplan.LastReviewedOnUtc, 'MMM d, yyyy') : t('contacts.preplan.never_reviewed')}`}</Text>
+      <Text className="text-xs text-typography-400">{`${t('contacts.preplan.last_reviewed')}: ${preplan.LastReviewedOnUtc ? safeFormatDate(preplan.LastReviewedOnUtc, 'MMM d, yyyy', '--', { utc: true }) : t('contacts.preplan.never_reviewed')}`}</Text>
     </VStack>
   );
 };

@@ -4262,6 +4262,12 @@
     },
     "configure_title": "Configure Dashboard",
     "configure_widget": "Configure {{name}}",
+    "connection": {
+      "offline": "Verbindung getrennt – zuletzt empfangene Daten werden angezeigt.",
+      "offline_since": "Verbindung getrennt seit {{time}} – zuletzt empfangene Daten werden angezeigt.",
+      "paused": "Live-Updates sind ausgefallen – zuletzt empfangene Daten werden angezeigt. Verbindung wird wiederhergestellt…",
+      "paused_since": "Live-Updates ausgefallen seit {{time}} – zuletzt empfangene Daten werden angezeigt. Verbindung wird wiederhergestellt…"
+    },
     "decrease": "Decrease {{name}}",
     "empty_description": "Add widgets to show calls, units, personnel, the map and more on this screen.",
     "empty_title": "Welcome to your dashboard",

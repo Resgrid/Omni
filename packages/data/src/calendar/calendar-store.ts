@@ -74,7 +74,7 @@ export const useCalendarStore = create<CalendarState>()(
             'range',
             () => inRange(start, end),
             (rangeItems) => ({ rangeItems, rangeKey }),
-            { flightKey: `range:${rangeKey}` }
+            { flightKey: `range:${rangeKey}`, raceKey: 'range' }
           );
         },
         fetchTodaysItems: async (start, end) => {

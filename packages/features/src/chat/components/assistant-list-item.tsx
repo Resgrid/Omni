@@ -42,7 +42,7 @@ export const AssistantListItem: React.FC<AssistantListItemProps> = React.memo(({
             <Text className={`flex-1 text-base ${unread > 0 ? 'font-bold' : 'font-medium'} text-typography-900`} numberOfLines={1}>
               {title}
             </Text>
-            {lastMessageOn ? <Text className="text-xs text-typography-400">{safeFormatDate(lastMessageOn, 'MMM d, h:mm a', '')}</Text> : null}
+            {lastMessageOn ? <Text className="text-xs text-typography-400">{safeFormatDate(lastMessageOn, 'MMM d, h:mm a', '', { utc: true })}</Text> : null}
           </HStack>
           <Text className="text-xs text-typography-500" numberOfLines={1}>
             {t('chatbot.subtitle')}
