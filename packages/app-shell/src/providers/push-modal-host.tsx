@@ -1,6 +1,6 @@
 import { navigateToNotificationTarget, usePushNotificationModalStore } from '@resgrid/notifications';
 import { NativeModal, Text, useThemeColors } from '@resgrid/ui';
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { GateStep } from '../gate/gate-state';
@@ -19,9 +19,11 @@ import { useShellPushModal } from '../runtime/slots';
 export function PushNotificationModalHost() {
   const Registered = useShellPushModal();
   const step = useShellGateStep();
-  useHideForNextOperator(step);
+  const isForPreviousOperator = useHideForNextOperator(step);
 
   if (step !== 'app') return <LockedPushNotificationModal step={step} />;
+
+  if (isForPreviousOperator) return null;
 
   return Registered ? <Registered /> : <BuiltInPushNotificationModal />;
 }
@@ -29,18 +31,20 @@ export function PushNotificationModalHost() {
 /** Gates another person may come through: what was sent to the one before them is not theirs to read. */
 const OPERATOR_GATES: ReadonlySet<GateStep> = new Set(['login', 'shared-lock']);
 
-function useHideForNextOperator(step: GateStep): void {
-  const passedOperatorGate = useRef(false);
+/** Drops the push once an operator gate is passed; true until it is gone, so the modal never mounts with it. */
+function useHideForNextOperator(step: GateStep): boolean {
+  const [passedOperatorGate, setPassedOperatorGate] = useState(false);
 
-  // Before the first frame behind the gate is drawn, so the content never flashes.
+  if (OPERATOR_GATES.has(step) && !passedOperatorGate) setPassedOperatorGate(true);
+
   useLayoutEffect(() => {
-    if (OPERATOR_GATES.has(step)) passedOperatorGate.current = true;
+    if (step !== 'app' || !passedOperatorGate) return;
 
-    if (step !== 'app') return;
+    usePushNotificationModalStore.getState().hideNotificationModal();
+    setPassedOperatorGate(false);
+  }, [passedOperatorGate, step]);
 
-    if (passedOperatorGate.current) usePushNotificationModalStore.getState().hideNotificationModal();
-    passedOperatorGate.current = false;
-  }, [step]);
+  return passedOperatorGate;
 }
 
 /** That something arrived, and nothing about it. Closed at the member's own lock it opens in full after the unlock. */

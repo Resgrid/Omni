@@ -63,6 +63,18 @@ describe('tabs that share one stored session (web)', () => {
     expect(stored()).toMatchObject({ refreshToken: 'refresh-b', userId: 'user-2' });
   });
 
+  it('never puts its session back after another tab signed out, until a member signs in on it', async () => {
+    otherTabStores({});
+    useAuthStore.setState({ accessToken: accessToken(inAnHour()), refreshToken: 'refresh-late' });
+    expect(stored().refreshToken).toBeNull();
+    authKv().delete(CONTRACT_KEYS.authStore);
+    useAuthStore.setState({ refreshToken: 'refresh-later' });
+    expect(authKv().contains(CONTRACT_KEYS.authStore)).toBe(false);
+
+    await useAuthStore.getState().login({ username: 'member', password: 'pw' });
+    expect(stored().userId).toBe('user-1');
+  });
+
   it('a signed-out tab’s login page does not clear another tab’s session, and signing in there replaces it', async () => {
     await useAuthStore.getState().logout();
     expect(stored().refreshToken).toBeNull();

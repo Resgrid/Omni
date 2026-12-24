@@ -473,6 +473,21 @@ describe('SignalRService', () => {
         expect(jest.getTimerCount()).toBe(0);
       });
 
+      it('counts as reconnecting from the start of its slow try, so the network’s return starts no second one', async () => {
+        jest.spyOn(Math, 'random').mockReturnValue(0);
+        await park(SIGNALR_MAX_RECONNECT_ATTEMPTS);
+        const parkedAt = built();
+        auth.token = null;
+        auth.refreshed = 'token-2';
+        const refreshed = auth.refreshCalls;
+        jest.advanceTimersByTime(SIGNALR_PARKED_RETRY_MIN_MS);
+        expect(service.isHubReconnecting(EVENTING)).toBe(true);
+        service.retryExhaustedHubs();
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(auth.refreshCalls).toBe(refreshed + 1);
+        expect(built()).toBe(parkedAt + 1);
+      });
+
       it('is left alone after a disconnect (background, sign-out)', async () => {
         await park(SIGNALR_MAX_RECONNECT_ATTEMPTS);
         const parkedAt = built();

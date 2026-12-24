@@ -5,7 +5,7 @@ import { persist } from 'zustand/middleware';
 
 import { unwrapList } from '../core/envelope';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
-import { concealUnit, concealUnitInfo } from '../core/protected-fields';
+import { concealUnit, concealUnitInfo, concealUnitStatus } from '../core/protected-fields';
 import { concealList, registerProtectedStore } from '../core/protected-rows';
 import { registerDataStoreReset } from '../core/reset';
 import { getDataApiContext } from '../core/runtime';
@@ -42,6 +42,7 @@ let runner: SliceRunner<UnitsSlice, UnitsState>;
 
 const concealUnits = concealList(concealUnit);
 const concealUnitInfos = concealList(concealUnitInfo);
+const concealUnitStatuses = concealList(concealUnitStatus);
 
 export const useUnitsStore = create<UnitsState>()(
   persist(
@@ -116,7 +117,7 @@ export const useUnitsStore = create<UnitsState>()(
       partialize: (state) => ({
         units: concealUnits(state.units),
         unitTypeStatuses: state.unitTypeStatuses,
-        unitCurrentStatuses: state.unitCurrentStatuses,
+        unitCurrentStatuses: concealUnitStatuses(state.unitCurrentStatuses),
         unitInfos: concealUnitInfos(state.unitInfos),
         filterOptions: state.filterOptions,
         fetchedAt: state.fetchedAt,
@@ -127,6 +128,7 @@ export const useUnitsStore = create<UnitsState>()(
 
 registerProtectedStore<UnitsState>(useUnitsStore, (state) => ({
   units: concealUnits(state.units),
+  unitCurrentStatuses: concealUnitStatuses(state.unitCurrentStatuses),
   unitInfos: concealUnitInfos(state.unitInfos),
   filteredUnitInfos: concealUnitInfos(state.filteredUnitInfos),
 }));

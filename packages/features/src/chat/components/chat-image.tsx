@@ -31,14 +31,13 @@ export const useChatImageSource = (message: ChatMessageResultData | null, thumbn
 
 export interface ChatImageThumbnailProps {
   message: ChatMessageResultData;
-  isOwn: boolean;
   onOpen?: (message: ChatMessageResultData) => void;
   onLongPress?: (message: ChatMessageResultData) => void;
   testID: string;
 }
 
 /** An image message's picture inside its bubble (thumbnail endpoint); tap opens the full image. */
-export const ChatImageThumbnail: React.FC<ChatImageThumbnailProps> = ({ message, isOwn, onOpen, onLongPress, testID }) => {
+export const ChatImageThumbnail: React.FC<ChatImageThumbnailProps> = ({ message, onOpen, onLongPress, testID }) => {
   const colors = useThemeColors();
   const { t } = useTranslation();
   const source = useChatImageSource(message, true);
@@ -51,7 +50,7 @@ export const ChatImageThumbnail: React.FC<ChatImageThumbnailProps> = ({ message,
     return (
       <HStack space="xs" className="h-24 w-[200px] items-center justify-center rounded-[10px] bg-background-200" accessibilityRole="image" accessibilityLabel={label} testID={`${testID}-image-unavailable`}>
         <ImageOff size={16} color={colors.token('typography-500')} />
-        <Text className={`text-xs ${isOwn ? 'text-typography-0' : 'text-typography-500'}`}>{source ? t('chat.image_unavailable') : t('chat.image')}</Text>
+        <Text className="text-xs text-typography-500">{source ? t('chat.image_unavailable') : t('chat.image')}</Text>
       </HStack>
     );
   }

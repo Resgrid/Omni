@@ -3,7 +3,7 @@ import React, { act } from 'react';
 
 import { GeoJsonMapLayer, IndoorMapFloorLayer } from '../components/department-map-layers';
 import { MapProvider } from '../provider/map-provider';
-import { MapLayerAnchor, MapView } from '../rg';
+import { LineLayer, MapLayerAnchor, MapView } from '../rg';
 import { loadMapLibre } from '../rg/maplibre-loader.web';
 import { mockMaps, resetMaplibreGlFakes } from './fakes/maplibre-gl';
 
@@ -94,6 +94,30 @@ const draw = (hasLayer: boolean, hasFloor: boolean): void =>
   );
 
 describe('MapLayerAnchor — drawing order on the web', () => {
+  it('is there for a layer of a source the style already has, also after a style swap', () => {
+    act(() =>
+      root.render(
+        <MapProvider config={CONFIG} colorScheme="light">
+          <MapView testID="map">
+            <MapLayerAnchor id="shapes" belowLabels />
+            <LineLayer id="offline-line" sourceID="offline" belowLayerID="shapes" />
+          </MapView>
+        </MapProvider>
+      )
+    );
+    const map = mockMaps[0];
+
+    if (!map) throw new Error('no map');
+
+    for (const event of ['load', 'style.load']) {
+      map.sources.clear();
+      map.addSource('offline', { type: 'geojson' });
+      map.layers = [{ id: 'road-label', type: 'symbol', source: 'base' }];
+      act(() => map.emit(event));
+      expect(map.layers.map((layer: { id: string }) => layer.id)).toEqual(['offline-line', 'shapes', 'road-label']);
+    }
+  });
+
   it.each([
     ['the department layer loads last', { layer: false, floor: true }],
     ['the facility map is switched on last', { layer: true, floor: false }],

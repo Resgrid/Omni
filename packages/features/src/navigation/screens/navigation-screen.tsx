@@ -15,7 +15,7 @@ import { StyleSheet } from 'react-native';
 
 import { CallArrivalPanel, PointArrivalPanel, StopArrivalPanel } from '../components/arrival-panels';
 import { useInAppNavigationAvailable } from '../hooks/use-in-app-navigation';
-import { type NavigationRequest, readNavigationParams, takePointNavigationRequest } from '../routes';
+import { type NavigationRequest, type PointNavigationRequest, readNavigationParams, takePointNavigationRequest } from '../routes';
 
 export interface NavigationScreenProps {
   /**
@@ -53,6 +53,8 @@ interface RouteFacts {
   startReached: boolean;
 }
 
+const toPointDestination = ({ latitude, longitude, name }: PointNavigationRequest): NavigationDestination => ({ kind: 'point', latitude, longitude, name });
+
 const toDestination = (request: NavigationRequest, callName: string | null, route: RouteFacts): NavigationDestination | null => {
   if (!request) return null;
 
@@ -60,7 +62,7 @@ const toDestination = (request: NavigationRequest, callName: string | null, rout
 
   if (request.kind === 'route') return { kind: 'route', routeInstanceId: request.routeInstanceId, name: route.name, startReached: route.startReached };
 
-  return { kind: 'point', latitude: request.point.latitude, longitude: request.point.longitude, name: request.point.name };
+  return toPointDestination(request.point);
 };
 
 const deviceUnits = () => {
@@ -115,6 +117,13 @@ export default function NavigationScreen({ simulationSpeedMps: simulationProp = 
   const status = useNavigationStore((state) => state.status);
   const error = useNavigationStore((state) => state.error);
   const sessionDestination = useNavigationStore((state) => state.destination);
+  const isPointUnderWay = point !== null && sameDestination(sessionDestination, toPointDestination(point));
+
+  // Guidance to the point ended, or a call or route took over: this mounted screen must not start it again on a later visit.
+  useEffect(() => {
+    if (point && (fromUrl || (!isFocused && !isPointUnderWay))) setPoint(null);
+  }, [fromUrl, isFocused, isPointUnderWay, point]);
+
   const unitId = activeUnitId !== null && Number.isInteger(Number(activeUnitId)) && Number(activeUnitId) > 0 ? Number(activeUnitId) : null;
   const units = useMemo(deviceUnits, []);
   /** The request this visit has dealt with (null while another screen is in front). */

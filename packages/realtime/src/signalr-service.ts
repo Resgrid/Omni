@@ -531,6 +531,8 @@ export class SignalRService {
       if (!this.exhaustedHubs.has(hubName) || this.isHubConnecting(hubName) || this.connectionLocks.has(hubName)) return;
       // The budget stays spent: one try, and a failure parks the hub again.
       this.reconnectAttempts.set(hubName, SIGNALR_MAX_RECONNECT_ATTEMPTS);
+      // Seen as under way while the token refreshes too, so a resume or the network's return starts no second one.
+      this.setHubState(hubName, HubConnectingState.RECONNECTING);
       void this.runReconnectAttempt(hubName, SIGNALR_MAX_RECONNECT_ATTEMPTS);
     }, delay);
 

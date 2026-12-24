@@ -1,12 +1,15 @@
-import { getSetUnitStatusData, getUnitStatus, saveUnitStatus } from '@resgrid/api';
+import { getSetUnitStatusData, getUnitStatus, isProtectedRead, markProtectedRead, saveUnitStatus } from '@resgrid/api';
 import type { CallResultData, CustomStatusResultData, GroupResultData, PoiResultData, PoiTypeResultData, SaveUnitStatusResult, UnitStatusInput, UnitStatusResultData, UnitStatusRoleInput } from '@resgrid/models';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import { sortCallsNewestFirst } from '../calls/call-order';
+import { concealCall } from '../calls/protected-calls';
 import { assertV4Success, unwrapItem } from '../core/envelope';
 import { defineIdempotentDataHandler, submitWrite, type WriteResult } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
+import { concealUnitStatus } from '../core/protected-fields';
+import { concealList, concealRecord, registerProtectedStore, withFields } from '../core/protected-rows';
 import { registerQueuedMarkerSource, withoutMarkers } from '../core/queued-markers';
 import { registerDataStoreReset } from '../core/reset';
 import { type DataLocationFix, dataNow, getDataApiContext } from '../core/runtime';
@@ -96,6 +99,15 @@ export const selectPendingUnitStatus = (state: Pick<UnitStatusData, 'queuedStatu
 
 let runner: SliceRunner<UnitStatusSlice, UnitStatusState>;
 
+const concealCalls = concealList(concealCall);
+const concealDestinations = concealRecord<UnitStatusDestinations>((destinations) => withFields(destinations, { calls: concealCalls(destinations.calls) }));
+const concealCurrentStatuses = concealRecord(concealUnitStatus);
+
+const concealUnitStatusData = (state: UnitStatusData): Pick<UnitStatusData, 'destinationsByUnit' | 'currentStatusByUnit'> => ({
+  destinationsByUnit: concealDestinations(state.destinationsByUnit),
+  currentStatusByUnit: concealCurrentStatuses(state.currentStatusByUnit),
+});
+
 export const useUnitStatusStore = create<UnitStatusState>()(
   persist(
     (set, get) => {
@@ -108,7 +120,14 @@ export const useUnitStatusStore = create<UnitStatusState>()(
           if (!options?.bypassCache && cached && dataNow() - cached.fetchedAt <= UNIT_DESTINATIONS_TTL_MS) return;
           await runner.run(
             'destinations',
-            async () => unwrapItem(await getSetUnitStatusData(getDataApiContext(), { unitId })),
+            async () => {
+              const data = unwrapItem(await getSetUnitStatusData(getDataApiContext(), { unitId }));
+
+              // The calls leave the item they came in, and each carries the mark on its own.
+              if (isProtectedRead(data)) data?.Calls?.forEach(markProtectedRead);
+
+              return data;
+            },
             (data, state) => ({
               destinationsByUnit: {
                 ...state.destinationsByUnit,
@@ -165,7 +184,7 @@ export const useUnitStatusStore = create<UnitStatusState>()(
     },
     dataPersistOptions<UnitStatusState, PersistedUnitStatus>({
       name: 'omni-unit-status-storage',
-      partialize: (state) => ({ destinationsByUnit: state.destinationsByUnit, currentStatusByUnit: state.currentStatusByUnit, queuedStatuses: state.queuedStatuses, fetchedAt: state.fetchedAt }),
+      partialize: (state) => ({ ...concealUnitStatusData(state), queuedStatuses: state.queuedStatuses, fetchedAt: state.fetchedAt }),
       // Destination calls written by a build that kept the server's order are restored newest first: an offline start has no fetch to sort them.
       merge: (persisted, current) => {
         // SAFETY: zustand merges a blob this store's partialize wrote (no version or migrate yet), or undefined when nothing is stored.
@@ -177,6 +196,8 @@ export const useUnitStatusStore = create<UnitStatusState>()(
     })
   )
 );
+
+registerProtectedStore<UnitStatusState>(useUnitStatusStore, concealUnitStatusData);
 
 registerPersistedStore('omni-unit-status-storage', useUnitStatusStore);
 registerDataStoreReset<UnitStatusState>('unit-status', useUnitStatusStore, initialData, () => runner.invalidate());

@@ -101,7 +101,7 @@ export function sentryBeforeSendTransaction(event: TransactionEvent): Transactio
   if (trace?.data) next.contexts = { ...event.contexts, trace: { ...trace, data: scrubSpanData(trace.data) } };
 
   if (event.spans) {
-    next.spans = event.spans.map((span) => ({ ...span, description: span.description ? scrubSpanText(span.description) : span.description, data: scrubSpanData(span.data) }));
+    next.spans = event.spans.map((span) => ({ ...span, description: span.description ? scrubSpanText(span.description) : span.description, data: scrubSpanData(span.data ?? {}) }));
   }
 
   return next;

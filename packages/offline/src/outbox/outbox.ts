@@ -598,7 +598,10 @@ export class Outbox {
       }
 
       if (errorClass === 'network' || errorClass === 'timeout') {
-        await this.db.update(OUTBOX_TABLE, { id: row.id }, { state: 'failed', lastError: JSON.stringify(lastError), nextAttemptAt: now + this.backoffMs(Number(row.retryFailures)), updatedAt: now, stateChangedAt: now });
+        // The server answered that it cannot take the write yet (a locked department): ask less and less often. With no answer
+        // the short wait stays, so the write leaves soon after the network is back.
+        const wait = lastError.status ? Math.min(this.backoffMs(attempt - 1), MAX_TIMEOUT_BACKOFF_MS) : this.backoffMs(Number(row.retryFailures));
+        await this.db.update(OUTBOX_TABLE, { id: row.id }, { state: 'failed', lastError: JSON.stringify(lastError), nextAttemptAt: now + wait, updatedAt: now, stateChangedAt: now });
         logger.warn({ message: 'Outbox drain stopped: network unavailable', context: { id: row.id, type: row.type } });
 
         return 'stop-network';

@@ -906,14 +906,30 @@ export function LineLayer(props: LineLayerProps) {
  * load later (`belowLayerID={id}`) still go under that content instead of on top of everything drawn so far.
  */
 export function MapLayerAnchor({ id, belowLabels }: MapLayerAnchorProps) {
-  const sourceId = `${id}-source`;
-  const ready = useWebSource(sourceId, () => ({ type: 'geojson', data: EMPTY_COLLECTION }), []);
+  const map = useContext(WebMapContext);
+  const revision = useStyleRevision();
 
-  return (
-    <SourceContext.Provider value={ready ? sourceId : null}>
-      <LineLayer id={id} belowLabels={belowLabels} />
-    </SourceContext.Provider>
-  );
+  // Source and layer in one effect, not through `useWebSource`, whose layers follow a render later: a layer of a source the
+  // style already has (`OfflineDepartmentLayers`) is added in this same commit and must find the anchor.
+  useEffect(() => {
+    if (!map) return undefined;
+    const sourceId = `${id}-source`;
+
+    try {
+      if (!map.getSource(sourceId)) map.addSource(sourceId, { type: 'geojson', data: EMPTY_COLLECTION });
+
+      if (!map.getLayer(id)) map.addLayer({ id, type: 'line', source: sourceId }, resolveBeforeId(map, undefined, undefined, belowLabels));
+    } catch (error) {
+      warn(`Failed to add map layer anchor ${id}`, error);
+    }
+
+    return () => {
+      safeRemoveLayer(map, id);
+      safeRemoveSource(map, sourceId);
+    };
+  }, [map, id, belowLabels, revision]);
+
+  return null;
 }
 
 export function FillLayer(props: FillLayerProps) {

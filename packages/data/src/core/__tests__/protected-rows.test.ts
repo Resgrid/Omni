@@ -188,6 +188,17 @@ describe('what a protected-data grant revealed', () => {
     expect(onDisk()).not.toContain(SECRET);
   });
 
+  it('reads a contact again when it is revealed while a read without the grant is still out', async () => {
+    const answer = deferred<ReturnType<typeof ok>>();
+    // SAFETY: a GetContact envelope with only the fields under test.
+    jest.mocked(getContact).mockReturnValueOnce(answer.promise as never);
+    const opening = useContactsStore.getState().fetchContactDetails('c1');
+    const revealing = useContactsStore.getState().fetchContactDetails('c1', { bypassCache: true });
+    answer.settle(ok({ ...contact, FirstName: 'REDACTED' }));
+    await Promise.all([opening, revealing]);
+    expect(useContactsStore.getState().detailsById.c1.FirstName).toBe(SECRET);
+  });
+
   it('changes nothing for reads without a grant: they are stored as they came', async () => {
     grantHeld = false;
     await readEverything();

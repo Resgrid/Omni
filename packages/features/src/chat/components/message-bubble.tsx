@@ -64,7 +64,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
         ) : null}
         {isImage ? (
           <VStack space="xs">
-            <ChatImageThumbnail message={message} isOwn={isOwn} {...(onOpenImage ? { onOpen: onOpenImage } : {})} {...(onLongPress ? { onLongPress } : {})} testID={testID} />
+            <ChatImageThumbnail message={message} {...(onOpenImage ? { onOpen: onOpenImage } : {})} {...(onLongPress ? { onLongPress } : {})} testID={testID} />
             {message.Body ? <Text className={textClassName}>{body}</Text> : null}
           </VStack>
         ) : gif && !isDeleted ? (

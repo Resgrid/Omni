@@ -102,12 +102,12 @@ export const useContactsStore = create<ContactsState>()(
           );
         },
 
-        fetchContactDetails: async (contactId) => {
+        fetchContactDetails: async (contactId, options) => {
           await runner.run(
             'detail',
             async () => unwrapItem(await getContact(getDataApiContext(), { contactId })),
             (contact, state) => (contact ? { detailsById: { ...state.detailsById, [contactId]: contact } } : {}),
-            { flightKey: `detail:${contactId}` }
+            { flightKey: `detail:${contactId}`, trailing: options?.bypassCache === true }
           );
         },
 

@@ -163,6 +163,25 @@ describe('RootProviders', () => {
       await act(() => unregister());
     });
 
+    it("never mounts the app layer's modal with the push of the operator before", async () => {
+      const seen: (string | undefined)[] = [];
+
+      const unregister = registerShellPushModal(() => {
+        seen.push(usePushNotificationModalStore((state) => state.notification)?.title);
+
+        return null;
+      });
+
+      activateVariant('unit');
+      useSharedSessionStore.setState({ locked: true });
+      await render(<RootProviders />);
+      await openModal(CALL_PUSH);
+      await act(() => useSharedSessionStore.setState({ locked: false }));
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen).not.toContain('Cardiac arrest');
+      await act(() => unregister());
+    });
+
     it('does not hand the push to the operator who unlocks a shared device', async () => {
       activateVariant('unit');
       useSharedSessionStore.setState({ locked: true });

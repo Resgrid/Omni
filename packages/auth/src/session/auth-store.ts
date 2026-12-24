@@ -276,6 +276,7 @@ let storedSignIn = 0;
 /**
  * Web tabs share one stored session. A tab writes over credentials it did not put there or restore only when a member signs
  * in on it: never with the tokens of a member another tab has since replaced, or with the empty state of its login page.
+ * Nor does it put its credentials back where another tab signed out: storage that holds none takes only a new sign-in's.
  */
 const mayStoreSession = (): boolean => {
   if (!isWebPlatform()) return true;
@@ -283,7 +284,9 @@ const mayStoreSession = (): boolean => {
   const next = useAuthStore.getState();
   const stored = readStoredSession();
 
-  return !holdsCredentials(stored) || stored.userId === storedMember || (holdsCredentials(next) && storedSignIn !== signIns);
+  if (holdsCredentials(next) && storedSignIn !== signIns) return true;
+
+  return holdsCredentials(stored) ? stored.userId === storedMember : !holdsCredentials(next);
 };
 
 const sessionStorage = (): StateStorage => {

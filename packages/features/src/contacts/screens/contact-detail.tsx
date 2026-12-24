@@ -71,7 +71,7 @@ export default function ContactDetailScreen({ contactId: contactIdProp, initialT
     const { notesByContact, preplansByContact, hazardsByContact, filesByContact } = store;
     // Nothing is dropped first: a re-read that fails (offline) must leave what is stored. The open tab reads its own part only once, so every part that was loaded is read again with (or without) the grant.
     await Promise.all([
-      store.fetchContactDetails(contactId),
+      store.fetchContactDetails(contactId, { bypassCache: true }),
       contactId in notesByContact ? store.fetchContactNotes(contactId, { bypassCache: true }) : undefined,
       contactId in preplansByContact ? store.fetchPreplan(contactId, { bypassCache: true }) : undefined,
       contactId in hazardsByContact ? store.fetchHazards(contactId, { bypassCache: true }) : undefined,

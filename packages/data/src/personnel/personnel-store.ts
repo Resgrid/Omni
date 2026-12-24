@@ -1,10 +1,12 @@
-import { getAllGroups, getAllPersonnelInfos, getAllPersonnelStaffings, getAllPersonnelStatuses, getPersonnelFilterOptions, getPersonnelInfo } from '@resgrid/api';
+import { getAllGroups, getAllPersonnelInfos, getAllPersonnelStaffings, getAllPersonnelStatuses, getPersonnelFilterOptions, getPersonnelInfo, isProtectedRead, markProtectedRead } from '@resgrid/api';
 import type { FilterResultData, GroupResultData, PersonnelInfoResultData, StatusesResultData } from '@resgrid/models';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import { unwrapItem, unwrapList } from '../core/envelope';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
+import { concealPerson } from '../core/protected-fields';
+import { concealList, registerProtectedStore } from '../core/protected-rows';
 import { registerDataStoreReset } from '../core/reset';
 import { getDataApiContext } from '../core/runtime';
 import { cacheOptions, createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
@@ -42,6 +44,16 @@ const initialData = (): PersonnelData => ({ ...emptySliceMeta<PersonnelSlice>(),
 
 let runner: SliceRunner<PersonnelSlice, PersonnelState>;
 
+const concealPersonnel = concealList(concealPerson);
+
+/** The roster row with a fresh one-person read over it: a new object, so it takes the protected-read mark of what it was made from. */
+const refreshedRow = (row: PersonnelInfoResultData, person: PersonnelInfoResultData): PersonnelInfoResultData => {
+  // The one-person read has no roster sort weight: the row keeps the one it has.
+  const merged = { ...row, ...person, Weight: row.Weight };
+
+  return isProtectedRead(row) || isProtectedRead(person) ? markProtectedRead(merged) : merged;
+};
+
 export const usePersonnelStore = create<PersonnelState>()(
   persist(
     (set, get) => {
@@ -75,8 +87,7 @@ export const usePersonnelStore = create<PersonnelState>()(
           await runner.run(
             'person',
             async () => unwrapItem(await getPersonnelInfo(getDataApiContext(), { userId })),
-            // The one-person read has no roster sort weight: the row keeps the one it has.
-            (person, state) => (person ? { personnel: state.personnel.map((row) => (row.UserId === userId ? { ...row, ...person, Weight: row.Weight } : row)) } : {}),
+            (person, state) => (person ? { personnel: state.personnel.map((row) => (row.UserId === userId ? refreshedRow(row, person) : row)) } : {}),
             { flightKey: `person:${userId}`, trailing: true, silent: true }
           );
         },
@@ -120,7 +131,7 @@ export const usePersonnelStore = create<PersonnelState>()(
     dataPersistOptions<PersonnelState, Omit<PersonnelData, 'loading' | 'errors' | 'filteredPersonnel' | 'personnelFilter'>>({
       name: 'omni-personnel-storage',
       partialize: (state) => ({
-        personnel: state.personnel,
+        personnel: concealPersonnel(state.personnel),
         filterOptions: state.filterOptions,
         statusOptions: state.statusOptions,
         staffingOptions: state.staffingOptions,
@@ -130,6 +141,8 @@ export const usePersonnelStore = create<PersonnelState>()(
     })
   )
 );
+
+registerProtectedStore<PersonnelState>(usePersonnelStore, (state) => ({ personnel: concealPersonnel(state.personnel), filteredPersonnel: concealPersonnel(state.filteredPersonnel) }));
 
 registerPersistedStore('omni-personnel-storage', usePersonnelStore);
 registerDataStoreReset<PersonnelState>('personnel', usePersonnelStore, initialData, () => runner.invalidate());

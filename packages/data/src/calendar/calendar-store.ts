@@ -156,7 +156,8 @@ export const useCalendarStore = create<CalendarState>()(
   )
 );
 
-registerProtectedStore<CalendarState>(useCalendarStore, concealCalendar);
+// The month view's range is not saved, so only memory holds it.
+registerProtectedStore<CalendarState>(useCalendarStore, (state) => ({ ...concealCalendar(state), rangeItems: concealItems(state.rangeItems) }));
 
 registerPersistedStore('omni-calendar-storage', useCalendarStore);
 

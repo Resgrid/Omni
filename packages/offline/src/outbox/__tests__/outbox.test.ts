@@ -335,6 +335,24 @@ describe.each(engines())('Outbox (%s)', (_engine, openDb) => {
       expect((await rows())[0]).toMatchObject({ state: 'failed', retryFailures: 0, attempts: 1 });
     });
 
+    it('asks a server that answers "not now" (a locked department) less and less often, without spending the retry budget', async () => {
+      const handler = createTestHandler('status.set', () => 'network');
+      handler.send.mockRejectedValue(httpError(423));
+      registry.register(handler);
+      await outbox.enqueue({ type: 'status.set', payload: {} });
+      const waits: number[] = [];
+
+      for (let i = 0; i < 7; i++) {
+        await outbox.drain();
+        const wait = Number((await rows())[0].nextAttemptAt) - clock.now();
+        waits.push(wait);
+        clock.advance(wait);
+      }
+
+      expect(waits).toEqual([2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000]);
+      expect((await rows())[0]).toMatchObject({ state: 'failed', retryFailures: 0 });
+    });
+
     describe('a write that times out while online', () => {
       const timeoutError = () => Object.assign(new Error('timeout of 15000ms exceeded'), { code: 'ECONNABORTED', isAxiosError: true });
 

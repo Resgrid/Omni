@@ -5,10 +5,12 @@ import type {
   MapMakerInfoData,
   MessageRecipientResultData,
   MessageResultData,
+  PersonnelInfoResultData,
   RouteStopContactResultData,
   UdfFieldValueResultData,
   UnitInfoResultData,
   UnitResultData,
+  UnitStatusResultData,
 } from '@resgrid/models';
 
 import { concealRow, withhold } from './protected-rows';
@@ -34,6 +36,13 @@ const hideCustomFields = (values: UdfFieldValueResultData[]): UdfFieldValueResul
 export const concealUnit = concealRow<UnitResultData>((unit) => ({ ...withhold(unit, { Note: 'unitstates.note' }), ...(unit.UdfValues ? { UdfValues: hideCustomFields(unit.UdfValues) } : null) }));
 
 export const concealUnitInfo = concealRow<UnitInfoResultData>((unit) => ({ ...withhold(unit, { Note: 'unitstates.note' }), UdfValues: hideCustomFields(unit.UdfValues ?? []) }));
+
+export const concealUnitStatus = concealRow<UnitStatusResultData>((status) => withhold(status, { Note: 'unitstates.note' }));
+
+export const concealPerson = concealRow<PersonnelInfoResultData>((person) => ({
+  ...withhold(person, { IdentificationNumber: 'departmentmembersensitivedata.identificationnumber' }),
+  UdfValues: hideCustomFields(person.UdfValues ?? []),
+}));
 
 export const concealStopContact = concealRow<RouteStopContactResultData>((contact) =>
   withhold(contact, {

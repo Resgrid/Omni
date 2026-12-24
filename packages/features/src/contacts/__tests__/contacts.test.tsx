@@ -202,6 +202,8 @@ describe('ContactDetailScreen', () => {
     // The stored copy stays until the server answers: offline, a reveal or conceal must not empty the tab.
     expect(useContactsStore.getState().notesByContact.a).toHaveLength(1);
     expect(useContactsStore.getState().fetchContactNotes).toHaveBeenCalledWith('a', { bypassCache: true });
+    // Not answered by a read still out with the grant as it was before.
+    expect(useContactsStore.getState().fetchContactDetails).toHaveBeenLastCalledWith('a', { bypassCache: true });
     // Never opened here, so not read.
     expect(useContactsStore.getState().fetchPreplan).not.toHaveBeenCalled();
   });

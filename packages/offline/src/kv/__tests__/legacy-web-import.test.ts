@@ -103,6 +103,61 @@ describe('legacy web storage import', () => {
     expect(storage.getItem('auth-storage:auth-storage')).toBe(LEGACY_DISPATCH['auth-storage:auth-storage']);
   });
 
+  describe('an import that storage cut short', () => {
+    /** Refuses writes of this key while `isFull`. */
+    const cutShort = (key: string) => {
+      const state = { isFull: true };
+
+      return { state, storage: createStorage(LEGACY_DISPATCH, (written) => state.isFull && written === key) };
+    };
+
+    it('goes on at the next launch, and keeps what Omni wrote itself meanwhile', () => {
+      const { state, storage } = cutShort('ResgridDispatch\\records-field-storage');
+
+      expect(importLegacyWebStorage(DISPATCH, storage)).toMatchObject({ imported: 4, failed: 1 });
+      open(DISPATCH, 'ResgridDispatch', storage).setJSON('baseUrl', 'https://new.example.com/api/v4');
+      expect(importLegacyWebStorage(DISPATCH, storage)).toEqual({ imported: 0, dropped: 0, failed: 1 });
+      state.isFull = false;
+      expect(importLegacyWebStorage(DISPATCH, storage)).toEqual({ imported: 1, dropped: 0, failed: 0 });
+
+      const main = open(DISPATCH, 'ResgridDispatch', storage);
+      expect(main.getString('records-field-storage')).toBe(LEGACY_DISPATCH['records-field-storage']);
+      expect(main.getJSON('baseUrl')).toBe('https://new.example.com/api/v4');
+      expect(main.keys().sort()).toEqual(['SHARED_INSTALLATION', 'baseUrl', 'records-field-storage']);
+    });
+
+    it('does not go on after a sign-out', () => {
+      const { state, storage } = cutShort('auth-storage\\auth-storage');
+
+      importLegacyWebStorage(DISPATCH, storage);
+      open(DISPATCH, 'ResgridDispatch', storage).clear({ preserve: ['baseUrl'] });
+      state.isFull = false;
+      expect(importLegacyWebStorage(DISPATCH, storage)).toMatchObject({ imported: 0, dropped: 1 });
+      expect(open(DISPATCH, 'auth-storage', storage).getString('auth-storage')).toBeUndefined();
+    });
+
+    it('drops the cached responses before it moves anything', () => {
+      let room = 0;
+      const { api_cache_calls: cached, ...kept } = LEGACY_DISPATCH;
+      const storage = createStorage({ ...kept, api_cache_calls: cached }, () => room === 0);
+      const remove = storage.removeItem;
+
+      storage.removeItem = (key) => {
+        if (key === 'api_cache_calls') room = 1;
+
+        remove(key);
+      };
+
+      expect(importLegacyWebStorage(DISPATCH, storage)).toEqual({ imported: 5, dropped: 1, failed: 0 });
+    });
+
+    it('opens the app when a value can be neither moved nor put back', () => {
+      const storage = createStorage(LEGACY_DISPATCH, (key) => key.endsWith('auth-storage'));
+
+      expect(importLegacyWebStorage(DISPATCH, storage)).toMatchObject({ imported: 4, failed: 1 });
+    });
+  });
+
   it('leaves Responder, Unit and IC alone: their legacy web keys are already where Omni reads them', () => {
     const stored = { 'ResgridUnit\\baseUrl': '"https://unit.example.com"', baseUrl: 'other', 'auth-storage:auth-storage': 'other' };
     const storage = createStorage(stored);

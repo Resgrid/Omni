@@ -136,6 +136,17 @@ describe('external resources on the console', () => {
     expect(screen.queryByTestId('toggle-show-external')).toBeNull();
   });
 
+  it('keeps the toggle while it is on, so it can be turned off once the external resources are gone', async () => {
+    useUnitsStore.setState({ unitInfos: [unit('1')] });
+    usePersonnelStore.setState({ personnel: [person('own')] });
+    useDashboardViewStore.setState({ showExternal: true });
+    await render(<ViewToggles />);
+
+    await fireEvent.press(screen.getByTestId('toggle-show-external'));
+    expect(useDashboardViewStore.getState().showExternal).toBe(false);
+    expect(screen.queryByTestId('toggle-show-external')).toBeNull();
+  });
+
   it('keeps external units out of the timer count and the activity log, also when they are shown later', async () => {
     const overdue = { CurrentStatusBaseType: DISPATCHED, CurrentStatusTimestampUtc: new Date(Date.now() - 600_000).toISOString() };
     const stats = { activeCalls: 0, scheduledCalls: 0, unitsAvailable: 0, personnelAvailable: 0, personnelOnDuty: 0 };

@@ -38,7 +38,7 @@ export interface ViewTogglesProps {
 
 /**
  * "Available only", "Single list" (units and personnel in one panel) and, for departments that have some, "Show external"
- * (other organizations' units and personnel) for the console's resource panels, map, counts and timers.
+ * (other organizations' units and personnel; also while it is on, so it can be turned off) for the console's resource panels, map, counts and timers.
  */
 export const ViewToggles: React.FC<ViewTogglesProps> = ({ inHeader = false }) => {
   const { t } = useTranslation();
@@ -54,7 +54,7 @@ export const ViewToggles: React.FC<ViewTogglesProps> = ({ inHeader = false }) =>
     <HStack className={inHeader ? 'items-center' : 'flex-wrap items-center px-2 pt-2'} testID="console-view-toggles">
       <Toggle label={t('dispatch.available_only')} icon={ListFilter} active={availableOnly} iconOnly={iconOnly} onPress={() => useDashboardViewStore.getState().toggleAvailableOnly()} testID="toggle-available-only" />
       <Toggle label={t('dispatch.single_list')} icon={LayoutList} active={singleList} iconOnly={iconOnly} onPress={() => useDashboardViewStore.getState().toggleSingleList()} testID="toggle-single-list" />
-      {hasExternalUnits || hasExternalPersonnel ? (
+      {showExternal || hasExternalUnits || hasExternalPersonnel ? (
         <Toggle label={t('dispatch.show_external')} icon={Building2} active={showExternal} iconOnly={iconOnly} onPress={() => useDashboardViewStore.getState().toggleShowExternal()} testID="toggle-show-external" />
       ) : null}
     </HStack>

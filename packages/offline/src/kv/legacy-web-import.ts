@@ -1,6 +1,6 @@
 import type { VariantId, VariantManifest } from '@resgrid/config';
 
-import { getOfflineLogger } from '../util/logger';
+import { describeError, getOfflineLogger } from '../util/logger';
 import { CONTRACT_KEYS, DEVICE_PREFERENCE_KEYS } from './contract-keys';
 import type { KvBackend } from './types';
 import { createWebKvBackend, defaultWebKeyLayout, getDefaultWebStorage, MMKV_WEB_SEPARATOR, RAW_LAYOUT_LEDGER_KEY, type StorageLike } from './web-backend';
@@ -27,6 +27,12 @@ const DISPATCH_MAIN_KEYS: readonly string[] = [
   'records-field-storage',
   'terminology-storage',
 ];
+
+/**
+ * Set in the main instance while legacy keys are still to be moved: storage took only some of them, so the next launch goes
+ * on. A sign-out wipes it with the rest, and with it the claim of what is left on the next session.
+ */
+const IMPORT_PENDING_KEY = 'legacy-web-import-pending';
 
 interface LegacyInstance {
   /** What the legacy build put before the key in localStorage. */
@@ -75,9 +81,22 @@ const moveKey = (storage: StorageLike, { stored, key, target }: LegacyKey): bool
 
     return true;
   } catch {
-    storage.setItem(stored, value);
+    try {
+      storage.setItem(stored, value);
+    } catch (error) {
+      // Storage refuses that too (another tab took the room): opening the app must not fail on it.
+      getOfflineLogger().error({ message: 'A legacy web value could not be put back', context: { key, error: describeError(error) } });
+    }
 
     return false;
+  }
+};
+
+const markPending = (main: KvBackend): void => {
+  try {
+    main.set(IMPORT_PENDING_KEY, true);
+  } catch {
+    // Storage is full: tried again once the import has made room.
   }
 };
 
@@ -86,7 +105,8 @@ const moveKey = (storage: StorageLike, { stored, key, target }: LegacyKey): bool
  * browser profile, moves the legacy build's sign-in, settings, layouts and unsent work to where Omni reads them.
  *
  * It runs before anything reads storage. Once Omni has written its own data that data wins: the legacy keys left behind
- * are only removed, so a later sign-out can never bring the old tokens back.
+ * are only removed, so a later sign-out can never bring the old tokens back. The exception is an import that storage cut
+ * short: the keys it could not move are moved at the next launch, unless Omni has written them itself by then.
  */
 export function importLegacyWebStorage(manifest: Pick<VariantManifest, 'id' | 'storage'>, storage: StorageLike = getDefaultWebStorage()): LegacyWebImportResult {
   const result: LegacyWebImportResult = { imported: 0, dropped: 0, failed: 0 };
@@ -95,6 +115,9 @@ export function importLegacyWebStorage(manifest: Pick<VariantManifest, 'id' | 's
   const stored = Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter((key): key is string => key !== null);
   const layout = defaultWebKeyLayout(manifest.id);
   const omniHasData = stored.some((key) => key === RAW_LAYOUT_LEDGER_KEY || instanceIds.some((id) => key.startsWith(`${id}${MMKV_WEB_SEPARATOR}`)));
+
+  const main = createWebKvBackend({ id: mainId, layout, storage });
+  const isResuming = main.contains(IMPORT_PENDING_KEY);
 
   const legacyKeys = instanceIds.flatMap((instanceId): LegacyKey[] => {
     const legacy = legacyInstanceOf(manifest.id, instanceId, mainId);
@@ -106,17 +129,24 @@ export function importLegacyWebStorage(manifest: Pick<VariantManifest, 'id' | 's
     return stored.filter((key) => key.startsWith(legacy.prefix) && isOwned(key.slice(legacy.prefix.length))).map((key) => ({ stored: key, key: key.slice(legacy.prefix.length), target }));
   });
 
-  for (const legacyKey of legacyKeys) {
-    // Cached responses are fetched again; they would only fill the storage.
-    if (omniHasData || legacyKey.key.startsWith(CONTRACT_KEYS.apiCachePrefix) || legacyKey.target.contains(legacyKey.key)) {
-      storage.removeItem(legacyKey.stored);
-      result.dropped++;
-    } else if (moveKey(storage, legacyKey)) {
-      result.imported++;
-    } else {
-      result.failed++;
-    }
+  // Cached responses are fetched again. All of them go before anything is moved: they are what fills the storage.
+  const isDropped = ({ key, target }: LegacyKey): boolean => (omniHasData && !isResuming) || key.startsWith(CONTRACT_KEYS.apiCachePrefix) || target.contains(key);
+  const dropped = legacyKeys.filter(isDropped);
+  const moving = legacyKeys.filter((legacyKey) => !dropped.includes(legacyKey));
+
+  dropped.forEach(({ stored: key }) => storage.removeItem(key));
+  result.dropped = dropped.length;
+
+  // Marked before the first move, so an app closed half-way goes on too.
+  if (moving.length > 0) markPending(main);
+
+  for (const legacyKey of moving) {
+    if (moveKey(storage, legacyKey)) result.imported++;
+    else result.failed++;
   }
+
+  if (result.failed > 0) markPending(main);
+  else if (moving.length > 0 || isResuming) main.delete(IMPORT_PENDING_KEY);
 
   if (legacyKeys.length > 0) getOfflineLogger().info({ message: 'Legacy web storage imported', context: { variant: manifest.id, ...result } });
 

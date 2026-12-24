@@ -346,6 +346,48 @@ describe('NavigationScreen', () => {
   });
 });
 
+describe('NavigationScreen: a point, on a screen that stays mounted', () => {
+  const POINT = { latitude: END[1], longitude: END[0], name: 'Hydrant' };
+
+  const visit = async (view: Awaited<ReturnType<typeof wrap>>, isFocused: boolean, params: { callId?: string } = {}): Promise<void> => {
+    jest.mocked(useIsFocused).mockReturnValue(isFocused);
+    jest.mocked(useLocalSearchParams).mockReturnValue(params);
+    await view.rerender(tree());
+  };
+
+  const openPoint = async () => {
+    requestPointNavigation(POINT);
+    const view = await wrap();
+    await waitFor(() => expect(screen.getByTestId('navigation-session')).toBeTruthy());
+
+    return view;
+  };
+
+  it('keeps guiding to the point across visits, until the crew ends it', async () => {
+    const view = await openPoint();
+    await visit(view, false);
+    await visit(view, true);
+    expect(screen.getByTestId('navigation-session')).toBeTruthy();
+    expect(toPoint).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByTestId('navigation-trip-bar-end'));
+    await visit(view, false);
+    await visit(view, true);
+    expect(toPoint).toHaveBeenCalledTimes(1);
+    expect(useNavigationStore.getState().status).toBe('idle');
+  });
+
+  it('does not take over the call guidance that replaced it', async () => {
+    const view = await openPoint();
+    await visit(view, true, { callId: '12' });
+    await waitFor(() => expect(useNavigationStore.getState().destination).toMatchObject({ kind: 'call', callId: 12 }));
+    await visit(view, false);
+    await visit(view, true);
+    expect(toPoint).toHaveBeenCalledTimes(1);
+    expect(useNavigationStore.getState().destination).toMatchObject({ kind: 'call', callId: 12 });
+  });
+});
+
 describe('NavigationScreen: a call’s route (Core M0322)', () => {
   const START_LEG = { RouteStopId: null, RouteInstanceStopId: null, Name: 'Station 1', DistanceMeters: 200, DurationSeconds: 30, OffsetSeconds: 30, EtaUtc: null, IsRouteStart: true };
   const STOP_LEG = { RouteStopId: 's1', RouteInstanceStopId: 'is1', Name: 'Stop 1', DistanceMeters: 300, DurationSeconds: 30, OffsetSeconds: 60, EtaUtc: null };

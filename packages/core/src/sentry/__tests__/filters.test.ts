@@ -72,6 +72,13 @@ describe('sentryBeforeSendTransaction (U/I/D)', () => {
     expect(sentryBeforeSendTransaction(tx({ op: 'http.client' }))).not.toBeNull();
   });
 
+  it('keeps a transaction whose span came without data', () => {
+    // SAFETY: the type promises `data`; a span from the native SDK may still lack it.
+    const span = { span_id: '1', trace_id: 't', start_timestamp: 1, description: 'custom' } as NonNullable<TransactionEvent['spans']>[number];
+
+    expect(sentryBeforeSendTransaction({ type: 'transaction', spans: [span] })?.spans?.[0]).toMatchObject({ description: 'custom', data: {} });
+  });
+
   it('sends no credential from a request address, in the spans, the trace or the page address', () => {
     const address = 'https://api.resgrid.com/hub?access_token=hunter2&callId=1#code=hunter2';
 

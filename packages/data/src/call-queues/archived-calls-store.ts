@@ -3,7 +3,9 @@ import type { ArchivedCallsResult, CallResultData, CallYearsResult } from '@resg
 import { create } from 'zustand';
 
 import { sortCallsNewestFirst } from '../calls/call-order';
+import { concealCall } from '../calls/protected-calls';
 import { unwrapList } from '../core/envelope';
+import { concealList, registerProtectedStore } from '../core/protected-rows';
 import { registerDataStoreReset } from '../core/reset';
 import { dataNow, getDataApiContext } from '../core/runtime';
 import { createSliceRunner, emptySliceMeta, type SliceMeta, type SliceRunner } from '../core/slices';
@@ -94,5 +96,9 @@ export const useArchivedCallsStore = create<ArchivedCallsState>()((set, get) => 
     },
   };
 });
+
+const concealCalls = concealList(concealCall);
+
+registerProtectedStore<ArchivedCallsState>(useArchivedCallsStore, (state) => ({ archivedCalls: concealCalls(state.archivedCalls) }));
 
 registerDataStoreReset<ArchivedCallsState>('archived-calls', useArchivedCallsStore, initialData, () => runner.invalidate());
