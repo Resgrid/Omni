@@ -612,6 +612,7 @@
       "ranked_from_location": "Ranked by response time to the call location.",
       "run_card_pick": "Run card",
       "set_location_to_rank": "Set the call location to see who is closest.",
+      "show_external": "Show external",
       "sort_closest": "Closest",
       "sort_name": "Name"
     },
@@ -1869,6 +1870,7 @@
     "call_set_as_current": "Call set as current call",
     "failed_to_open_maps": "Failed to open maps application",
     "failed_to_set_current_call": "Failed to set call as current call",
+    "layer_external": "External resources",
     "no_location_for_routing": "No location data available for routing",
     "pin_address": "Address",
     "pin_color": "Pin Color",
@@ -2210,7 +2212,10 @@
     "title": "Notes",
     "all_categories": "All",
     "open_hint": "Opens the note",
-    "not_found": "Note not found"
+    "not_found": "Note not found",
+    "delete_note": "Delete note",
+    "delete_success": "Note deleted",
+    "delete_error": "Couldn't delete the note. Please try again."
   },
   "notifications": {
     "inbox_unavailable": "The notification inbox is unavailable here.",
@@ -4218,6 +4223,8 @@
     "descending": "Descending",
     "dispatched": "Dispatched",
     "display_options": "Display Options",
+    "external_resources": "External resources",
+    "external_resources_hint": "Other organizations' units, personnel and stations. Applies to every widget on this board.",
     "filter_clear": "Clear ({{count}})",
     "filter_groups": "Groups",
     "filter_help_select": "Select groups or units to show only scheduled calls that include them. Leave empty to show all.",
@@ -4245,6 +4252,7 @@
     "severity_levels": "Severity Levels",
     "show_area": "Show Area",
     "show_calls": "Show Calls",
+    "show_external": "Show external resources",
     "show_linked_calls": "Show Linked Calls",
     "show_expiry": "Show Expiry Time",
     "show_headline": "Show Headline",
@@ -4564,6 +4572,7 @@
     "search_calls_placeholder": "Search calls...",
     "select_items_for_actions": "Select a call, unit, or personnel to enable context-aware actions",
     "set_status": "Set Status",
+    "show_external": "Show external",
     "showing_all_data": "Showing all data",
     "signalr_connected": "Connected",
     "signalr_update": "Real-time Update",

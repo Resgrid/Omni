@@ -1,13 +1,16 @@
 import { useCustomMapsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
-import { FullScreenLocationPicker, type PickedLocation, useLocationPickerContext } from '@resgrid/maps';
+import { FullScreenLocationPicker, MapLayerAnchor, type PickedLocation, useLocationPickerContext, useMapCapabilities } from '@resgrid/maps';
 import { chipHitSlop, Pressable, ScrollView, Text, View } from '@resgrid/ui';
 import React, { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { useDepartmentLayers } from '../hooks/use-department-layers';
 import { type FacilitySelection, useFacilityMapLayers, useFacilityMapListings } from '../hooks/use-facility-maps';
 import { type FacilityFeature, facilityMapKey, type FacilityOverlayLayer } from '../lib/facility-maps';
+import { DepartmentLayers } from './department-layers';
 import { FacilityMapsOverlay } from './facility-maps-overlay';
+import { MapLayersControl } from './map-layers-control';
 
 /** A room or region picked as the location: the call's indoor location (Core `IndoorMapZoneId` + `IndoorMapFloorId`). */
 export interface PickedFacilityLocation {
@@ -35,6 +38,13 @@ export interface FacilityLocationPickerProps {
   /** More map content (Dispatch's nearest-unit board). */
   overlay?: ReactNode;
 }
+
+/**
+ * Holds the department layers' place in the picker's map: shapes under the facility maps, point names under the
+ * nearest-unit board, whenever each of them loads.
+ */
+const AREAS_ANCHOR = 'location-picker-areas-anchor';
+const NAMES_ANCHOR = 'location-picker-names-anchor';
 
 /** Two points this close (about a metre) are the same place. */
 const SAME_PLACE_DEGREES = 0.00001;
@@ -70,10 +80,14 @@ const useMapKeyOfLevel = (floorId: string | null | undefined): string | null => 
  * The call form's map picker with the department's facility maps: choose a custom or indoor map (and a floor or layer),
  * see it over the map and tap a room or region — the pin goes to its centre, the footer names it, and confirming hands the
  * form the point, the room's name (for a blank address) and the indoor location. A tap elsewhere is an ordinary point.
+ * The department's map layers (`maps.layers`; imported KML/KMZ too) are drawn beneath, with a Layers button to switch them
+ * (the same session choice as the Map screen). They take no presses, so a tap on a shape still moves the pin.
  * Every app's call form uses it (the app layer registers it as the calls `LocationPicker`).
  */
 export const FacilityLocationPicker: React.FC<FacilityLocationPickerProps> = ({ isOpen, onClose, initial, onSelect, facilityMaps = false, initialIndoor = null, overlay }) => {
   const { t } = useTranslation();
+  const { layers: hasLayers } = useMapCapabilities();
+  const { layers: departmentLayers, toggleLayer } = useDepartmentLayers(isOpen && hasLayers);
   const listings = useFacilityMapListings(isOpen && facilityMaps);
   const initialMapKey = useMapKeyOfLevel(isOpen && facilityMaps ? initialIndoor?.floorId : null);
   const [chosen, setChosen] = useState<FacilitySelection | null>(null);
@@ -145,10 +159,18 @@ export const FacilityLocationPicker: React.FC<FacilityLocationPickerProps> = ({ 
       selectionLabel={effective ? roomLabel(effective) : null}
       overlay={
         <>
+          {hasLayers ? (
+            <>
+              <MapLayerAnchor id={AREAS_ANCHOR} belowLabels />
+              <MapLayerAnchor id={NAMES_ANCHOR} />
+              <DepartmentLayers layers={departmentLayers} enabled layerIdPrefix="location-picker-layer" offlineIdPrefix="location-picker-offline-layers" belowLayerID={AREAS_ANCHOR} labelsBelowLayerID={NAMES_ANCHOR} />
+            </>
+          ) : null}
           {showToolbar ? <PickerFacilityLayers layers={layers} selectedFeatureId={highlighted} onPick={setPicked} /> : null}
           {overlay}
         </>
       }
+      controls={departmentLayers.length > 0 ? <MapLayersControl departmentLayers={departmentLayers} onToggleLayer={toggleLayer} testID="location-picker-layers" /> : undefined}
       toolbar={
         showToolbar ? (
           <PickerFacilityToolbar

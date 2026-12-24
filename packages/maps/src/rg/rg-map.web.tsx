@@ -38,6 +38,7 @@ import type {
   LayerType,
   LineLayerProps,
   MapImageEntry,
+  MapLayerAnchorProps,
   MapPressEvent,
   MapViewProps,
   MapViewRef,
@@ -898,6 +899,21 @@ const useWebLayer = (type: LayerType, props: AnyLayerProps): null => {
 
 export function LineLayer(props: LineLayerProps) {
   return useWebLayer('line', props);
+}
+
+/**
+ * An empty layer that holds a place in the drawing order. Mount it before the content that belongs above it; layers that
+ * load later (`belowLayerID={id}`) still go under that content instead of on top of everything drawn so far.
+ */
+export function MapLayerAnchor({ id, belowLabels }: MapLayerAnchorProps) {
+  const sourceId = `${id}-source`;
+  const ready = useWebSource(sourceId, () => ({ type: 'geojson', data: EMPTY_COLLECTION }), []);
+
+  return (
+    <SourceContext.Provider value={ready ? sourceId : null}>
+      <LineLayer id={id} belowLabels={belowLabels} />
+    </SourceContext.Provider>
+  );
 }
 
 export function FillLayer(props: FillLayerProps) {

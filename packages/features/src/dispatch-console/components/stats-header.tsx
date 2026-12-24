@@ -6,6 +6,7 @@ import { AlertTriangle, CalendarClock, Clock, CloudLightning, Phone, Timer, Truc
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useDashboardViewStore } from '../hooks/use-dashboard-view-store';
 import type { ConsoleStats } from '../lib/console-stats';
 
 /** A tile's colour on a light and a dark surface: the icon square and value, and the tile's wash behind them. */
@@ -101,7 +102,8 @@ LiveClock.displayName = 'LiveClock';
  */
 const UnitTimersTile: React.FC<{ compact: boolean; onPress?: () => void }> = React.memo(({ compact, onPress }) => {
   const { t } = useTranslation();
-  const { annotated } = useUnitAlerts();
+  const showExternal = useDashboardViewStore((state) => state.showExternal);
+  const { annotated } = useUnitAlerts({ hideExternal: !showExternal });
   const summary = useMemo(() => summarizeUnitAlerts(annotated), [annotated]);
 
   if (summary.unacknowledged === 0) return null;

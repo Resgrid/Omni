@@ -612,6 +612,7 @@
       "ranked_from_location": "Ordinati per tempo di intervento verso il luogo della chiamata.",
       "run_card_pick": "Piano di risposta",
       "set_location_to_rank": "Imposta il luogo della chiamata per vedere chi è più vicino.",
+      "show_external": "Mostra esterni",
       "sort_closest": "Più vicini",
       "sort_name": "Nome"
     },
@@ -1869,6 +1870,7 @@
     "call_set_as_current": "Chiamata impostata come chiamata corrente",
     "failed_to_open_maps": "Impossibile aprire l'applicazione mappe",
     "failed_to_set_current_call": "Impossibile impostare la chiamata come corrente",
+    "layer_external": "Risorse esterne",
     "no_location_for_routing": "Nessun dato di posizione disponibile per la navigazione",
     "pin_address": "Indirizzo",
     "pin_color": "Colore pin",
@@ -2210,7 +2212,10 @@
     "title": "Note",
     "all_categories": "Tutte",
     "open_hint": "Apre la nota",
-    "not_found": "Nota non trovata"
+    "not_found": "Nota non trovata",
+    "delete_note": "Elimina nota",
+    "delete_success": "Nota eliminata",
+    "delete_error": "Impossibile eliminare la nota. Riprova."
   },
   "notifications": {
     "inbox_unavailable": "La posta in arrivo delle notifiche non è disponibile qui.",
@@ -4218,6 +4223,8 @@
     "descending": "Decrescente",
     "dispatched": "Inviati",
     "display_options": "Opzioni di visualizzazione",
+    "external_resources": "Risorse esterne",
+    "external_resources_hint": "Unità, personale e stazioni di altre organizzazioni. Vale per tutti i widget di questa bacheca.",
     "filter_clear": "Cancella ({{count}})",
     "filter_groups": "Gruppi",
     "filter_help_select": "Seleziona gruppi o unità per mostrare solo le chiamate programmate che li includono. Lascia vuoto per mostrare tutte.",
@@ -4245,6 +4252,7 @@
     "severity_levels": "Livelli di gravità",
     "show_area": "Mostra area",
     "show_calls": "Mostra chiamate",
+    "show_external": "Mostra risorse esterne",
     "show_linked_calls": "Mostra chiamate collegate",
     "show_expiry": "Mostra scadenza",
     "show_headline": "Mostra titolo",
@@ -4564,6 +4572,7 @@
     "search_calls_placeholder": "Cerca interventi...",
     "select_items_for_actions": "Seleziona un intervento, un'unità o personale per abilitare le azioni contestuali",
     "set_status": "Imposta stato",
+    "show_external": "Mostra esterni",
     "showing_all_data": "Visualizzazione di tutti i dati",
     "signalr_connected": "Connesso",
     "signalr_update": "Aggiornamento in tempo reale",

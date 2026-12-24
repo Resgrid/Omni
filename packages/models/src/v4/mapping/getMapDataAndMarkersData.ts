@@ -19,6 +19,8 @@ export class MapMakerInfoData {
   public Color: string = '';
   public Type: number = 0;
   public IsLinkedCall?: boolean;
+  /** A unit, member or station of another organization (see core `external-resources`); undefined from older servers. */
+  public IsExternal?: boolean;
   public Marker?: string = '';
   public PoiImage: string = '';
   public PoiTypeId?: number | null = null;

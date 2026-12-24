@@ -2,5 +2,8 @@
   "notes.all_categories": "All",
   "notes.details.expires": "Expires",
   "notes.open_hint": "Opens the note",
-  "notes.not_found": "Note not found"
+  "notes.not_found": "Note not found",
+  "notes.delete_note": "Delete note",
+  "notes.delete_success": "Note deleted",
+  "notes.delete_error": "Couldn't delete the note. Please try again."
 }

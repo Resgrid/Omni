@@ -1,3 +1,4 @@
+import { isExternal } from '@resgrid/core/utils/external-resources';
 import {
   type CallPersonCandidate,
   type CallResourceLists,
@@ -7,7 +8,7 @@ import {
   isUnitOnCall as isUnitOnCallLists,
   matchesCallQuery,
 } from '@resgrid/features/calls';
-import type { CallResultData, PersonnelInfoResultData, UnitInfoResultData } from '@resgrid/models';
+import type { CallResultData, MapMakerInfoData, PersonnelInfoResultData, UnitInfoResultData } from '@resgrid/models';
 
 import { isPersonAvailable, isUnitAvailable } from './console-stats';
 
@@ -35,15 +36,19 @@ export const isPersonOnCall = (person: CallPersonCandidate, filter: ConsoleCallF
 export interface ResourceFilterOptions {
   query: string;
   availableOnly: boolean;
+  /** Other organizations' resources, off by default. One working the filtered call is listed there either way. */
+  showExternal: boolean;
   callFilter: ConsoleCallFilter | null;
 }
 
 /** The units panel's rows: on the filtered call (when filtering), matching the search, available only when toggled. */
-export const filterConsoleUnits = (units: readonly UnitInfoResultData[], { query, availableOnly, callFilter }: ResourceFilterOptions): UnitInfoResultData[] => {
+export const filterConsoleUnits = (units: readonly UnitInfoResultData[], { query, availableOnly, showExternal, callFilter }: ResourceFilterOptions): UnitInfoResultData[] => {
   const needle = query.trim().toLowerCase();
 
   return units.filter((unit) => {
     if (callFilter && !isUnitOnCall(unit, callFilter)) return false;
+
+    if (!callFilter && !showExternal && isExternal(unit)) return false;
 
     if (availableOnly && !isUnitAvailable(unit)) return false;
 
@@ -55,11 +60,13 @@ export const filterConsoleUnits = (units: readonly UnitInfoResultData[], { query
 };
 
 /** The personnel panel's rows, filtered like the units. */
-export const filterConsolePersonnel = (personnel: readonly PersonnelInfoResultData[], { query, availableOnly, callFilter }: ResourceFilterOptions): PersonnelInfoResultData[] => {
+export const filterConsolePersonnel = (personnel: readonly PersonnelInfoResultData[], { query, availableOnly, showExternal, callFilter }: ResourceFilterOptions): PersonnelInfoResultData[] => {
   const needle = query.trim().toLowerCase();
 
   return personnel.filter((person) => {
     if (callFilter && !isPersonOnCall(person, callFilter)) return false;
+
+    if (!callFilter && !showExternal && isExternal(person)) return false;
 
     if (availableOnly && !isPersonAvailable(person)) return false;
 
@@ -69,6 +76,27 @@ export const filterConsolePersonnel = (personnel: readonly PersonnelInfoResultDa
       lower(value).includes(needle)
     );
   });
+};
+
+/**
+ * The console map's pins: everything but other organizations' units, members and stations, unless they are shown. Those
+ * working the filtered call stay on the map, as they stay in the panels.
+ */
+export const filterConsolePins = (
+  pins: readonly MapMakerInfoData[],
+  units: readonly UnitInfoResultData[],
+  personnel: readonly PersonnelInfoResultData[],
+  { showExternal, callFilter }: Pick<ResourceFilterOptions, 'showExternal' | 'callFilter'>
+): readonly MapMakerInfoData[] => {
+  if (showExternal || !pins.some(isExternal)) return pins;
+
+  // Core's pin ids: `u<UnitId>` for a unit, `p<UserId>` for a member.
+  const onCall = new Set([
+    ...units.flatMap((unit) => (isExternal(unit) && isUnitOnCall(unit, callFilter) ? [`u${unit.UnitId}`] : [])),
+    ...personnel.flatMap((person) => (isExternal(person) && isPersonOnCall(person, callFilter) ? [`p${person.UserId}`] : [])),
+  ]);
+
+  return pins.filter((pin) => !isExternal(pin) || onCall.has(String(pin.Id)));
 };
 
 export interface UnitCrew {

@@ -612,6 +612,7 @@
       "ranked_from_location": "Nach Ausrückzeit zum Einsatzort sortiert.",
       "run_card_pick": "Alarmierungsplan",
       "set_location_to_rank": "Einsatzort festlegen, um zu sehen, wer am nächsten ist.",
+      "show_external": "Externe anzeigen",
       "sort_closest": "Nächste",
       "sort_name": "Name"
     },
@@ -1869,6 +1870,7 @@
     "call_set_as_current": "Anruf als aktuellen Anruf gesetzt",
     "failed_to_open_maps": "Kartenanwendung konnte nicht geöffnet werden",
     "failed_to_set_current_call": "Anruf konnte nicht als aktueller Anruf gesetzt werden",
+    "layer_external": "Externe Ressourcen",
     "no_location_for_routing": "Keine Standortdaten für die Navigation verfügbar",
     "pin_address": "Adresse",
     "pin_color": "Pin-Farbe",
@@ -2210,7 +2212,10 @@
     "title": "Notizen",
     "all_categories": "Alle",
     "open_hint": "Öffnet die Notiz",
-    "not_found": "Notiz nicht gefunden"
+    "not_found": "Notiz nicht gefunden",
+    "delete_note": "Notiz löschen",
+    "delete_success": "Notiz gelöscht",
+    "delete_error": "Die Notiz konnte nicht gelöscht werden. Bitte versuchen Sie es erneut."
   },
   "notifications": {
     "inbox_unavailable": "Der Benachrichtigungseingang ist hier nicht verfügbar.",
@@ -4218,6 +4223,8 @@
     "descending": "Absteigend",
     "dispatched": "Alarmiert",
     "display_options": "Anzeigeoptionen",
+    "external_resources": "Externe Ressourcen",
+    "external_resources_hint": "Einheiten, Personal und Wachen anderer Organisationen. Gilt für alle Widgets dieser Tafel.",
     "filter_clear": "Löschen ({{count}})",
     "filter_groups": "Gruppen",
     "filter_help_select": "Wählen Sie Gruppen oder Einheiten, um nur geplante Anrufe anzuzeigen, die diese enthalten. Leer lassen, um alle anzuzeigen.",
@@ -4245,6 +4252,7 @@
     "severity_levels": "Schweregrade",
     "show_area": "Gebiet anzeigen",
     "show_calls": "Einsätze anzeigen",
+    "show_external": "Externe Ressourcen anzeigen",
     "show_linked_calls": "Verknüpfte Einsätze anzeigen",
     "show_expiry": "Ablaufzeit anzeigen",
     "show_headline": "Überschrift anzeigen",
@@ -4564,6 +4572,7 @@
     "search_calls_placeholder": "Einsätze durchsuchen...",
     "select_items_for_actions": "Wählen Sie einen Einsatz, eine Einheit oder Personal aus, um kontextbezogene Aktionen zu aktivieren",
     "set_status": "Status setzen",
+    "show_external": "Externe anzeigen",
     "showing_all_data": "Alle Daten werden angezeigt",
     "signalr_connected": "Verbunden",
     "signalr_update": "Echtzeit-Aktualisierung",

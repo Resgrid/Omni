@@ -612,6 +612,7 @@
       "ranked_from_location": "Uporządkowane według czasu dotarcia na miejsce zgłoszenia.",
       "run_card_pick": "Plan zadysponowania",
       "set_location_to_rank": "Ustaw miejsce zgłoszenia, aby zobaczyć, kto jest najbliżej.",
+      "show_external": "Pokaż zewnętrzne",
       "sort_closest": "Najbliżsi",
       "sort_name": "Nazwa"
     },
@@ -1869,6 +1870,7 @@
     "call_set_as_current": "Zgłoszenie ustawione jako bieżące",
     "failed_to_open_maps": "Nie udało się otworzyć aplikacji map",
     "failed_to_set_current_call": "Nie udało się ustawić zgłoszenia jako bieżące",
+    "layer_external": "Zasoby zewnętrzne",
     "no_location_for_routing": "Brak danych lokalizacji do nawigacji",
     "pin_address": "Adres",
     "pin_color": "Kolor pinezki",
@@ -2210,7 +2212,10 @@
     "title": "Notatki",
     "all_categories": "Wszystkie",
     "open_hint": "Otwiera notatkę",
-    "not_found": "Nie znaleziono notatki"
+    "not_found": "Nie znaleziono notatki",
+    "delete_note": "Usuń notatkę",
+    "delete_success": "Notatka usunięta",
+    "delete_error": "Nie udało się usunąć notatki. Spróbuj ponownie."
   },
   "notifications": {
     "inbox_unavailable": "Skrzynka powiadomień jest tutaj niedostępna.",
@@ -4218,6 +4223,8 @@
     "descending": "Malejąco",
     "dispatched": "Zadysponowane",
     "display_options": "Opcje wyświetlania",
+    "external_resources": "Zasoby zewnętrzne",
+    "external_resources_hint": "Jednostki, personel i stacje innych organizacji. Dotyczy wszystkich widżetów tej tablicy.",
     "filter_clear": "Wyczyść ({{count}})",
     "filter_groups": "Grupy",
     "filter_help_select": "Wybierz grupy lub jednostki, aby wyświetlić tylko zaplanowane wezwania, które je obejmują. Pozostaw puste, aby wyświetlić wszystkie.",
@@ -4245,6 +4252,7 @@
     "severity_levels": "Poziomy ważności",
     "show_area": "Pokaż obszar",
     "show_calls": "Pokaż zgłoszenia",
+    "show_external": "Pokaż zasoby zewnętrzne",
     "show_linked_calls": "Pokaż powiązane zgłoszenia",
     "show_expiry": "Pokaż czas wygaśnięcia",
     "show_headline": "Pokaż nagłówek",
@@ -4564,6 +4572,7 @@
     "search_calls_placeholder": "Szukaj zgłoszeń...",
     "select_items_for_actions": "Wybierz zgłoszenie, jednostkę lub personel, aby włączyć akcje kontekstowe",
     "set_status": "Ustaw status",
+    "show_external": "Pokaż zewnętrzne",
     "showing_all_data": "Wyświetlanie wszystkich danych",
     "signalr_connected": "Połączono",
     "signalr_update": "Aktualizacja w czasie rzeczywistym",

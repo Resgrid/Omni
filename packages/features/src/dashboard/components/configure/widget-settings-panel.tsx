@@ -1,3 +1,4 @@
+import { hasExternal } from '@resgrid/core/utils/external-resources';
 import { useCallsStore, useMessagesStore, usePersonnelStore, useUnitsStore } from '@resgrid/data';
 import { useFacilityMapLayers, useFacilityMapListings } from '@resgrid/features/map/hooks/use-facility-maps';
 import { facilityMapKey, parseFacilityMapKey } from '@resgrid/features/map/lib/facility-maps';
@@ -50,6 +51,28 @@ const useGroupOptions = (): MultiSelectOption[] => {
     if (groups.length === 0) void usePersonnelStore.getState().fetchGroups();
   }, [groups.length]);
   return useMemo(() => groups.map((group) => ({ id: String(group.GroupId), label: group.Name })), [groups]);
+};
+
+/**
+ * The board-wide "Show external resources" switch, in the settings of each widget it changes. Only for departments with an
+ * external group (or a board that already shows them).
+ */
+const ExternalResources: React.FC = () => {
+  const { t } = useTranslation();
+  const [settings, update] = useSection('board');
+  const groups = usePersonnelStore((state) => state.groups);
+
+  useEffect(() => {
+    if (groups.length === 0) void usePersonnelStore.getState().fetchGroups();
+  }, [groups.length]);
+
+  if (!settings.showExternal && !hasExternal(groups)) return null;
+
+  return (
+    <SettingsSection title={t('configure.external_resources')} description={t('configure.external_resources_hint')}>
+      <SettingSwitch label={t('configure.show_external')} value={settings.showExternal} onChange={(showExternal) => update({ showExternal })} testID="setting-board-showExternal" />
+    </SettingsSection>
+  );
 };
 
 const PersonnelPanel: React.FC = () => {
@@ -509,13 +532,28 @@ export const WidgetSettingsPanel: React.FC<{ type: WidgetType }> = ({ type }) =>
   const { t } = useTranslation();
   switch (type) {
     case 'personnel':
-      return <PersonnelPanel />;
+      return (
+        <>
+          <PersonnelPanel />
+          <ExternalResources />
+        </>
+      );
     case 'units':
-      return <UnitsPanel />;
+      return (
+        <>
+          <UnitsPanel />
+          <ExternalResources />
+        </>
+      );
     case 'calls':
       return <CallsPanel />;
     case 'map':
-      return <MapPanel />;
+      return (
+        <>
+          <MapPanel />
+          <ExternalResources />
+        </>
+      );
     case 'weather':
       return <WeatherPanel />;
     case 'notes':
@@ -523,11 +561,26 @@ export const WidgetSettingsPanel: React.FC<{ type: WidgetType }> = ({ type }) =>
     case 'time':
       return <TimePanel />;
     case 'personnel_status_summary':
-      return <StatusSummaryPanel section="personnelStatusSummary" />;
+      return (
+        <>
+          <StatusSummaryPanel section="personnelStatusSummary" />
+          <ExternalResources />
+        </>
+      );
     case 'personnel_staffing_summary':
-      return <StatusSummaryPanel section="personnelStaffingSummary" />;
+      return (
+        <>
+          <StatusSummaryPanel section="personnelStaffingSummary" />
+          <ExternalResources />
+        </>
+      );
     case 'units_summary':
-      return <UnitsSummaryPanel />;
+      return (
+        <>
+          <UnitsSummaryPanel />
+          <ExternalResources />
+        </>
+      );
     case 'calls_summary':
       return <CallsSummaryPanel />;
     case 'weather_alerts':
@@ -536,9 +589,12 @@ export const WidgetSettingsPanel: React.FC<{ type: WidgetType }> = ({ type }) =>
       return <ScheduledCallsPanel />;
     case 'unit_alerts':
       return (
-        <SettingsSection title={t('configure.options')} testID="configure-unit-alerts-hint">
-          <Text className="text-sm text-typography-600">{t('dashboard.unit_alerts_hint')}</Text>
-        </SettingsSection>
+        <>
+          <SettingsSection title={t('configure.options')} testID="configure-unit-alerts-hint">
+            <Text className="text-sm text-typography-600">{t('dashboard.unit_alerts_hint')}</Text>
+          </SettingsSection>
+          <ExternalResources />
+        </>
       );
     case 'shift_roster':
       return (

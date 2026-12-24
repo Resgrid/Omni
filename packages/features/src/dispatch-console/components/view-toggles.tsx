@@ -1,7 +1,9 @@
+import { hasExternal } from '@resgrid/core/utils/external-resources';
+import { usePersonnelStore, useUnitsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { CHIP_HIT_SLOP, HStack, Pressable, Text, useFormFactor, useThemeColors } from '@resgrid/ui';
 import type { LucideIcon } from 'lucide-react-native';
-import { LayoutList, ListFilter } from 'lucide-react-native';
+import { Building2, LayoutList, ListFilter } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -34,18 +36,27 @@ export interface ViewTogglesProps {
   inHeader?: boolean;
 }
 
-/** "Available only" and "Single list" (units and personnel in one panel) for the console's resource panels. */
+/**
+ * "Available only", "Single list" (units and personnel in one panel) and, for departments that have some, "Show external"
+ * (other organizations' units and personnel) for the console's resource panels, map, counts and timers.
+ */
 export const ViewToggles: React.FC<ViewTogglesProps> = ({ inHeader = false }) => {
   const { t } = useTranslation();
   const { isPhone } = useFormFactor();
   const availableOnly = useDashboardViewStore((state) => state.availableOnly);
   const singleList = useDashboardViewStore((state) => state.singleList);
+  const showExternal = useDashboardViewStore((state) => state.showExternal);
+  const hasExternalUnits = useUnitsStore((state) => hasExternal(state.unitInfos));
+  const hasExternalPersonnel = usePersonnelStore((state) => hasExternal(state.personnel));
   const iconOnly = inHeader && isPhone;
 
   return (
     <HStack className={inHeader ? 'items-center' : 'flex-wrap items-center px-2 pt-2'} testID="console-view-toggles">
       <Toggle label={t('dispatch.available_only')} icon={ListFilter} active={availableOnly} iconOnly={iconOnly} onPress={() => useDashboardViewStore.getState().toggleAvailableOnly()} testID="toggle-available-only" />
       <Toggle label={t('dispatch.single_list')} icon={LayoutList} active={singleList} iconOnly={iconOnly} onPress={() => useDashboardViewStore.getState().toggleSingleList()} testID="toggle-single-list" />
+      {hasExternalUnits || hasExternalPersonnel ? (
+        <Toggle label={t('dispatch.show_external')} icon={Building2} active={showExternal} iconOnly={iconOnly} onPress={() => useDashboardViewStore.getState().toggleShowExternal()} testID="toggle-show-external" />
+      ) : null}
     </HStack>
   );
 };

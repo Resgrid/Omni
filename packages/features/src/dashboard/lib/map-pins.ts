@@ -1,3 +1,4 @@
+import { ownUnlessShown } from '@resgrid/core/utils/external-resources';
 import type { MapMakerInfoData } from '@resgrid/models';
 
 import type { MapWidgetSettings } from './widget-settings';
@@ -5,9 +6,16 @@ import type { MapWidgetSettings } from './widget-settings';
 /** Core pin types (`MapMakerInfoData.Type`). */
 export const PIN_TYPE = { Call: 0, Unit: 1, Station: 2, Personnel: 3 } as const;
 
-/** The pins the map widget draws: the pin kinds the board turned off are dropped (BigBoard ignored these settings). */
-export function filterMapPins(pins: readonly MapMakerInfoData[], settings: Pick<MapWidgetSettings, 'showCalls' | 'showLinkedCalls' | 'showUnits' | 'showStations' | 'showPersonnel'>): MapMakerInfoData[] {
-  return pins.filter((pin) => {
+/**
+ * The pins the map widget draws: the pin kinds the board turned off are dropped (BigBoard ignored these settings), and
+ * other organizations' units, people and stations unless the board shows them.
+ */
+export function filterMapPins(
+  pins: readonly MapMakerInfoData[],
+  settings: Pick<MapWidgetSettings, 'showCalls' | 'showLinkedCalls' | 'showUnits' | 'showStations' | 'showPersonnel'>,
+  showExternal: boolean = true
+): MapMakerInfoData[] {
+  return ownUnlessShown(pins, showExternal).filter((pin) => {
     if (!Number.isFinite(pin.Latitude) || !Number.isFinite(pin.Longitude) || (pin.Latitude === 0 && pin.Longitude === 0)) return false;
     switch (pin.Type) {
       case PIN_TYPE.Call:

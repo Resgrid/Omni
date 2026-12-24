@@ -1,9 +1,10 @@
-import type { NewNoteInput, NoteCategoryResult, NoteResult, NotesResult, SaveNoteResult } from '@resgrid/models';
+import type { DeleteNoteResult, NewNoteInput, NoteCategoryResult, NoteResult, NotesResult, SaveNoteResult } from '@resgrid/models';
 
 import { type ApiContext, cachedRequest, type CachedRequestOptions, defineEndpoints, request, type RequestOptions } from '../../core';
 
 /** Core v4 endpoints for notes (Notes). The contract test checks every entry against Swagger. */
 export const notesEndpoints = defineEndpoints('notes', {
+  deleteNote: { method: 'DELETE', path: '/Notes/DeleteNote', query: ['noteId'] },
   getAllNotes: { method: 'GET', path: '/Notes/GetAllNotes', cacheTtlMs: 15 * 60 * 1000 },
   getAllUnexpiredNotesByCategory: { method: 'GET', path: '/Notes/GetAllUnexpiredNotesByCategory', query: ['category', 'includeUnCategorized'] },
   getDispatchNote: { method: 'GET', path: '/Notes/GetDispatchNote', cacheTtlMs: 15 * 60 * 1000 },
@@ -13,6 +14,9 @@ export const notesEndpoints = defineEndpoints('notes', {
 });
 
 const E = notesEndpoints;
+
+/** Deletes a department note (admins, or its author; see `NoteResultData.CanDelete`). `DELETE /Notes/DeleteNote`. */
+export const deleteNote = (ctx: ApiContext, params: { noteId: number | string }, options?: RequestOptions): Promise<DeleteNoteResult> => request<DeleteNoteResult>(ctx, E.deleteNote, { params }, options);
 
 /** Gets all notes for a department. `GET /Notes/GetAllNotes` (cached) — legacy: BDIRU. */
 export const getAllNotes = (ctx: ApiContext, options?: CachedRequestOptions): Promise<NotesResult> => cachedRequest<NotesResult>(ctx, E.getAllNotes, {}, options);

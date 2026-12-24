@@ -37,6 +37,7 @@ import type {
   LayerType,
   LineLayerProps,
   MapImageEntry,
+  MapLayerAnchorProps,
   MapPressEvent,
   MapViewProps,
   MapViewRef,
@@ -393,6 +394,20 @@ function NativeLayer({ layer }: { layer: LayerProps }) {
 
 export function LineLayer(props: LineLayerProps & InjectedSource) {
   return <NativeLayer layer={useNativeLayerProps('line', props)} />;
+}
+
+/**
+ * An empty layer that holds a place in the drawing order. Mount it before the content that belongs above it; layers that
+ * load later (`belowLayerID={id}`) still go under that content instead of on top of everything drawn so far.
+ */
+export function MapLayerAnchor({ id, belowLabels }: MapLayerAnchorProps) {
+  const revision = useStyleRevision();
+
+  return (
+    <GeoJSONSource key={`${id}:${revision}`} id={`${id}-source`} data={EMPTY_COLLECTION}>
+      <LineLayer id={id} belowLabels={belowLabels} />
+    </GeoJSONSource>
+  );
 }
 
 export function FillLayer(props: FillLayerProps & InjectedSource) {

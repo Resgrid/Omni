@@ -6,7 +6,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
 
 import { FacilityLocationPicker } from '../components/facility-location-picker';
+import { useMapViewStore } from '../hooks/use-map-view-store';
 import { CONTROL_ROOM, facilityMapsState, TANK_YARD } from './facility-fixtures';
+
+const mockCapabilities = { layers: true, customIndoor: true, navigationInApp: false };
 
 // A stand-in for the full-screen picker that keeps its contract: the pin, the picker context for the overlay and the
 // toolbar (a room's pick moves the pin and owns the tap), the footer label and Confirm.
@@ -27,6 +30,7 @@ jest.mock('@resgrid/maps', () => {
     onLocationSelected,
     onLocationChange,
     overlay,
+    controls,
     toolbar,
     selectionLabel,
   }: {
@@ -35,6 +39,7 @@ jest.mock('@resgrid/maps', () => {
     onLocationSelected: (location: MockLocation & { address?: string }) => void;
     onLocationChange?: (location: MockLocation | null) => void;
     overlay?: unknown;
+    controls?: unknown;
     toolbar?: unknown;
     selectionLabel?: string | null;
   }) => {
@@ -52,6 +57,7 @@ jest.mock('@resgrid/maps', () => {
         { testID: 'mock-picker' },
         mockReact.createElement(Pressable, { testID: 'mock-picker-map', onPress: () => setLocation({ latitude: 35.5, longitude: -106.1 }) }),
         overlay,
+        controls,
         toolbar,
         mockReact.createElement(Text, { testID: 'mock-picker-label' }, selectionLabel ?? 'street address'),
         mockReact.createElement(Pressable, { testID: 'mock-picker-confirm', onPress: () => location && onLocationSelected({ ...location, address: 'street address' }) })
@@ -64,6 +70,20 @@ jest.mock('@resgrid/maps', () => {
     isSafeMapUrl: jest.requireActual('@resgrid/maps/provider/url-safety').isSafeMapUrl,
     mockFitBounds,
     FullScreenLocationPicker,
+    useMapCapabilities: () => mockCapabilities,
+    MapLayerAnchor: ({ id }: { id: string }) => mockReact.createElement(View, { testID: `mock-anchor-${id}` }),
+    GeoJsonMapLayer: ({ id, belowLayerID, labelsBelowLayerID, onFeaturePress }: { id: string; belowLayerID?: string; labelsBelowLayerID?: string; onFeaturePress?: unknown }) =>
+      mockReact.createElement(Text, { testID: `mock-${id}` }, JSON.stringify({ belowLayerID, labelsBelowLayerID, takesPresses: onFeaturePress !== undefined })),
+    OfflineDepartmentLayers: () => mockReact.createElement(View, { testID: 'mock-offline-layers' }),
+    MapLayersButton: ({ onPress, testID }: { onPress: () => void; testID?: string }) => mockReact.createElement(Pressable, { onPress, testID }),
+    MapLayersSheet: ({ isOpen, layers, onToggle, facilityMaps }: { isOpen: boolean; layers: { Id: string; Name: string }[]; onToggle: (id: string) => void; facilityMaps?: unknown }) =>
+      isOpen
+        ? mockReact.createElement(
+            View,
+            { testID: facilityMaps ? 'mock-sheet-with-facility-maps' : 'mock-sheet' },
+            layers.map((layer) => mockReact.createElement(Pressable, { key: layer.Id, testID: `mock-toggle-${layer.Id}`, onPress: () => onToggle(layer.Id) }))
+          )
+        : null,
     useLocationPickerContext: () => mockReact.useContext(MockContext),
     CustomMapRasterLayer: ({ layer, onRegionPress }: { layer: { IndoorMapFloorId: string; Regions?: MockZone[] }; onRegionPress?: (id: string) => void }) =>
       mockReact.createElement(
@@ -89,11 +109,37 @@ const mocks = {
   fetchCustomMap: jest.fn(async () => undefined),
   fetchIndoorMap: jest.fn(async () => undefined),
   fetchIndoorFloor: jest.fn(async () => undefined),
+  fetchActiveLayers: jest.fn(async () => undefined),
+  fetchMapLayers: jest.fn(async () => undefined),
+  fetchLayerGeoJSON: jest.fn(async () => null),
+};
+
+const ZONES = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-106.6, 35],
+            [-106, 35],
+            [-106, 36],
+            [-106.6, 35],
+          ],
+        ],
+      },
+      properties: { name: 'North sector' },
+    },
+  ],
 };
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useCustomMapsStore.setState({ ...facilityMapsState(), ...mocks });
+  mockCapabilities.layers = true;
+  useMapViewStore.getState().reset();
+  useCustomMapsStore.setState({ ...facilityMapsState(), ...mocks, activeLayers: [], mapLayers: [], layerGeoJSON: {} });
 });
 
 const renderPicker = async (props: Partial<React.ComponentProps<typeof FacilityLocationPicker>> = {}) => {
@@ -173,5 +219,57 @@ describe('FacilityLocationPicker', () => {
     await renderPicker({ facilityMaps: false });
     expect(screen.queryByTestId('facility-picker-toolbar')).toBeNull();
     expect(mocks.fetchCustomMaps).not.toHaveBeenCalled();
+  });
+});
+
+describe('FacilityLocationPicker department layers', () => {
+  const activeLayer = { Id: 'L1', Name: 'Sectors', LayerSource: 'maplayer', Type: 0, Color: '#ff8800', IsSearchable: false, IsOnByDefault: true };
+
+  beforeEach(() => useCustomMapsStore.setState({ activeLayers: [activeLayer], layerGeoJSON: { L1: ZONES } }));
+
+  it('draws them under the facility maps and the nearest-unit board, without taking presses', async () => {
+    const onSelect = await renderPicker({ facilityMaps: false });
+    expect(mocks.fetchActiveLayers).toHaveBeenCalled();
+
+    const drawn = JSON.parse(String(screen.getByTestId('mock-location-picker-layer-L1').props.children));
+    expect(drawn).toEqual({ belowLayerID: 'location-picker-areas-anchor', labelsBelowLayerID: 'location-picker-names-anchor', takesPresses: false });
+    expect(screen.getByTestId('mock-anchor-location-picker-areas-anchor')).toBeTruthy();
+
+    // A tap on the shape is a tap on the map: the pin moves.
+    await fireEvent.press(screen.getByTestId('mock-picker-map'));
+    await fireEvent.press(screen.getByTestId('mock-picker-confirm'));
+    expect(onSelect).toHaveBeenCalledWith({ latitude: 35.5, longitude: -106.1, address: 'street address' });
+  });
+
+  it('leaves a facility room its own tap while the layers are drawn', async () => {
+    const onSelect = await renderPicker();
+    await fireEvent.press(screen.getByTestId('facility-picker-map-indoor:bldg-a'));
+    expect(screen.getByTestId('mock-location-picker-layer-L1')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('mock-zone-control'));
+    await fireEvent.press(screen.getByTestId('mock-picker-confirm'));
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ indoor: expect.objectContaining({ zoneId: 'control' }) }));
+  });
+
+  it('switches a layer off and on from the Layers button; facility maps stay in the picker’s own chooser', async () => {
+    await renderPicker();
+    await fireEvent.press(screen.getByTestId('location-picker-layers-button'));
+    expect(screen.getByTestId('mock-sheet')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('mock-toggle-L1'));
+    expect(screen.queryByTestId('mock-location-picker-layer-L1')).toBeNull();
+    await fireEvent.press(screen.getByTestId('mock-toggle-L1'));
+    expect(screen.getByTestId('mock-location-picker-layer-L1')).toBeTruthy();
+  });
+
+  it('draws nothing and offers no button without maps.layers, and no button without layers', async () => {
+    mockCapabilities.layers = false;
+    await renderPicker();
+    expect(mocks.fetchActiveLayers).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('mock-location-picker-layer-L1')).toBeNull();
+    expect(screen.queryByTestId('location-picker-layers-button')).toBeNull();
+
+    mockCapabilities.layers = true;
+    useCustomMapsStore.setState({ activeLayers: [] });
+    await renderPicker();
+    expect(screen.queryByTestId('location-picker-layers-button')).toBeNull();
   });
 });

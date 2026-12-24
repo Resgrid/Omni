@@ -19,6 +19,10 @@ export interface OfflineDepartmentLayersProps {
   excludeLayerIds?: readonly string[];
   showLabels?: boolean;
   idPrefix?: string;
+  /** Draw the shapes below this layer (a `MapLayerAnchor`), also when they load after what is above it. */
+  belowLayerID?: string;
+  /** The same for the name labels, which can go above content the shapes go under. */
+  labelsBelowLayerID?: string;
 }
 
 export const OFFLINE_LAYERS_SECTION = 'layers';
@@ -61,7 +65,7 @@ export const offlineDepartmentLayerIds = (idPrefix: string = DEFAULT_ID_PREFIX):
   return [ids.labels, ids.points, ids.line, ids.fill];
 };
 
-export const OfflineDepartmentLayers: React.FC<OfflineDepartmentLayersProps> = ({ visibleLayerIds, excludeLayerIds, showLabels = true, idPrefix = DEFAULT_ID_PREFIX }) => {
+export const OfflineDepartmentLayers: React.FC<OfflineDepartmentLayersProps> = ({ visibleLayerIds, excludeLayerIds, showLabels = true, idPrefix = DEFAULT_ID_PREFIX, belowLayerID, labelsBelowLayerID }) => {
   const { mapStyle, isOffline } = useMapStyle();
   const { colors } = useMapTheme();
   const sourceId = offlineDepartmentSourceId(OFFLINE_LAYERS_SECTION);
@@ -73,10 +77,11 @@ export const OfflineDepartmentLayers: React.FC<OfflineDepartmentLayersProps> = (
   const color = colorExpression(colors.primary) as never;
   return (
     <>
-      <FillLayer id={ids.fill} sourceID={sourceId} filter={withGeometry(filter, ['==', ['geometry-type'], 'Polygon'])} style={{ fillColor: color, fillOpacity: 0.15 }} />
-      <LineLayer id={ids.line} sourceID={sourceId} filter={withGeometry(filter, ['!=', ['geometry-type'], 'Point'])} style={{ lineColor: color, lineWidth: 2 }} />
+      <FillLayer id={ids.fill} belowLayerID={belowLayerID} sourceID={sourceId} filter={withGeometry(filter, ['==', ['geometry-type'], 'Polygon'])} style={{ fillColor: color, fillOpacity: 0.15 }} />
+      <LineLayer id={ids.line} belowLayerID={belowLayerID} sourceID={sourceId} filter={withGeometry(filter, ['!=', ['geometry-type'], 'Point'])} style={{ lineColor: color, lineWidth: 2 }} />
       <CircleLayer
         id={ids.points}
+        belowLayerID={belowLayerID}
         sourceID={sourceId}
         filter={withGeometry(filter, ['==', ['geometry-type'], 'Point'])}
         style={{ circleRadius: 5, circleColor: color, circleStrokeColor: colors.background, circleStrokeWidth: 1.5 }}
@@ -84,6 +89,7 @@ export const OfflineDepartmentLayers: React.FC<OfflineDepartmentLayersProps> = (
       {labels ? (
         <SymbolLayer
           id={ids.labels}
+          belowLayerID={labelsBelowLayerID}
           sourceID={sourceId}
           filter={withGeometry(filter, ['==', ['geometry-type'], 'Point'])}
           style={{ textField: ['coalesce', ['get', 'name'], ['get', 'Name'], ''], textSize: 11, textOffset: [0, 1.2], textColor: colors.text, textHaloColor: colors.background, textHaloWidth: 1 }}

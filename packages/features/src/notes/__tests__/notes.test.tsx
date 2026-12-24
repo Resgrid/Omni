@@ -2,6 +2,7 @@ import '../../calls/__tests__/test-setup';
 
 import { useNotesStore } from '@resgrid/data';
 import type { NoteResultData } from '@resgrid/models';
+import { useToastStore } from '@resgrid/ui';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
@@ -130,5 +131,60 @@ describe('NoteDetailScreen', () => {
     await render(<NoteDetailScreen />);
     expect(screen.getByTestId('note-detail-missing')).toBeTruthy();
     expect(mockFetchNotes).not.toHaveBeenCalled();
+  });
+});
+
+describe('deleting a note', () => {
+  const mockDeleteNote = jest.fn(async (_noteId: string) => true);
+
+  beforeEach(() => {
+    mockDeleteNote.mockReset().mockImplementation(async (noteId: string) => {
+      useNotesStore.setState((state) => ({ notes: state.notes.filter((item) => item.NoteId !== noteId) }));
+
+      return true;
+    });
+
+    useToastStore.setState({ toasts: [] });
+    useNotesStore.setState({ notes: [note('1', { CanDelete: true }), note('2', { CanDelete: false }), note('3')], deleteNote: mockDeleteNote });
+  });
+
+  it('offers the action only when the server says the member may delete it', async () => {
+    await render(<NoteDetailScreen noteId="1" />);
+    expect(screen.getByTestId('note-detail-delete')).toBeTruthy();
+    await screen.rerender(<NoteDetailScreen noteId="2" />);
+    expect(screen.queryByTestId('note-detail-delete')).toBeNull();
+    // An older server sends no CanDelete.
+    await screen.rerender(<NoteDetailScreen noteId="3" />);
+    expect(screen.queryByTestId('note-detail-delete')).toBeNull();
+  });
+
+  it('deletes after confirming, says so and goes back without loading the list again', async () => {
+    await render(<NoteDetailScreen noteId="1" />);
+    await fireEvent.press(screen.getByTestId('note-detail-delete'));
+    expect(mockDeleteNote).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('note-delete-confirm-confirm', hidden));
+    expect(mockDeleteNote).toHaveBeenCalledWith('1');
+    expect(useToastStore.getState().toasts).toEqual([expect.objectContaining({ type: 'success', message: 'notes.delete_success' })]);
+    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('note-detail-missing')).toBeNull();
+    expect(mockFetchNotes).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when cancelled', async () => {
+    await render(<NoteDetailScreen noteId="1" />);
+    await fireEvent.press(screen.getByTestId('note-detail-delete'));
+    await fireEvent.press(screen.getByTestId('note-delete-confirm-cancel', hidden));
+    expect(mockDeleteNote).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('note-delete-confirm-confirm', hidden)).toBeNull();
+  });
+
+  it('keeps the note and shows a failure toast when the delete fails', async () => {
+    mockDeleteNote.mockReset().mockResolvedValue(false);
+    await render(<NoteDetailScreen noteId="1" />);
+    await fireEvent.press(screen.getByTestId('note-detail-delete'));
+    await fireEvent.press(screen.getByTestId('note-delete-confirm-confirm', hidden));
+    expect(useToastStore.getState().toasts).toEqual([expect.objectContaining({ type: 'error', message: 'notes.delete_error' })]);
+    expect(router.back).not.toHaveBeenCalled();
+    expect(screen.getAllByText('Note 1').length).toBeGreaterThan(0);
   });
 });

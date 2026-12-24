@@ -53,6 +53,7 @@ export const ResourcesPanel: React.FC<ResourcesPanelProps> = ({
   const units = useUnitsStore((state) => state.unitInfos);
   const personnel = usePersonnelStore((state) => state.personnel);
   const availableOnly = useDashboardViewStore((state) => state.availableOnly);
+  const showExternal = useDashboardViewStore((state) => state.showExternal);
   const selectedUnitId = useConsoleStore((state) => state.selectedUnitId);
   const selectedPersonnelId = useConsoleStore((state) => state.selectedPersonnelId);
   const isSelectionMode = useConsoleStore((state) => state.isSelectionMode);
@@ -66,7 +67,7 @@ export const ResourcesPanel: React.FC<ResourcesPanelProps> = ({
   const [query, setQuery] = usePanelQuery('resources');
 
   const rows = useMemo<ResourceRow[]>(() => {
-    const options = { query, availableOnly, callFilter };
+    const options = { query, availableOnly, showExternal, callFilter };
     const unitRows = filterConsoleUnits(units, options).map<ResourceRow>((unit) => ({ kind: 'unit', key: `u-${unit.UnitId}`, unit }));
     const personRows = filterConsolePersonnel(personnel, options).map<ResourceRow>((person) => ({ kind: 'person', key: `p-${person.UserId}`, person }));
 
@@ -74,7 +75,7 @@ export const ResourcesPanel: React.FC<ResourcesPanelProps> = ({
       ...(unitRows.length > 0 ? [{ kind: 'header' as const, key: 'h-units', title: t('dispatch.units') }, ...unitRows] : []),
       ...(personRows.length > 0 ? [{ kind: 'header' as const, key: 'h-personnel', title: t('dispatch.personnel') }, ...personRows] : []),
     ];
-  }, [availableOnly, callFilter, personnel, query, t, units]);
+  }, [availableOnly, callFilter, personnel, query, showExternal, t, units]);
 
   const count = rows.filter((row) => row.kind !== 'header').length;
   const selectedSet = useMemo(() => new Set(selectedUnitIds), [selectedUnitIds]);

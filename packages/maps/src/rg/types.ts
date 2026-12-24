@@ -211,6 +211,12 @@ interface BaseLayerProps<S> {
   belowLabels?: boolean;
 }
 
+export interface MapLayerAnchorProps {
+  id: string;
+  /** Under the base map's labels, where facility maps are drawn; otherwise above the base map. */
+  belowLabels?: boolean;
+}
+
 export type LineLayerProps = BaseLayerProps<LineLayerStyle>;
 export type FillLayerProps = BaseLayerProps<FillLayerStyle>;
 export type SymbolLayerProps = BaseLayerProps<SymbolLayerStyle>;

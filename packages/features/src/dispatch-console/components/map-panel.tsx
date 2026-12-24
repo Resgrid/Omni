@@ -6,12 +6,15 @@ import type { CallResultData } from '@resgrid/models';
 import { Expand, Map as MapIcon, RefreshCw } from 'lucide-react-native';
 import React, { useMemo } from 'react';
 
+import type { ConsoleCallFilter } from '../lib/console-filters';
 import { ConsoleMap } from './console-map';
 import { PanelFrame, PanelIconButton } from './panel-frame';
 
 export interface MapPanelProps {
   /** The filtered call: the map flies to it. */
   selectedCall: CallResultData | null;
+  /** The filtered call's dispatches: another organization's unit working it stays on the map. */
+  callFilter?: ConsoleCallFilter | null;
   /** Opens the full map screen; omitted when the variant has none. */
   onExpand?: () => void;
   /** Replaces the built-in MapLibre map (e.g. an app-supplied map with layers). */
@@ -21,7 +24,7 @@ export interface MapPanelProps {
 }
 
 /** The console's map card (Dispatch baseline map widget): live department pins, refresh, and expand to the full map. */
-export const MapPanel: React.FC<MapPanelProps> = ({ selectedCall, onExpand, mapSlot, flex, maxHeight }) => {
+export const MapPanel: React.FC<MapPanelProps> = ({ selectedCall, callFilter = null, onExpand, mapSlot, flex, maxHeight }) => {
   const { t } = useTranslation();
   const title = useTerm('module.mapping', t('dispatch.map'));
   const focus = useMemo(() => callPoint(selectedCall), [selectedCall]);
@@ -42,7 +45,7 @@ export const MapPanel: React.FC<MapPanelProps> = ({ selectedCall, onExpand, mapS
         </>
       }
     >
-      {mapSlot ?? <ConsoleMap focus={focus} />}
+      {mapSlot ?? <ConsoleMap focus={focus} callFilter={callFilter} />}
     </PanelFrame>
   );
 };

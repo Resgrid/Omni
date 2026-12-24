@@ -15,6 +15,8 @@ export interface UnitAlertListProps {
   isEditMode?: boolean;
   /** A details button on each row (Dispatch opens the unit's screen to reach it). */
   onOpenUnit?: (unitId: string) => void;
+  /** Leaves out other organizations' units. */
+  hideExternal?: boolean;
 }
 
 /**
@@ -24,12 +26,12 @@ export interface UnitAlertListProps {
  * "everything within its timer" are told apart, and units whose status has no meaning (no timer can ever apply) are
  * counted.
  */
-export const UnitAlertList: React.FC<UnitAlertListProps> = ({ isEditMode = false, onOpenUnit }) => {
+export const UnitAlertList: React.FC<UnitAlertListProps> = ({ isEditMode = false, onOpenUnit, hideExternal = false }) => {
   const { t } = useTranslation();
   const mutedColor = useThemeColors().token('typography-500');
   const isDark = useColorScheme().colorScheme === 'dark';
   const { canUserCreateCalls } = useSecurity();
-  const { annotated, units, thresholds, noteRequirement, configLoaded, thresholdsUnsupported, isLoading, hasError } = useUnitAlerts();
+  const { annotated, units, thresholds, noteRequirement, configLoaded, thresholdsUnsupported, isLoading, hasError } = useUnitAlerts({ hideExternal });
   const [showMuted, setShowMuted] = useState(false);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const closeSheet = useCallback(() => setSelectedUnitId(null), []);

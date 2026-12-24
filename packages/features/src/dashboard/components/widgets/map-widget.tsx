@@ -35,6 +35,7 @@ const DepartmentMap: React.FC<{ isEditMode: boolean }> = ({ isEditMode }) => {
   const { center: providerCenter, style } = useMapProviderContext();
   const config = useDepartmentConfig();
   const settings = useWidgetSettings('map');
+  const { showExternal } = useWidgetSettings('board');
   // Persisted department pins (@resgrid/data): a board that starts offline still shows the last map.
   const markers = useMapMarkersStore((state) => state.markers);
   const centerLatitude = useMapMarkersStore((state) => state.centerLatitude);
@@ -62,7 +63,7 @@ const DepartmentMap: React.FC<{ isEditMode: boolean }> = ({ isEditMode }) => {
   }, [refresh]);
   useRealtimeRefetch(MAP_EVENTS, refreshBypassingCache);
 
-  const visiblePins = useMemo(() => filterMapPins(pins, settings), [pins, settings]);
+  const visiblePins = useMemo(() => filterMapPins(pins, settings, showExternal), [pins, settings, showExternal]);
   // Navigating units carry their live ETA under their label (labels on); the fit below uses the plain pins.
   const etaPins = useNavigationEtaPins(visiblePins);
 
@@ -98,7 +99,7 @@ const DepartmentMap: React.FC<{ isEditMode: boolean }> = ({ isEditMode }) => {
 
   // Fit once per load and whenever the pin kinds change — never on every live position update (that would yank the
   // camera, and any pan, around all day). Another view forgets the fit, so coming back to fitting the pins fits them again.
-  const fitKey = `${hasLoaded}|${viewMode}|${settings.showCalls}|${settings.showLinkedCalls}|${settings.showUnits}|${settings.showStations}|${settings.showPersonnel}`;
+  const fitKey = `${hasLoaded}|${viewMode}|${settings.showCalls}|${settings.showLinkedCalls}|${settings.showUnits}|${settings.showStations}|${settings.showPersonnel}|${showExternal}`;
   const fittedKeyRef = useRef('');
   useEffect(() => {
     if (viewMode !== 'fitPins') {

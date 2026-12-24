@@ -612,6 +612,7 @@
       "ranked_from_location": "Sorterade efter insatstid till samtalets plats.",
       "run_card_pick": "Insatsplan",
       "set_location_to_rank": "Ange samtalets plats för att se vem som är närmast.",
+      "show_external": "Visa externa",
       "sort_closest": "Närmast",
       "sort_name": "Namn"
     },
@@ -1869,6 +1870,7 @@
     "call_set_as_current": "Samtal angett som aktuellt samtal",
     "failed_to_open_maps": "Det gick inte att öppna kartappen",
     "failed_to_set_current_call": "Det gick inte att ange samtalet som aktuellt",
+    "layer_external": "Externa resurser",
     "no_location_for_routing": "Ingen platsdata tillgänglig för navigering",
     "pin_address": "Adress",
     "pin_color": "Nålfärg",
@@ -2210,7 +2212,10 @@
     "title": "Anteckningar",
     "all_categories": "Alla",
     "open_hint": "Öppnar anteckningen",
-    "not_found": "Anteckningen hittades inte"
+    "not_found": "Anteckningen hittades inte",
+    "delete_note": "Ta bort anteckning",
+    "delete_success": "Anteckningen har tagits bort",
+    "delete_error": "Det gick inte att ta bort anteckningen. Försök igen."
   },
   "notifications": {
     "inbox_unavailable": "Inkorgen för aviseringar är inte tillgänglig här.",
@@ -4218,6 +4223,8 @@
     "descending": "Fallande",
     "dispatched": "Utlarmade",
     "display_options": "Visningsalternativ",
+    "external_resources": "Externa resurser",
+    "external_resources_hint": "Andra organisationers enheter, personal och stationer. Gäller alla widgetar på den här tavlan.",
     "filter_clear": "Rensa ({{count}})",
     "filter_groups": "Grupper",
     "filter_help_select": "Välj grupper eller enheter för att endast visa schemalagda samtal som innehåller dem. Lämna tomt för att visa alla.",
@@ -4245,6 +4252,7 @@
     "severity_levels": "Allvarlighetsnivåer",
     "show_area": "Visa område",
     "show_calls": "Visa larm",
+    "show_external": "Visa externa resurser",
     "show_linked_calls": "Visa kopplade larm",
     "show_expiry": "Visa utgångstid",
     "show_headline": "Visa rubrik",
@@ -4564,6 +4572,7 @@
     "search_calls_placeholder": "Sök ärenden...",
     "select_items_for_actions": "Välj ett ärende, enhet eller personal för att aktivera kontextmedvetna åtgärder",
     "set_status": "Ange status",
+    "show_external": "Visa externa",
     "showing_all_data": "Visar all data",
     "signalr_connected": "Ansluten",
     "signalr_update": "Realtidsuppdatering",

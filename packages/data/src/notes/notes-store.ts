@@ -1,4 +1,4 @@
-import { getAllNotes, getAllUnexpiredNotesByCategory, getDispatchNote, getNoteCategories, saveNote } from '@resgrid/api';
+import { deleteNote, getAllNotes, getAllUnexpiredNotesByCategory, getDispatchNote, getNoteCategories, invalidateEndpoint, notesEndpoints, saveNote } from '@resgrid/api';
 import type { NewNoteInput, NoteCategoryResultData, NoteResultData } from '@resgrid/models';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -19,6 +19,7 @@ interface NotesData extends SliceMeta<NotesSlice> {
   dispatchNotes: NoteResultData[];
   notesByCategory: Record<string, NoteResultData[]>;
   saveError: DataError | null;
+  deleteError: DataError | null;
 }
 
 export interface NotesState extends NotesData {
@@ -28,9 +29,26 @@ export interface NotesState extends NotesData {
   fetchNotesByCategory: (category: string, options?: FetchOptions & { includeUnCategorized?: boolean }) => Promise<void>;
   /** Online only (department notes are edited by admins). */
   saveNote: (input: NewNoteInput) => Promise<boolean>;
+  /** Online only. Drops the note everywhere once the server deleted it (or no longer has it); keeps it when the delete fails. */
+  deleteNote: (noteId: string) => Promise<boolean>;
 }
 
-const initialData = (): NotesData => ({ ...emptySliceMeta<NotesSlice>(), notes: [], categories: [], dispatchNotes: [], notesByCategory: {}, saveError: null });
+const initialData = (): NotesData => ({ ...emptySliceMeta<NotesSlice>(), notes: [], categories: [], dispatchNotes: [], notesByCategory: {}, saveError: null, deleteError: null });
+
+/**
+ * Notes deleted since sign-in. A list read that started before the delete can answer after it with the note still in it;
+ * every list is filtered through this, so a deleted note never comes back. Note ids are never reused.
+ */
+const deletedNoteIds = new Set<string>();
+
+const withoutDeleted = (notes: NoteResultData[]): NoteResultData[] => (deletedNoteIds.size === 0 ? notes : notes.filter((note) => !deletedNoteIds.has(String(note.NoteId))));
+
+/** Drops the cached note reads (15 minutes), so the next one asks the server. */
+const invalidateNoteReads = async (): Promise<void> => {
+  const ctx = getDataApiContext();
+
+  await Promise.all([notesEndpoints.getAllNotes, notesEndpoints.getDispatchNote, notesEndpoints.getNoteCategories].map((endpoint) => invalidateEndpoint(ctx, endpoint)));
+};
 
 let runner: SliceRunner<NotesSlice, NotesState>;
 
@@ -44,7 +62,7 @@ export const useNotesStore = create<NotesState>()(
           await runner.run(
             'notes',
             async () => unwrapList(await getAllNotes(getDataApiContext(), cacheOptions(options))),
-            (notes) => ({ notes }),
+            (notes) => ({ notes: withoutDeleted(notes) }),
             { trailing: options?.bypassCache === true }
           );
         },
@@ -59,14 +77,14 @@ export const useNotesStore = create<NotesState>()(
           await runner.run(
             'dispatchNotes',
             async () => unwrapList(await getDispatchNote(getDataApiContext(), cacheOptions(options))),
-            (dispatchNotes) => ({ dispatchNotes })
+            (dispatchNotes) => ({ dispatchNotes: withoutDeleted(dispatchNotes) })
           );
         },
         fetchNotesByCategory: async (category, options) => {
           await runner.run(
             'byCategory',
             async () => unwrapList(await getAllUnexpiredNotesByCategory(getDataApiContext(), { category, includeUnCategorized: options?.includeUnCategorized ?? false })),
-            (list, state) => ({ notesByCategory: { ...state.notesByCategory, [category]: list } }),
+            (list, state) => ({ notesByCategory: { ...state.notesByCategory, [category]: withoutDeleted(list) } }),
             { flightKey: `byCategory:${category}` }
           );
         },
@@ -81,6 +99,35 @@ export const useNotesStore = create<NotesState>()(
             return false;
           }
         },
+        deleteNote: async (noteId) => {
+          const generation = runner.generation();
+          set({ deleteError: null });
+
+          try {
+            // `not_found` is not a failure: someone else already deleted it.
+            assertV4Success(await deleteNote(getDataApiContext(), { noteId }));
+          } catch (error) {
+            if (generation === runner.generation()) set({ deleteError: toDataError(error) });
+
+            return false;
+          }
+
+          if (generation !== runner.generation()) return true;
+          deletedNoteIds.add(String(noteId));
+          set((state) => ({
+            notes: withoutDeleted(state.notes),
+            dispatchNotes: withoutDeleted(state.dispatchNotes),
+            notesByCategory: Object.fromEntries(Object.entries(state.notesByCategory).map(([category, list]) => [category, withoutDeleted(list)])),
+          }));
+
+          try {
+            await invalidateNoteReads();
+          } catch {
+            // The note is gone on the server; a leftover cache entry is filtered on read and expires by itself.
+          }
+
+          return true;
+        },
       };
     },
     dataPersistOptions<NotesState, Pick<NotesData, 'notes' | 'categories' | 'dispatchNotes' | 'fetchedAt'>>({
@@ -91,7 +138,10 @@ export const useNotesStore = create<NotesState>()(
 );
 
 registerPersistedStore('omni-notes-storage', useNotesStore);
-registerDataStoreReset<NotesState>('notes', useNotesStore, initialData, () => runner.invalidate());
+registerDataStoreReset<NotesState>('notes', useNotesStore, initialData, () => {
+  runner.invalidate();
+  deletedNoteIds.clear();
+});
 
 /** Responder note search (pure; the query itself is view state). */
 export const searchNotes = (notes: NoteResultData[], query: string): NoteResultData[] => {

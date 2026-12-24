@@ -612,6 +612,7 @@
       "ranked_from_location": "Ordenados por tiempo de respuesta a la ubicación de la llamada.",
       "run_card_pick": "Plan de respuesta",
       "set_location_to_rank": "Indique la ubicación de la llamada para ver quién está más cerca.",
+      "show_external": "Mostrar externos",
       "sort_closest": "Más cercanos",
       "sort_name": "Nombre"
     },
@@ -1869,6 +1870,7 @@
     "call_set_as_current": "Llamada establecida como llamada actual",
     "failed_to_open_maps": "Error al abrir la aplicación de mapas",
     "failed_to_set_current_call": "Error al establecer la llamada como llamada actual",
+    "layer_external": "Recursos externos",
     "no_location_for_routing": "No hay datos de ubicación disponibles para el enrutamiento",
     "pin_address": "Dirección",
     "pin_color": "Color del pin",
@@ -2210,7 +2212,10 @@
     "title": "Notas",
     "all_categories": "Todas",
     "open_hint": "Abre la nota",
-    "not_found": "Nota no encontrada"
+    "not_found": "Nota no encontrada",
+    "delete_note": "Eliminar nota",
+    "delete_success": "Nota eliminada",
+    "delete_error": "No se pudo eliminar la nota. Inténtalo de nuevo."
   },
   "notifications": {
     "inbox_unavailable": "La bandeja de notificaciones no está disponible aquí.",
@@ -4218,6 +4223,8 @@
     "descending": "Descendente",
     "dispatched": "Despachado",
     "display_options": "Opciones de visualización",
+    "external_resources": "Recursos externos",
+    "external_resources_hint": "Unidades, personal y estaciones de otras organizaciones. Se aplica a todos los widgets de este panel.",
     "filter_clear": "Borrar ({{count}})",
     "filter_groups": "Grupos",
     "filter_help_select": "Seleccione grupos o unidades para mostrar solo las llamadas programadas que los incluyan. Déjelo vacío para mostrar todas.",
@@ -4245,6 +4252,7 @@
     "severity_levels": "Niveles de gravedad",
     "show_area": "Mostrar área",
     "show_calls": "Mostrar llamadas",
+    "show_external": "Mostrar recursos externos",
     "show_linked_calls": "Mostrar llamadas vinculadas",
     "show_expiry": "Mostrar hora de expiración",
     "show_headline": "Mostrar titular",
@@ -4564,6 +4572,7 @@
     "search_calls_placeholder": "Buscar llamadas...",
     "select_items_for_actions": "Selecciona una llamada, unidad o personal para habilitar acciones contextuales",
     "set_status": "Estado",
+    "show_external": "Mostrar externos",
     "showing_all_data": "Mostrando todos los datos",
     "signalr_connected": "Conectado",
     "signalr_update": "Actualización en Tiempo Real",

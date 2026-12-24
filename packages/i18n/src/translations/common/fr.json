@@ -612,6 +612,7 @@
       "ranked_from_location": "Classés par temps d'intervention jusqu'au lieu de l'appel.",
       "run_card_pick": "Plan de réponse",
       "set_location_to_rank": "Indiquez le lieu de l'appel pour voir qui est le plus proche.",
+      "show_external": "Afficher les externes",
       "sort_closest": "Les plus proches",
       "sort_name": "Nom"
     },
@@ -1869,6 +1870,7 @@
     "call_set_as_current": "Appel défini comme appel actuel",
     "failed_to_open_maps": "Échec de l'ouverture de l'application de cartes",
     "failed_to_set_current_call": "Échec de la définition de l'appel comme actuel",
+    "layer_external": "Ressources externes",
     "no_location_for_routing": "Aucune donnée de localisation disponible pour la navigation",
     "pin_address": "Adresse",
     "pin_color": "Couleur de l'épingle",
@@ -2210,7 +2212,10 @@
     "title": "Notes",
     "all_categories": "Toutes",
     "open_hint": "Ouvre la note",
-    "not_found": "Note introuvable"
+    "not_found": "Note introuvable",
+    "delete_note": "Supprimer la note",
+    "delete_success": "Note supprimée",
+    "delete_error": "Impossible de supprimer la note. Veuillez réessayer."
   },
   "notifications": {
     "inbox_unavailable": "La boîte de réception des notifications est indisponible ici.",
@@ -4218,6 +4223,8 @@
     "descending": "Décroissant",
     "dispatched": "Envoyés",
     "display_options": "Options d'affichage",
+    "external_resources": "Ressources externes",
+    "external_resources_hint": "Unités, personnel et casernes d'autres organisations. S'applique à tous les widgets de ce tableau.",
     "filter_clear": "Effacer ({{count}})",
     "filter_groups": "Groupes",
     "filter_help_select": "Sélectionnez des groupes ou des unités pour n'afficher que les appels programmés qui les incluent. Laissez vide pour tout afficher.",
@@ -4245,6 +4252,7 @@
     "severity_levels": "Niveaux de gravité",
     "show_area": "Afficher la zone",
     "show_calls": "Afficher les appels",
+    "show_external": "Afficher les ressources externes",
     "show_linked_calls": "Afficher les appels liés",
     "show_expiry": "Afficher l'heure d'expiration",
     "show_headline": "Afficher le titre",
@@ -4564,6 +4572,7 @@
     "search_calls_placeholder": "Rechercher des appels...",
     "select_items_for_actions": "Sélectionnez un appel, une unité ou du personnel pour activer les actions contextuelles",
     "set_status": "Définir le statut",
+    "show_external": "Afficher les externes",
     "showing_all_data": "Affichage de toutes les données",
     "signalr_connected": "Connecté",
     "signalr_update": "Mise à jour en temps réel",
