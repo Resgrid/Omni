@@ -4,6 +4,8 @@ import { tva, useStyleContext, type VariantProps, withStyleContext } from '@glue
 import React from 'react';
 import { TextInput, View } from 'react-native';
 
+import { textFieldName } from '../text-field-name';
+
 const SCOPE = 'TEXTAREA';
 const UITextarea = createTextarea({
   Root: withStyleContext(View, SCOPE),
@@ -55,6 +57,7 @@ const TextareaInput = React.forwardRef<React.ComponentRef<typeof UITextarea.Inpu
     <UITextarea.Input
       ref={ref}
       {...props}
+      aria-label={textFieldName(props)}
       textAlignVertical="top"
       className={textareaInputStyle({
         parentVariants: {

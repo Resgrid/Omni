@@ -218,7 +218,9 @@
     "people": "Persone",
     "recipients": "Destinatari",
     "recipients_count": "{{count}} destinatari",
+    "recipients_count_one": "{{count}} destinatario",
     "recipients_selected": "{{count}} destinatari selezionati",
+    "recipients_selected_one": "{{count}} destinatario selezionato",
     "respond_failed": "Impossibile rispondere al messaggio",
     "respond_to_message": "Rispondi al messaggio",
     "responded": "Risposto",
@@ -246,18 +248,11 @@
       "message": "Messaggio",
       "poll": "Sondaggio"
     },
-    "unsaved_changes": "Modifiche non salvate",
-    "unsaved_changes_message": "Sono presenti modifiche non salvate. Procedere comunque?",
     "validation": {
       "body_required": "Il corpo del messaggio è obbligatorio",
       "recipients_required": "È necessario almeno un destinatario",
       "subject_required": "L'oggetto è obbligatorio"
     }
-  },
-  "not_found": {
-    "go_home": "Vai alla schermata iniziale!",
-    "message": "Questa schermata non esiste.",
-    "title": "Ops!"
   },
   "notifications": {
     "additionalInformation": "Informazioni aggiuntive",

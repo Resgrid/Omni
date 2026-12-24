@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react-native';
 import React from 'react';
-import { Linking, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
+import { Dimensions, Linking, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 
 import { ColorSchemeProvider } from '../../theme/color-scheme';
 import { darkTokens, lightTokens } from '../../theme/tokens';
@@ -25,6 +25,13 @@ describe('HtmlRenderer (native WebView)', () => {
     expect(documentHtml()).toContain('<p>Hello World</p>');
     expect(documentHtml()).toContain('<!DOCTYPE html>');
     expect(documentHtml()).toContain('<meta name="viewport"');
+  });
+
+  it('follows the device’s text size', async () => {
+    const dimensions = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 402, height: 874, scale: 3, fontScale: 1.9 });
+    await render(<HtmlRenderer html="<p>Smoke showing</p>" />);
+    expect(documentHtml()).toContain('-webkit-text-size-adjust: 190%');
+    dimensions.mockRestore();
   });
 
   it('always sanitizes: script tags, javascript: URLs and on* handlers are stripped', async () => {

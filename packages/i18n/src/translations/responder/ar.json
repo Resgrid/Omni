@@ -218,7 +218,9 @@
     "people": "الأشخاص",
     "recipients": "المستقبلين",
     "recipients_count": "{{count}} مستقبل",
+    "recipients_count_one": "{{count}} مستقبل",
     "recipients_selected": "{{count}} مستقبل محدد",
+    "recipients_selected_one": "{{count}} مستقبل محدد",
     "respond_failed": "فشل في الرد على الرسالة",
     "respond_to_message": "الرد على الرسالة",
     "responded": "تم الرد",
@@ -246,18 +248,11 @@
       "message": "رسالة",
       "poll": "استطلاع"
     },
-    "unsaved_changes": "تغييرات غير محفوظة",
-    "unsaved_changes_message": "لديك تغييرات غير محفوظة. هل أنت متأكد أنك تريد تجاهلها؟",
     "validation": {
       "body_required": "نص الرسالة مطلوب",
       "recipients_required": "مطلوب مستلم واحد على الأقل",
       "subject_required": "الموضوع مطلوب"
     }
-  },
-  "not_found": {
-    "go_home": "اذهب إلى الشاشة الرئيسية!",
-    "message": "هذه الشاشة غير موجودة.",
-    "title": "عذرًا!"
   },
   "notifications": {
     "additionalInformation": "معلومات إضافية",

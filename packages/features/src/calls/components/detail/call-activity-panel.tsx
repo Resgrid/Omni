@@ -2,7 +2,7 @@ import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import type { DispatchedEventResultData } from '@resgrid/models';
-import { Text } from '@resgrid/ui';
+import { readableOnSurface, Text, useResolvedColorScheme } from '@resgrid/ui';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -22,6 +22,7 @@ export const activityLinkKind = (source: number | null | undefined): 'auto' | 'i
 /** The call's timeline (status changes tied to the call), marking statuses the sender did not attach explicitly (Dispatch marker). */
 export const CallActivityPanel: React.FC<CallActivityPanelProps> = ({ activity }) => {
   const { t } = useTranslation();
+  const scheme = useResolvedColorScheme();
   const timeZone = useDepartmentTimeZone();
   if (activity.length === 0) {
     return (
@@ -37,7 +38,7 @@ export const CallActivityPanel: React.FC<CallActivityPanelProps> = ({ activity }
         return (
           <View key={`${event.Id}-${event.Timestamp}-${index}`} style={StyleSheet.flatten([styles.row, { borderLeftColor: event.StatusColor || '#3B82F6' }])}>
             <View style={styles.titleRow}>
-              <Text className="font-semibold" style={event.StatusColor ? { color: event.StatusColor } : undefined}>
+              <Text className="font-semibold" style={event.StatusColor ? { color: readableOnSurface(event.StatusColor, scheme) } : undefined}>
                 {event.StatusText}
               </Text>
               {link ? (

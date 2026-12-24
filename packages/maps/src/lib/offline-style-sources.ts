@@ -23,6 +23,9 @@ export const styleHasSource = (style: MapStyle | null | undefined, sourceId: str
   return sources !== undefined && sources !== null && typeof sources === 'object' && sourceId in sources;
 };
 
+/** The address of a style given by one, or null for a style document. */
+export const styleAddress = (style: MapStyle | null | undefined): string | null => (style && !styleObject(style) ? String(style) : null);
+
 /** The style has a glyph URL, so symbol layers with text can draw. */
 export const styleHasGlyphs = (style: MapStyle | null | undefined): boolean => typeof styleObject(style)?.glyphs === 'string';
 

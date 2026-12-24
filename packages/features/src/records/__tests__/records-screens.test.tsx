@@ -180,6 +180,19 @@ describe('record state badges', () => {
   });
 });
 
+describe('a department with Field Records off', () => {
+  it.each([
+    ['deployments', RecordDeploymentsScreen],
+    ['connectors', RecordConnectorsScreen],
+    ['a new record', RecordNewScreen],
+  ])('says so on %s, opened by a link, and reads nothing', async (_name, Screen) => {
+    featureFlagsStore.setState({ flags: { 'Records.System': { enabled: false } }, isLoaded: true });
+    await render(<Screen />);
+    expect(screen.getByTestId('records-disabled')).toBeTruthy();
+    expect(useRecordDeploymentsStore.getState().fetchDeployments).not.toHaveBeenCalled();
+  });
+});
+
 describe('RecordsHomeScreen', () => {
   it('waits for flags, and shows nothing to start when the department has Field Records off', async () => {
     featureFlagsStore.setState({ flags: { 'Records.System': { enabled: false } }, isLoaded: true });

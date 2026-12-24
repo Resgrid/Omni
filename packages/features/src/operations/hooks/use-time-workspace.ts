@@ -1,8 +1,8 @@
 import { zonedToday } from '@resgrid/core/utils/dates';
 import { useOperationsStore } from '@resgrid/data';
+import { useLeaveGuard } from '@resgrid/features/auth-ui/hooks/use-leave-guard';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import type { Deployment, TimeEntry, TimeEntryData, TimeReport, TimeReportIssue } from '@resgrid/models';
-import { usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { defaultScope, operationsErrorKey, reportForScope, scopeKey, type TimeScope, validateEntries } from '../lib/time';
@@ -121,7 +121,10 @@ export function useTimeWorkspace(deployment: Deployment | null, reports: TimeRep
   );
 
   // Leaving the screen (app bar, gesture, Android back) loses unsaved entries too: the same question, then the same move.
-  usePreventRemove(dirty, ({ repeat }) => setPendingMove({ apply: repeat }));
+  useLeaveGuard(
+    dirty,
+    useCallback((leave) => setPendingMove({ apply: leave }), [])
+  );
 
   const confirmDiscard = useCallback(() => {
     if (pendingMove) move(pendingMove.apply);

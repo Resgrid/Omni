@@ -234,6 +234,21 @@ describe('DispatchConsoleScreen layout', () => {
     }
   });
 
+  it('gives a call’s nature and dispatched resources the card’s full width, under its corner buttons', async () => {
+    useCallsStore.setState({ calls: [makeCall('9', { Name: 'Kitchen fire', Nature: 'Smoke from the stove' })] });
+    await setWindow(390, 844);
+    await renderConsole();
+    const top = within(screen.getByTestId('console-call-9-top'));
+
+    // Only the lines beside the buttons leave room for them.
+    expect(top.getByText('Kitchen fire')).toBeTruthy();
+    expect(top.queryByText('Smoke from the stove')).toBeNull();
+    expect(top.queryByTestId('console-call-9-ticker')).toBeNull();
+    expect(screen.getByText('Smoke from the stove')).toBeTruthy();
+    expect(screen.getByTestId('console-call-9')).not.toHaveStyle({ paddingRight: 84 });
+    expect(screen.getByTestId('console-call-9')).toHaveStyle({ padding: 8 });
+  });
+
   it('flags a unit taking a patient somewhere other than its call’s destination in the units panel and the single list', async () => {
     useCallsStore.setState({ calls: [makeCall('9', { Name: 'Kitchen fire', DestinationPoiId: 900, DestinationName: 'AZ Zottegem' })] });
     useUnitsStore.setState({ unitInfos: [unit('4', { CurrentStatusBaseType: 12, CurrentDestinationType: 3, CurrentDestinationId: '901', ActiveCallId: '9' })] });

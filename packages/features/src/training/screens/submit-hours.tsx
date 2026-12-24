@@ -1,12 +1,13 @@
 import { zonedToday } from '@resgrid/core/utils/dates';
 import { useTrainingStore } from '@resgrid/data';
 import { OptionSheet } from '@resgrid/features/auth-ui/components/option-sheet';
+import { useUnsavedChanges } from '@resgrid/features/auth-ui/hooks/use-unsaved-changes';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { FormField } from '@resgrid/features/certifications/components/form-field';
 import { SectionCard } from '@resgrid/features/certifications/components/section-card';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { Button, ButtonSpinner, ButtonText, DateTimeField, Input, InputField, KeyboardAwareScrollView, Pressable, ScreenHeader, showToast, Text, Textarea, TextareaInput, useThemeColors, View } from '@resgrid/ui';
-import { router } from 'expo-router';
 import { ChevronDown } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -48,7 +49,9 @@ export default function SubmitHoursScreen() {
     void useTrainingStore.getState().fetchCategories();
   }, []);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(trainingRoutes.home()));
+  const back = () => goBackOr(trainingRoutes.home());
+  const typed = [title, completedOn, hours, ceProvider, ceCourseNumber, ceHours, notes];
+  const unsaved = useUnsavedChanges(typed.some((value) => value.trim() !== '') || files.length > 0 || categoryId !== null || method !== null);
   const categoryOptions = useMemo(() => categories.map((category) => ({ value: String(category.CategoryId), label: category.Name ?? category.Code ?? '' })), [categories]);
   const methodOptions = useMemo(() => TRAINING_METHODS.map((item) => ({ value: String(item.value), label: t(item.labelKey) })), [t]);
   const categoryName = categories.find((category) => category.CategoryId === categoryId)?.Name ?? null;
@@ -67,6 +70,7 @@ export default function SubmitHoursScreen() {
 
       if (outcome.value) {
         showToast('success', t(outcome.value.ReviewRequired ? 'training.submit.sent_for_review' : 'training.submit.recorded'));
+        unsaved.release();
         back();
       } else showToast('error', t(submissionErrorKey(outcome.error)));
     } finally {
@@ -78,6 +82,7 @@ export default function SubmitHoursScreen() {
 
   return (
     <View className="flex-1 bg-background-50" testID="submit-hours-screen">
+      {unsaved.dialog}
       <ScreenHeader title={t('training.submit.title')} onBack={back} />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="submit-hours-form">
         <SectionCard title={t('training.submit.what')} description={t('training.submit.what_description')}>

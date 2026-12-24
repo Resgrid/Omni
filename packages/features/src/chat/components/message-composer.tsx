@@ -91,7 +91,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({ onSend, disabl
             accessibilityLabel={t('chat.add_gif')}
             className="mb-1 size-9 items-center justify-center rounded-full bg-background-100"
           >
-            <ImagePlay size={16} color="#6b7280" />
+            <ImagePlay size={16} color={colors.token('typography-500')} />
           </Pressable>
         ) : null}
         <View className="flex-1">

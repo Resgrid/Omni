@@ -128,8 +128,7 @@
   },
   "common": {
     "creating": "Wird erstellt...",
-    "saving": "Wird gespeichert...",
-    "unsaved_changes": "Ungespeicherte Änderungen"
+    "saving": "Wird gespeichert..."
   },
   "contacts": {
     "files": {

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Linking, StyleSheet, useWindowDimensions } from 'react-native';
+import { Linking, Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import WebView, { type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview';
 
 import { useThemeColors } from '../theme/use-theme-colors';
@@ -57,7 +57,9 @@ export const HtmlRenderer: React.FC<HtmlRendererProps> = ({
   testID = 'html-renderer',
 }) => {
   const colors = useThemeColors();
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, fontScale } = useWindowDimensions();
+  // Android's WebView follows the device's text size by itself; iOS's does not, so a call's description stayed small.
+  const textScale = Platform.OS === 'ios' ? fontScale : 1;
   const [contentHeight, setContentHeight] = useState<number | null>(null);
   const fitted = autoHeight ? fitHtmlHeight(contentHeight, maxHeight ?? windowHeight * HTML_AUTO_HEIGHT_MAX_WINDOW_SHARE) : null;
   const canScroll = fitted ? fitted.scrollEnabled : scrollEnabled;
@@ -73,9 +75,10 @@ export const HtmlRenderer: React.FC<HtmlRendererProps> = ({
       linkColor: linkColor ?? colors.tokens['info-600'],
       customCSS,
       scriptNonce,
+      textScale,
       trailingMarkup: scriptNonce ? buildHeightReporter('native', scriptNonce) : '',
     });
-  }, [html, textColor, backgroundColor, linkColor, customCSS, colors, autoHeight]);
+  }, [html, textColor, backgroundColor, linkColor, customCSS, colors, autoHeight, textScale]);
 
   const handleMessage = useCallback((event: WebViewMessageEvent) => {
     const height = readHeightMessage(event.nativeEvent.data);

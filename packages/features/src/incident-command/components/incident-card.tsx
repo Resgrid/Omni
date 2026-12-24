@@ -3,7 +3,7 @@ import { callDisplayName, revealedCallText } from '@resgrid/features/calls';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { IncidentCommandStatus, type IncidentCommandSummary } from '@resgrid/models';
-import { Badge, BadgeText, HStack, Pressable, Text, VStack } from '@resgrid/ui';
+import { Badge, BadgeText, HStack, Pressable, Text, useThemeColors, VStack } from '@resgrid/ui';
 import { MapPin, Truck, User } from 'lucide-react-native';
 import React from 'react';
 import { View } from 'react-native';
@@ -30,6 +30,7 @@ export interface IncidentCardProps {
 
 /** One incident in IC's list (IC incident-card): name, call, address, commander, resources and duration. */
 export const IncidentCard: React.FC<IncidentCardProps> = ({ summary, nowMs, isTracked, onPress }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const isActive = summary.Status === IncidentCommandStatus.Active;
@@ -69,7 +70,7 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({ summary, nowMs, isTr
       {address !== '' ? (
         <HStack className="mt-1 items-center" space="xs">
           <View>
-            <MapPin size={14} color="#6b7280" />
+            <MapPin size={14} color={colors.token('typography-500')} />
           </View>
           <Text className="min-w-0 flex-1 text-sm text-typography-700" numberOfLines={1}>
             {address ?? protectedLabel}
@@ -80,14 +81,14 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({ summary, nowMs, isTr
         {summary.CommanderName ? (
           <HStack className="items-center" space="xs">
             <View>
-              <User size={14} color="#6b7280" />
+              <User size={14} color={colors.token('typography-500')} />
             </View>
             <Text className="text-xs text-typography-600">{summary.CommanderName}</Text>
           </HStack>
         ) : null}
         <HStack className="items-center" space="xs">
           <View>
-            <Truck size={14} color="#6b7280" />
+            <Truck size={14} color={colors.token('typography-500')} />
           </View>
           <Text className="text-xs text-typography-600">{t('incident_command.resource_counts', { units: summary.AssignedUnitCount ?? 0, personnel: summary.AssignedPersonnelCount ?? 0 })}</Text>
         </HStack>

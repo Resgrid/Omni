@@ -1,7 +1,7 @@
 import { CallModalFrame, destinationPoiLabel, filterDestinationPois } from '@resgrid/features/calls';
 import { useTranslation } from '@resgrid/i18n';
 import type { PoiResultData } from '@resgrid/models';
-import { Button, ButtonText, FlatList, Input, InputField, Pressable, Spinner, Text, useThemeColors } from '@resgrid/ui';
+import { Button, ButtonText, FlatList, Pressable, SearchInput, Spinner, Text, useThemeColors } from '@resgrid/ui';
 import { Check } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -99,9 +99,7 @@ export const PoiPickerModal: React.FC<PoiPickerModalProps> = ({ isOpen, onClose,
   return (
     <CallModalFrame isOpen={isOpen} onClose={onClose} title={title} scrollable={false} testID={testID}>
       <View style={styles.search}>
-        <Input variant="outline" size="sm">
-          <InputField value={query} onChangeText={setQuery} placeholder={t('recurring_calls.poi_search')} accessibilityLabel={t('recurring_calls.poi_search')} testID={`${testID}-search`} />
-        </Input>
+        <SearchInput size="sm" value={query} onChangeText={setQuery} placeholder={t('recurring_calls.poi_search')} testID={`${testID}-search`} />
       </View>
       <Pressable onPress={() => onSelect(null)} accessibilityRole="button" className="border-b border-outline-100 px-4 py-3" testID={`${testID}-none`}>
         <Text className="text-typography-700">{t('recurring_calls.poi_none')}</Text>

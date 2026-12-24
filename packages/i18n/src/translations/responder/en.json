@@ -218,7 +218,9 @@
     "people": "People",
     "recipients": "Recipients",
     "recipients_count": "{{count}} recipients",
+    "recipients_count_one": "{{count}} recipient",
     "recipients_selected": "{{count}} recipients selected",
+    "recipients_selected_one": "{{count}} recipient selected",
     "respond_failed": "Failed to respond to message",
     "respond_to_message": "Respond to Message",
     "responded": "Responded",
@@ -246,18 +248,11 @@
       "message": "Message",
       "poll": "Poll"
     },
-    "unsaved_changes": "Unsaved Changes",
-    "unsaved_changes_message": "You have unsaved changes. Are you sure you want to discard them?",
     "validation": {
       "body_required": "Message body is required",
       "recipients_required": "At least one recipient is required",
       "subject_required": "Subject is required"
     }
-  },
-  "not_found": {
-    "go_home": "Go to home screen!",
-    "message": "This screen doesn't exist.",
-    "title": "Oops!"
   },
   "notifications": {
     "additionalInformation": "Additional Information",

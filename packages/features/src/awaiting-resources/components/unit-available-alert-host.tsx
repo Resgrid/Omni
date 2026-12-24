@@ -42,7 +42,7 @@ const UnitAvailableAlertCard: React.FC<{ alert: AwaitingUnitAlert; canDispatch: 
         </Text>
         <Pressable onPress={() => useAwaitingResourcesStore.getState().dismissUnitAlert(alert.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('common.close')} testID={`${testID}-close`}>
           <View>
-            <X size={18} color="#6b7280" />
+            <X size={18} color={colors.token('typography-500')} />
           </View>
         </Pressable>
       </HStack>

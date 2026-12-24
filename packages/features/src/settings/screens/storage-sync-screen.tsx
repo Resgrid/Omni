@@ -1,7 +1,7 @@
 import { ConfirmDialog } from '@resgrid/features/auth-ui';
 import { useTranslation } from '@resgrid/i18n';
 import type { OutboxItemView, StorageDiagnostics, StorageReport } from '@resgrid/offline';
-import { Box, Button, ButtonSpinner, ButtonText, Heading, HStack, RefreshControl, ScrollView, Spinner, Text, useFormFactor, useToast, VStack } from '@resgrid/ui';
+import { Box, Button, ButtonSpinner, ButtonText, HStack, RefreshControl, ScrollView, Spinner, Text, useFormFactor, useToast, VStack } from '@resgrid/ui';
 import * as Clipboard from 'expo-clipboard';
 import React, { useCallback, useState } from 'react';
 
@@ -191,10 +191,6 @@ export function StorageSyncScreen() {
         testID="storage-sync-screen"
       >
         <VStack className={`w-full self-center ${isPhone ? '' : 'max-w-3xl'}`}>
-          <Heading size="xl" className="mb-4" accessibilityRole="header">
-            {t('storage_sync.title')}
-          </Heading>
-
           {!storage.available ? (
             <Text testID="storage-unavailable">{t('storage_sync.unavailable')}</Text>
           ) : (

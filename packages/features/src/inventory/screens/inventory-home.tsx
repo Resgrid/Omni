@@ -120,7 +120,7 @@ function UnitInventoryHome() {
 
   if (!activeUnitId) {
     return (
-      <View className="flex-1 bg-background-0" testID="inventory-home-screen">
+      <View className="flex-1 bg-background-50" testID="inventory-home-screen">
         <ZeroState icon={Package} heading={title} description={t('inventory.selectUnit')} testID="inventory-no-unit" />
       </View>
     );
@@ -128,14 +128,14 @@ function UnitInventoryHome() {
 
   if (!access && isLoading) {
     return (
-      <View className="flex-1 bg-background-0" testID="inventory-home-screen">
+      <View className="flex-1 bg-background-50" testID="inventory-home-screen">
         <Loading text={t('common.loading')} />
       </View>
     );
   }
 
   return (
-    <View className="flex-1 bg-background-0" testID="inventory-home-screen">
+    <View className="flex-1 bg-background-50" testID="inventory-home-screen">
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void refresh()} />}>
         <VStack space="md">
           <Text className="text-xl font-bold text-typography-900" accessibilityRole="header" testID="inventory-heading">

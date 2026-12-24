@@ -8,7 +8,7 @@ import { formatRouteTime } from '@resgrid/features/unit-routes/lib/route-format'
 import { instanceStatusLook } from '@resgrid/features/unit-routes/lib/route-status';
 import { useTranslation } from '@resgrid/i18n';
 import type { ActiveRouteInstanceResultData, CallResultData } from '@resgrid/models';
-import { FlatList, HStack, Loading, Pressable, RefreshControl, Text, View, VStack, ZeroState } from '@resgrid/ui';
+import { FlatList, HStack, Loading, Pressable, RefreshControl, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { Navigation, Siren, Truck } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -26,6 +26,7 @@ export const RUNNING_ROUTES_POLL_MS = 60_000;
  * Refreshes every minute while open and on pull. No start or check-in here.
  */
 export const RunningRoutes: React.FC<{ testID?: string }> = ({ testID = 'running-routes' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const instances = useRoutesStore((state) => state.activeRouteInstances);
@@ -81,7 +82,7 @@ export const RunningRoutes: React.FC<{ testID?: string }> = ({ testID = 'running
             <VStack space="xs">
               <HStack space="sm" className="items-center">
                 <View>
-                  <Navigation size={16} color="#6b7280" />
+                  <Navigation size={16} color={colors.token('typography-500')} />
                 </View>
                 <Text className="flex-1 text-base font-bold text-typography-900" numberOfLines={1}>
                   {item.RoutePlanName || t('routes.active_route')}
@@ -122,7 +123,7 @@ export const RunningRoutes: React.FC<{ testID?: string }> = ({ testID = 'running
         </View>
       );
     },
-    [callsById, t, testID, timeZone, unitNames]
+    [callsById, t, testID, timeZone, unitNames, colors]
   );
 
   if (isLoading && !isRefreshing && instances.length === 0) return <Loading text={t('routes.loading')} />;

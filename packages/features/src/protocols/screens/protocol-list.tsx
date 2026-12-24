@@ -4,7 +4,7 @@ import { isAcknowledgmentOwed, useProtocolAcknowledgmentsStore, useProtocolsStor
 import { OptionChips } from '@resgrid/features/calls/components/option-chips';
 import { useTranslation } from '@resgrid/i18n';
 import type { CallProtocolsResultData } from '@resgrid/models';
-import { FlatList, Input, InputField, Loading, RefreshControl, SharedTabs, useRouteTab, ZeroState } from '@resgrid/ui';
+import { FlatList, Loading, RefreshControl, SearchInput, SharedTabs, useRouteTab, ZeroState } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { BookOpen } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -64,9 +64,7 @@ const ProtocolLibrary: React.FC = () => {
   return (
     <View style={styles.screen}>
       <View style={styles.search}>
-        <Input variant="outline" size="md">
-          <InputField value={query} onChangeText={setQuery} placeholder={t('protocols.search')} accessibilityLabel={t('protocols.search')} testID="protocol-search" />
-        </Input>
+        <SearchInput value={query} onChangeText={setQuery} placeholder={t('protocols.search')} testID="protocol-search" />
         {showKinds ? (
           <View style={styles.chips}>
             <OptionChips

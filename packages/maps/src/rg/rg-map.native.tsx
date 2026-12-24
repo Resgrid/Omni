@@ -23,7 +23,7 @@ import { isValidLngLat } from '../types';
 import { isJumpMode, paddingFromArgument, toCameraTarget, toEdgePadding, toInitialView, toNamedAnchor, toTrackUserLocation, validBounds } from './camera-utils';
 import { MapPlaceholder } from './map-placeholder';
 import { OfflineMapBadge } from './offline-map-badge';
-import { firstSymbolLayerId, MapRenderContext, styleDrawsText, useBelowLabelsLayerId, useHasGlyphs, useStyleRevision } from './render-context';
+import { firstSymbolLayerId, MapRenderContext, useBelowLabelsLayerId, useHasGlyphs, useStyleRevision } from './render-context';
 import { styleSignature, toPaintAndLayout } from './style-props';
 import type {
   AttributionPosition,
@@ -48,6 +48,7 @@ import type {
   UserLocationProps,
   VectorSourceProps,
 } from './types';
+import { useStyleDrawsText } from './use-style-draws-text';
 import { useViewStyle } from './use-view-style';
 
 /** iOS / Android renderer of the wrapper API over `@maplibre/maplibre-react-native` 11. */
@@ -139,7 +140,7 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
     loadedStyleKey.current = view.styleKey;
   }, [view.styleKey]);
 
-  const hasGlyphs = styleDrawsText(view.mapStyle);
+  const hasGlyphs = useStyleDrawsText(view.mapStyle);
   const firstLabelLayerId = useMemo(() => firstSymbolLayerId(view.mapStyle), [view.mapStyle]);
   const renderContext = useMemo(
     () => ({ styleRevision: internalRevision + styleRevision, belowLabelsLayerId: firstLabelLayerId ?? OVERLAY_ANCHOR_LAYER_ID, hasGlyphs }),

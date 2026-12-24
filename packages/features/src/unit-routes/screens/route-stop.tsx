@@ -121,7 +121,7 @@ export default function RouteStopScreen({ stopId: stopIdProp, renderMap }: Route
           <VStack space="xs" className="mt-2 bg-background-0 p-4" testID="route-stop-schedule">
             <HStack space="xs" className="items-center">
               <View>
-                <Clock size={14} color="#6b7280" />
+                <Clock size={14} color={colors.token('typography-500')} />
               </View>
               <Text className="text-sm font-medium text-typography-900">{t('routes.schedule')}</Text>
             </HStack>

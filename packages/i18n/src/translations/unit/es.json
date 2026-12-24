@@ -91,6 +91,7 @@
     "remove_failed_count": "No se pudieron eliminar las notificaciones",
     "remove_failed_one": "No se pudo eliminar la notificación",
     "removed_count": "{{count}} notificaciones eliminadas",
+    "removed_count_one": "{{count}} notificación eliminada",
     "removed_one": "Notificación eliminada",
     "unable_to_load": "No se pudieron cargar las notificaciones"
   },

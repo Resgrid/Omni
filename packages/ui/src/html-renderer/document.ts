@@ -137,6 +137,8 @@ export interface HtmlDocumentOptions {
   controlOverflow?: boolean;
   /** Only scripts carrying this nonce may run (CSP meta); server markup can then never run script, sanitizer or not. */
   scriptNonce?: string;
+  /** The device's text size (1 = standard); every size in the document grows with it. */
+  textScale?: number;
 }
 
 /** Wraps sanitized body HTML in a full themed document. The body is always passed through sanitizeHtmlContent(). */
@@ -152,6 +154,7 @@ export function buildHtmlDocument({
   includeCharset = false,
   controlOverflow = false,
   scriptNonce,
+  textScale = 1,
 }: HtmlDocumentOptions): string {
   const nonce = scriptNonce ? scriptNonce.replace(/[^a-z0-9]/gi, '') : '';
   const cspMeta = nonce ? `\n        <meta http-equiv="Content-Security-Policy" content="script-src 'nonce-${nonce}'; object-src 'none'; base-uri 'none'">` : '';
@@ -166,6 +169,12 @@ export function buildHtmlDocument({
           }`
     : '';
 
+  const textScaleCss =
+    textScale === 1
+      ? ''
+      : `
+          html { -webkit-text-size-adjust: ${Math.round(textScale * 100)}%; }`;
+
   const scrollbarCss = controlOverflow && !showsVerticalScrollIndicator ? '\n          ::-webkit-scrollbar { display: none; }\n          body { -ms-overflow-style: none; scrollbar-width: none; }' : '';
 
   return `
@@ -173,7 +182,7 @@ export function buildHtmlDocument({
     <html>
       <head>${includeCharset ? '\n        <meta charset="utf-8" />' : ''}${cspMeta}
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-        <style>${overflowCss}
+        <style>${overflowCss}${textScaleCss}
           body {
             color: ${cssColor(textColor, '#1F2937')};
             font-family: system-ui, -apple-system, sans-serif;

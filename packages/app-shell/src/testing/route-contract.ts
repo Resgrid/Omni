@@ -117,6 +117,9 @@ interface VariantModules {
   routes?: RouteContract;
 }
 
+/** An app's page for a link it has no route for: a system file, not a route to declare. */
+const NOT_FOUND_PATH = '/[...missing]';
+
 /** Reads `variants/<v>/nav.ts` (exports `nav` and `routes`) and the manifest's `shell.kind` next to the app dir. */
 function loadVariantInput(appDir: string): RouteContractInput {
   const variantDir = path.resolve(appDir, '..');
@@ -135,7 +138,7 @@ export function checkRouteContract(variantId: string, appDir: string, input: Rou
   const declaredPatterns = new Set(input.routes.keys.map((key) => CANONICAL_ROUTES[key].pattern as string));
 
   const missingFiles = input.routes.keys.filter((key) => !filePaths.has(CANONICAL_ROUTES[key].pattern)).map((key) => `${key} (${CANONICAL_ROUTES[key].pattern})`);
-  const undeclaredFiles = routes.filter((route) => !declaredPatterns.has(route.path)).map((route) => `${route.path} (${route.file})`);
+  const undeclaredFiles = routes.filter((route) => route.path !== NOT_FOUND_PATH && !declaredPatterns.has(route.path)).map((route) => `${route.path} (${route.file})`);
   const unresolvedNav = input.nav.entries.filter((entry) => input.routes.resolve(entry.href) === null).map((entry) => `${entry.id} (${entry.href})`);
 
   const routeNames = new Set(input.nav.entries.map((entry) => navRouteName(entry)));

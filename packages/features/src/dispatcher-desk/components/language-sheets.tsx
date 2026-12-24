@@ -1,7 +1,7 @@
 import { useDispatcherDeskStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { DispatcherLanguageOption, DispatcherLanguageSettings, DispatcherQueueItemData } from '@resgrid/models';
-import { Button, ButtonText, CustomBottomSheet, HStack, Input, InputField, Loading, Pressable, Text, VStack } from '@resgrid/ui';
+import { Button, ButtonText, CustomBottomSheet, HStack, Loading, Pressable, SearchInput, Text, VStack } from '@resgrid/ui';
 import React, { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 
@@ -50,9 +50,7 @@ const LanguagePicker: React.FC<LanguagePickerProps> = ({ label, options, value, 
         {label}
       </Text>
       {selected.map((option) => button(option, true))}
-      <Input>
-        <InputField value={query} onChangeText={setQuery} accessibilityLabel={label + ' · ' + t('dispatcher_desk.languages.search')} placeholder={t('dispatcher_desk.languages.search')} testID={testID + '-search'} />
-      </Input>
+      <SearchInput value={query} onChangeText={setQuery} accessibilityLabel={label + ' · ' + t('dispatcher_desk.languages.search')} placeholder={t('dispatcher_desk.languages.search')} testID={testID + '-search'} />
       {suggestions.map((option) => button(option, false))}
       {suggestions.length === 0 ? (
         <Text size="sm" className="text-typography-600">

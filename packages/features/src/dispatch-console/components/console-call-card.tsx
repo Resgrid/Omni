@@ -55,32 +55,34 @@ export const ConsoleCallCard: React.FC<ConsoleCallCardProps> = React.memo(({ cal
         accessibilityRole="button"
         accessibilityState={{ selected: isSelected }}
         accessibilityLabel={`#${call.Number} ${name}`}
-        style={StyleSheet.flatten([styles.card, isTouch ? styles.touchCard : null, { backgroundColor: priorityColor }, isSelected ? styles.selected : null])}
+        style={StyleSheet.flatten([styles.card, { backgroundColor: priorityColor }, isSelected ? styles.selected : null])}
         testID={testID}
       >
-        {isSelected ? (
-          <Badge action="info" className="mb-1 self-start" testID={`${testID}-selected`}>
-            <BadgeText>{t('dispatch.active_filter')}</BadgeText>
-          </Badge>
-        ) : null}
-        <HStack className="items-center justify-between">
-          <Text className="text-xs font-bold" style={{ color: textColor }}>{`#${call.Number || call.CallId}`}</Text>
-          <HStack space="xs" className="items-center">
-            <View>
-              <Clock size={10} color={textColor} />
-            </View>
-            <Text className="text-xs" style={{ color: textColor }}>
-              {ageText}
-            </Text>
+        <View style={isTouch ? styles.besideTouchButtons : styles.besideButtons} testID={`${testID}-top`}>
+          {isSelected ? (
+            <Badge action="info" className="mb-1 self-start" testID={`${testID}-selected`}>
+              <BadgeText>{t('dispatch.active_filter')}</BadgeText>
+            </Badge>
+          ) : null}
+          <HStack className="items-center justify-between">
+            <Text className="text-xs font-bold" style={{ color: textColor }}>{`#${call.Number || call.CallId}`}</Text>
+            <HStack space="xs" className="items-center">
+              <View>
+                <Clock size={10} color={textColor} />
+              </View>
+              <Text className="text-xs" style={{ color: textColor }}>
+                {ageText}
+              </Text>
+            </HStack>
           </HStack>
-        </HStack>
-        <HStack space="xs" className="mt-0.5 items-center">
-          <TypeIcon iconUrl={call.TypeIconUrl ?? null} mapIcon={call.TypeMapIcon ?? null} size={18} />
-          <Text className="flex-1 text-sm font-bold" style={{ color: textColor }} numberOfLines={1}>
-            {name}
-          </Text>
-          <AlarmLevelBadge alarmLevel={call.AlarmLevel} testID={`${testID}-alarm`} />
-        </HStack>
+          <HStack space="xs" className="mt-0.5 items-center">
+            <TypeIcon iconUrl={call.TypeIconUrl ?? null} mapIcon={call.TypeMapIcon ?? null} size={18} />
+            <Text className="flex-1 text-sm font-bold" style={{ color: textColor }} numberOfLines={1}>
+              {name}
+            </Text>
+            <AlarmLevelBadge alarmLevel={call.AlarmLevel} testID={`${testID}-alarm`} />
+          </HStack>
+        </View>
         {address !== '' ? (
           <HStack space="xs" className="items-center">
             <View>
@@ -160,9 +162,11 @@ ConsoleCallCard.displayName = 'ConsoleCallCard';
 
 const styles = StyleSheet.create({
   cardWrap: { marginBottom: 6 },
-  card: { borderRadius: 8, padding: 8, paddingRight: 56 },
-  // Room for the two 32 pt corner buttons a touch screen gets (each reaches 44 pt with its slop).
-  touchCard: { paddingRight: 84 },
+  card: { borderRadius: 8, padding: 8 },
+  // Only the number and name lines sit beside the corner buttons; everything below them has the card's full width.
+  besideButtons: { paddingRight: 48 },
+  // Two 32 pt buttons on a touch screen (each reaches 44 pt with its slop).
+  besideTouchButtons: { paddingRight: 76 },
   selected: { borderWidth: 3, borderColor: '#6366f1' },
   divider: { height: StyleSheet.hairlineWidth, opacity: 0.4, marginVertical: 4 },
   overdue: { marginTop: 4, backgroundColor: '#dc2626', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },

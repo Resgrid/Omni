@@ -2,6 +2,7 @@ import { isApiError } from '@resgrid/api';
 import { REDACTION_VALUE, useFeatureFlag } from '@resgrid/auth';
 import { useCapability } from '@resgrid/config';
 import { useCallDetailStore, useCallsStore, useCustomMapsStore, usePoisStore, useRoutesStore, useRunCardsStore } from '@resgrid/data';
+import { useUnsavedChanges } from '@resgrid/features/auth-ui/hooks/use-unsaved-changes';
 import { goBackOr, homeHref } from '@resgrid/features/auth-ui/lib/navigation';
 import { ProtectedLabel, ProtectedRevealBar } from '@resgrid/features/data-protection';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
@@ -306,17 +307,29 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
     setUdfApplied(true);
   }, [startedFrom, udf.initialValues, udfApplied]);
 
-  const set = useCallback(<K extends keyof CallFormValues>(key: K, value: CallFormValues[K]) => {
-    setValues((current) => ({ ...current, [key]: value }));
-    setErrors((current) => {
-      if (!(key in current)) return current;
-      const next = { ...current };
+  /** A change the dispatcher made (typed, picked or looked up), unlike what the form fills in by itself: leaving then asks. */
+  const [isEdited, setIsEdited] = useState(false);
+  const unsaved = useUnsavedChanges(isEdited);
 
-      delete next[key as CallFormErrorKey];
-
-      return next;
-    });
+  const edit = useCallback((change: CallFormValues | ((current: CallFormValues) => CallFormValues)) => {
+    setIsEdited(true);
+    setValues(change);
   }, []);
+
+  const set = useCallback(
+    <K extends keyof CallFormValues>(key: K, value: CallFormValues[K]) => {
+      edit((current) => ({ ...current, [key]: value }));
+      setErrors((current) => {
+        if (!(key in current)) return current;
+        const next = { ...current };
+
+        delete next[key as CallFormErrorKey];
+
+        return next;
+      });
+    },
+    [edit]
+  );
 
   /** Drops the errors of fields the form or the dispatcher has just filled in. */
   const clearErrors = useCallback((keys: readonly CallFormErrorKey[]) => {
@@ -457,17 +470,17 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   /** A spot picked on the map for the free destination: its address only fills a blank one. */
   const pickDestination = useCallback(
     (picked: CallFormLocation & { address?: string }) => {
-      setValues((current) => ({ ...current, ...toDestinationFields(picked.latitude, picked.longitude), destinationAddress: current.destinationAddress || picked.address || '' }));
+      edit((current) => ({ ...current, ...toDestinationFields(picked.latitude, picked.longitude), destinationAddress: current.destinationAddress || picked.address || '' }));
       clearErrors(DESTINATION_ERROR_KEYS);
 
       if (!picked.address) void fillBlankAddress(picked, 'destinationAddress');
     },
-    [clearErrors, fillBlankAddress]
+    [edit, clearErrors, fillBlankAddress]
   );
 
   /** A POI picked as the call location: its point and address replace the form's, as a lookup's do. */
   const pickLocationPoi = (poi: PoiResultData) => {
-    setValues((current) => applyLocationPoi(current, poi));
+    edit((current) => applyLocationPoi(current, poi));
     clearErrors([...COORDINATE_ERROR_KEYS, NewCallFieldKeys.Address]);
     setHeldMapPoint(null);
     setOpen(null);
@@ -481,7 +494,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   const pickRoute = (plan: CallRoutePlanResultData | null) => {
     const applied = applyRoutePlan(values, plan, { location: show(NewCallFieldKeys.Geolocation) && !isWithheld('latitude') && !isWithheld('address'), destination: destinationShown });
 
-    setValues(applied.values);
+    edit(applied.values);
 
     if (applied.filledLocation) {
       clearCoordinateErrors();
@@ -495,23 +508,23 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   /** A spot picked on the map: its address only fills a blank one. */
   const pickLocation = useCallback(
     (picked: CallFormLocation & { address?: string }) => {
-      setValues((current) => ({ ...current, ...toCoordinateFields(picked.latitude, picked.longitude), address: current.address || picked.address || '' }));
+      edit((current) => ({ ...current, ...toCoordinateFields(picked.latitude, picked.longitude), address: current.address || picked.address || '' }));
       clearCoordinateErrors();
       setHeldMapPoint(null);
 
       if (!picked.address) void fillBlankAddress(picked);
     },
-    [clearCoordinateErrors, fillBlankAddress]
+    [edit, clearCoordinateErrors, fillBlankAddress]
   );
 
   /** A room picked (search or map): the call's indoor location, and the call goes to the room. */
   const pickIndoorLocation = useCallback(
     (picked: PickedIndoorLocation) => {
-      setValues((current) => applyIndoorLocation(current, picked));
+      edit((current) => applyIndoorLocation(current, picked));
       clearErrors([...COORDINATE_ERROR_KEYS, NewCallFieldKeys.Address, NewCallFieldKeys.IndoorLocation]);
       setHeldMapPoint(null);
     },
-    [clearErrors]
+    [edit, clearErrors]
   );
 
   /** An address, what3words or plus code lookup: the place it found replaces the address, as the dispatcher asked. */
@@ -547,7 +560,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
       if (locationLookupKey(latestValues.current) !== asked) return;
 
       if (place) {
-        setValues((current) => (locationLookupKey(current) === asked ? { ...current, ...toCoordinateFields(place.latitude, place.longitude), address: place.address || current.address } : current));
+        edit((current) => (locationLookupKey(current) === asked ? { ...current, ...toCoordinateFields(place.latitude, place.longitude), address: place.address || current.address } : current));
         clearCoordinateErrors();
         setHeldMapPoint(null);
         toast.success(t(messages.found));
@@ -568,7 +581,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
     setHeldMapPoint((held) => held ?? { point: mapLocation });
 
     if (pasted.ok) {
-      setValues((current) => ({ ...current, ...toCoordinateFields(pasted.latitude, pasted.longitude) }));
+      edit((current) => ({ ...current, ...toCoordinateFields(pasted.latitude, pasted.longitude) }));
       clearCoordinateErrors();
     } else {
       set(key, text);
@@ -597,7 +610,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
 
   const applyTemplate = (template: CallQuickTemplateResultData) => {
     if (priorities.some((priority) => priority.id === template.CallPriority)) priorityChosen.current = true;
-    setValues((current) =>
+    edit((current) =>
       applyCallTemplate(
         current,
         template,
@@ -612,6 +625,8 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   const leave = () => goBackOr(homeHref());
 
   const done = (outcome: 'saved' | 'pending' = 'saved') => {
+    unsaved.release();
+
     if (onDone) onDone();
     // Saved for later: show the queue it now waits in (Dispatch).
     else if (outcome === 'pending' && calls.queues) router.replace(PENDING_CALLS_ROUTE);
@@ -894,6 +909,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
 
   return (
     <View style={styles.screen} className="bg-background-50" testID="call-form-screen">
+      {unsaved.dialog}
       <ScreenHeader title={title} onBack={leave} />
       {!isOnline ? isEdit ? <Text className="mx-3 my-2 text-warning-700">{t('calls.edit.offline')}</Text> : <OfflineCallBanner context="form" /> : null}
       {isEdit ? <ProtectedRevealBar onRefresh={() => readDetail({ bypassCache: true })} testID="call-form-reveal-bar" /> : null}
@@ -1138,7 +1154,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
                       variant="outline"
                       size="sm"
                       className="ml-2"
-                      onPress={() => setValues((current) => ({ ...current, ...NO_INDOOR_LOCATION }))}
+                      onPress={() => edit((current) => ({ ...current, ...NO_INDOOR_LOCATION }))}
                       accessibilityLabel={t('calls.indoor_location_clear')}
                       testID="call-form-indoor-location-clear"
                     >
@@ -1171,7 +1187,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
                 <CallDestinationFields
                   values={values}
                   update={(change) => {
-                    setValues(change);
+                    edit(change);
                     clearErrors([NewCallFieldKeys.DestinationPoi]);
                   }}
                   poisAvailable={destinationPois.length > 0}
@@ -1196,7 +1212,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
                     hasFreeDestination={hasFreeDestination(values)}
                     selectedPoiId={values.destinationPoiId}
                     onApplied={(poiId) => {
-                      setValues((current) => withDestinationPoi(current, poiId));
+                      edit((current) => withDestinationPoi(current, poiId));
                       clearErrors(DESTINATION_ERROR_KEYS);
                     }}
                     testID="call-form-ai-advice"
@@ -1335,9 +1351,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
                     <RunCardRecommendation
                       call={{ type: values.type, priority: values.priority, latitude: location?.latitude, longitude: location?.longitude, address: values.address }}
                       selection={values.dispatch}
-                      onApply={(selection, decision) =>
-                        setValues((current) => ({ ...current, dispatch: selection, runCardOutcomeNodeKey: decision.outcomeNodeKey ?? '', unitResponseCodes: decision.unitResponseCodes ?? '' }))
-                      }
+                      onApply={(selection, decision) => edit((current) => ({ ...current, dispatch: selection, runCardOutcomeNodeKey: decision.outcomeNodeKey ?? '', unitResponseCodes: decision.unitResponseCodes ?? '' }))}
                     />
                   </View>
                 ) : null}
@@ -1487,7 +1501,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
             const fillName = policy.isVisible(NewCallFieldKeys.ContactName);
             const fillInfo = policy.isVisible(NewCallFieldKeys.ContactInfo);
 
-            setValues((current) => {
+            edit((current) => {
               const next = {
                 ...current,
                 contactId: contact.contactId,
@@ -1526,7 +1540,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
         onSelect={(poiId) => {
           // A pick by hand is the dispatcher's, even of the POI "Suggest and fill" put there: the next suggestion keeps it.
           destinationFill.current = pickedDestinationByHand();
-          setValues((current) => withDestinationPoi(current, poiId));
+          edit((current) => withDestinationPoi(current, poiId));
           clearErrors([NewCallFieldKeys.DestinationPoi]);
           setOpen(null);
         }}

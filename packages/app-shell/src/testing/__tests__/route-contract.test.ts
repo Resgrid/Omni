@@ -72,6 +72,17 @@ describe('checkRouteContract', () => {
     expect(() => assertRouteContract('fixture', dir, { routes: defineRoutes(['home']), nav: defineNav([]), shellKind: 'drawer-slot' })).toThrow(/Route contract for "fixture" failed/);
   });
 
+  it('does not count +not-found as an undeclared route', () => {
+    const report = checkRouteContract('fixture', makeTree(['+not-found.tsx', '(app)/_layout.tsx', '(app)/index.tsx']), {
+      routes: defineRoutes(['home']),
+      nav: defineNav([{ id: 'home', href: '/', placement: 'sidebar', labelKey: 'tabs.home' }]),
+      shellKind: 'drawer-slot',
+    });
+
+    expect(report.missingFiles).toEqual([]);
+    expect(report.undeclaredFiles).toEqual([]);
+  });
+
   it('drawer-slot shells accept nested routes under a registered entry', () => {
     const nested = makeTree(['(app)/_layout.tsx', '(app)/index.tsx', '(app)/records/index.tsx', '(app)/records/[id].tsx']);
     const report = checkRouteContract('fixture', nested, {

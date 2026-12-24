@@ -64,7 +64,7 @@ export const MemberStateCard: React.FC<MemberStateCardProps> = ({ title, icon: I
         </Text>
         {isPending ? (
           <HStack space="xs" className="items-center" testID={`${testID}-pending`}>
-            <CloudOff size={12} color="#6b7280" />
+            <CloudOff size={12} color={colors.token('typography-500')} />
             <Text className="text-xs text-typography-500">{t('status.pending_sync')}</Text>
           </HStack>
         ) : null}

@@ -2,7 +2,7 @@ import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useCustomMapsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { CustomMapResultData, IndoorMapResultData } from '@resgrid/models';
-import { Badge, BadgeText, HStack, Loading, Pressable, RefreshControl, ScrollView, Text, View, VStack, ZeroState } from '@resgrid/ui';
+import { Badge, BadgeText, HStack, Loading, Pressable, RefreshControl, ScrollView, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { Building2, Map as MapIcon, Search } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -17,6 +17,7 @@ import { customMapsRoutes } from '../routes';
  */
 export default function MapsHomeScreen() {
   const { t } = useTranslation();
+  const colors = useThemeColors();
   const customMaps = useCustomMapsStore((state) => state.customMaps);
   const indoorMaps = useCustomMapsStore((state) => state.indoorMaps);
   const indoorMapById = useCustomMapsStore((state) => state.indoorMapById);
@@ -99,7 +100,7 @@ export default function MapsHomeScreen() {
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
         <Pressable onPress={() => router.push(customMapsRoutes.search())} accessibilityRole="search" testID="maps-home-search">
           <HStack space="sm" className="mb-4 items-center rounded-lg border border-outline-200 bg-background-0 px-3 py-3">
-            <Search size={18} color="#6b7280" />
+            <Search size={18} color={colors.icon} />
             <Text className="text-typography-500">{t('maps.search_placeholder')}</Text>
           </HStack>
         </Pressable>

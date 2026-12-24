@@ -1,6 +1,6 @@
 import { useTranslation } from '@resgrid/i18n';
 import { type GifResultData } from '@resgrid/models';
-import { CustomBottomSheet, HStack, Image, Input, InputField, Pressable, Spinner, Text, View, VStack } from '@resgrid/ui';
+import { CustomBottomSheet, HStack, Image, Pressable, SearchInput, Spinner, Text, View, VStack } from '@resgrid/ui';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { searchGifs } from '../lib/chat-actions';
@@ -57,9 +57,7 @@ export const GifPickerSheet: React.FC<GifPickerSheetProps> = ({ isOpen, onClose,
   return (
     <CustomBottomSheet isOpen={isOpen} onClose={onClose} snapPoints={[70]} testID="gif-picker-sheet">
       <VStack space="md" className="w-full">
-        <Input>
-          <InputField testID="gif-picker-search" value={query} onChangeText={changeQuery} placeholder={t('chat.search_gifs')} accessibilityLabel={t('chat.search_gifs')} />
-        </Input>
+        <SearchInput testID="gif-picker-search" value={query} onChangeText={changeQuery} placeholder={t('chat.search_gifs')} />
         {loading ? (
           <View className="h-40 items-center justify-center">
             <Spinner testID="gif-picker-loading" />

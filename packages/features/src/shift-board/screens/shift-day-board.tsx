@@ -5,7 +5,7 @@ import { formatRosterDay, formatRosterWindow, ShiftsWorkspaceGate } from '@resgr
 import { shiftRoutes } from '@resgrid/features/shifts/routes';
 import { useTranslation } from '@resgrid/i18n';
 import type { ShiftBoardData, ShiftBoardDay, ShiftBoardShift } from '@resgrid/models';
-import { HStack, Input, InputField, Loading, Pressable, RefreshControl, ScreenHeader, Text, useFormFactor, usePullToRefresh, View, VStack, ZeroState } from '@resgrid/ui';
+import { HStack, Loading, Pressable, RefreshControl, ScreenHeader, SearchInput, Text, useFormFactor, usePullToRefresh, View, VStack, ZeroState } from '@resgrid/ui';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { CalendarClock } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -47,9 +47,7 @@ const PoolPanel: React.FC<PoolPanelProps> = ({ board, day, onPick }) => {
       <Text className="text-base font-semibold text-typography-900" accessibilityRole="header">
         {t('shift_board.pool_title')}
       </Text>
-      <Input className="min-h-[44px]">
-        <InputField value={query} onChangeText={setQuery} placeholder={t('shift_board.search_pool')} accessibilityLabel={t('shift_board.search_pool')} testID="shift-day-board-pool-panel-search" />
-      </Input>
+      <SearchInput className="min-h-[44px]" value={query} onChangeText={setQuery} placeholder={t('shift_board.search_pool')} testID="shift-day-board-pool-panel-search" />
       {candidates.length === 0 ? (
         <Text size="sm" className="text-typography-500">
           {t('shift_board.pool_empty')}

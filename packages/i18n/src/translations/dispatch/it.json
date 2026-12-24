@@ -128,8 +128,7 @@
   },
   "common": {
     "creating": "Creazione...",
-    "saving": "Salvataggio...",
-    "unsaved_changes": "Modifiche non salvate"
+    "saving": "Salvataggio..."
   },
   "contacts": {
     "files": {

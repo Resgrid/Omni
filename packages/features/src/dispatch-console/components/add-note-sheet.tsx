@@ -15,6 +15,7 @@ import {
   Text,
   Textarea,
   TextareaInput,
+  useThemeColors,
   useToast,
   VStack,
 } from '@resgrid/ui';
@@ -34,6 +35,7 @@ export interface AddNoteSheetProps {
  * sheet open with the text.
  */
 export const AddNoteSheet: React.FC<AddNoteSheetProps> = ({ isOpen, onClose, onNoteAdded }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const toast = useToast();
   const categories = useNotesStore((state) => state.categories);
@@ -80,7 +82,7 @@ export const AddNoteSheet: React.FC<AddNoteSheetProps> = ({ isOpen, onClose, onN
           <Text className="text-lg font-bold">{t('dispatch.add_note_title')}</Text>
           <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('common.close')} testID="add-note-sheet-close">
             <View>
-              <X size={22} color="#6b7280" />
+              <X size={22} color={colors.token('typography-500')} />
             </View>
           </Pressable>
         </HStack>

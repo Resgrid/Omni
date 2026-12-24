@@ -204,12 +204,9 @@ export function AccountSecurityScreen() {
 
   return (
     <>
-      <Box className="flex-1 bg-background-0">
+      <Box className="flex-1 bg-background-50">
         <KeyboardAwareScrollView contentContainerStyle={{ padding: 16 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} />} testID="account-security-screen">
           <VStack space="lg" className="w-full max-w-3xl self-center">
-            <Heading size="xl" accessibilityRole="header">
-              {t('mfa.account.title')}
-            </Heading>
             {notice ? (
               <Text size="sm" className="text-success-600" testID="account-notice" accessibilityLiveRegion="polite">
                 {notice}

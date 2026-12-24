@@ -31,7 +31,7 @@ export const UnitCard: React.FC<UnitCardProps> = React.memo(({ unit, onPress, ha
     >
       <HStack space="md" className="items-center">
         <View className="size-11 items-center justify-center rounded-full bg-background-100">
-          <TypeIcon iconUrl={unit.TypeIconUrl ?? null} mapIcon={unit.TypeMapIcon ?? null} size={28} fallback={<Truck size={22} color="#6b7280" />} />
+          <TypeIcon iconUrl={unit.TypeIconUrl ?? null} mapIcon={unit.TypeMapIcon ?? null} size={28} fallback={<Truck size={22} color={colors.token('typography-500')} />} />
         </View>
         <VStack className="flex-1" space="xs">
           <HStack className="items-center justify-between" space="sm">

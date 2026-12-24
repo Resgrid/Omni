@@ -1,6 +1,6 @@
 import { useTranslation } from '@resgrid/i18n';
 import { type PersonnelInfoResultData, type UnitRoleResultData } from '@resgrid/models';
-import { Button, ButtonText, HStack, Input, InputField, Modal, ModalBackdrop, ModalBody, ModalContent, ModalFooter, ModalHeader, Pressable, Text, useThemeColors, View, VStack } from '@resgrid/ui';
+import { Button, ButtonText, HStack, Modal, ModalBackdrop, ModalBody, ModalContent, ModalFooter, ModalHeader, Pressable, SearchInput, Text, useThemeColors, View, VStack } from '@resgrid/ui';
 import { CheckIcon, UserIcon, UserXIcon } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -54,9 +54,7 @@ export const RoleUserSelectionModal: React.FC<RoleUserSelectionModalProps> = ({ 
         </ModalHeader>
         <ModalBody>
           <VStack space="sm">
-            <Input variant="outline" size="md">
-              <InputField testID="role-user-search" value={query} onChangeText={setQuery} placeholder={t('roles.search_people')} accessibilityLabel={t('roles.search_people')} />
-            </Input>
+            <SearchInput testID="role-user-search" value={query} onChangeText={setQuery} placeholder={t('roles.search_people')} />
             <Pressable testID="role-user-unassign" onPress={() => select(undefined)} accessibilityRole="button" className="rounded-lg px-3 py-3">
               <HStack space="md" className="items-center">
                 <UserXIcon size={18} color="#737373" />

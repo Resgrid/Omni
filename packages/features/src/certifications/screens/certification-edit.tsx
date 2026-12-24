@@ -2,6 +2,7 @@ import { replaceRoutePath } from '@resgrid/core/navigation/route-paths';
 import { zonedToday } from '@resgrid/core/utils/dates';
 import { useCertificationsStore } from '@resgrid/data';
 import { goBackOr, OptionSheet } from '@resgrid/features/auth-ui';
+import { useUnsavedChanges } from '@resgrid/features/auth-ui/hooks/use-unsaved-changes';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import type { Certification, CertificationType } from '@resgrid/models';
@@ -151,6 +152,18 @@ const CertificationForm: React.FC<CertificationFormProps> = ({ existing, title, 
   const [isSaving, setIsSaving] = useState(false);
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
 
+  const isEdited =
+    photo !== null ||
+    pickedType !== (existing ? (existing.TypeId ? String(existing.TypeId) : OTHER) : null) ||
+    name !== (existing?.Name ?? '') ||
+    number !== (existing?.Number ?? '') ||
+    issuedBy !== (existing?.IssuedBy ?? '') ||
+    area !== (existing?.Area ?? '') ||
+    receivedOn !== dayOf(existing?.ReceivedOn) ||
+    expiresOn !== dayOf(existing?.ExpiresOn);
+
+  const unsaved = useUnsavedChanges(isEdited);
+
   const selectedType: CertificationType | undefined = typeId && !isOther ? types.find((type) => String(type.Id) === typeId) : undefined;
   const validityMonths = selectedType && !selectedType.NeverExpires ? (selectedType.DefaultValidityMonths ?? null) : null;
   const neverExpires = selectedType?.NeverExpires === true;
@@ -261,6 +274,7 @@ const CertificationForm: React.FC<CertificationFormProps> = ({ existing, title, 
 
       if (saved) {
         showToast('success', t('certifications.saved'));
+        unsaved.release();
         replaceRoutePath(router, certificationsRoutes.detail(saved.Id));
 
         return;
@@ -287,6 +301,7 @@ const CertificationForm: React.FC<CertificationFormProps> = ({ existing, title, 
 
   return (
     <View className="flex-1 bg-background-50" testID="certification-edit-screen">
+      {unsaved.dialog}
       <ScreenHeader title={title} onBack={onBack} testID="certification-edit-header" />
       <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="certification-edit-form">
         <SectionCard testID="certification-section-type">

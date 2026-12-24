@@ -70,7 +70,7 @@ const only = (code: string): Element => elementsOf(parse('sample.tsx', code))[0]
 const colorsSpinner = (element: Element): boolean => element.tagName.getText() === 'ButtonSpinner' && attribute(element, 'color') !== undefined;
 
 /** Greys and blues that disappear on one of the two backgrounds: a `ThemeColors` value goes there. */
-const LOW_CONTRAST = /#(?:9ca3af|4b5563|374151|1d4ed8|2563eb)\b/i;
+const LOW_CONTRAST = /#(?:9ca3af|6b7280|4b5563|374151|1d4ed8|2563eb)\b/i;
 
 const usesLowContrastIcon = (element: Element): boolean => LOW_CONTRAST.test(attributeText(element, 'color'));
 
@@ -98,6 +98,13 @@ const isSmallChip = (element: Element): boolean => {
   const className = attributeText(element, 'className');
 
   return element.tagName.getText() === 'Pressable' && /\brounded-full\b/.test(className) && /\bpy-(?:0\.5|1|1\.5|2)\b/.test(className) && !/\bmin-h-/.test(className);
+};
+
+/** A search box written out by hand without the magnifier every other one has. */
+const isBareSearchField = (element: Element): boolean => {
+  if (element.tagName.getText() !== 'InputField' || !/search/i.test(attributeText(element, 'placeholder'))) return false;
+
+  return !/\bas=\{Search\}/.test(element.parent.getText()) && !/\bas=\{Search\}/.test(element.parent.parent.getText());
 };
 
 const isSmallChipWithoutSlop = (element: Element): boolean => isSmallChip(element) && !attribute(element, 'hitSlop');
@@ -139,6 +146,10 @@ describe('design rules', () => {
     expect(check(isSmallChipWithoutSlop)).toEqual(CLEAN);
   });
 
+  it('draws every search box alike: `SearchInput`, or a magnifier in its slot', () => {
+    expect(check(isBareSearchField)).toEqual(CLEAN);
+  });
+
   it('draws no panel or sheet on a fixed light colour', () => {
     const fixed = /backgroundColor: '#(?:fff|ffffff|fee2e2|fef3c7|dcfce7|e5e7eb|f3f4f6)'/i;
 
@@ -163,6 +174,8 @@ describe('design rules', () => {
     expect(usesPaleStatusText(only('<Text className="text-sm text-warning-600" />'))).toBe(true);
     expect(isUnnamedSwitch(only('<Switch value={on} />'))).toBe(true);
     expect(isSmallChipWithoutSlop(only('<Pressable className="rounded-full px-3 py-1.5" />'))).toBe(true);
+    expect(isBareSearchField(elementsOf(parse('sample.tsx', "<Input><InputField placeholder={t('calls.search')} /></Input>"))[1])).toBe(true);
+    expect(isBareSearchField(elementsOf(parse('sample.tsx', "<Input><InputIcon as={Search} /><InputField placeholder={t('calls.search')} /></Input>"))[2])).toBe(false);
     expect(isSmallChipWithoutSlop(only('<Pressable className="rounded-full px-3 py-1.5" hitSlop={CHIP_HIT_SLOP} />'))).toBe(false);
   });
 });

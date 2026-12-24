@@ -40,11 +40,6 @@
     "yellow_threshold": "Gelber Schwellenwert: {{value}} Min.",
     "zoom_level": "Zoomstufe: {{value}}"
   },
-  "errors": {
-    "go_home": "Zum Startbildschirm!",
-    "not_found_message": "Dieser Bildschirm existiert nicht.",
-    "not_found_title": "Hoppla!"
-  },
   "maintenance": {
     "support_email": "support@resgrid.com"
   },

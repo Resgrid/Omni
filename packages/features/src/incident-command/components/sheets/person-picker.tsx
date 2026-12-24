@@ -1,5 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
-import { HStack, Input, InputField, Pressable, Text, useThemeColors, VStack } from '@resgrid/ui';
+import { HStack, Pressable, SearchInput, Text, useThemeColors, VStack } from '@resgrid/ui';
 import { Check } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -38,9 +38,7 @@ export const PersonPicker: React.FC<PersonPickerProps> = ({ people, selectedUser
 
   return (
     <View testID={testID}>
-      <Input size="md" variant="outline" className="mb-2">
-        <InputField value={query} onChangeText={setQuery} placeholder={t('incident_command.search_people')} accessibilityLabel={t('incident_command.search_people')} testID={`${testID}-search`} />
-      </Input>
+      <SearchInput className="mb-2" value={query} onChangeText={setQuery} placeholder={t('incident_command.search_people')} testID={`${testID}-search`} />
       {rows.length === 0 ? (
         <Text className="py-3 text-center text-sm text-typography-500">{t('incident_command.no_people_found')}</Text>
       ) : (

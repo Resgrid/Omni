@@ -13,6 +13,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ConnectorRunItem, ReconciliationListItem } from '../components/deployment-items';
+import { withRecordsGate } from '../components/records-gate';
 import { ContentFrame, DetailRow, EmptyRow, Notice, RecordsSection } from '../components/records-layout';
 import { connectorStateAction, connectorStateKey, formatWhen, reconciliationKey } from '../lib/deployment-format';
 import { recordDeployment, recordDeployments, recordRoutes } from '../routes';
@@ -31,7 +32,7 @@ const EMPTY_RUNS: RecordDeploymentConnectorRunData[] = [];
  * — read the feed now — its run log and its open reconciliation. Enabling, terms, credentials and the inbound token
  * are web-only; write authority does not exist at all.
  */
-export default function RecordConnectorDetailScreen({ connectorId: idProp, showHeader = true }: RecordConnectorDetailScreenProps) {
+function RecordConnectorDetailScreen({ connectorId: idProp, showHeader = true }: RecordConnectorDetailScreenProps) {
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const router = useRouter();
@@ -190,3 +191,5 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, paddingVertical: 12 },
 });
+
+export default withRecordsGate(RecordConnectorDetailScreen);

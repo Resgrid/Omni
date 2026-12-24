@@ -16,6 +16,7 @@ Status: target design from `docs/architecture/omni-plan.md` §6 (2026-10-31). Ea
 - Credentials: `pnpm credentials:<android|ios|ios-adhoc> <variant> [--env staging|development] [--setup]` (`scripts/eas-credentials.mjs`) runs CI's eas-cli with the emit's profile env and names the profile to pick (`--setup` = `credentials:configure-build` for exactly that profile). Staging and development builds have their own bundle ids/packages (`.staging`, `.development`), so their own credentials.
 - Always export `APP_VARIANT` when running the CLI so it picks the right project: `APP_VARIANT=unit npx eas-cli build --profile unit-production --platform ios`.
 - Native folders are generated (CNG). Never commit `ios/`/`android/`; change native config only through config plugins in `@resgrid/config-plugins`.
+- Several variants' Metro servers may run at once (one port each); the badged icons are kept per app in `.expo/app-icon-badge/<slug>/`.
 - Use a per-variant Metro cache (or `--clear`) — the route root and `EXPO_PUBLIC_*` are inlined at transform time.
 
 ## Versions — derived from GitHub Actions, never backwards

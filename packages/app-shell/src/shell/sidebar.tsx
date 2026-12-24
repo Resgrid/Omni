@@ -1,6 +1,6 @@
 import { getBaseApiUrl, securityStore, useAuthStore } from '@resgrid/auth';
 import { useBadgeCount } from '@resgrid/data';
-import { Avatar, AvatarFallbackText, AvatarImage, CountBadge, SideDrawer, Text, useThemeColors } from '@resgrid/ui';
+import { Avatar, AvatarFallbackText, AvatarImage, CountBadge, leaveThrough, SideDrawer, Text, useThemeColors } from '@resgrid/ui';
 import { type Href, usePathname, useRouter } from 'expo-router';
 import React, { type ReactNode, useCallback } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -107,10 +107,17 @@ export function NavMenu({ nav, onNavigate, actions }: NavMenuProps) {
       // The drawer shells keep the screens under the current one mounted. `navigate` pushes, so a menu hop first goes
       // back to the first screen (normally Home, which keeps its tab and list) and opens the section from there: one
       // mounted screen per open section rather than one per hop. Unit and IC switch tabs as before.
-      if (isDrawerStack && router.canDismiss()) router.dismissAll();
-
-      router.navigate(item.href as Href);
+      // That drops the page on screen, so one with unsaved work asks first. Unit and IC keep it under the new tab.
       onNavigate();
+
+      const open = () => {
+        if (isDrawerStack && router.canDismiss()) router.dismissAll();
+
+        router.navigate(item.href as Href);
+      };
+
+      if (isDrawerStack) leaveThrough(open);
+      else open();
     },
     [isDrawerStack, onNavigate, pathname, router]
   );

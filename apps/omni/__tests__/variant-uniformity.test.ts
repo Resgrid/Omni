@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { VARIANT_IDS } = require('@resgrid/config-plugins');
+const { VARIANT_IDS }: { VARIANT_IDS: string[] } = require('@resgrid/config-plugins');
 
 // The five apps are one codebase (AGENTS.md "How the five apps differ"): a file under variants/<v>/ that several apps have
 // is the same file in each, apart from the app's own id, so a change made for one app reaches all of them. Per-app facts
@@ -19,7 +19,7 @@ const normalized = (variant: string, file: string): string => fs.readFileSync(fi
 describe('variant folders', () => {
   it('share every file that several apps have, apart from the app id', () => {
     const copies = new Map<string, Map<string, string[]>>();
-    for (const variant of VARIANT_IDS as string[]) {
+    for (const variant of VARIANT_IDS) {
       const root = path.join(VARIANTS_DIR, variant);
       for (const file of walk(root)) {
         const rel = path.relative(root, file).replace(/\\/g, '/');
@@ -35,7 +35,13 @@ describe('variant folders', () => {
   });
 
   it('give every app the same root layout', () => {
-    const layouts = new Set((VARIANT_IDS as string[]).map((variant) => normalized(variant, path.join(VARIANTS_DIR, variant, 'app', '_layout.tsx'))));
+    const layouts = new Set(VARIANT_IDS.map((variant) => normalized(variant, path.join(VARIANTS_DIR, variant, 'app', '_layout.tsx'))));
     expect(layouts.size).toBe(1);
+  });
+
+  it('give every app its own page for a link it has no route for, never the router’s developer page', () => {
+    const missing = VARIANT_IDS.filter((variant) => !fs.existsSync(path.join(VARIANTS_DIR, variant, 'app', '+not-found.tsx')));
+
+    expect(missing).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
-import { HStack, Pressable, ScrollRow, Text, View } from '@resgrid/ui';
+import { HStack, Pressable, ScrollRow, Text, useThemeColors, View } from '@resgrid/ui';
 import { X } from 'lucide-react-native';
 import React from 'react';
 
@@ -15,6 +15,7 @@ export interface AddWidgetMenuProps {
 
 /** The strip of widget types that can still be added (a type behind a department flag that is off is not offered). */
 export const AddWidgetMenu: React.FC<AddWidgetMenuProps> = ({ usedTypes, onAdd, onClose }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const availableTypes = useAvailableWidgetTypes();
   const available = availableTypes.filter((type) => !usedTypes.includes(type));
@@ -23,7 +24,7 @@ export const AddWidgetMenu: React.FC<AddWidgetMenuProps> = ({ usedTypes, onAdd, 
       <HStack className="mb-2 items-center justify-between">
         <Text className="text-sm font-semibold text-typography-900">{t('dashboard.add_widget')}</Text>
         <Pressable onPress={onClose} className="p-1" hitSlop={8} accessibilityRole="button" accessibilityLabel={t('common.close')} testID="dashboard-add-menu-close">
-          <X size={18} color="#6b7280" />
+          <X size={18} color={colors.token('typography-500')} />
         </Pressable>
       </HStack>
       {available.length === 0 ? (
@@ -45,7 +46,7 @@ export const AddWidgetMenu: React.FC<AddWidgetMenuProps> = ({ usedTypes, onAdd, 
                   testID={`add-widget-${type}`}
                 >
                   <View className="mr-2">
-                    <Icon size={16} color="#6b7280" />
+                    <Icon size={16} color={colors.token('typography-500')} />
                   </View>
                   <Text className="text-sm text-typography-900">{t(WIDGET_LABEL_KEYS[type])}</Text>
                 </Pressable>

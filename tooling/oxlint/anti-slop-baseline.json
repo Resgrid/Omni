@@ -172,8 +172,7 @@
   },
   "apps/omni/__tests__/variant-uniformity.test.ts": {
     "anti-slop/no-array-filter-map": 1,
-    "anti-slop/require-readable-spacing": 4,
-    "anti-slop/require-safety-comment-for-type-assertion": 2
+    "anti-slop/require-readable-spacing": 4
   },
   "apps/omni/app.config.ts": {
     "anti-slop/require-readable-spacing": 1
@@ -3914,7 +3913,7 @@
     "anti-slop/require-readable-spacing": 5
   },
   "packages/maps/src/rg/render-context.ts": {
-    "anti-slop/no-runtime-typeof": 2
+    "anti-slop/no-runtime-typeof": 1
   },
   "packages/maps/src/rg/renderer-setup.web.ts": {
     "anti-slop/require-readable-spacing": 1
@@ -4895,7 +4894,7 @@
     "anti-slop/require-readable-spacing": 1
   },
   "packages/ui/src/index.ts": {
-    "anti-slop/require-readable-spacing": 64
+    "anti-slop/require-readable-spacing": 63
   },
   "packages/ui/src/input-accessory-view/index.tsx": {
     "anti-slop/require-readable-spacing": 1

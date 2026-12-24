@@ -20,7 +20,7 @@ export interface ZeroStateProps {
   iconColor?: string;
   /** Defaults to the translated "No data available" / "An error occurred". */
   heading?: string;
-  /** Defaults to the translated "There's nothing to display" / "Please try again later". */
+  /** Defaults to "Please try again later" in an error state, and to "There's nothing to display" in an empty one without its own heading: a heading that says what is missing needs no filler under it. */
   description?: string;
   /** Extra content below the description (e.g. an "Add" button): above Refresh in an empty state, below Retry in an error. */
   children?: React.ReactNode;
@@ -106,7 +106,8 @@ export const ZeroState: React.FC<ZeroStateProps> = ({
   const { isRetrying, retry } = useRetry(onRetry);
 
   const defaultHeading = isError ? t('common.errorOccurred', { defaultValue: 'An error occurred' }) : t('common.noDataAvailable', { defaultValue: 'No data available' });
-  const defaultDescription = isError ? t('common.tryAgainLater', { defaultValue: 'Please try again later' }) : t('common.nothingToDisplay', { defaultValue: "There's nothing to display at the moment" });
+  const emptyDescription = heading ? null : t('common.nothingToDisplay', { defaultValue: "There's nothing to display at the moment" });
+  const text = description || (isError ? t('common.tryAgainLater', { defaultValue: 'Please try again later' }) : emptyDescription);
   const retryText = retryLabel ?? (isError ? t('common.retry', { defaultValue: 'Retry' }) : t('common.refresh', { defaultValue: 'Refresh' }));
 
   const retryButton = onRetry ? (
@@ -136,7 +137,7 @@ export const ZeroState: React.FC<ZeroStateProps> = ({
             {heading || defaultHeading}
           </Heading>
 
-          <Text className="mb-6 text-center text-typography-500">{description || defaultDescription}</Text>
+          {text ? <Text className="mb-6 text-center text-typography-500">{text}</Text> : null}
 
           {/* An error's first move is to try again; an empty state's is the screen's own action (Add, Compose), then Refresh. */}
           {isError ? retryButton : null}

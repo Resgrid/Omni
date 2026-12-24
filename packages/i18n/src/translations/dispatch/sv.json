@@ -128,8 +128,7 @@
   },
   "common": {
     "creating": "Skapar...",
-    "saving": "Sparar...",
-    "unsaved_changes": "Osparade ändringar"
+    "saving": "Sparar..."
   },
   "contacts": {
     "files": {

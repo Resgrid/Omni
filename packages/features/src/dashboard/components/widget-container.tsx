@@ -1,5 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
-import { HStack, Pressable, Spinner, Text, View } from '@resgrid/ui';
+import { HStack, Pressable, Spinner, Text, useThemeColors, View } from '@resgrid/ui';
 import { CloudOff, GripVertical, Settings, X } from 'lucide-react-native';
 import React, { type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
@@ -24,6 +24,7 @@ export interface WidgetContainerProps {
  * the data is the last known copy) and a clipped body. Sized by its grid cell, so it always fills its parent.
  */
 export const WidgetContainer: React.FC<WidgetContainerProps> = ({ title, children, testID, isEditMode = false, onRemove, onConfigure, stale = false, headerRight, dense = false }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
 
   return (
@@ -31,7 +32,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({ title, childre
       <HStack className={isEditMode ? 'items-center border-b border-outline-200 bg-background-100 px-3 py-2' : 'items-center border-b border-outline-100 bg-background-50 px-3 py-2'} space="sm">
         {isEditMode ? (
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <GripVertical size={16} color="#6b7280" />
+            <GripVertical size={16} color={colors.token('typography-500')} />
           </View>
         ) : null}
         <Text className="flex-1 text-sm font-semibold text-typography-900" numberOfLines={1} accessibilityRole="header">
@@ -48,7 +49,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({ title, childre
         {headerRight ?? null}
         {isEditMode && onConfigure ? (
           <Pressable onPress={onConfigure} className="p-1" hitSlop={8} accessibilityRole="button" accessibilityLabel={t('dashboard.configure_widget', { name: title })} testID={`${testID}-configure-button`}>
-            <Settings size={16} color="#6b7280" />
+            <Settings size={16} color={colors.token('typography-500')} />
           </Pressable>
         ) : null}
         {isEditMode && onRemove ? (

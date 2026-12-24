@@ -1,7 +1,7 @@
 import { formatElapsed, useUnitStatusTimer } from '@resgrid/features/unit-status-alerts';
 import { useTranslation } from '@resgrid/i18n';
 import { hasStatusTimerNotifications, useExactAlarmAccess } from '@resgrid/notifications';
-import { HStack, Pressable, Text, View, VStack } from '@resgrid/ui';
+import { HStack, Pressable, Text, useThemeColors, View, VStack } from '@resgrid/ui';
 import { AlarmClock, BellOff, CircleCheck, Timer } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import React from 'react';
@@ -23,6 +23,7 @@ export interface StatusTimerCardProps {
  */
 export const StatusTimerCard: React.FC<StatusTimerCardProps> = ({ unitId, testID = 'unit-status-timer' }) => {
   const { t } = useTranslation();
+  const mutedColor = useThemeColors().token('typography-500');
   const isDark = useColorScheme().colorScheme === 'dark';
   const timer = useUnitStatusTimer(unitId);
   const exactAlarms = useExactAlarmAccess(hasStatusTimerNotifications());
@@ -42,7 +43,7 @@ export const StatusTimerCard: React.FC<StatusTimerCardProps> = ({ unitId, testID
     >
       <HStack space="xs" className="items-center">
         <View>
-          <Timer size={14} color={colors.edge ?? '#6b7280'} />
+          <Timer size={14} color={colors.edge ?? mutedColor} />
         </View>
         <Text className="flex-1 text-xs font-semibold uppercase text-typography-500">{t('unit_status.timer_title')}</Text>
         <Text className="text-sm font-bold" style={colors.edge ? { color: colors.edge } : undefined} testID={`${testID}-elapsed`}>
@@ -59,7 +60,7 @@ export const StatusTimerCard: React.FC<StatusTimerCardProps> = ({ unitId, testID
       ) : null}
       {acknowledgementState !== 'none' ? (
         <HStack space="xs" className="items-center" testID={`${testID}-acknowledged`}>
-          <View>{acknowledgementState === 'muted' ? <BellOff size={12} color="#6b7280" /> : <CircleCheck size={12} color="#6b7280" />}</View>
+          <View>{acknowledgementState === 'muted' ? <BellOff size={12} color={mutedColor} /> : <CircleCheck size={12} color={mutedColor} />}</View>
           <Text className="flex-1 text-xs text-typography-700" numberOfLines={2}>
             {acknowledgement?.Note ? `${seenBy}: ${acknowledgement.Note}` : seenBy}
           </Text>
@@ -75,7 +76,7 @@ export const StatusTimerCard: React.FC<StatusTimerCardProps> = ({ unitId, testID
         >
           <HStack space="xs" className="items-center">
             <View>
-              <AlarmClock size={12} color="#6b7280" />
+              <AlarmClock size={12} color={mutedColor} />
             </View>
             <Text className="flex-1 text-xs text-typography-700">{t('unit_status.timer_exact_alarms_hint')}</Text>
             <Text className="text-xs font-semibold text-info-700">{t('unit_status.timer_exact_alarms_allow')}</Text>

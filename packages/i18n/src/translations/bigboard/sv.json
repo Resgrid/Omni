@@ -40,11 +40,6 @@
     "yellow_threshold": "Gult tröskelvärde: {{value}} min",
     "zoom_level": "Zoomnivå: {{value}}"
   },
-  "errors": {
-    "go_home": "Gå till startskärmen!",
-    "not_found_message": "Den här skärmen finns inte.",
-    "not_found_title": "Hoppsan!"
-  },
   "maintenance": {
     "support_email": "support@resgrid.com"
   },

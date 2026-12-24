@@ -138,7 +138,7 @@ export const VoiceChannelSheet: React.FC<VoiceChannelSheetProps> = ({ testID = '
             </Pressable>
             <Pressable onPress={openAudioSettings} accessibilityRole="button" accessibilityLabel={t('livekit.audio_settings')} style={styles.control} testID={`${testID}-audio-settings`}>
               <View>
-                <Settings size={24} color="#6b7280" />
+                <Settings size={24} color={colors.token('typography-500')} />
               </View>
               <Text className="mt-1 text-center text-typography-900">{t('livekit.audio_settings')}</Text>
             </Pressable>

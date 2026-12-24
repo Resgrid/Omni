@@ -218,7 +218,9 @@
     "people": "Άτομα",
     "recipients": "Παραλήπτες",
     "recipients_count": "{{count}} παραλήπτες",
+    "recipients_count_one": "{{count}} παραλήπτης",
     "recipients_selected": "Επιλέχθηκαν {{count}} παραλήπτες",
+    "recipients_selected_one": "Επιλέχθηκε {{count}} παραλήπτης",
     "respond_failed": "Αποτυχία απάντησης στο μήνυμα",
     "respond_to_message": "Απάντηση στο Μήνυμα",
     "responded": "Απαντήθηκε",
@@ -246,18 +248,11 @@
       "message": "Μήνυμα",
       "poll": "Ψηφοφορία"
     },
-    "unsaved_changes": "Μη Αποθηκευμένες Αλλαγές",
-    "unsaved_changes_message": "Έχετε μη αποθηκευμένες αλλαγές. Είστε βέβαιοι ότι θέλετε να τις απορρίψετε;",
     "validation": {
       "body_required": "Το σώμα του μηνύματος είναι υποχρεωτικό",
       "recipients_required": "Απαιτείται τουλάχιστον ένας παραλήπτης",
       "subject_required": "Το θέμα είναι υποχρεωτικό"
     }
-  },
-  "not_found": {
-    "go_home": "Μετάβαση στην αρχική οθόνη!",
-    "message": "Αυτή η οθόνη δεν υπάρχει.",
-    "title": "Ωχ!"
   },
   "notifications": {
     "additionalInformation": "Πρόσθετες Πληροφορίες",

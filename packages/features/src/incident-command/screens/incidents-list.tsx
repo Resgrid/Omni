@@ -1,7 +1,7 @@
 import { useCommandStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { IncidentCommandStatus, type IncidentCommandSummary } from '@resgrid/models';
-import { Box, CHIP_HIT_SLOP, FlatList, HStack, Input, InputField, Loading, Pressable, RefreshControl, Text, useToast, View, ZeroState } from '@resgrid/ui';
+import { Box, CHIP_HIT_SLOP, FlatList, HStack, Loading, Pressable, RefreshControl, SearchInput, Text, useToast, View, ZeroState } from '@resgrid/ui';
 import { router, useFocusEffect } from 'expo-router';
 import { LayoutDashboard, Search } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -95,16 +95,7 @@ export default function IncidentsListScreen() {
   return (
     <View className="flex-1 bg-background-50" testID="incidents-screen">
       <Box className="flex-1 px-4 pt-2">
-        <Input className="mb-3" size="md" variant="outline">
-          <InputField
-            value={query}
-            onChangeText={setQuery}
-            placeholder={t('incident_command.search_incidents')}
-            accessibilityLabel={t('incident_command.search_incidents')}
-            returnKeyType="search"
-            testID="incidents-search"
-          />
-        </Input>
+        <SearchInput className="mb-3" value={query} onChangeText={setQuery} placeholder={t('incident_command.search_incidents')} testID="incidents-search" />
         <HStack className="mb-3" space="sm" accessibilityRole="radiogroup">
           {filterChip(false, t('incident_command.filter_active'), 'incidents-filter-active')}
           {filterChip(true, t('incident_command.filter_all'), 'incidents-filter-all')}

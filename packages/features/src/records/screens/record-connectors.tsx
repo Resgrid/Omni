@@ -10,6 +10,7 @@ import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ConnectorListItem, ReconciliationListItem } from '../components/deployment-items';
+import { withRecordsGate } from '../components/records-gate';
 import { ContentFrame, EmptyRow, Notice, RecordsSection } from '../components/records-layout';
 import { useDepartmentReconciliation } from '../hooks/use-department-reconciliation';
 import { countBy, reconciliationKey } from '../lib/deployment-format';
@@ -24,7 +25,7 @@ export interface RecordConnectorsScreenProps {
  * open reconciliation across them. A connector is created, changed and given its credential on the web; here an
  * administrator watches it and can read the feed now. Connector rows are never persisted (they carry feed roots).
  */
-export default function RecordConnectorsScreen({ showHeader = true }: RecordConnectorsScreenProps) {
+function RecordConnectorsScreen({ showHeader = true }: RecordConnectorsScreenProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const { isUserDepartmentAdmin: isAdmin } = useSecurity();
@@ -86,3 +87,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingBottom: 64 },
 });
+
+export default withRecordsGate(RecordConnectorsScreen);

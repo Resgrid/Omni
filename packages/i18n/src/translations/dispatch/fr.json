@@ -128,8 +128,7 @@
   },
   "common": {
     "creating": "Création en cours...",
-    "saving": "Sauvegarde en cours...",
-    "unsaved_changes": "Modifications non sauvegardées"
+    "saving": "Sauvegarde en cours..."
   },
   "contacts": {
     "files": {

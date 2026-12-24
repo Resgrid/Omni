@@ -1,6 +1,6 @@
 import { useTranslation } from '@resgrid/i18n';
 import { ResourceAssignmentKind } from '@resgrid/models';
-import { Badge, BadgeText, HStack, Input, InputField, Pressable, Text, TypeIcon, VStack } from '@resgrid/ui';
+import { Badge, BadgeText, HStack, Pressable, SearchInput, Text, TypeIcon, VStack } from '@resgrid/ui';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import type { AssignableResource } from '../../hooks/use-board-roster';
@@ -65,9 +65,7 @@ export const AssignResourceSheet: React.FC<AssignResourceSheetProps> = ({ isOpen
         accessibilityLabel={t('incident_command.resource_filter')}
         testID="assign-resource-filter"
       />
-      <Input size="md" variant="outline" className="mb-2">
-        <InputField value={query} onChangeText={setQuery} placeholder={t('incident_command.search_resources')} accessibilityLabel={t('incident_command.search_resources')} testID="assign-resource-search" />
-      </Input>
+      <SearchInput className="mb-2" value={query} onChangeText={setQuery} placeholder={t('incident_command.search_resources')} testID="assign-resource-search" />
       {rows.length === 0 ? (
         <Text className="py-4 text-center text-sm text-typography-500" testID="assign-resource-empty">
           {t('incident_command.no_resources_found')}

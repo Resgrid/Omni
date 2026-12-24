@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { DeploymentListItem, RecordsEntryRow } from '../components/deployment-items';
+import { withRecordsGate } from '../components/records-gate';
 import { ContentFrame, EmptyRow, Notice } from '../components/records-layout';
 import { useDepartmentReconciliation } from '../hooks/use-department-reconciliation';
 import { countBy, sortDeployments } from '../lib/deployment-format';
@@ -24,7 +25,7 @@ export interface RecordDeploymentsScreenProps {
  * The ordering system stays authoritative, so the list is read-only here. Administrators also see how many
  * reconciliation items each order carries and can reach the connectors. Persisted, so it reads offline.
  */
-export default function RecordDeploymentsScreen({ showHeader = true }: RecordDeploymentsScreenProps) {
+function RecordDeploymentsScreen({ showHeader = true }: RecordDeploymentsScreenProps) {
   const colors = useThemeColors();
   const { t } = useTranslation();
   const router = useRouter();
@@ -105,3 +106,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingBottom: 64 },
 });
+
+export default withRecordsGate(RecordDeploymentsScreen);

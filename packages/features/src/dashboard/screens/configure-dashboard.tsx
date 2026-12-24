@@ -130,7 +130,7 @@ export default function ConfigureDashboardScreen({ initialWidget, onDone }: Conf
                   accessibilityLabel={t('dashboard.move_earlier', { name: label })}
                   testID="configure-move-earlier"
                 >
-                  <ArrowUp size={14} color="#6b7280" />
+                  <ArrowUp size={14} color={colors.token('typography-500')} />
                 </Pressable>
                 <Pressable
                   onPress={() => reorderWidget(widget.id, 1, grid.numColumns)}
@@ -140,7 +140,7 @@ export default function ConfigureDashboardScreen({ initialWidget, onDone }: Conf
                   accessibilityLabel={t('dashboard.move_later', { name: label })}
                   testID="configure-move-later"
                 >
-                  <ArrowDown size={14} color="#6b7280" />
+                  <ArrowDown size={14} color={colors.token('typography-500')} />
                 </Pressable>
               </HStack>
               <Text className="text-xs text-typography-500">{t('dashboard.board_order_hint')}</Text>
@@ -156,13 +156,13 @@ export default function ConfigureDashboardScreen({ initialWidget, onDone }: Conf
           <HStack space="sm" className="flex-wrap">
             {section ? (
               <Button size="sm" variant="outline" onPress={() => resetSection(section)} testID="configure-reset-settings">
-                <RotateCcw size={14} color="#6b7280" />
+                <RotateCcw size={14} color={colors.token('typography-500')} />
                 <ButtonText className="ml-1">{t('dashboard.reset_settings')}</ButtonText>
               </Button>
             ) : null}
             {widgets.length > 1 ? (
               <Button size="sm" variant="outline" onPress={() => arrangeWidgets(grid.numColumns)} testID="configure-arrange">
-                <LayoutGrid size={14} color="#6b7280" />
+                <LayoutGrid size={14} color={colors.token('typography-500')} />
                 <ButtonText className="ml-1">{t('dashboard.arrange')}</ButtonText>
               </Button>
             ) : null}
