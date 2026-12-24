@@ -1,6 +1,7 @@
 import { type AxiosError, type AxiosInstance, type AxiosRequestConfig, create as createAxios, type InternalAxiosRequestConfig, isAxiosError } from 'axios';
 
 import { NoActiveSessionError, problemTypeOf, sanitizePath, toApiError } from './api-error';
+import { PROTECTED_GRANT_HEADER } from './protected-read';
 import { sharedSession401 } from './shared-session';
 
 /** Default request timeout. Every axios instance in Omni has one (AGENTS.md). */
@@ -42,6 +43,12 @@ export interface HttpClientOptions {
    * skipped with {@link NoActiveSessionError} and 401s are not refreshed. Defaults to "has an access token".
    */
   isSessionActive?: () => boolean;
+  /**
+   * Names the sign-in a request belongs to: a new value for every sign-in, sign-out and server, the same one across token
+   * refreshes. A request that outlives its sign-in is dropped ({@link NoActiveSessionError}): it is never sent or replayed as
+   * whoever signed in next, and its refusal never touches their session.
+   */
+  getSessionKey?: () => string;
   /** True when the stored access token is known to be expired (restored or suspended session): refresh before sending. */
   isAccessTokenExpired?: () => boolean;
   timeoutMs?: number;
@@ -61,6 +68,8 @@ export interface ResgridRequestMeta {
   retried?: boolean;
   /** The access token this attempt was sent with. */
   token?: string;
+  /** The sign-in this request was made in (`getSessionKey`), kept across its replay. */
+  session?: string;
 }
 
 export type ResgridRequestConfig = AxiosRequestConfig & { resgrid?: ResgridRequestMeta };
@@ -84,6 +93,7 @@ const metaOf = (config: AxiosRequestConfig): ResgridRequestMeta => {
  * Creates the authenticated HTTP client for Core v4 (Dispatch's client structure, omni-plan §7.2):
  * - skips requests when there is no session ({@link NoActiveSessionError}, nothing is sent);
  * - refreshes first when the stored token is known to be expired;
+ * - drops a request whose sign-in ended or changed while it waited or was out, instead of replaying it as the next one;
  * - on 401, replays once with the newer token when another refresh already replaced the one the request used,
  *   otherwise runs one shared refresh and replays;
  * - never refreshes for a 401 carrying a problem `type` or a shared-session refusal (`shared_session_locked|expired`);
@@ -92,7 +102,7 @@ const metaOf = (config: AxiosRequestConfig): ResgridRequestMeta => {
  * It imports no store: token, refresh, base URL, headers and session state are injected (layering, omni-plan §5.2).
  */
 export const createHttpClient = (options: HttpClientOptions): HttpClient => {
-  const { getBaseUrl, getAccessToken, refreshAccessToken, onAuthRejected, getHeaders, isAccessTokenExpired, logger } = options;
+  const { getBaseUrl, getAccessToken, refreshAccessToken, onAuthRejected, getHeaders, getSessionKey, isAccessTokenExpired, logger } = options;
   const transformUrl = options.transformUrl ?? ((url: string) => url);
   const isSessionActive = options.isSessionActive ?? (() => Boolean(getAccessToken()));
 
@@ -125,6 +135,8 @@ export const createHttpClient = (options: HttpClientOptions): HttpClient => {
     const meta = metaOf(config);
     const anonymous = meta.anonymous === true;
 
+    // A replay carries the headers of its first attempt: a grant that has gone since must not go out again.
+    config.headers.delete(PROTECTED_GRANT_HEADER);
     const extra = getHeaders?.({ anonymous }) ?? {};
     for (const [name, value] of Object.entries(extra)) {
       if (value !== undefined && value !== null && value !== '') {
@@ -138,6 +150,12 @@ export const createHttpClient = (options: HttpClientOptions): HttpClient => {
     }
 
     const path = sanitizePath(config.url);
+    meta.session ??= getSessionKey?.();
+
+    if (meta.session !== getSessionKey?.()) {
+      throw new NoActiveSessionError(path);
+    }
+
     // Every endpoint reached this way is authenticated. Sending without a token is a guaranteed 401 that would drag a
     // refresh attempt (and possibly a logout) behind it — exactly what a screen unmounting after sign-out produces.
     if (!isSessionActive() || !getAccessToken()) {
@@ -145,7 +163,7 @@ export const createHttpClient = (options: HttpClientOptions): HttpClient => {
     }
 
     if (isAccessTokenExpired?.()) {
-      if (!(await refreshOnce())) {
+      if (!(await refreshOnce()) || meta.session !== getSessionKey?.()) {
         throw new NoActiveSessionError(path);
       }
     }
@@ -171,6 +189,11 @@ export const createHttpClient = (options: HttpClientOptions): HttpClient => {
       const status = axiosError.response?.status;
 
       if (status === 401 && !meta.anonymous) {
+        // Refused for a sign-in that is over (sign-out, another member, another server): nothing of it concerns this one.
+        if (meta.session !== getSessionKey?.()) {
+          return Promise.reject(new NoActiveSessionError(sanitizePath(config.url)));
+        }
+
         // Shared-device session: locked means "unlock" and expired means "the shift ended" — never a refresh.
         const shared = sharedSession401(axiosError);
         if (shared) {

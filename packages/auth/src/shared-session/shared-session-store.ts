@@ -3,12 +3,13 @@ import { create } from 'zustand';
 
 import type { CurrentSessionData } from '../api/shared-session';
 import { parseUtc } from '../mfa/types';
+import { mainKv } from '../runtime/storage';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Shared session state (passkey plan section 10.5). The server owns the idle lock, the lock version and the shift end;
 // this store only follows what it said last. It imports nothing stateful, so the auth store, the HTTP client and the
-// data-protection store can all tell it "the session is locked" without an import cycle. Never persisted: a restart asks
-// the server again (and a shared installation locks on restart anyway). IC's store (reset bumps the lock generation).
+// data-protection store can all tell it "the session is locked" without an import cycle. Never persisted, except that the
+// session was shared: a restart opens such a session locked and asks the server again. IC's store (reset bumps the lock generation).
 // ---------------------------------------------------------------------------------------------------------------------
 
 export interface SharedSessionState {
@@ -60,6 +61,24 @@ export const applySharedSessionStatus = (data: CurrentSessionData): void => {
   }));
 };
 
+/** Main instance: present while the signed-in session is a shared one, so the next launch opens it locked. */
+export const SHARED_SESSION_MARK_KEY = 'omni-shared-session';
+
+/** Whether the session of the last run was shared (by the server's answer, whatever this installation's own setting). */
+export const wasSessionShared = (): boolean => mainKv()?.getBoolean(SHARED_SESSION_MARK_KEY) === true;
+
+useSharedSessionStore.subscribe((state, previous) => {
+  if (state.shared && !previous.shared) {
+    mainKv()?.set(SHARED_SESSION_MARK_KEY, true);
+  } else if (!state.shared && previous.shared) {
+    mainKv()?.delete(SHARED_SESSION_MARK_KEY);
+  }
+});
+
+// A session restored from storage at launch, rather than signed in during this run, and not yet locked: once the server says
+// it is shared it locks, so a restarted shared device never stays open on the last operator's session.
+let restoredAtLaunch = false;
+
 // Counts every lock and reset seen here, so a status request (or a data-protection step-up) that left before a lock can
 // tell its answer is stale (plan section 12.5.4: late results are discarded by lock version).
 let lockGeneration = 0;
@@ -88,20 +107,17 @@ export const markSharedSessionLocked = (lockVersion: number | null): void => {
  */
 export const resetSharedSession = (): void => {
   lockGeneration += 1;
+  restoredAtLaunch = false;
   useSharedSessionStore.setState({ ...INITIAL_SHARED_SESSION_STATE });
 };
 
 registerStoreReset('auth.shared-session', () => resetSharedSession());
 
-// A session restored from storage at launch, rather than signed in during this run: a shared one locks at once, so a
-// restarted shared device never opens on the last operator's session.
-let restoredAtLaunch = false;
-
 export const noteSessionRestoredAtLaunch = (): void => {
   restoredAtLaunch = true;
 };
 
-/** True once after a launch that restored a session; the caller locks a shared session then. */
+/** True once after a launch that restored an unlocked session; the caller locks it when it turns out to be shared. */
 export const consumeSessionRestoredAtLaunch = (): boolean => {
   const restored = restoredAtLaunch;
   restoredAtLaunch = false;

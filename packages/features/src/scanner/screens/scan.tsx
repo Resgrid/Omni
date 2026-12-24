@@ -1,9 +1,10 @@
 import { replaceRoutePath } from '@resgrid/core/navigation/route-paths';
 import { readLabelCode } from '@resgrid/core/utils/label-codes';
 import { addScanToDraft, checkpointsByCode, lookUpLabel, type ScanOutcome, selectRoundDraft, useFireProtectionStore } from '@resgrid/data';
+import { goBackOr, homeHref } from '@resgrid/features/auth-ui/lib/navigation';
 import { useTranslation } from '@resgrid/i18n';
 import { FireWatchObservation } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, HStack, Input, InputField, KeyboardAwareScrollView, ScreenHeader, showToast, Text, VStack } from '@resgrid/ui';
+import { Button, ButtonText, HStack, Input, InputField, KeyboardAwareScrollView, ScreenHeader, showToast, Spinner, Text, VStack } from '@resgrid/ui';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -170,14 +171,14 @@ export default function ScanScreen() {
 
   return (
     <KeyboardAwareScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }} className="flex-1 bg-background-0" testID="scan-screen">
-      <ScreenHeader title={roundWatchId ? t('scanner.round_title') : t('scanner.title')} onBack={() => router.back()} testID="scan-header" />
+      <ScreenHeader title={roundWatchId ? t('scanner.round_title') : t('scanner.title')} onBack={() => goBackOr(homeHref())} testID="scan-header" />
       <VStack space="md">
         <Text className="text-typography-600">{roundWatchId ? t('scanner.round_help', { title: view?.Watch.Title || t('fire_watch.untitled') }) : t('scanner.help')}</Text>
         <LabelCamera onScanned={(text) => void handleText(text)} paused={busy || (result !== null && !roundWatchId)} />
         {roundWatchId && view ? (
           <HStack className="items-center justify-between" testID="scan-round-progress">
             <Text className="font-semibold text-typography-900">{t('scanner.round_progress', { scanned: scannedCount, total: labelledCount })}</Text>
-            <Button onPress={() => router.back()} testID="scan-round-done">
+            <Button onPress={() => goBackOr(homeHref())} testID="scan-round-done">
               <ButtonText>{t('common.done')}</ButtonText>
             </Button>
           </HStack>
@@ -189,7 +190,7 @@ export default function ScanScreen() {
         ) : null}
         {busy ? (
           <HStack space="sm" className="items-center">
-            <ButtonSpinner />
+            <Spinner size="small" />
             <Text className="text-typography-600">{t('scanner.looking_up')}</Text>
           </HStack>
         ) : null}

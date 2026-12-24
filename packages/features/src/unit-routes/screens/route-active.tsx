@@ -8,7 +8,7 @@ import { routePlansRoutes } from '@resgrid/features/route-plans/routes';
 import { useStatusContext } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import type { RouteStopWithDetailsResultData } from '@resgrid/models';
-import { Button, ButtonText, HStack, Loading, Pressable, ScreenHeader, ScrollView, Text, useFormFactor, useThemeColors, useToast, View, VStack, ZeroState } from '@resgrid/ui';
+import { Button, ButtonText, HStack, Loading, Pressable, ScreenHeader, ScrollView, Text, touchHitSlop, useFormFactor, useThemeColors, useToast, View, VStack, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Eye, Flag, LogOut, Navigation, Pause, Play, Route } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -197,7 +197,7 @@ export default function RouteActiveScreen({ instanceId: instanceIdProp, renderMa
             testID="route-active-directions-icon"
             className="p-2"
           >
-            <Navigation size={20} color="#2563eb" />
+            <Navigation size={20} color={colors.primaryStrong} />
           </Pressable>
         }
       />
@@ -233,10 +233,10 @@ export default function RouteActiveScreen({ instanceId: instanceIdProp, renderMa
             </HStack>
           ) : null}
           {canPreview ? (
-            <Pressable onPress={() => pushRoutePath(router, routePlansRoutes.preview(instance.RoutePlanId))} accessibilityRole="link" testID="route-active-preview" className="py-1">
+            <Pressable onPress={() => pushRoutePath(router, routePlansRoutes.preview(instance.RoutePlanId))} accessibilityRole="link" testID="route-active-preview" hitSlop={touchHitSlop(28)} className="py-1">
               <HStack space="xs" className="items-center">
                 <View>
-                  <Eye size={14} color="#2563eb" />
+                  <Eye size={14} color={colors.primaryStrong} />
                 </View>
                 <Text className="text-sm font-medium text-primary-600">{t('route_plans.preview_action')}</Text>
               </HStack>
@@ -282,7 +282,7 @@ export default function RouteActiveScreen({ instanceId: instanceIdProp, renderMa
         <HStack space="sm" className="px-4 pb-3">
           <Button variant="outline" className="flex-1" onPress={() => pushRoutePath(router, unitRoutesRoutes.directions(instance.RouteInstanceId))} testID="route-active-directions" style={{ minHeight: actionHeight }}>
             <View style={styles.buttonIcon}>
-              <Navigation size={16} color="#2563eb" />
+              <Navigation size={16} color={colors.primaryStrong} />
             </View>
             <ButtonText>{t('routes.directions')}</ButtonText>
           </Button>
@@ -296,7 +296,7 @@ export default function RouteActiveScreen({ instanceId: instanceIdProp, renderMa
               style={{ minHeight: actionHeight }}
             >
               <View style={styles.buttonIcon}>
-                <Play size={16} color="#2563eb" />
+                <Play size={16} color={colors.primaryStrong} />
               </View>
               <ButtonText>{t('routes.resume_route')}</ButtonText>
             </Button>
@@ -310,7 +310,7 @@ export default function RouteActiveScreen({ instanceId: instanceIdProp, renderMa
               style={{ minHeight: actionHeight }}
             >
               <View style={styles.buttonIcon}>
-                <Pause size={16} color="#2563eb" />
+                <Pause size={16} color={colors.primaryStrong} />
               </View>
               <ButtonText>{t('routes.pause_route')}</ButtonText>
             </Button>

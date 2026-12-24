@@ -96,7 +96,9 @@ export default function CommandBoardScreen({ tier: tierOverride }: CommandBoardS
     <View className="flex-1 bg-background-50" testID="command-board-screen">
       {tracked.length > 1 ? <TabBar tabs={boardTabs} activeKey={active} onChange={switchCommand} variant="pills" testID="command-board-switcher" /> : null}
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="command-board-scroll">
+        {/* Keyed: an open sheet, the lane being edited and the resource being placed belong to one incident. */}
         <CommandBoardView
+          key={active}
           callId={active}
           tier="command"
           onOpenLog={() => pushRoutePath(router, incidentCommandRoutes.log(active))}

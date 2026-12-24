@@ -87,7 +87,7 @@ export const useShiftCoverageStore = create<ShiftCoverageState>()((set, get) => 
         'lookAhead',
         async () => unwrapItem(await getCoverageLookAhead(ctx(), { days: span })),
         (lookAhead) => ({ lookAhead, lookAheadDays: span }),
-        { trailing: options?.bypassCache === true }
+        { flightKey: `lookAhead:${span}`, raceKey: 'lookAhead', trailing: options?.bypassCache === true }
       );
 
       if (result.ok) return result.value;

@@ -1,5 +1,6 @@
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { MEMBER_ACCESS_KEY, useInventoryStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useTranslation } from '@resgrid/i18n';
 import type { InventoryStock } from '@resgrid/models';
 import { Badge, BadgeText, Button, ButtonText, HStack, Loading, Pressable, RefreshControl, ScreenHeader, ScrollView, Text, View, VStack, ZeroState } from '@resgrid/ui';
@@ -64,7 +65,7 @@ function ItemContent({ itemId }: { itemId: string }) {
 
   return (
     <View style={styles.screen} className="bg-background-0" testID="inventory-item-screen">
-      <ScreenHeader title={name} onBack={() => router.back()} testID="inventory-item-header" />
+      <ScreenHeader title={name} onBack={() => goBackOr(inventoryRoutes.list())} testID="inventory-item-header" />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
         <VStack space="md" className="w-full max-w-3xl self-center">
           <VStack space="xs">
@@ -154,14 +155,13 @@ function ItemContent({ itemId }: { itemId: string }) {
 /** One catalog item (`/inventory/item/[id]`): where it is stocked, Use (record usage) per location, Take where the member may issue, its assets. */
 export default function InventoryItemScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const itemId = readInventoryParam(params.id);
 
   if (!itemId) {
     return (
       <View style={styles.screen} className="bg-background-0">
-        <ScreenHeader title={t('inventory.title')} onBack={() => router.back()} />
+        <ScreenHeader title={t('inventory.title')} onBack={() => goBackOr(inventoryRoutes.list())} />
         <ZeroState isError icon={Package} heading={t('inventory.member.item_missing')} testID="inventory-item-invalid" />
       </View>
     );

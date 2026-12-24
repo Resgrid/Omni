@@ -64,9 +64,12 @@ export const useArchivedCallsStore = create<ArchivedCallsState>()((set, get) => 
         (years, state) => {
           const current = state.selectedYear;
           const year = preferredYear || (current && years.includes(current) ? current : years[0]) || String(new Date(dataNow()).getFullYear());
+
           return { years: withArchivedYear(years, year), selectedYear: year };
-        }
+        },
+        { flightKey: `years:${preferredYear ?? ''}`, raceKey: 'years' }
       );
+
       if (result.ok) await get().fetchArchivedCalls();
     },
 
@@ -79,12 +82,14 @@ export const useArchivedCallsStore = create<ArchivedCallsState>()((set, get) => 
 
     fetchArchivedCalls: async () => {
       const year = get().selectedYear;
+
       if (!year) return;
-      // The slice runner's race guard keeps only the newest year's answer when years are switched quickly.
+      // Each year is its own request, and only the newest one's answer is kept when years are switched quickly.
       await runner.run(
         'calls',
         async () => unwrapList(await getArchivedCalls(getDataApiContext(), year)),
-        (archivedCalls, state) => (state.selectedYear === year ? { archivedCalls: sortCallsNewestFirst(archivedCalls) } : {})
+        (archivedCalls, state) => (state.selectedYear === year ? { archivedCalls: sortCallsNewestFirst(archivedCalls) } : {}),
+        { flightKey: `calls:${year}`, raceKey: 'calls' }
       );
     },
   };

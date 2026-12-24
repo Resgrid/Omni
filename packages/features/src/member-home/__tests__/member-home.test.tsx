@@ -5,6 +5,7 @@ import { useAuthStore } from '@resgrid/auth';
 import { setDataSessionScopeProvider, useBadgeCountsStore, useCallsStore, useCheckInTimersStore, usePersonnelStatusStore, usePersonnelStore, useUnitRolesStore, useWeatherAlertsStore } from '@resgrid/data';
 import { ActionBaseTypes, StaffingBaseTypes, StatusProvider } from '@resgrid/features/status';
 import { type CallResultData, type CheckInTimerStatusResultData, DispatchedEventResultData, type PersonnelInfoResultData, type StatusesResultData, type WeatherAlertResultData } from '@resgrid/models';
+import { emitRealtimeEvent } from '@resgrid/realtime';
 import { AppBarTitleSlotContext, useBottomSafeAreaInset } from '@resgrid/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, usePathname } from 'expo-router';
@@ -46,6 +47,7 @@ const call = (CallId: string, extra: Partial<CallResultData> = {}): CallResultDa
 
 const fetchers = {
   fetchPersonnel: jest.fn(async () => undefined),
+  fetchPerson: jest.fn(async () => undefined),
   fetchStatusOptions: jest.fn(async () => undefined),
   fetchGroups: jest.fn(async () => undefined),
   fetchCurrentStatus: jest.fn(async () => undefined),
@@ -72,6 +74,7 @@ beforeEach(() => {
     personnel: [{ UserId: 'me', FirstName: 'Pat', LastName: 'Lee', StatusId: '1', Status: 'Not Responding', StaffingId: '0', Staffing: 'Available', Roles: [] } as unknown as PersonnelInfoResultData],
     loading: {},
     fetchPersonnel: fetchers.fetchPersonnel,
+    fetchPerson: fetchers.fetchPerson,
     fetchStatusOptions: fetchers.fetchStatusOptions,
     fetchGroups: fetchers.fetchGroups,
   });
@@ -121,6 +124,18 @@ describe('MemberHomeScreen', () => {
     expect(screen.queryByTestId('shared-tab-call')).toBeNull();
     // The checklists card stays hidden without the Checklists.System flag (unknown flags are disabled).
     expect(screen.queryByTestId('home-due-checks')).toBeNull();
+  });
+
+  it("reads only the member's own rows again when anyone's status or staffing changes, never the whole roster", async () => {
+    await render(<MemberHomeScreen />);
+    await waitFor(() => expect(fetchers.fetchPersonnel).toHaveBeenCalled());
+    fetchers.fetchPersonnel.mockClear();
+    fetchers.fetchCurrentStatus.mockClear();
+
+    await act(async () => emitRealtimeEvent('personnelStatusUpdated', '4211'));
+    expect(fetchers.fetchCurrentStatus).toHaveBeenCalledWith({ bypassCache: true });
+    expect(fetchers.fetchPerson).toHaveBeenCalledWith(useAuthStore.getState().userId);
+    expect(fetchers.fetchPersonnel).not.toHaveBeenCalled();
   });
 
   it('opens the status sheet past the list on the pressed status', async () => {

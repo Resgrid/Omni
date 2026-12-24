@@ -56,7 +56,10 @@ export function useDispatcherDeskView(): DispatcherDeskView {
   };
 }
 
-/** The current time, re-read every `intervalMs` while enabled (countdowns). */
+/** How often a desk list reads the clock when it only shows whole minutes ("waited 4 min"). */
+export const DESK_MINUTES_TICK_MS = 30000;
+
+/** The current time, re-read every `intervalMs` while enabled. One second only while a countdown shows: each tick renders the caller. */
 export function useNow(intervalMs = 1000, enabled = true): number {
   const [now, setNow] = useState(() => Date.now());
 

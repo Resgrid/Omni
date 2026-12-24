@@ -1,7 +1,7 @@
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import type { RecordDeploymentConnectorData, RecordDeploymentConnectorRunData, RecordDeploymentData, RecordDeploymentFillData, RecordDeploymentReconciliationData } from '@resgrid/models';
-import { Badge, BadgeText, Pressable, Text } from '@resgrid/ui';
+import { Badge, BadgeText, Pressable, Text, useThemeColors } from '@resgrid/ui';
 import { AlertTriangle, ChevronRight, Globe, RadioTower } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -57,13 +57,15 @@ export const RecordsEntryRow: React.FC<RecordsEntryRowProps> = ({ icon, title, s
 const incidentLine = (deployment: Pick<RecordDeploymentData, 'IncidentName' | 'IncidentNumber'>): string => [deployment.IncidentName, deployment.IncidentNumber].filter(Boolean).join(' · ');
 
 export const DeploymentListItem: React.FC<{ deployment: RecordDeploymentData; conflicts?: number; onPress: () => void; testID?: string }> = ({ deployment, conflicts, onPress, testID }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const connectorOwned = isConnectorOwned(deployment);
   const status = t(`records.deployment_status_${statusKey(deployment.Status)}`, { defaultValue: deployment.Status });
+
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${deployment.OrderNumber}, ${status}`} className="px-4 py-3" testID={testID}>
       <View style={styles.row}>
-        <Avatar>{connectorOwned ? <RadioTower size={18} color="#2563eb" /> : <Globe size={18} color="#2563eb" />}</Avatar>
+        <Avatar>{connectorOwned ? <RadioTower size={18} color={colors.primaryStrong} /> : <Globe size={18} color={colors.primaryStrong} />}</Avatar>
         <View style={styles.body}>
           <Text className="font-medium text-typography-900" numberOfLines={1}>
             {deployment.OrderNumber}
@@ -96,6 +98,7 @@ export const DeploymentFillItem: React.FC<{ fill: RecordDeploymentFillData; test
   const what = [fill.Position, fill.ResourceType, fill.ResourceKind].filter(Boolean).join(' · ');
   const when = fill.NeededOn ? formatWhen(fill.NeededOn, timeZone) : '';
   const meta = [fill.HomeUnit, when ? `${t('records.needed_on')} ${when}` : null].filter(Boolean).join(' · ');
+
   return (
     <View className="px-4 py-2" testID={testID}>
       <View style={styles.row}>
@@ -132,6 +135,7 @@ export const ReconciliationListItem: React.FC<{ item: RecordDeploymentReconcilia
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const kind = t(`records.reconciliation_${item.Kind}`, { defaultValue: item.Kind });
+
   const body = (
     <View style={styles.rowTop}>
       <View style={styles.leadIcon}>
@@ -156,6 +160,7 @@ export const ReconciliationListItem: React.FC<{ item: RecordDeploymentReconcilia
       {onPress ? <ChevronRight size={18} color="#94a3b8" /> : null}
     </View>
   );
+
   return onPress ? (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={kind} className="px-4 py-3" testID={testID}>
       {body}
@@ -168,14 +173,16 @@ export const ReconciliationListItem: React.FC<{ item: RecordDeploymentReconcilia
 };
 
 export const ConnectorListItem: React.FC<{ connector: RecordDeploymentConnectorData; conflicts?: number; onPress: () => void; testID?: string }> = ({ connector, conflicts, onPress, testID }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const state = t(connectorStateKey(connector));
+
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${connector.Name}, ${state}`} className="px-4 py-3" testID={testID}>
       <View style={styles.row}>
         <Avatar>
-          <RadioTower size={18} color="#2563eb" />
+          <RadioTower size={18} color={colors.primaryStrong} />
         </Avatar>
         <View style={styles.body}>
           <Text className="font-medium text-typography-900" numberOfLines={1}>
@@ -211,6 +218,7 @@ export const ConnectorListItem: React.FC<{ connector: RecordDeploymentConnectorD
 export const ConnectorRunItem: React.FC<{ run: RecordDeploymentConnectorRunData; testID?: string }> = ({ run, testID }) => {
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
+
   return (
     <View className="px-4 py-2" testID={testID}>
       <View style={styles.rowTop}>

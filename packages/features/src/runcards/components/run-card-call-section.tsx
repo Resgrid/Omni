@@ -1,6 +1,6 @@
 import { useTranslation } from '@resgrid/i18n';
 import type { CallResultData } from '@resgrid/models';
-import { HStack, Text, VStack } from '@resgrid/ui';
+import { HStack, Text, useThemeColors, VStack } from '@resgrid/ui';
 import { ClipboardList } from 'lucide-react-native';
 import React from 'react';
 import { View } from 'react-native';
@@ -22,13 +22,15 @@ export interface RunCardCallSectionProps {
  * call detail tab by `registerRunCardCallDetailTab`; also usable inline in a console.
  */
 export const RunCardCallSection: React.FC<RunCardCallSectionProps> = ({ call, canEdit, onEscalated, testID = 'run-card-call-section' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const alarmLevel = typeof call.AlarmLevel === 'number' && call.AlarmLevel > 0 ? call.AlarmLevel : 1;
+
   return (
     <VStack space="md" className="p-4" testID={testID}>
       <HStack space="sm" className="items-center">
         <View>
-          <ClipboardList size={18} color="#2563eb" />
+          <ClipboardList size={18} color={colors.primaryStrong} />
         </View>
         <Text className="flex-1 font-semibold">{t('run_cards.alarm_level_label')}</Text>
         <Text className="font-bold" testID={`${testID}-level`}>

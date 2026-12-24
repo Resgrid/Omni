@@ -1,11 +1,12 @@
+import { REDACTION_VALUE } from '@resgrid/api';
+
 /**
  * Recognising a protected value the server declined to decrypt (ADP plan 7.2). The authoritative signal is the
  * `RedactedFields` list the server returns beside the record; the literal sentinel in the value is the fallback for
  * payloads that carry no list (a member can legitimately type "REDACTED" into a note, so the list wins). Unit's copy.
  */
 
-/** The exact sentinel the server substitutes. Compare with strict equality; never localize or display it raw. */
-export const REDACTION_VALUE = 'REDACTED';
+export { REDACTION_VALUE };
 
 /** Catalog field ids, matching the server's protected-field catalog. */
 export const ProtectedFieldIds = {

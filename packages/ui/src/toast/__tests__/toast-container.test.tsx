@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type ToastItem, useToastStore } from '../store';
-import { ModalToastHost, TOAST_LAYER_Z_INDEX, ToastContainer } from '../toast-container';
+import { ModalToastHost, TOAST_LAYER_Z_INDEX, TOAST_MAX_WIDTH, ToastContainer } from '../toast-container';
 import { ToastMessage } from '../toast-message';
 
 const setToasts = async (toasts: ToastItem[]) => {
@@ -46,6 +46,53 @@ describe('ToastContainer (Unit hosts)', () => {
     expect(TOAST_LAYER_Z_INDEX).toBeGreaterThan(9999);
     expect(layerStyle.zIndex).toBe(TOAST_LAYER_Z_INDEX);
     expect(layerStyle.top).toBe(44 + 70);
+  });
+
+  it('is a phone-width card inside the safe area, not edge to edge on a wide window', async () => {
+    jest.mocked(useSafeAreaInsets).mockReturnValue({ top: 0, bottom: 0, left: 59, right: 0 });
+    await setToasts([{ id: '1', type: 'info', message: 'Saved' }]);
+
+    await render(<ToastContainer />);
+
+    const host = screen.getByTestId('toast-host');
+    expect(StyleSheet.flatten(host.props.style)).toMatchObject({ paddingLeft: 59 + 16, paddingRight: 16 });
+    expect(host.queryAll((node) => StyleSheet.flatten(node.props.style)?.maxWidth === TOAST_MAX_WIDTH)).toHaveLength(1);
+  });
+
+  describe('announcement', () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+
+    beforeEach(() => announce.mockClear());
+
+    it('reads title and message together, once, even when the toast moves into a modal’s window (iOS)', async () => {
+      const App = ({ hasModal }: { hasModal: boolean }) => (
+        <>
+          <ToastContainer />
+          {hasModal ? <ModalToastHost /> : null}
+        </>
+      );
+
+      await setToasts([{ id: 'announced', type: 'error', title: 'Not saved', message: 'Try again' }]);
+      const { rerender } = await render(<App hasModal={false} />);
+      await rerender(<App hasModal />);
+
+      expect(announce.mock.calls).toEqual([['Not saved. Try again']]);
+    });
+
+    it('leaves Android and the web to the live region', async () => {
+      const os = Platform.OS;
+      Platform.OS = 'android';
+
+      try {
+        await setToasts([{ id: 'live', type: 'info', message: 'Saved' }]);
+        await render(<ToastContainer />);
+
+        expect(announce).not.toHaveBeenCalled();
+        expect(screen.getByTestId('toast-message-live')).toHaveProp('accessibilityLiveRegion', 'polite');
+      } finally {
+        Platform.OS = os;
+      }
+    });
   });
 
   // A native Modal is its own window above the app, so the app-window host cannot be seen while one

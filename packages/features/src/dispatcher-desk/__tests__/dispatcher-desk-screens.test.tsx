@@ -28,7 +28,7 @@ import { PrivateVoiceHandoffPanel } from '../components/private-voice-handoff-pa
 import { SignInSheet } from '../components/sign-in-sheet';
 import { TakeBreakSheet } from '../components/take-break-sheet';
 import { TeamBoard } from '../components/team-board';
-import { OFFER_EXPIRY_GRACE_MS } from '../hooks/use-dispatcher-desk';
+import { DESK_MINUTES_TICK_MS, OFFER_EXPIRY_GRACE_MS } from '../hooks/use-dispatcher-desk';
 import { useDeskUiStore } from '../lib/desk-ui-store';
 import DeskBreaksScreen from '../screens/desk-breaks';
 import DeskItemCallScreen from '../screens/desk-item-call';
@@ -278,6 +278,45 @@ describe('desk screen', () => {
     await act(async () => setDesk(board({ Enabled: false })));
     await render(<DispatcherDeskScreen />);
     expect(screen.getByTestId('dispatcher-desk-off')).toBeTruthy();
+  });
+});
+
+describe('desk clock', () => {
+  const offered = () => item('o1', { State: DispatcherQueueItemState.Offered, AssignedUserId: 'me', OfferedOn: new Date().toISOString(), OfferExpiresOn: new Date(Date.now() + 30000).toISOString() });
+  const tickIntervals = (spy: jest.SpiedFunction<typeof setInterval>) => spy.mock.calls.map(([, ms]) => ms).filter((ms) => ms === 1000 || ms === DESK_MINUTES_TICK_MS);
+
+  it.each([
+    ['the desk', () => <DispatcherDeskScreen />],
+    ['the breaks', () => <DeskBreaksScreen />],
+  ])('does not render %s every second when nothing counts down', async (_name, element) => {
+    const spy = jest.spyOn(globalThis, 'setInterval');
+
+    setDesk(board({ Queue: [item('q1')], MyBreaks: [breakEntry('b1')] }));
+    await render(element());
+    expect(tickIntervals(spy)).toEqual([DESK_MINUTES_TICK_MS]);
+    spy.mockRestore();
+  });
+
+  it('starts no clock over the app until work is offered to the member', async () => {
+    const spy = jest.spyOn(globalThis, 'setInterval');
+
+    setDesk(board({ Queue: [item('q1')] }));
+    await render(<DispatcherDeskHost />);
+    expect(tickIntervals(spy)).toEqual([]);
+
+    await act(async () => refreshBoard(board({ Queue: [offered()] })));
+    expect(tickIntervals(spy)).toContain(1000);
+    expect(screen.getByTestId('desk-offer-title', hidden)).toBeTruthy();
+    spy.mockRestore();
+  });
+
+  it('counts an offer down by the second on the desk', async () => {
+    const spy = jest.spyOn(globalThis, 'setInterval');
+
+    setDesk(board({ Queue: [offered()] }));
+    await render(<DispatcherDeskScreen />);
+    expect(tickIntervals(spy)).toEqual([1000]);
+    spy.mockRestore();
   });
 });
 

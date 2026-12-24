@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router';
-import React, { createContext, useContext, useEffect, useId } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useId, useRef } from 'react';
 
 import { HStack } from '../hstack';
 import { Text } from '../text';
@@ -22,10 +22,11 @@ export const AppBarExitContext = createContext<AppBarExit>('none');
 /** How the app bar above this screen lets the user leave it (`AppBarExit`). */
 export const useAppBarExit = (): AppBarExit => useContext(AppBarExitContext);
 
-/** What a screen shows in the app bar: its title and trailing actions. */
+/** What a screen shows in the app bar: its title, trailing actions and, where the bar has no way out of its own, its back. */
 export interface AppBarScreenTitle {
   title: string;
   right?: React.ReactNode;
+  onBack?: () => void;
 }
 
 /**
@@ -43,7 +44,7 @@ export interface ScreenHeaderProps {
   title: string;
   /**
    * Used only when the app bar offers no way out (`AppBarExit` `none`: outside the app shell, or below the top level with
-   * no history); a top-level screen in the shell is left through the menu, a detail screen through the bar's back.
+   * no history, where the bar shows it); a top-level screen in the shell is left through the menu, a detail screen through the bar's back.
    */
   onBack: () => void;
   /** Optional trailing actions (icon buttons). */
@@ -56,38 +57,46 @@ export interface ScreenHeaderProps {
  * other screens mounted, and only the visible one may title the bar. A null title leaves the bar to the shell (its nav
  * entry's label); so does a screen outside the app shell.
  */
-export function useAppBarTitle(title: string | null, right?: React.ReactNode): void {
+export function useAppBarTitle(title: string | null, right?: React.ReactNode, onBack?: () => void): void {
   const slot = useContext(AppBarTitleSlotContext);
   const owner = useId();
   const isFocused = useIsFocused();
   const shows = isFocused && title !== null;
+  const latestBack = useRef(onBack);
+  const hasBack = onBack !== undefined;
+  // Screens pass a new function each render; the bar keeps one, so a render does not title the bar again.
+  const goBack = useCallback(() => latestBack.current?.(), []);
 
   useEffect(() => {
-    if (slot && isFocused && title !== null) slot.show(owner, { title, right });
-  }, [isFocused, owner, right, slot, title]);
+    latestBack.current = onBack;
+  }, [onBack]);
+
+  useEffect(() => {
+    if (slot && isFocused && title !== null) slot.show(owner, { title, right, onBack: hasBack ? goBack : undefined });
+  }, [goBack, hasBack, isFocused, owner, right, slot, title]);
 
   useEffect(() => (slot && shows ? () => slot.hide(owner) : undefined), [shows, owner, slot]);
 }
 
 /** Puts the header into the app bar while its screen is focused (`useAppBarTitle`). */
-function AppBarScreenHeader({ title, right }: { title: string; right?: React.ReactNode }) {
-  useAppBarTitle(title, right);
+function AppBarScreenHeader({ title, right, onBack }: AppBarScreenTitle) {
+  useAppBarTitle(title, right, onBack);
 
   return null;
 }
 
 /**
- * Standard header for detail and form screens. Inside the app shell, when the app bar covers leaving the screen (its back
- * button, or the menu of a top-level screen such as Dispatch's New Call), the screen's title and actions go into the app
- * bar: one header, not two. Otherwise — below the top level with no history, or outside the shell — it is a row with its
- * own back button, since a native Stack header would replace the layout's chrome.
+ * Standard header for detail and form screens. Inside the app shell the screen's title and actions go into the app bar: one
+ * header, not two. The bar's own back button or menu leaves the screen; below the top level with no history (a link or a
+ * notification opened the app there) the bar shows this screen's back instead. Outside the shell it is a row with its own
+ * back button, since a native Stack header would replace the layout's chrome.
  */
 export const ScreenHeader: React.FC<ScreenHeaderProps> = ({ title, onBack, right, testID = 'screen-header' }) => {
   const exit = useAppBarExit();
   const slot = useContext(AppBarTitleSlotContext);
   const hasOwnBack = exit === 'none';
 
-  if (!hasOwnBack && slot) return <AppBarScreenHeader title={title} right={right} />;
+  if (slot) return <AppBarScreenHeader title={title} right={right} onBack={hasOwnBack ? onBack : undefined} />;
 
   return (
     <HStack className={hasOwnBack ? 'items-center bg-background-0 px-2 pb-2 pt-1' : 'min-h-12 items-center bg-background-0 px-4 py-1'} space="sm" testID={testID}>

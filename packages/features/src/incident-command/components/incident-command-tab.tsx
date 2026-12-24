@@ -5,7 +5,7 @@ import { useCommandStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { IncidentCommandStatus } from '@resgrid/models';
 import { useRealtimeRefetch } from '@resgrid/realtime';
-import { Button, ButtonText, Loading, Text, useToast } from '@resgrid/ui';
+import { Button, ButtonText, Loading, Text, useThemeColors, useToast } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { Expand, Network } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -30,11 +30,13 @@ export interface IncidentCommandTabProps {
 }
 
 const NoCommand: React.FC<{ canEstablish: boolean; onEstablish: () => void; extra?: React.ReactNode }> = ({ canEstablish, onEstablish, extra }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
+
   return (
     <View style={styles.empty} testID="incident-command-tab-empty">
       <View>
-        <Network size={36} color="#9ca3af" />
+        <Network size={36} color={colors.token('typography-500')} />
       </View>
       <Text className="mt-2 text-center font-medium text-typography-900">{t('incident_command.no_command')}</Text>
       <Text className="mt-1 text-center text-sm text-typography-500">{t('incident_command.no_command_description')}</Text>
@@ -147,6 +149,7 @@ const CommandTab: React.FC<{ callId: string }> = ({ callId }) => {
 
   const track = useCallback(async () => {
     await useCommandStore.getState().refreshBoard(callId, { bypassCache: true });
+
     if (useCommandStore.getState().boards[callId]?.board) openBoard();
     else toast.error(t('incident_command.track_failed'));
   }, [callId, openBoard, t, toast]);
@@ -173,7 +176,11 @@ const CommandTab: React.FC<{ callId: string }> = ({ callId }) => {
               .getState()
               .startCommand(callId, definitionId)
               .then(
-                () => router.push(incidentCommandRoutes.board()),
+                (result) => {
+                  // Refused: the board that stood in for the command is gone, and the call shows why nothing opened.
+                  if (result?.outcome === 'rejected') toast.error(t('incident_command.establish_failed'));
+                  else router.push(incidentCommandRoutes.board());
+                },
                 () => toast.error(t('incident_command.write_failed'))
               )
           }
@@ -202,9 +209,13 @@ const CommandTab: React.FC<{ callId: string }> = ({ callId }) => {
  */
 export const IncidentCommandTab: React.FC<IncidentCommandTabProps> = ({ callId, tier: tierOverride, unitId, fullScreen = false }) => {
   const tier = useIncidentCommandTier(tierOverride);
+
   if (tier === 'none') return null;
+
   if (tier === 'view') return <ResourceIncidentPanel callId={callId} unitId={unitId} />;
+
   if (tier === 'assist') return <AssistTab callId={callId} fullScreen={fullScreen} />;
+
   return <CommandTab callId={callId} />;
 };
 

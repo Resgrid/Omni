@@ -12,6 +12,8 @@ export interface FeatureNavEntry {
   /** Static route path inside the variant's `(app)` group. */
   href: string;
   labelKey: string;
+  /** Shorter label for a bottom tab. */
+  tabLabelKey?: string;
   defaultLabel?: string;
   /** Department terminology key (`TermKeys.*`). */
   termKey?: string;
@@ -25,7 +27,7 @@ export interface FeatureNavEntry {
 
 export const weatherAlertsNav: readonly FeatureNavEntry[] = [
   // The badge counts the department's active Extreme and Severe alerts.
-  { id: 'weather-alerts', href: '/weather-alerts', labelKey: 'weather_alerts.title', defaultLabel: 'Weather Alerts', icon: CloudLightning, badge: 'weather' },
+  { id: 'weather-alerts', href: '/weather-alerts', labelKey: 'weather_alerts.title', tabLabelKey: 'tabs.weather_alerts', defaultLabel: 'Weather Alerts', icon: CloudLightning, badge: 'weather' },
   {
     id: 'weather-alerts-settings',
     href: '/weather-alerts/settings',

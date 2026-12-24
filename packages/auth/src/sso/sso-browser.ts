@@ -3,6 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { toMfaProblem } from '../errors/mfa-errors';
 import { randomBase64Url, s256Challenge } from '../mfa/pkce';
 import type { SsoBeginData } from '../mfa/types';
+import { duringSystemCeremony } from '../passkeys/system-ceremony';
 import { isWebPlatform, platformOS } from '../runtime/platform';
 import { ssoReturnScheme } from '../runtime/variant';
 import { ephemeralBrowser } from '../session/client-headers';
@@ -131,7 +132,7 @@ export const runSsoRoundTrip = async (begin: (secrets: SsoRoundTripSecrets) => P
       popupHandedOver = true;
 
       try {
-        const result = await WebBrowser.openAuthSessionAsync(begun.AuthorizeUrl, returnTarget, { preferEphemeralSession: ephemeral, windowName: SSO_POPUP_NAME });
+        const result = await duringSystemCeremony(() => WebBrowser.openAuthSessionAsync(begun.AuthorizeUrl, returnTarget, { preferEphemeralSession: ephemeral, windowName: SSO_POPUP_NAME }));
 
         returnedUrl = result.type === 'success' && 'url' in result && result.url ? result.url : null;
       } catch (error) {

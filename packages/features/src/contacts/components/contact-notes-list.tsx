@@ -8,12 +8,14 @@ import { AlertTriangle, StickyNote } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo } from 'react';
 
 import { htmlToText } from '../lib/contact-format';
+import { SavedCopyNotice } from './saved-copy-notice';
 
 const NO_NOTES: ContactNoteResultData[] = [];
 
 /** Whether a note has passed its expiry (shown dimmed with a label, as Dispatch does). */
 export const isContactNoteExpired = (note: Pick<ContactNoteResultData, 'ExpiresOnUtc'>, now = Date.now()): boolean => {
   const expires = parseUtcMs(note.ExpiresOnUtc);
+
   return expires !== null && expires < now;
 };
 
@@ -21,7 +23,9 @@ export const isContactNoteExpired = (note: Pick<ContactNoteResultData, 'ExpiresO
 export const ContactNotesList: React.FC<{ contactId: string }> = ({ contactId }) => {
   const { t } = useTranslation();
   const notes = useContactsStore((state) => state.notesByContact[contactId] ?? NO_NOTES);
+  const isRead = useContactsStore((state) => contactId in state.notesByContact);
   const isLoading = useContactsStore((state) => state.loading.notes === true);
+  const hasFailed = useContactsStore((state) => !!state.errors.notes) && !isLoading;
 
   // Deleted notes are never shown, so a contact whose notes are all deleted gets the empty state (and its Refresh).
   const visible = useMemo(() => notes.filter((note) => !note.IsDeleted), [notes]);
@@ -31,15 +35,21 @@ export const ContactNotesList: React.FC<{ contactId: string }> = ({ contactId })
     void useContactsStore.getState().fetchContactNotes(contactId);
   }, [contactId]);
 
-  if (isLoading && visible.length === 0) return <Spinner testID="contact-notes-loading" />;
+  // "No notes" is only said when the server said it: a failed read is shown as one.
+  if (visible.length === 0 && hasFailed) return <ZeroState icon={StickyNote} isError onRetry={refresh} viewClassName="p-4" testID="contact-notes-error" />;
+
+  if (visible.length === 0 && (isLoading || !isRead)) return <Spinner testID="contact-notes-loading" />;
+
   if (visible.length === 0) {
     return <ZeroState icon={StickyNote} heading={t('contacts.contactNotesEmpty')} description={t('contacts.contactNotesEmptyDescription')} onRetry={refresh} viewClassName="p-4" testID="contact-notes-empty" />;
   }
 
   return (
     <VStack space="sm" testID="contact-notes-list">
+      {hasFailed ? <SavedCopyNotice onRetry={refresh} testID="contact-notes-saved-copy" /> : null}
       {visible.map((note) => {
         const expired = isContactNoteExpired(note);
+
         return (
           <VStack
             key={note.ContactNoteId}

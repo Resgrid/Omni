@@ -81,6 +81,8 @@ export const voice = {
 
 export const location = {
   configureLocation: jest.fn(),
+  getRecentLocation: jest.fn((_options: { maxAgeMs: number }): { latitude: number; longitude: number } | null => null),
+  getLocationTransmissionStatus: jest.fn(() => ({ watcherActive: false })),
   registerBackgroundLocationBootstrap: jest.fn(),
 };
 

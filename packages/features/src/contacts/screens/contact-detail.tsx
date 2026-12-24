@@ -1,7 +1,7 @@
 import { isFieldRedacted, ProtectedFieldIds, REDACTION_VALUE } from '@resgrid/auth';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 import { useContactsStore } from '@resgrid/data';
-import { ProtectedRevealBar, ProtectedText } from '@resgrid/features/data-protection';
+import { ProtectedLabel, ProtectedRevealBar, ProtectedText } from '@resgrid/features/data-protection';
 import { useTranslation } from '@resgrid/i18n';
 import { type ContactResultData, ContactType } from '@resgrid/models';
 import { Heading, HStack, Loading, Pressable, ScreenHeader, ScrollView, Text, View, VStack, ZeroState } from '@resgrid/ui';
@@ -42,6 +42,13 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
  * A contact (U/I detail + R additions + D files/pre-plan panels): tap-to-act details, coordinates handed to the
  * navigation app, notes, files and the pre-incident plan, with the protected-data reveal bar.
  */
+/** The contact's rich-text fields as text; a withheld one shows the protected label, never the sentinel. */
+const FreeText: React.FC<{ value: string | null | undefined }> = ({ value }) => {
+  if (!value) return null;
+
+  return value === REDACTION_VALUE ? <ProtectedLabel /> : <Text className="mb-2 text-sm text-typography-900">{htmlToText(value)}</Text>;
+};
+
 export default function ContactDetailScreen({ contactId: contactIdProp, initialTab = 'details', renderMap }: ContactDetailScreenProps) {
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
@@ -59,8 +66,16 @@ export default function ContactDetailScreen({ contactId: contactIdProp, initialT
 
   const refresh = useCallback(async () => {
     if (!contactId) return;
-    useContactsStore.getState().invalidateContact(contactId);
-    await useContactsStore.getState().fetchContactDetails(contactId);
+    const store = useContactsStore.getState();
+    const { notesByContact, preplansByContact, hazardsByContact, filesByContact } = store;
+    // Nothing is dropped first: a re-read that fails (offline) must leave what is stored. The open tab reads its own part only once, so every part that was loaded is read again with (or without) the grant.
+    await Promise.all([
+      store.fetchContactDetails(contactId),
+      contactId in notesByContact ? store.fetchContactNotes(contactId, { bypassCache: true }) : undefined,
+      contactId in preplansByContact ? store.fetchPreplan(contactId, { bypassCache: true }) : undefined,
+      contactId in hazardsByContact ? store.fetchHazards(contactId, { bypassCache: true }) : undefined,
+      contactId in filesByContact ? store.fetchFiles(contactId, { bypassCache: true }) : undefined,
+    ]);
   }, [contactId]);
 
   // The contact is missing, but its notes, pre-plan and hazards may be cached for offline use: a retry re-reads only the
@@ -171,8 +186,8 @@ export default function ContactDetailScreen({ contactId: contactIdProp, initialT
             ) : null}
             {contact.Description || contact.OtherInfo || (contact.CustomFields ?? []).length > 0 ? (
               <Section title={t('contacts.additionalInformation')}>
-                {contact.Description ? <Text className="mb-2 text-sm text-typography-900">{htmlToText(contact.Description)}</Text> : null}
-                {contact.OtherInfo ? <Text className="mb-2 text-sm text-typography-900">{htmlToText(contact.OtherInfo)}</Text> : null}
+                <FreeText value={contact.Description} />
+                <FreeText value={contact.OtherInfo} />
                 {(contact.CustomFields ?? [])
                   .slice()
                   .sort((a, b) => a.SortOrder - b.SortOrder)

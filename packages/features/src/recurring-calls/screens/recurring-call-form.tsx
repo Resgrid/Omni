@@ -1,6 +1,7 @@
 import { isApiError } from '@resgrid/api';
 import { replaceRoutePath } from '@resgrid/core/navigation/route-paths';
 import { type DataError, personnelFullName, recurringScheduleKey, useCallsStore, usePoisStore, useRecurringCallsStore, useRoutesStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import {
   type ChipOption,
   defaultPriorityId,
@@ -17,7 +18,7 @@ import {
 import { SuggestedDestinationsPanel } from '@resgrid/features/pois/components/suggested-destinations-panel';
 import { useTranslation } from '@resgrid/i18n';
 import { type PoiResultData, RecurringCallCreationMode, type RecurringCallErrorData, RecurringCallFrequency } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, DateTimeField, KeyboardAwareScrollView, Loading, Pressable, ScreenHeader, Text, useThemeColors, useToast, ZeroState } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, CHIP_HIT_SLOP, DateTimeField, KeyboardAwareScrollView, Loading, Pressable, ScreenHeader, Text, useThemeColors, useToast, ZeroState } from '@resgrid/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MapPin, Users, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -192,7 +193,7 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
   const dispatchNames = useMemo(() => (dispatchTargets ? targetNames(dispatchTargets, recipients) : []), [dispatchTargets, recipients]);
   const alertNames = useMemo(() => (alertRecipients ? targetNames(alertRecipients, recipients) : []), [alertRecipients, recipients]);
 
-  const back = () => router.back();
+  const back = () => goBackOr(recurringCallsRoutes.list());
   const title = isEdit ? t('recurring_calls.edit_title') : t('recurring_calls.new_title');
   const header = <ScreenHeader title={title} onBack={back} />;
   const schedule = detail?.RecurringCall ?? null;
@@ -418,6 +419,7 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
                 }
                 accessibilityRole="button"
                 accessibilityLabel={t('recurring_calls.remove_time', { time })}
+                hitSlop={CHIP_HIT_SLOP}
                 className="mb-2 mr-2 flex-row items-center rounded-full border border-primary-600 bg-primary-100 px-3 py-1.5"
                 testID={`recurring-call-form-time-${time}`}
               >

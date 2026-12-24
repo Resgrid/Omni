@@ -113,7 +113,7 @@ export const LocationPoiPicker: React.FC<LocationPoiPickerProps> = ({ isOpen, on
       {visible.length === 0 ? (
         renderEmpty()
       ) : (
-        <FlatList data={visible} keyExtractor={(poi: PoiResultData) => String(poi.PoiId)} renderItem={renderItem} keyboardShouldPersistTaps="handled" testID="call-location-poi-list" />
+        <FlatList data={visible} keyExtractor={(poi: PoiResultData) => String(poi.PoiId)} renderItem={renderItem} keyboardShouldPersistTaps="handled" avoidsKeyboard testID="call-location-poi-list" />
       )}
     </CallModalFrame>
   );

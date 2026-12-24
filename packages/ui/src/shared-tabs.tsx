@@ -45,6 +45,9 @@ export interface SharedTabsProps {
   onChange?: (index: number) => void;
 }
 
+/** A root class that fills a bounded screen (see `className`). */
+const FILLS_SCREEN = /(^|\s)flex-1(\s|$)/;
+
 /**
  * Tab bar + content (merged from Responder and Unit). State is per instance: the legacy apps shared one
  * global zustand store across every SharedTabs on screen, so two tab sets moved together. The bar is `TabBar`.
@@ -66,6 +69,9 @@ export const SharedTabs: React.FC<SharedTabsProps> = ({
   onChange,
 }) => {
   const { t } = useTranslation();
+  // Only a filling root has a height for its content to flex into. In a ScrollView a flexed panel can be laid out at zero
+  // height when something above it resizes, and its rows then draw outside the card around the tabs.
+  const fillsScreen = FILLS_SCREEN.test(className);
   const [localActiveIndex, setLocalActiveIndex] = useState(initialIndex);
   const currentIndex = activeIndex ?? localActiveIndex;
 
@@ -110,7 +116,7 @@ export const SharedTabs: React.FC<SharedTabsProps> = ({
 
     return tabs.map((tab, index) =>
       mountedTabs.has(index) ? (
-        <View key={tab.key} style={index === currentIndex ? styles.activeContent : styles.hiddenContent} testID={`shared-tab-content-${tab.key}`}>
+        <View key={tab.key} style={index === currentIndex ? (fillsScreen ? styles.activeContent : undefined) : styles.hiddenContent} testID={`shared-tab-content-${tab.key}`}>
           {tab.content}
         </View>
       ) : null
@@ -133,7 +139,9 @@ export const SharedTabs: React.FC<SharedTabsProps> = ({
         testID="shared-tabs-bar"
       />
 
-      <Box className={`flex-1 ${contentClassName}`}>{renderContent()}</Box>
+      <Box className={fillsScreen ? `flex-1 ${contentClassName}` : contentClassName} testID="shared-tabs-content">
+        {renderContent()}
+      </Box>
     </Box>
   );
 };

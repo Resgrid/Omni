@@ -227,8 +227,10 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   const [startedFrom, setStartedFrom] = useState<'blank' | 'source' | null>(() => (!isEdit && !correctLocalId ? 'blank' : null));
   const [initialDispatchOnUtc, setInitialDispatchOnUtc] = useState('');
   const [udfApplied, setUdfApplied] = useState(false);
-  // Edit: set once this screen's own read of the call has finished, so the form never starts from a cached copy.
+  // Edit: set once this screen's own read of the call has finished, so the form never starts from a cached copy. A read
+  // that failed leaves that copy in the store: saving from it would undo what others changed, so it offers a retry.
   const [detailRead, setDetailRead] = useState(false);
+  const [detailReadFailed, setDetailReadFailed] = useState(false);
   // The primary contact picked here, so the form can name it (an edit names the call's own from the call).
   const [pickedContact, setPickedContact] = useState<{ contactId: string; name: string } | null>(null);
 
@@ -236,9 +238,12 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
     async (options?: { bypassCache?: boolean }) => {
       if (!callId) return;
       setDetailRead(false);
+      setDetailReadFailed(false);
 
       try {
         await fetchCallDetail(callId, options);
+        // The store reports a failed read in its slice; it never throws one.
+        setDetailReadFailed(!!useCallDetailStore.getState().errors.detail);
       } finally {
         setDetailRead(true);
       }
@@ -261,7 +266,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   useEffect(() => {
     if (startedFrom === 'source') return;
 
-    if (isEdit && detailRead && detail?.call && detail.extraData) {
+    if (isEdit && detailRead && !detailReadFailed && detail?.call && detail.extraData) {
       const start = callToFormValues(detail.call, detail.extraData.Dispatches ?? [], { types: callTypes });
 
       setValues(start);
@@ -275,7 +280,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
         (current.name && current.name !== prefilledText.current.name) || (current.nature && current.nature !== prefilledText.current.nature) ? current : { ...current, priority: defaultPriorityId(callPriorities) }
       );
     }
-  }, [callPriorities, callTypes, detail, detailRead, isEdit, queuedCall, startedFrom]);
+  }, [callPriorities, callTypes, detail, detailRead, detailReadFailed, isEdit, queuedCall, startedFrom]);
 
   // Edit: the fields ADP withheld from the call as last read show locked. A reveal, a conceal or the grant running out
   // re-reads the call (reveal bar) and the form follows: newly readable fields fill in, newly withheld ones empty again.
@@ -675,9 +680,12 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
       const request = toCreateCallRequest(values, pickers);
 
       if (correctingId) {
-        const ok = await correctQueuedCall(correctingId, request);
+        const result = await correctQueuedCall(correctingId, request);
 
-        if (ok) {
+        if (result?.outcome === 'rejected') {
+          // Refused again: the form stays open on it, as after the first refusal.
+          toast.error(t('calls.queued.rejected_on_create'));
+        } else if (result) {
           toast.success(t('calls.queued.resubmitted'));
           // The corrected call is the one this form created (a desk item links it through this, as after a direct create).
           const syncedCallId = useCallsStore.getState().syncedCalls[correctingId]?.callId ?? null;
@@ -732,7 +740,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   }
 
   if (isEdit && startedFrom !== 'source') {
-    return detailRead && !(detail?.call && detail.extraData) ? (
+    return detailRead && (detailReadFailed || !(detail?.call && detail.extraData)) ? (
       <ZeroState isError heading={t('calls.edit_load_error')} onRetry={() => readDetail({ bypassCache: true })} retryTestID="call-form-load-retry" testID="call-form-load-error" />
     ) : (
       <Loading text={t('call_detail.loading')} />

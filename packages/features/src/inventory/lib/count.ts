@@ -1,3 +1,4 @@
+import { parseDecimalText } from '@resgrid/core/utils/decimal-text';
 import type { DataError } from '@resgrid/data';
 import type { InventoryCountLine, InventoryEquipment, InventoryFieldLocation } from '@resgrid/models';
 
@@ -21,8 +22,10 @@ export interface ContentText {
 
 export const contentOf = (content?: string | null): ContentText => {
   if (!content || !content.trim().startsWith('{')) return {};
+
   try {
     const parsed: unknown = JSON.parse(content);
+
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as ContentText) : {};
   } catch {
     return {};
@@ -32,6 +35,7 @@ export const contentOf = (content?: string | null): ContentText => {
 export const locationNames = (locations: readonly InventoryFieldLocation[], fallback: string): Record<string, string> =>
   locations.reduce<Record<string, string>>((names, location) => {
     names[location.Id] = location.Name?.trim() || fallback;
+
     return names;
   }, {});
 
@@ -55,6 +59,7 @@ export const groupEquipment = (equipment: readonly InventoryEquipment[], fallbac
   equipment.forEach((row, index) => {
     const locationId = row.Asset?.CurrentLocationId ?? row.Stock?.LocationId ?? '';
     const details = contentOf(row.Asset?.Content);
+
     const item: EquipmentRow = {
       key: row.Asset?.Id ?? row.Stock?.Id ?? String(index),
       locationId,
@@ -64,9 +69,11 @@ export const groupEquipment = (equipment: readonly InventoryEquipment[], fallbac
       assetStatus: row.Asset ? row.Asset.Status : null,
       issuedCount: row.Issuances?.length ?? 0,
     };
+
     (groups[locationId] ??= []).push(item);
   });
   Object.values(groups).forEach((rows) => rows.sort((a, b) => a.name.localeCompare(b.name)));
+
   return groups;
 };
 
@@ -78,6 +85,7 @@ export const isComplete = (lines: readonly InventoryCountLine[], observed: Reado
 export const variances = (lines: readonly InventoryCountLine[], observed: Readonly<Record<string, number>>): InventoryCountLine[] =>
   lines.filter((line) => {
     const counted = observedQuantity(line, observed);
+
     return counted !== null && counted !== line.ExpectedQuantity;
   });
 
@@ -91,17 +99,14 @@ export const pendingObservations = (lines: readonly InventoryCountLine[], observ
 /** A valid count: never negative; a serialized asset is there (1) or not (0); bulk quantities keep 6 decimals. */
 export const clampQuantity = (line: Pick<InventoryCountLine, 'AssetId'>, value: number): number => {
   if (!Number.isFinite(value) || value < 0) return 0;
+
   if (line.AssetId) return value >= 1 ? 1 : 0;
+
   return Math.round(value * 1_000_000) / 1_000_000;
 };
 
 /** Typed text as a quantity ("2,5" → 2.5); null while it is not a number yet. */
-export const parseQuantityText = (text: string): number | null => {
-  const normalized = text.trim().replace(',', '.');
-  if (normalized === '' || normalized === '.' || normalized === '-') return null;
-  const value = Number(normalized);
-  return Number.isFinite(value) ? value : null;
-};
+export const parseQuantityText = (text: string): number | null => parseDecimalText(text);
 
 /**
  * The `inventory.errors.*` key for a refusal: the server's problem type (`inventory_CountSnapshotChanged` →
@@ -110,12 +115,14 @@ export const parseQuantityText = (text: string): number | null => {
 export const inventoryErrorKey = (error: DataError | null | undefined): string => {
   if (!error) return 'inventory.errors.retry';
   const type = error.problemType ?? '';
+
   if (type === 'protected_data_required' || type === 'step_up_required' || type === 'grant_expired') return 'inventory.errors.locked';
+
   if (type.startsWith('inventory_')) return `inventory.errors.${type.slice('inventory_'.length)}`;
+
   if (error.code === 'unauthorized' || error.code === 'forbidden' || error.code === 'not_found') return 'inventory.errors.PermissionRequired';
+
   if (error.code === 'conflict') return 'inventory.errors.CountStateConflict';
+
   return 'inventory.errors.retry';
 };
-
-/** "2026-11-01" in device-local time, for the default count name. */
-export const todayKey = (now: Date = new Date()): string => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;

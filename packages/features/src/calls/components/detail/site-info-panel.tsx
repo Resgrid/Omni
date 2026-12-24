@@ -6,6 +6,8 @@ import { Loading, Text } from '@resgrid/ui';
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { attachmentName } from '../../lib/call-display';
+
 export interface SiteInfoPanelProps {
   callId: string;
 }
@@ -108,7 +110,7 @@ const SiteContact: React.FC<{ contact: CallSiteContactData }> = ({ contact }) =>
           </Text>
           {contact.Attachments.map((file) => (
             <Text key={file.Id} size="sm" className="text-typography-700">
-              {file.Name || file.FileName}
+              {attachmentName(file, protectedLabel)}
             </Text>
           ))}
         </View>

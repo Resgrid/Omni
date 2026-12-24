@@ -4,7 +4,7 @@ import { useArchivedCallsStore, useCallsStore } from '@resgrid/data';
 import { callRoutes, priorityOptions } from '@resgrid/features/calls';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
-import { DateTimeField, HStack, Loading, Pressable, ScrollRow, ScrollView, Text, ZeroState } from '@resgrid/ui';
+import { DateTimeField, HStack, Loading, Pressable, ScrollRow, ScrollView, Text, useThemeColors, ZeroState } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
 import { Archive, Filter, Search } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -39,6 +39,7 @@ export interface ArchivedCallsScreenProps {
  * `SaveArchivedCall`, which is not on Core develop yet.)
  */
 export default function ArchivedCallsScreen({ showHeader = false, now = Date.now }: ArchivedCallsScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const router = useRouter();
@@ -198,7 +199,7 @@ export default function ArchivedCallsScreen({ showHeader = false, now = Date.now
           testID="archived-calls-filters-toggle"
         >
           <View>
-            <Filter size={16} color="#4b5563" />
+            <Filter size={16} color={colors.icon} />
           </View>
           <Text className="ml-1 text-sm text-typography-700">{filtersLabel}</Text>
         </Pressable>

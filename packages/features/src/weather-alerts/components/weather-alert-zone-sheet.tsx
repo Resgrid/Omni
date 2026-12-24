@@ -1,3 +1,4 @@
+import { parseDecimalText } from '@resgrid/core/utils/decimal-text';
 import { useWeatherAlertsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { type WeatherAlertZoneResultData } from '@resgrid/models';
@@ -37,23 +38,39 @@ export const WeatherAlertZoneSheet: React.FC<WeatherAlertZoneSheetProps> = ({ is
   const submit = async () => {
     if (!name.trim()) {
       setError(t('weather_alerts.settings.name_required'));
+
       return;
     }
+
+    // A zone that covers nothing raises no alerts, so a radius that cannot be read is asked for again, never saved as 0.
+    const radiusMiles = parseDecimalText(radius);
+
+    if (radiusMiles === null || radiusMiles <= 0) {
+      setError(t('weather_alerts.settings.radius_invalid'));
+
+      return;
+    }
+
     setBusy(true);
+
     const ok = await useWeatherAlertsStore.getState().saveZone({
       WeatherAlertZoneId: zone?.WeatherAlertZoneId || undefined,
       Name: name.trim(),
       ZoneCode: zoneCode.trim(),
       CenterGeoLocation: center.trim(),
-      RadiusMiles: Math.max(0, parseFloat(radius) || 0),
+      RadiusMiles: radiusMiles,
       IsActive: isActive,
       IsPrimary: isPrimary,
     });
+
     setBusy(false);
+
     if (!ok) {
       setError(t('weather_alerts.settings.save_error'));
+
       return;
     }
+
     toast.success(t('weather_alerts.settings.saved'));
     onClose();
   };
@@ -82,11 +99,11 @@ export const WeatherAlertZoneSheet: React.FC<WeatherAlertZoneSheetProps> = ({ is
             </Input>
             <HStack className="items-center justify-between py-2">
               <Text className="text-sm text-typography-900">{t('weather_alerts.settings.active')}</Text>
-              <Switch value={isActive} onValueChange={setIsActive} testID="weather-zone-active" />
+              <Switch value={isActive} onValueChange={setIsActive} accessibilityLabel={t('weather_alerts.settings.active')} testID="weather-zone-active" />
             </HStack>
             <HStack className="items-center justify-between py-2">
               <Text className="text-sm text-typography-900">{t('weather_alerts.settings.primary')}</Text>
-              <Switch value={isPrimary} onValueChange={setIsPrimary} testID="weather-zone-primary" />
+              <Switch value={isPrimary} onValueChange={setIsPrimary} accessibilityLabel={t('weather_alerts.settings.primary')} testID="weather-zone-primary" />
             </HStack>
           </VStack>
         </ScrollView>

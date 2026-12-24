@@ -1,6 +1,7 @@
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { isFireProtectionUnavailable, useFireProtectionStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { FireNotificationPhase } from '@resgrid/models';
@@ -74,7 +75,7 @@ function ImpairmentContent({ id }: { id: string }) {
 
   return (
     <View style={styles.screen} className="bg-background-50" testID="fire-impairment-screen">
-      <ScreenHeader title={impairment.Title || t('fire_watch.impairment.untitled')} onBack={() => router.back()} testID="fire-impairment-header" />
+      <ScreenHeader title={impairment.Title || t('fire_watch.impairment.untitled')} onBack={() => goBackOr(fireWatchRoutes.list())} testID="fire-impairment-header" />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
         <VStack space="md" className="w-full max-w-3xl self-center">
           <VStack space="xs">
@@ -167,7 +168,6 @@ function ImpairmentContent({ id }: { id: string }) {
 /** One impairment, read only on phones (edited on the web): its clock against the threshold, systems, precautions and notices owed. */
 export default function FireImpairmentDetailScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = readFireWatchParam(params.id);
   const visibility = useFireWatchVisibility();
@@ -176,7 +176,7 @@ export default function FireImpairmentDetailScreen() {
   if (!id) {
     return (
       <View style={styles.screen} className="bg-background-50">
-        <ScreenHeader title={t('fire_watch.impairment.title')} onBack={() => router.back()} />
+        <ScreenHeader title={t('fire_watch.impairment.title')} onBack={() => goBackOr(fireWatchRoutes.list())} />
         <ZeroState isError icon={ShieldAlert} heading={t('fire_watch.impairment.not_found')} testID="fire-impairment-invalid" />
       </View>
     );
@@ -185,7 +185,7 @@ export default function FireImpairmentDetailScreen() {
   if (visibility === 'hidden' || isFireProtectionUnavailable(boardError)) {
     return (
       <View style={styles.screen} className="bg-background-50">
-        <ScreenHeader title={t('fire_watch.impairment.title')} onBack={() => router.back()} />
+        <ScreenHeader title={t('fire_watch.impairment.title')} onBack={() => goBackOr(fireWatchRoutes.list())} />
         <ZeroState icon={ShieldAlert} heading={t('fire_watch.unavailable')} description={t('fire_watch.unavailable_help')} testID="fire-impairment-unavailable" />
       </View>
     );

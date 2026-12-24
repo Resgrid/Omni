@@ -3,7 +3,7 @@ import { useRealtimeStore } from '../realtime-store';
 import { signalRService } from '../signalr-service';
 import { createHubWatchdog, ensureHubConnections, HubRepairBackoff, isHubWatchdogEnabled } from '../watchdog';
 import { fakeSignalR } from './fakes/signalr';
-import { resetRealtime, setupRealtime, VARIANTS } from './helpers/realtime-test-env';
+import { REBUILD_LOOP_MS, resetRealtime, setupRealtime, VARIANTS } from './helpers/realtime-test-env';
 
 const EVENTING = 'eventingHub';
 const GEO = 'geolocationHub';
@@ -12,7 +12,7 @@ const GEO = 'geolocationHub';
 const exhaustHub = async (hubName: string) => {
   for (let i = 0; i < SIGNALR_MAX_RECONNECT_ATTEMPTS; i += 1) fakeSignalR.startBehaviors.push(new Error('down'));
   fakeSignalR.latest(hubName).simulateClose();
-  await jest.advanceTimersByTimeAsync(11 * 60 * 1000);
+  await jest.advanceTimersByTimeAsync(REBUILD_LOOP_MS);
   expect(signalRService.isHubAvailable(hubName)).toBe(false);
 };
 
@@ -22,6 +22,7 @@ describe('hub watchdog', () => {
     await resetRealtime();
     fakeSignalR.invokeImpl = (method, _args, connection) => {
       if (method === 'GeolocationConnect') connection.serverPush('onGeolocationConnect', 'c');
+
       return undefined;
     };
   });
@@ -76,6 +77,7 @@ describe('hub watchdog', () => {
     fakeSignalR.invokeImpl = () => {
       throw new Error('refused');
     };
+
     await useRealtimeStore.getState().connectEventingHub();
     await jest.advanceTimersByTimeAsync(60000);
     expect(useRealtimeStore.getState().hubs.eventing.joined).toBe(false);

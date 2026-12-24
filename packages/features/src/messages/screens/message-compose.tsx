@@ -6,6 +6,7 @@ import {
   Button,
   ButtonSpinner,
   ButtonText,
+  CHIP_HIT_SLOP,
   HStack,
   Input,
   InputField,
@@ -209,6 +210,7 @@ export default function MessageComposeScreen() {
                     accessibilityRole="radio"
                     accessibilityState={{ checked: isSelected }}
                     testID={`compose-type-${value}`}
+                    hitSlop={CHIP_HIT_SLOP}
                     className={`rounded-full border px-3 py-1.5 ${isSelected ? 'border-primary-600 bg-primary-100' : 'border-outline-300 bg-background-0'}`}
                   >
                     <Text size="sm" className={isSelected ? 'font-semibold text-primary-800' : 'text-typography-700'}>

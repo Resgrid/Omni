@@ -5,7 +5,7 @@ import { routePlansRoutes } from '@resgrid/features/route-plans/routes';
 import { useStatusContext } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import type { CallResultData } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, HStack, Pressable, Text, View, VStack } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, HStack, Pressable, Text, useThemeColors, View, VStack } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { Eye, Route } from 'lucide-react-native';
 import React from 'react';
@@ -29,13 +29,14 @@ const useProgressText = (route: CallRouteState): string | null => {
 };
 
 const PreviewLink: React.FC<{ planId: string; testID: string; withLabel?: boolean }> = ({ planId, testID, withLabel = false }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const label = t('route_plans.preview_action');
 
   return (
     <Pressable onPress={() => pushRoutePath(router, routePlansRoutes.preview(planId))} accessibilityRole="link" accessibilityLabel={label} hitSlop={8} className="flex-row items-center p-1" testID={testID}>
       <View>
-        <Eye size={16} color="#2563eb" />
+        <Eye size={16} color={colors.primaryStrong} />
       </View>
       {withLabel ? <Text className="ml-1 text-sm font-medium text-primary-600">{label}</Text> : null}
     </Pressable>
@@ -84,6 +85,7 @@ export interface CallRouteStripProps {
  * the route preview. The card's Route action starts or continues it.
  */
 export const CallRouteStrip: React.FC<CallRouteStripProps> = ({ call, testID = 'call-route-strip' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const canPreview = useCapability('routes').preview;
   const route = useCallRoute(call);
@@ -94,7 +96,7 @@ export const CallRouteStrip: React.FC<CallRouteStripProps> = ({ call, testID = '
   return (
     <HStack className="items-center rounded-lg border border-outline-100 bg-background-50 px-3 py-2" testID={testID}>
       <View>
-        <Route size={16} color="#2563eb" />
+        <Route size={16} color={colors.primaryStrong} />
       </View>
       <VStack className="ml-2 flex-1">
         <Text className="text-sm font-semibold text-typography-900" numberOfLines={1} testID={`${testID}-name`}>

@@ -1,6 +1,6 @@
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
-import { deskItemKey, selectMyWork, selectWaitingWork, useDispatcherDeskStore } from '@resgrid/data';
+import { deskItemKey, selectMyOffers, selectMyWork, selectWaitingWork, useDispatcherDeskStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { DispatcherDeskMemberData, DispatcherQueueItemData } from '@resgrid/models';
 import { BottomAnchoredKeyboardView, Button, ButtonText, FlatList, HStack, Loading, Pressable, RefreshControl, Spinner, TabBar, Text, useFormFactor, useThemeColors, VStack, ZeroState } from '@resgrid/ui';
@@ -15,7 +15,7 @@ import { PlanBreakSheet, type PlanBreakTarget } from '../components/plan-break-s
 import { QueueItemRow } from '../components/queue-item-row';
 import { TeamBoard } from '../components/team-board';
 import { useDeskActions } from '../hooks/use-desk-actions';
-import { useDispatcherDeskView, useIsDispatcherDeskEnabled, useNow } from '../hooks/use-dispatcher-desk';
+import { DESK_MINUTES_TICK_MS, useDispatcherDeskView, useIsDispatcherDeskEnabled, useNow } from '../hooks/use-dispatcher-desk';
 import { openDeskSheet } from '../lib/desk-ui-store';
 import { dispatcherDeskRoutes } from '../routes';
 
@@ -67,7 +67,6 @@ export default function DispatcherDeskScreen({ showHeader = true }: DispatcherDe
   const { desk, me, queue, isAvailable, isSignedIn } = useDispatcherDeskView();
   const recent = useDispatcherDeskStore((state) => state.recent);
   const actions = useDeskActions();
-  const now = useNow(1000, isAvailable);
   const [tab, setTab] = useState<DeskTab>('mine');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -77,6 +76,9 @@ export default function DispatcherDeskScreen({ showHeader = true }: DispatcherDe
   const userId = me?.UserId ?? null;
   const mine = useMemo(() => selectMyWork(queue, userId), [queue, userId]);
   const waiting = useMemo(() => selectWaitingWork(queue), [queue]);
+  // Seconds only matter while an offer to the member counts down; the rest of the lists show whole minutes.
+  const hasOffer = useMemo(() => selectMyOffers(queue, userId).length > 0, [queue, userId]);
+  const now = useNow(hasOffer ? 1000 : DESK_MINUTES_TICK_MS, isAvailable);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);

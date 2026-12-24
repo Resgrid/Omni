@@ -20,7 +20,7 @@ import {
 import { useCapability } from '@resgrid/config';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonSpinner, ButtonText, Heading, Input, InputField, Modal, ModalBackdrop, ModalBody, ModalContent, ModalFooter, ModalHeader, Spinner, Text, useThemeColors, VStack } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, Heading, Input, InputField, Modal, ModalBackdrop, ModalBody, ModalContent, ModalFooter, ModalHeader, Spinner, Text, VStack } from '@resgrid/ui';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -68,7 +68,6 @@ const SECRET_METHODS = new Set<StepUpMethod>(['totp', 'password']);
  */
 export const StepUpSheet: React.FC = () => {
   const { t } = useTranslation();
-  const colors = useThemeColors();
   const auth = useCapability('auth');
   const pending = useStepUpPending();
   const isVerifying = stepUpStore((state) => state.isVerifying);
@@ -206,7 +205,7 @@ export const StepUpSheet: React.FC = () => {
                 ) : null}
                 {activeSecret ? (
                   <Button onPress={() => void submitSecret()} isDisabled={isVerifying || secret.trim().length === 0} testID="step-up-submit">
-                    {isVerifying ? <ButtonSpinner color={colors.textInverse} /> : <ButtonText>{t('step_up.verify')}</ButtonText>}
+                    {isVerifying ? <ButtonSpinner /> : <ButtonText>{t('step_up.verify')}</ButtonText>}
                   </Button>
                 ) : null}
                 {methods.includes('passkey') ? (

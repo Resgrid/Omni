@@ -1,4 +1,4 @@
-import { getCurrentUsersRights } from '@resgrid/api';
+import { getCurrentUsersRights, NoActiveSessionError } from '@resgrid/api';
 import { createResetRegistry, createScopeWiper, type DurableKv, finishPendingWipe, PENDING_WIPE_KEY, wipeScopeCompletely } from '@resgrid/offline';
 
 import { getCurrentSession } from '../api/shared-session';
@@ -628,5 +628,28 @@ describe('a sign-out the app is killed in (the pending wipe finishes at the next
     expect(wipeScope).not.toHaveBeenCalled();
     expect(useAuthStore.getState()).toMatchObject({ status: 'signedIn', userId: 'user-1' });
     expect(h.storage.main.contains('calls-storage')).toBe(true);
+  });
+});
+
+describe('a request that outlives its sign-in', () => {
+  it('is never replayed with the next member’s token when its 401 lands after a switch', async () => {
+    const h = setupHarness('unit');
+    h.server.on('POST', '/connect/token', { data: tokenResponse() });
+    await useAuthStore.getState().login({ username: 'first', password: 'pw' });
+
+    let refuse: () => void = () => undefined;
+    h.server.on('GET', '/Security/GetCurrentUsersRights', () => new Promise((resolve) => (refuse = () => resolve({ status: 401 }))));
+    const request = getCurrentUsersRights(getAuthApiContext());
+    const refused = expect(request).rejects.toBeInstanceOf(NoActiveSessionError);
+    await flush(10);
+
+    await useAuthStore.getState().logout();
+    h.server.on('POST', '/connect/token', { data: tokenResponse({ refresh_token: 'refresh-b', access_token: accessToken(4102444800, 'user-2'), id_token: idToken('user-2') }) });
+    await useAuthStore.getState().login({ username: 'second', password: 'pw' });
+    refuse();
+    await refused;
+    expect(h.server.requestsTo('GET', '/Security/GetCurrentUsersRights')).toHaveLength(1);
+    expect(useAuthStore.getState()).toMatchObject({ status: 'signedIn', userId: 'user-2' });
+    refreshEngine.endSession();
   });
 });

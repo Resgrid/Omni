@@ -78,7 +78,7 @@ export const StatusTimerCard: React.FC<StatusTimerCardProps> = ({ unitId, testID
               <AlarmClock size={12} color="#6b7280" />
             </View>
             <Text className="flex-1 text-xs text-typography-700">{t('unit_status.timer_exact_alarms_hint')}</Text>
-            <Text className="text-xs font-semibold text-info-600">{t('unit_status.timer_exact_alarms_allow')}</Text>
+            <Text className="text-xs font-semibold text-info-700">{t('unit_status.timer_exact_alarms_allow')}</Text>
           </HStack>
         </Pressable>
       ) : null}

@@ -25,6 +25,7 @@ export interface WidgetContainerProps {
  */
 export const WidgetContainer: React.FC<WidgetContainerProps> = ({ title, children, testID, isEditMode = false, onRemove, onConfigure, stale = false, headerRight, dense = false }) => {
   const { t } = useTranslation();
+
   return (
     <View className="flex-1 overflow-hidden rounded-lg border border-outline-200 bg-background-0" testID={testID}>
       <HStack className={isEditMode ? 'items-center border-b border-outline-200 bg-background-100 px-3 py-2' : 'items-center border-b border-outline-100 bg-background-50 px-3 py-2'} space="sm">
@@ -41,7 +42,7 @@ export const WidgetContainer: React.FC<WidgetContainerProps> = ({ title, childre
             <View>
               <CloudOff size={14} color="#d97706" />
             </View>
-            <Text className="text-xs text-warning-600">{t('dashboard.stale')}</Text>
+            <Text className="text-xs text-warning-700">{t('dashboard.stale')}</Text>
           </HStack>
         ) : null}
         {headerRight ?? null}

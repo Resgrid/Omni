@@ -1,8 +1,9 @@
 import { useSecurity } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useRecordDeploymentsStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonText, Divider, RefreshControl, ScreenHeader, Text } from '@resgrid/ui';
+import { Button, ButtonText, Divider, RefreshControl, ScreenHeader, Text, useThemeColors } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
 import { RadioTower } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo } from 'react';
@@ -12,7 +13,7 @@ import { DeploymentListItem, RecordsEntryRow } from '../components/deployment-it
 import { ContentFrame, EmptyRow, Notice } from '../components/records-layout';
 import { useDepartmentReconciliation } from '../hooks/use-department-reconciliation';
 import { countBy, sortDeployments } from '../lib/deployment-format';
-import { recordConnectors, recordDeployment } from '../routes';
+import { recordConnectors, recordDeployment, recordRoutes } from '../routes';
 
 export interface RecordDeploymentsScreenProps {
   showHeader?: boolean;
@@ -24,6 +25,7 @@ export interface RecordDeploymentsScreenProps {
  * reconciliation items each order carries and can reach the connectors. Persisted, so it reads offline.
  */
 export default function RecordDeploymentsScreen({ showHeader = true }: RecordDeploymentsScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const router = useRouter();
   const { isUserDepartmentAdmin: isAdmin } = useSecurity();
@@ -48,7 +50,7 @@ export default function RecordDeploymentsScreen({ showHeader = true }: RecordDep
 
   return (
     <View style={styles.screen} className="bg-background-0" testID="record-deployments-screen">
-      {showHeader ? <ScreenHeader title={t('records.deployments')} onBack={() => router.back()} /> : null}
+      {showHeader ? <ScreenHeader title={t('records.deployments')} onBack={() => goBackOr(recordRoutes.recordsHome())} /> : null}
       <ScrollView refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refresh} />} contentContainerStyle={styles.content}>
         <ContentFrame>
           <Text size="xs" className="px-4 pt-3 text-typography-500">
@@ -64,7 +66,7 @@ export default function RecordDeploymentsScreen({ showHeader = true }: RecordDep
           {isAdmin ? (
             <>
               <RecordsEntryRow
-                icon={<RadioTower size={18} color="#2563eb" />}
+                icon={<RadioTower size={18} color={colors.primaryStrong} />}
                 title={t('records.connectors')}
                 subtitle={t('records.connectors_hint')}
                 count={reconciliation.items.length}

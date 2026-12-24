@@ -1,6 +1,6 @@
 import { useTranslation } from '@resgrid/i18n';
 import type { RecordDefinitionSchema, RecordValueInput } from '@resgrid/models';
-import { Button, ButtonText, Card, Divider, Heading, Pressable, Text } from '@resgrid/ui';
+import { Button, ButtonText, Card, Divider, Heading, Pressable, Text, useThemeColors } from '@resgrid/ui';
 import { Plus, Trash2 } from 'lucide-react-native';
 import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -23,17 +23,20 @@ export interface RecordFormProps {
 }
 
 let rowSequence = 0;
+
 const newRowKey = (): string => {
   rowSequence += 1;
+
   return `row-${Date.now().toString(36)}-${rowSequence}`;
 };
 
 const EMPTY_WITHHELD: ReadonlySet<string> = new Set();
 
 export const RecordForm: React.FC<RecordFormProps> = ({ schema, values, issues, withheld = EMPTY_WITHHELD, readOnly = false, forFinalize = false, onChange }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const rules = useMemo(() => evaluateRules(schema, values), [schema, values]);
-  const invalidKeys = useMemo(() => new Set((issues ?? []).map((issue) => cellKey(issue.sectionKey, issue.fieldKey, issue.rowKey))), [issues]);
+  const issueCodes = useMemo(() => new Map((issues ?? []).map((issue) => [cellKey(issue.sectionKey, issue.fieldKey, issue.rowKey), issue.code] as const)), [issues]);
 
   const setValue = useCallback(
     (sectionKey: string, fieldKey: string, rowKey: string | null, patch: Partial<RecordValueInput>) => {
@@ -49,6 +52,7 @@ export const RecordForm: React.FC<RecordFormProps> = ({ schema, values, issues, 
       const rowKey = newRowKey();
       const ordinal = rowKeysFor(values, sectionKey).length;
       const next: ValueMap = { ...values };
+
       for (const fieldKey of fieldKeys) next[cellKey(sectionKey, fieldKey, rowKey)] = { SectionKey: sectionKey, FieldKey: fieldKey, RowKey: rowKey, Ordinal: ordinal };
       onChange(next);
     },
@@ -58,10 +62,12 @@ export const RecordForm: React.FC<RecordFormProps> = ({ schema, values, issues, 
   const removeRow = useCallback(
     (sectionKey: string, rowKey: string) => {
       const next: ValueMap = {};
+
       for (const [key, value] of Object.entries(values)) {
         if (value.SectionKey === sectionKey && value.RowKey === rowKey) continue;
         next[key] = value;
       }
+
       onChange(next);
     },
     [values, onChange]
@@ -79,13 +85,14 @@ export const RecordForm: React.FC<RecordFormProps> = ({ schema, values, issues, 
           (section.Fields ?? []).map((field) => {
             if (isFieldHidden(rules, section.Key, field.Key, rowKey)) return null;
             const key = cellKey(section.Key, field.Key, rowKey);
+
             return (
               <RecordField
                 key={`${rowKey ?? 'scalar'}-${field.Key}`}
                 field={field}
                 value={values[key]}
                 required={isFieldRequired(rules, field, section.Key, rowKey, forFinalize)}
-                invalid={invalidKeys.has(key)}
+                issue={issueCodes.get(key)}
                 withheld={withheld.has(key)}
                 disabled={readOnly}
                 onChange={(patch) => setValue(section.Key, field.Key, rowKey, patch)}
@@ -133,7 +140,7 @@ export const RecordForm: React.FC<RecordFormProps> = ({ schema, values, issues, 
                 ))}
                 {canAddRow ? (
                   <Button variant="outline" size="sm" onPress={() => addRow(section.Key, fieldKeys)} testID={`records-add-row-${section.Key}`}>
-                    <Plus size={14} color="#2563eb" />
+                    <Plus size={14} color={colors.primaryStrong} />
                     <ButtonText>{t('records.add_row')}</ButtonText>
                   </Button>
                 ) : null}

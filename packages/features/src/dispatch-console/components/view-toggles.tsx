@@ -1,7 +1,7 @@
 import { hasExternal } from '@resgrid/core/utils/external-resources';
 import { usePersonnelStore, useUnitsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
-import { HStack, Pressable, Text, useFormFactor, useThemeColors } from '@resgrid/ui';
+import { CHIP_HIT_SLOP, HStack, Pressable, Text, useFormFactor, useThemeColors } from '@resgrid/ui';
 import type { LucideIcon } from 'lucide-react-native';
 import { Building2, LayoutList, ListFilter } from 'lucide-react-native';
 import React from 'react';
@@ -18,6 +18,7 @@ const Toggle: React.FC<{ label: string; icon: LucideIcon; active: boolean; iconO
       accessibilityRole="switch"
       accessibilityState={{ checked: active }}
       accessibilityLabel={label}
+      hitSlop={CHIP_HIT_SLOP}
       className={`flex-row items-center rounded-full py-1.5 ${iconOnly ? 'px-2' : 'px-3'} ${active ? 'bg-primary-600' : ''}`}
       style={active ? styles.spacing : StyleSheet.flatten([styles.spacing, styles.inactive])}
       testID={testID}

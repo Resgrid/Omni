@@ -840,7 +840,8 @@
       "retry": "Ο συγχρονισμός δεν ολοκληρώθηκε. Τα τοπικά δεδομένα διατηρούνται.",
       "storage_full": "Συμπληρώθηκε το τοπικό όριο προχείρων ή αποδεικτικών.",
       "validation": "Ελέγξτε τις απαιτούμενες απαντήσεις, ημερομηνίες, σημειώσεις και αποδεικτικά και δοκιμάστε ξανά.",
-      "scan_not_available": "Αυτή η λίστα ελέγχου δεν μπορεί να ξεκινήσει εδώ. Μπορεί να ανήκει σε άλλη μονάδα ή να πρέπει να ξεκινήσει από τον ιστότοπο."
+      "scan_not_available": "Αυτή η λίστα ελέγχου δεν μπορεί να ξεκινήσει εδώ. Μπορεί να ανήκει σε άλλη μονάδα ή να πρέπει να ξεκινήσει από τον ιστότοπο.",
+      "number": "Εισαγάγετε έναν απλό αριθμό, όπως 12,5, χωρίς διαχωριστικά χιλιάδων."
     },
     "labels": {
       "Actions": "Ενέργειες",
@@ -1257,7 +1258,8 @@
       "website": "Opens the website"
     },
     "all_categories": "All",
-    "not_found": "Contact not found"
+    "not_found": "Contact not found",
+    "saved_copy": "Δεν ήταν δυνατή η ανανέωση. Αυτό είναι το τελευταίο αντίγραφο που αποθηκεύτηκε σε αυτήν τη συσκευή και μπορεί να μην είναι ενημερωμένο."
   },
   "data_protection": {
     "conceal": "Απόκρυψη ξανά",
@@ -2487,7 +2489,9 @@
       "unpaidBreak": "Μη αμειβόμενο διάλειμμα (λεπτά)",
       "queued": "Entries saved on this device. They send when you are back online.",
       "rejected": "The server refused these entries. Review them in Pending sync.",
-      "saved": "Entries saved."
+      "saved": "Entries saved.",
+      "discardTitle": "Απόρριψη μη αποθηκευμένων καταχωρίσεων;",
+      "discardBody": "Οι καταχωρίσεις χρόνου που αλλάξατε εδώ δεν έχουν αποθηκευτεί. Αν ανοίξετε άλλη ημέρα ή αναφορά, θα απορριφθούν."
     },
     "title": "Αποστολές",
     "usage": {
@@ -3041,7 +3045,11 @@
     "no_call_records": "No Records for this call yet.",
     "remove_attachment": "Remove attachment",
     "remove_row": "Remove row",
-    "definition_missing": "Αυτή η εγγραφή δεν συνδέεται με κάποια φόρμα, οπότε τα πεδία της δεν μπορούν να εμφανιστούν."
+    "definition_missing": "Αυτή η εγγραφή δεν συνδέεται με κάποια φόρμα, οπότε τα πεδία της δεν μπορούν να εμφανιστούν.",
+    "field_number": "Εισαγάγετε έναν απλό αριθμό, όπως 12,5, χωρίς διαχωριστικά χιλιάδων.",
+    "field_range": "Αυτή η τιμή είναι εκτός του επιτρεπόμενου εύρους.",
+    "field_length": "Αυτό το κείμενο είναι πολύ μεγάλο.",
+    "concealed_edits": "Οι αλλαγές σας στα προστατευμένα πεδία δεν έχουν αποθηκευτεί ακόμη. Εμφανίστε τα προστατευμένα δεδομένα και αποθηκεύστε ξανά."
   },
   "roles": {
     "modal": {
@@ -3058,7 +3066,8 @@
     "not_qualified": "Not qualified",
     "saved_successfully": "Role assignments saved",
     "search_people": "Search people",
-    "tap_to_assign": "Tap to assign someone to {{role}}"
+    "tap_to_assign": "Tap to assign someone to {{role}}",
+    "load_error": "Δεν ήταν δυνατή η φόρτωση του τρέχοντος πληρώματος. Φορτώστε το ξανά πριν από την αποθήκευση."
   },
   "routes": {
     "acknowledge": "Επιβεβαίωση",
@@ -3596,7 +3605,8 @@
     "webrtc_not_supported": "Η αναπαραγωγή WebRTC έρχεται σύντομα",
     "loading": "Loading video feeds...",
     "name_required": "Enter a name for the feed",
-    "url_invalid": "Enter a valid http, https or rtsp address"
+    "url_invalid": "Enter a valid http, https or rtsp address",
+    "coordinate_invalid": "Εισαγάγετε αριθμό από -{{max}} έως {{max}}"
   },
   "weather_alerts": {
     "activeAlerts": "Ενεργές Ειδοποιήσεις",
@@ -3710,7 +3720,8 @@
       "zone_code": "Κωδικός ζώνης",
       "zone_name": "Name",
       "zone_radius": "Radius (miles)",
-      "zones": "Zones"
+      "zones": "Zones",
+      "radius_invalid": "Εισαγάγετε ακτίνα μεγαλύτερη από 0, όπως 25 ή 12,5."
     },
     "settings_title": "Weather Alert Settings",
     "errorLoading": "Αποτυχία φόρτωσης καιρικών ειδοποιήσεων",

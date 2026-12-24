@@ -17,7 +17,7 @@ import { DeskPill } from '../components/desk-pill';
 import { PlanBreakSheet, type PlanBreakTarget } from '../components/plan-break-sheet';
 import { useDeskActions } from '../hooks/use-desk-actions';
 import { noteOwnBreakEnd } from '../hooks/use-desk-alerts';
-import { useDispatcherDeskView, useIsDispatcherDeskEnabled, useNow } from '../hooks/use-dispatcher-desk';
+import { DESK_MINUTES_TICK_MS, useDispatcherDeskView, useIsDispatcherDeskEnabled, useNow } from '../hooks/use-dispatcher-desk';
 import { breakTypeLabelKey, describeWarning, formatCountdown } from '../lib/desk-format';
 import { openDeskSheet } from '../lib/desk-ui-store';
 import { dispatcherDeskRoutes } from '../routes';
@@ -30,10 +30,12 @@ const breakStateKey = (state: number): string =>
   state === DispatcherBreakState.Active ? 'dispatcher_desk.break_state.active' : state === DispatcherBreakState.Scheduled ? 'dispatcher_desk.break_state.planned' : 'dispatcher_desk.break_state.done';
 
 /** One of the member's breaks today: when, how long, when they are (or would be) due back, and what they can do with it. */
-const MyBreakRow: React.FC<{ entry: DispatcherBreakData; now: number; timeZone: string | null; onEdit: () => void }> = ({ entry, now, timeZone, onEdit }) => {
+const MyBreakRow: React.FC<{ entry: DispatcherBreakData; timeZone: string | null; onEdit: () => void }> = ({ entry, timeZone, onEdit }) => {
   const { t } = useTranslation();
   const actions = useDeskActions();
   const active = entry.State === DispatcherBreakState.Active;
+  // Only a running break counts down, so only its row ticks each second.
+  const now = useNow(1000, active);
   // Only a planned break can be started or changed; a finished, missed or cancelled one is shown, not acted on.
   const planned = entry.State === DispatcherBreakState.Scheduled;
   const dueBack = active ? breakDueBackMs(entry) : plannedBreakEndMs(entry);
@@ -102,7 +104,7 @@ export default function DeskBreaksScreen() {
   const coverageLoading = useDispatcherDeskStore((state) => state.loading.coverage === true);
   const busyKeys = useDispatcherDeskStore((state) => state.busyKeys);
   const actions = useDeskActions();
-  const now = useNow(1000, isAvailable);
+  const now = useNow(DESK_MINUTES_TICK_MS, isAvailable);
   const [refreshing, setRefreshing] = useState(false);
   const [planTarget, setPlanTarget] = useState<PlanBreakTarget | null>(null);
   const [planConfirm, setPlanConfirm] = useState(false);
@@ -181,7 +183,7 @@ export default function DeskBreaksScreen() {
           </Text>
         ) : null}
         {myBreaks.map((entry) => (
-          <MyBreakRow key={entry.DispatcherBreakId} entry={entry} now={now} timeZone={timeZone} onEdit={() => setPlanTarget({ userId: null, name: me?.Name ?? '' })} />
+          <MyBreakRow key={entry.DispatcherBreakId} entry={entry} timeZone={timeZone} onEdit={() => setPlanTarget({ userId: null, name: me?.Name ?? '' })} />
         ))}
         <HStack className="mb-4 flex-wrap">
           {isSignedIn && !onBreak ? (

@@ -1,5 +1,6 @@
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useRecurringCallsStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { callRoutes, useCallDispatchNow } from '@resgrid/features/calls';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
@@ -190,7 +191,7 @@ export default function RecurringCallsCalendarScreen({ now = () => new Date() }:
 
   return (
     <View style={styles.screen} className="bg-background-50" testID="recurring-calls-calendar-screen">
-      <ScreenHeader title={t('recurring_calls.calendar.title')} onBack={() => router.back()} />
+      <ScreenHeader title={t('recurring_calls.calendar.title')} onBack={() => goBackOr(recurringCallsRoutes.list())} />
       {isEnabled ? (
         <View className="flex-row flex-wrap items-center px-3 pt-3">
           <Pressable onPress={() => setFrom((current) => addDays(current, -AGENDA_DAYS))} accessibilityRole="button" accessibilityLabel={t('recurring_calls.calendar.previous')} className="p-2" testID="calendar-previous">

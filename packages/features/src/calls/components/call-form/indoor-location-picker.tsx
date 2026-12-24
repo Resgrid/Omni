@@ -149,7 +149,14 @@ export const IndoorLocationPicker: React.FC<IndoorLocationPickerProps> = ({ isOp
       {shown.length === 0 ? (
         renderEmpty()
       ) : (
-        <FlatList data={shown} keyExtractor={(item: MapFeatureResultData) => `${item.FeatureType}:${item.Id}`} renderItem={renderItem} keyboardShouldPersistTaps="handled" testID="call-indoor-location-list" />
+        <FlatList
+          data={shown}
+          keyExtractor={(item: MapFeatureResultData) => `${item.FeatureType}:${item.Id}`}
+          renderItem={renderItem}
+          keyboardShouldPersistTaps="handled"
+          avoidsKeyboard
+          testID="call-indoor-location-list"
+        />
       )}
     </CallModalFrame>
   );

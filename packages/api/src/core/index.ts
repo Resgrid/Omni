@@ -35,6 +35,9 @@ export {
 export { parseApiUtcDate, parseUtcMs, toApiUtcString } from './dates';
 export { type BodyKind, defineEndpoints, type EndpointDefinition, type HttpMethod, pathParamsOf } from './endpoint';
 export { type ApiLogger, type AuthRejection, createHttpClient, DEFAULT_TIMEOUT_MS, type HeaderContext, type HttpClient, type HttpClientOptions, type ResgridRequestConfig, type ResgridRequestMeta } from './http-client';
+
+// Advanced Data Protection: what a grant revealed. The exports stay alphabetical across this break.
+export { isProtectedRead, markProtectedRead, PROTECTED_GRANT_HEADER, type ProtectedGrantSource, REDACTION_VALUE } from './protected-read';
 export {
   type ApiCachePolicy,
   type ApiContext,

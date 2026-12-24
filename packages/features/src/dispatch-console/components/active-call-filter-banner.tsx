@@ -2,7 +2,7 @@ import { useCallsStore } from '@resgrid/data';
 import { callDisplayName, callDisplayText, readableTextColor, resolvePriority } from '@resgrid/features/calls';
 import { useTranslation } from '@resgrid/i18n';
 import type { CallResultData } from '@resgrid/models';
-import { HStack, Pressable, Text } from '@resgrid/ui';
+import { contentOnFill, HStack, Pressable, Text, tintOf } from '@resgrid/ui';
 import { AlertTriangle, X } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -31,7 +31,14 @@ export const ActiveCallFilterBanner: React.FC<ActiveCallFilterBannerProps> = ({ 
           {`${t('dispatch.filtering_by_call')}: #${call.Number} - ${label}`}
         </Text>
       </HStack>
-      <Pressable onPress={onClearFilter} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('dispatch.clear_filter')} style={styles.clear} testID="active-call-filter-clear">
+      <Pressable
+        onPress={onClearFilter}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel={t('dispatch.clear_filter')}
+        style={StyleSheet.flatten([styles.clear, { backgroundColor: tintOf(contentOnFill(textColor), '33') }])}
+        testID="active-call-filter-clear"
+      >
         <HStack space="xs" className="items-center">
           <Text className="text-xs font-medium" style={{ color: textColor }}>
             {t('dispatch.clear_filter')}
@@ -47,5 +54,5 @@ export const ActiveCallFilterBanner: React.FC<ActiveCallFilterBannerProps> = ({ 
 
 const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginHorizontal: 8, marginTop: 8 },
-  clear: { backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 4, paddingHorizontal: 8, paddingVertical: 4 },
+  clear: { borderRadius: 4, paddingHorizontal: 8, paddingVertical: 4 },
 });

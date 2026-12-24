@@ -1,6 +1,6 @@
 import { useCallDetailStore, useCallsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonText, CustomBottomSheet, Switch, Text, Textarea, TextareaInput, useToast } from '@resgrid/ui';
+import { Button, ButtonText, CustomBottomSheet, Switch, Text, Textarea, TextareaInput, useThemeColors, useToast } from '@resgrid/ui';
 import { ShieldAlert } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -27,6 +27,7 @@ export interface CloseCallSheetProps {
 export const CloseCallSheet: React.FC<CloseCallSheetProps> = ({ isOpen, onClose, callId, onClosed, hasActiveCommand }) => {
   const { t } = useTranslation();
   const toast = useToast();
+  const colors = useThemeColors();
   const closeCall = useCallDetailStore((state) => state.closeCall);
   const fetchCalls = useCallsStore((state) => state.fetchCalls);
   const commandActive = useHasActiveIncidentCommand(callId);
@@ -46,11 +47,15 @@ export const CloseCallSheet: React.FC<CloseCallSheetProps> = ({ isOpen, onClose,
 
   const submit = async () => {
     if (blocked) return;
+
     if (closeType === null) {
       toast.error(t('call_detail.close_call_type_required'));
+
       return;
     }
+
     setIsSubmitting(true);
+
     try {
       await closeCall({ callId, type: closeType, note, sendNotification: notify });
       toast.success(t('call_detail.close_call_success'));
@@ -72,9 +77,9 @@ export const CloseCallSheet: React.FC<CloseCallSheetProps> = ({ isOpen, onClose,
         </Text>
 
         {blocked ? (
-          <View style={styles.blocked} accessibilityRole="alert" testID="close-call-blocked">
+          <View style={styles.blocked} className="border-error-300 bg-background-error" accessibilityRole="alert" testID="close-call-blocked">
             <View style={styles.blockedIcon}>
-              <ShieldAlert size={20} color="#991B1B" />
+              <ShieldAlert size={20} color={colors.token('error-700')} />
             </View>
             <View style={styles.blockedBody}>
               <Text className="font-semibold text-error-800">{t('calls.close.blocked_title')}</Text>
@@ -136,7 +141,7 @@ export const CloseCallSheet: React.FC<CloseCallSheetProps> = ({ isOpen, onClose,
 
 const styles = StyleSheet.create({
   scroll: { width: '100%' },
-  blocked: { flexDirection: 'row', borderRadius: 8, backgroundColor: '#FEE2E2', borderWidth: 1, borderColor: '#FCA5A5', padding: 10, marginBottom: 12 },
+  blocked: { flexDirection: 'row', borderRadius: 8, borderWidth: 1, padding: 10, marginBottom: 12 },
   blockedIcon: { marginRight: 8, marginTop: 2 },
   blockedBody: { flex: 1 },
   notify: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },

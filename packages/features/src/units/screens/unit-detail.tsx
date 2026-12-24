@@ -6,7 +6,7 @@ import { CurrentStatusBadge, UnitStatusSheet } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import { type UnitInfoResultData } from '@resgrid/models';
 import { useRealtimeEvent } from '@resgrid/realtime';
-import { Box, Button, ButtonText, Heading, HStack, Loading, ScreenHeader, ScrollView, Text, TypeIcon, View, VStack, ZeroState } from '@resgrid/ui';
+import { Box, Button, ButtonText, Heading, HStack, Loading, ScreenHeader, ScrollView, Text, TypeIcon, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Building2, Truck } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
@@ -27,6 +27,7 @@ const Row: React.FC<{ label: string; value?: string | null; testID?: string }> =
 
 /** A unit's detail page (Dispatch baseline): status, destination, crew, vehicle details and set-status on its behalf. */
 export default function UnitDetailScreen({ unitId: unitIdProp, renderMap }: UnitDetailScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const rawId = unitIdProp ?? (Array.isArray(params.id) ? params.id[0] : params.id);
@@ -80,7 +81,7 @@ export default function UnitDetailScreen({ unitId: unitIdProp, renderMap }: Unit
           {unit.Type ? <Text className="mt-1 text-sm text-typography-500">{unit.Type}</Text> : null}
           {unit.GroupName ? (
             <HStack className="mt-1 items-center" space="xs">
-              <Building2 size={14} color="#9ca3af" />
+              <Building2 size={14} color={colors.token('typography-500')} />
               <Text className="text-sm text-typography-500">{unit.GroupName}</Text>
             </HStack>
           ) : null}

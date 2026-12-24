@@ -125,7 +125,7 @@ beforeEach(() => {
     fetchDestinationData: jest.fn(async () => undefined),
     saveUnitStatus,
   });
-  useUnitRolesStore.setState({ assignmentsByUnit: { '10': [] }, fetchAllForUnit: jest.fn(async () => undefined) });
+  useUnitRolesStore.setState({ assignmentsByUnit: { '10': [] }, fetchAllForUnit: jest.fn(async () => true) });
 });
 
 describe('picking a call with a route as the active call', () => {

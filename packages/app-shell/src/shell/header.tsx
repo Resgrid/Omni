@@ -1,5 +1,5 @@
 import { useBadgeCount } from '@resgrid/data';
-import { type AppBarExit, contentOnFill, CountBadge, Spinner, SYNC_NOTICE_DELAY_MS, Text, useSettledFlag, useThemeColors } from '@resgrid/ui';
+import { type AppBarExit, contentOnFill, CountBadge, Spinner, SYNC_NOTICE_DELAY_MS, Text, touchHitSlop, useSettledFlag, useThemeColors, withPressedStyle } from '@resgrid/ui';
 import { type Href, usePathname, useRouter } from 'expo-router';
 import { ArrowLeft, Bell, Menu, RefreshCw, TriangleAlert, WifiOff } from 'lucide-react-native';
 import React, { useCallback } from 'react';
@@ -75,8 +75,7 @@ export function isTopLevelScreen(match: { entry: NavEntry; exact: boolean } | nu
  * What the app bar gives an in-content header (`ScreenHeader`, through `AppBarExitContext`): its back button; the menu
  * of a top-level screen, which has nothing to go back to (Dispatch's New Call is a menu entry: the menu button, or the
  * permanent sidebar, leads elsewhere and the form keeps its Cancel); or neither, below the top level with no history (a
- * deep link, a web reload), where the screen keeps its own back. In the first two the screen titles the app bar instead
- * of drawing a second header row.
+ * deep link, a web reload), where the bar shows the back the screen gives it. The screen titles the app bar in every case.
  */
 export function resolveAppBarExit(input: { isTopLevel: boolean; leading: HeaderLeading }): AppBarExit {
   if (input.leading === 'back') {
@@ -100,6 +99,11 @@ export function useHeaderLeading(nav: NavRegistry): { leading: HeaderLeading; ex
 
   return { leading, exit: resolveAppBarExit({ isTopLevel, leading }), match };
 }
+
+/** The app bar's icon buttons draw 40 x 40 and the sync chip 24 tall; a finger gets 44. */
+const ICON_BUTTON_SIZE = 40;
+const SYNC_CHIP_HEIGHT = 24;
+const ICON_BUTTON_HIT_SLOP = touchHitSlop(ICON_BUTTON_SIZE, ICON_BUTTON_SIZE);
 
 type SyncChipKind = 'attention' | 'offline' | 'waiting';
 
@@ -139,8 +143,8 @@ function SyncStatusChip() {
           : t('shell.offline')
         : t('shell.changes_waiting', { count: unsent });
 
-  const fill = kind === 'attention' ? colors.error : colors.warning;
-  const onFill = kind === 'attention' ? contentOnFill(colors.error) : colors.textInverse;
+  const fill = kind === 'attention' ? colors.token('error-600') : colors.warning;
+  const onFill = contentOnFill(fill);
   const Icon = SYNC_CHIP_ICONS[kind];
 
   const content = (
@@ -157,7 +161,15 @@ function SyncStatusChip() {
   // Offline with nothing queued has nothing to open. Without a storage screen in this variant the chip still shows, but
   // it is not a link (links to absent routes hide).
   return target && (attention > 0 || unsent > 0) ? (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={t('shell.changes_waiting_hint')} onPress={() => router.push(target)} testID="shell-pending-changes">
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={t('shell.changes_waiting_hint')}
+      onPress={() => router.push(target)}
+      hitSlop={touchHitSlop(SYNC_CHIP_HEIGHT)}
+      style={withPressedStyle()}
+      testID="shell-pending-changes"
+    >
       {content}
     </Pressable>
   ) : (
@@ -202,7 +214,7 @@ function InboxBellButton({ count, onPress }: { count: number; onPress: () => voi
   const label = count > 0 ? t('shell.notifications_unread', { count }) : tk('notifications.title', 'Notifications');
 
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.iconButton} testID="shell-notifications-button">
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={ICON_BUTTON_HIT_SLOP} style={withPressedStyle(styles.iconButton)} testID="shell-notifications-button">
       <View>
         <Bell size={24} color={colors.text} />
       </View>
@@ -255,11 +267,13 @@ export function ShellHeader({ nav }: ShellHeaderProps) {
   const { t, tk } = useShellTranslation();
   const label = useNavLabel();
   const actions = useHeaderActionsNode();
-  // A screen's own header (ScreenHeader) titles the bar while the bar shows back or the screen is top level, instead of a
-  // second row below.
+  // A screen's own header (ScreenHeader) titles the bar instead of drawing a second row below, and brings its back when the
+  // bar has nothing to go back to.
   const screenTitle = useScreenTitle();
 
-  const { leading, match } = useHeaderLeading(nav);
+  const { leading: ownLeading, match } = useHeaderLeading(nav);
+  const screenBack = screenTitle?.onBack;
+  const leading: HeaderLeading = screenBack ? 'back' : ownLeading;
   const title = screenTitle?.title ?? (match ? label(match.entry) : tk('app.title', shell.variant.identity.name, { appName: shell.variant.identity.name }));
 
   const goBack = useCallback(() => {
@@ -286,7 +300,7 @@ export function ShellHeader({ nav }: ShellHeaderProps) {
     >
       <View style={styles.side}>
         {leading === 'back' ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={t('shell.back')} onPress={goBack} style={styles.iconButton} testID="shell-back-button">
+          <Pressable accessibilityRole="button" accessibilityLabel={t('shell.back')} onPress={screenBack ?? goBack} hitSlop={ICON_BUTTON_HIT_SLOP} style={withPressedStyle(styles.iconButton)} testID="shell-back-button">
             <View>
               <ArrowLeft size={24} color={onColor} />
             </View>
@@ -297,7 +311,8 @@ export function ShellHeader({ nav }: ShellHeaderProps) {
             accessibilityLabel={shell.isMenuOpen ? t('shell.close_menu') : t('shell.open_menu')}
             accessibilityState={{ expanded: shell.isMenuOpen }}
             onPress={shell.sidebarMode === 'panel' ? shell.toggleMenu : shell.openMenu}
-            style={styles.iconButton}
+            hitSlop={ICON_BUTTON_HIT_SLOP}
+            style={withPressedStyle(styles.iconButton)}
             testID="shell-menu-button"
           >
             <View>
@@ -342,7 +357,7 @@ const styles = StyleSheet.create({
   },
   side: { minWidth: 48, flexDirection: 'row', alignItems: 'center' },
   actions: { justifyContent: 'flex-end' },
-  iconButton: { padding: 8, minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { padding: 8, minWidth: ICON_BUTTON_SIZE, minHeight: ICON_BUTTON_SIZE, alignItems: 'center', justifyContent: 'center' },
   initSpinner: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
   titleBox: { flex: 1, alignItems: 'center', paddingHorizontal: 8 },
   title: { fontSize: 18, fontWeight: '700', letterSpacing: 0.5 },

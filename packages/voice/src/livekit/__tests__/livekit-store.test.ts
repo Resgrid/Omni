@@ -5,7 +5,7 @@ import { BROWSER_PROMPT_TIMEOUT_MS } from '@resgrid/core/lifecycle/foreground-ti
 import type { DepartmentVoiceChannelResultData } from '@resgrid/models';
 
 import { setAudioModeAsync } from '../../__tests__/fakes/expo-audio';
-import { DisconnectReason, Room as FakeRoom, RoomEvent } from '../../__tests__/fakes/livekit-client';
+import { ConnectionState, DisconnectReason, Room as FakeRoom, RoomEvent } from '../../__tests__/fakes/livekit-client';
 import { AudioSession } from '../../__tests__/fakes/livekit-react-native';
 import { DeviceEventEmitter, NativeModules, PermissionsAndroid, Platform, resetReactNativeFake, setAppState } from '../../__tests__/fakes/react-native';
 import RNCallKeep, { emitCallKeepEvent, resetCallKeepFake } from '../../__tests__/fakes/react-native-callkeep';
@@ -158,6 +158,95 @@ describe('connect, transmit, release', () => {
     lastRoom().localParticipant.setMicrophoneEnabled.mockRejectedValueOnce(error);
     await useLiveKitStore.getState().startTransmitting();
     expect(useLiveKitStore.getState().lastError).toMatchObject({ code: 'microphone_unavailable' });
+  });
+
+  describe('a release before the microphone has opened', () => {
+    /** The first press publishes the track: LiveKit reports the microphone open only when the test says so. */
+    const holdFirstOpen = (room: FakeRoom): (() => void) => {
+      const opening = answerLater();
+
+      room.localParticipant.setMicrophoneEnabled.mockImplementationOnce(async (enabled: boolean) => {
+        await opening.answered;
+        room.localParticipant.isMicrophoneEnabled = enabled;
+      });
+
+      return opening.answer;
+    };
+
+    it('closes the microphone as soon as it has opened', async () => {
+      await useLiveKitStore.getState().connectToRoom(channel('1', 'Fireground'));
+      const room = lastRoom();
+      const open = holdFirstOpen(room);
+      const press = useLiveKitStore.getState().startTransmitting();
+      const release = useLiveKitStore.getState().stopTransmitting();
+      open();
+      await Promise.all([press, release]);
+
+      expect(room.localParticipant.isMicrophoneEnabled).toBe(false);
+      expect(useLiveKitStore.getState().isMicrophoneEnabled).toBe(false);
+      expect(inCallAudio.playSound).not.toHaveBeenCalledWith('startTransmitting');
+    });
+
+    it('a second toggle undoes the first instead of repeating it', async () => {
+      await useLiveKitStore.getState().connectToRoom(channel('1', 'Fireground'));
+      const room = lastRoom();
+      const open = holdFirstOpen(room);
+      const first = useLiveKitStore.getState().toggleMicrophone();
+      const second = useLiveKitStore.getState().toggleMicrophone();
+      open();
+      await Promise.all([first, second]);
+
+      expect(room.localParticipant.isMicrophoneEnabled).toBe(false);
+      expect(useLiveKitStore.getState().isMicrophoneEnabled).toBe(false);
+    });
+
+    it('stays open for press, release, press', async () => {
+      await useLiveKitStore.getState().connectToRoom(channel('1', 'Fireground'));
+      const room = lastRoom();
+      const open = holdFirstOpen(room);
+      const { startTransmitting, stopTransmitting } = useLiveKitStore.getState();
+      const changes = [startTransmitting(), stopTransmitting(), startTransmitting()];
+      open();
+      await Promise.all(changes);
+
+      expect(room.localParticipant.isMicrophoneEnabled).toBe(true);
+      expect(useLiveKitStore.getState().isMicrophoneEnabled).toBe(true);
+    });
+
+    it('closes while LiveKit is reconnecting', async () => {
+      await useLiveKitStore.getState().connectToRoom(channel('1', 'Fireground'));
+      const room = lastRoom();
+      await useLiveKitStore.getState().startTransmitting();
+      room.state = ConnectionState.Reconnecting;
+      await useLiveKitStore.getState().stopTransmitting();
+
+      expect(room.localParticipant.isMicrophoneEnabled).toBe(false);
+    });
+  });
+
+  it('joins the next channel only after the one just left is down, and keeps it up', async () => {
+    await useLiveKitStore.getState().connectToRoom(channel('a', 'Room A'));
+    const stopping = answerLater();
+    foregroundService.stop.mockImplementationOnce(async () => {
+      await stopping.answered;
+
+      return undefined;
+    });
+    Platform.OS = 'android';
+    const leaving = useLiveKitStore.getState().disconnectFromRoom();
+    const joining = useLiveKitStore.getState().connectToRoom(channel('b', 'Room B'));
+    await flush();
+    expect(FakeRoom.instances).toHaveLength(1);
+    expect(useLiveKitStore.getState().isConnecting).toBe(true);
+
+    AudioSession.stopAudioSession.mockClear();
+    RNCallKeep.endCall.mockClear();
+    stopping.answer();
+    await Promise.all([leaving, joining]);
+
+    expect(useLiveKitStore.getState()).toMatchObject({ isConnected: true, currentRoomInfo: { Id: 'b' }, currentRoom: lastRoom() });
+    expect(AudioSession.stopAudioSession).not.toHaveBeenCalled();
+    expect(RNCallKeep.endCall).not.toHaveBeenCalled();
   });
 
   it('disconnects cleanly: room, chime, audio session, CallKeep, FGS, headset monitoring', async () => {

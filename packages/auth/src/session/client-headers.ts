@@ -5,7 +5,6 @@ import { readSharedInstallation } from './shared-installation';
 export const CLIENT_HEADER = 'X-Resgrid-Client';
 export const SHARED_INSTALLATION_HEADER = 'X-Resgrid-Shared-Installation';
 export const OPERATOR_ACTIVITY_HEADER = 'X-Resgrid-Operator-Activity';
-export const PROTECTED_GRANT_HEADER = 'X-Resgrid-Protected-Grant';
 
 const MAX_HEADER_LENGTH = 64;
 

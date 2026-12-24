@@ -1,6 +1,6 @@
 import { useCapability } from '@resgrid/config';
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonText, CustomBottomSheet, HStack, Pressable, Spinner, Text, useToast, View, VStack } from '@resgrid/ui';
+import { Button, ButtonText, CustomBottomSheet, HStack, Pressable, Spinner, Text, useThemeColors, useToast, View, VStack } from '@resgrid/ui';
 import { useBluetoothAudioStore, useLiveKitStore, usePtt, type VoiceChannel } from '@resgrid/voice';
 import { type Href, router } from 'expo-router';
 import { Mic, MicOff, PhoneOff, Settings } from 'lucide-react-native';
@@ -20,6 +20,7 @@ const close = (): void => useLiveKitStore.getState().setIsBottomSheetVisible(fal
  * mute, audio settings and disconnect. Renders nothing in a variant without PTT (`capabilities.voice.ptt`).
  */
 export const VoiceChannelSheet: React.FC<VoiceChannelSheetProps> = ({ testID = 'voice-channel-sheet' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const toast = useToast();
   const voice = useCapability('voice');
@@ -101,7 +102,7 @@ export const VoiceChannelSheet: React.FC<VoiceChannelSheetProps> = ({ testID = '
               {ptt.currentChannel?.Name ?? ''}
             </Text>
             {ptt.isReconnecting ? (
-              <Text className="text-center text-warning-600" testID={`${testID}-connection-reconnecting`}>
+              <Text className="text-center text-warning-700" testID={`${testID}-connection-reconnecting`}>
                 {t('livekit.reconnecting')}
               </Text>
             ) : isTalking ? (
@@ -132,7 +133,7 @@ export const VoiceChannelSheet: React.FC<VoiceChannelSheetProps> = ({ testID = '
               style={styles.control}
               testID={`${testID}-mute`}
             >
-              <View>{isMuted ? <MicOff size={24} color="#dc2626" /> : <Mic size={24} color="#2563eb" />}</View>
+              <View>{isMuted ? <MicOff size={24} color={colors.token('error-600')} /> : <Mic size={24} color={colors.primaryStrong} />}</View>
               <Text className="mt-1 text-center text-typography-900">{isMuted ? t('livekit.unmute') : t('livekit.mute')}</Text>
             </Pressable>
             <Pressable onPress={openAudioSettings} accessibilityRole="button" accessibilityLabel={t('livekit.audio_settings')} style={styles.control} testID={`${testID}-audio-settings`}>
@@ -143,7 +144,7 @@ export const VoiceChannelSheet: React.FC<VoiceChannelSheetProps> = ({ testID = '
             </Pressable>
             <Pressable onPress={() => void ptt.disconnect()} accessibilityRole="button" accessibilityLabel={t('livekit.disconnect')} style={styles.control} testID={`${testID}-disconnect`}>
               <View>
-                <PhoneOff size={24} color="#dc2626" />
+                <PhoneOff size={24} color={colors.token('error-600')} />
               </View>
               <Text className="mt-1 text-center text-typography-900">{t('livekit.disconnect')}</Text>
             </Pressable>

@@ -1,7 +1,7 @@
 import { featureFlagsStore, terminologyStore, useAuthStore } from '@resgrid/auth';
 import type { VariantId } from '@resgrid/config';
 import { computeFormFactor, ScreenHeader, useFormFactor } from '@resgrid/ui';
-import { act, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { HomeIcon, PlusIcon } from 'lucide-react-native';
 import React from 'react';
 import { Text } from 'react-native';
@@ -94,12 +94,14 @@ describe('ScreenHeader inside the app shell', () => {
     expect(screen.getAllByRole('header')).toHaveLength(1);
   });
 
-  it('a detail screen with no history (a deep link) keeps its own back: the menu would not lead back to where it belongs', async () => {
-    await renderShell('/call/12', false, <ScreenHeader title="Call Details" onBack={jest.fn()} />);
-    expect(screen.getByTestId('shell-menu-button')).toBeTruthy();
-    expect(screen.getByTestId('back-button')).toBeTruthy();
-    expect(screen.getByTestId('shell-header-title')).toHaveTextContent('Call');
-    expect(within(screen.getByTestId('screen-header')).getByRole('header', { name: 'Call Details' })).toBeTruthy();
+  it('a detail screen with no history (a deep link) puts its own back in the bar: one header, and the menu would not lead back', async () => {
+    const onBack = jest.fn();
+    await renderShell('/call/12', false, <ScreenHeader title="Call Details" onBack={onBack} />);
+    expect(screen.queryByTestId('screen-header')).toBeNull();
+    expect(screen.queryByTestId('shell-menu-button')).toBeNull();
+    expect(screen.getAllByRole('header', { name: 'Call Details' })).toHaveLength(1);
+    await fireEvent.press(screen.getByTestId('shell-back-button'));
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 });
 

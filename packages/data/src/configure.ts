@@ -12,6 +12,7 @@ import {
   type DataSessionScope,
   type DataStepUp,
   setDataApiContext,
+  setDataFlagLookup,
   setDataLocationProvider,
   setDataLogger,
   setDataOutbox,
@@ -38,6 +39,8 @@ export interface ConfigureDataOptions {
   getLocation?: () => DataLocationFix | null;
   /** The department step-up (`@resgrid/auth`): writes it holds back wait for it instead of failing. */
   stepUp?: DataStepUp;
+  /** True once a department flag is known to be off (`@resgrid/auth`): the shift-start reads skip that module. */
+  isFlagOff?: (key: string) => boolean;
 }
 
 /**
@@ -53,6 +56,7 @@ export async function configureData(options: ConfigureDataOptions): Promise<() =
   setDataLogger(options.logger ?? null);
   setDataLocationProvider(options.getLocation ?? null);
   setDataStepUp(options.stepUp ?? null);
+  setDataFlagLookup(options.isFlagOff ?? null);
   // Handlers must exist before rehydration can surface queued work, and before the outbox drains.
   const disposeHandlers = registerDataOutboxHandlers(options.manifest, options.handlerRegistry);
   const disposeSteps = options.sync ? registerDataHydrationSteps(options.sync, options.manifest) : () => undefined;
@@ -62,8 +66,10 @@ export async function configureData(options: ConfigureDataOptions): Promise<() =
   // Rehydrated "Pending sync" markers whose write this device's outbox no longer holds are cleared now and after every
   // outbox change (another tab's markers, an expired event, a close between delivery and the marker's save).
   const disposeReconciliation = startQueuedMarkerReconciliation();
+
   return () => {
     setDataStepUp(null);
+    setDataFlagLookup(null);
     disposeReconciliation();
     disposeSteps();
     disposeHandlers();

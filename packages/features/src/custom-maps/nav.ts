@@ -17,6 +17,8 @@ export interface FeatureNavEntry {
   requiresFlag?: string | readonly string[];
   requiresCapability?: (capabilities: Capabilities) => boolean;
   requiresModule?: FeatureModuleId;
+  /** A screen of the maps stack, not a tab of its own (`NavEntry.inFolderLayout`). */
+  inFolderLayout?: boolean;
 }
 
 const customIndoor = (capabilities: Capabilities): boolean => capabilities.maps.customIndoor;
@@ -24,5 +26,5 @@ const customIndoor = (capabilities: Capabilities): boolean => capabilities.maps.
 /** The custom/indoor maps browser (also reached from the map's Layers sheet). */
 export const customMapsNav: readonly FeatureNavEntry[] = [
   { id: 'maps', href: '/maps', labelKey: 'maps.custom_maps', defaultLabel: 'Custom Maps', icon: Layers, requiresCapability: customIndoor },
-  { id: 'maps-search', href: '/maps/search', labelKey: 'maps.search_maps', defaultLabel: 'Search Maps', requiresCapability: customIndoor },
+  { id: 'maps-search', href: '/maps/search', labelKey: 'maps.search_maps', defaultLabel: 'Search Maps', inFolderLayout: true, requiresCapability: customIndoor },
 ];

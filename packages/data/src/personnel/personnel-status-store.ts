@@ -6,6 +6,8 @@ import { persist } from 'zustand/middleware';
 import { assertV4Success, unwrapItem } from '../core/envelope';
 import { defineIdempotentDataHandler, submitWrite, type WriteResult } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
+import { concealStaffing } from '../core/protected-fields';
+import { orMissing, registerProtectedStore } from '../core/protected-rows';
 import { registerQueuedMarkerSource, withoutMarkers } from '../core/queued-markers';
 import { registerDataStoreReset } from '../core/reset';
 import { type DataLocationFix, dataNow, getDataApiContext, getDataSessionScope } from '../core/runtime';
@@ -81,7 +83,9 @@ class NoSessionUserError extends Error {
 
 const targetUser = (userId?: string): string => {
   const resolved = userId || getDataSessionScope()?.userId;
+
   if (!resolved) throw new NoSessionUserError();
+
   return resolved;
 };
 
@@ -94,15 +98,19 @@ export const selectPendingPersonnelWrite = (state: Pick<PersonnelStatusData, 'qu
 
 let runner: SliceRunner<OwnSlice, PersonnelStatusState>;
 
+const concealOwnStaffing = orMissing(concealStaffing);
+
 export const usePersonnelStatusStore = create<PersonnelStatusState>()(
   persist(
     (set) => {
       runner = createSliceRunner<OwnSlice, PersonnelStatusState>('personnel-status', set);
+
       return {
         ...initialData(),
 
         fetchCurrentStatus: async (options) => {
           const userId = getDataSessionScope()?.userId;
+
           if (!userId) return;
           await runner.run(
             'currentStatus',
@@ -114,6 +122,7 @@ export const usePersonnelStatusStore = create<PersonnelStatusState>()(
 
         fetchCurrentStaffing: async (options) => {
           const userId = getDataSessionScope()?.userId;
+
           if (!userId) return;
           await runner.run(
             'currentStaffing',
@@ -127,6 +136,7 @@ export const usePersonnelStatusStore = create<PersonnelStatusState>()(
 
         setStatus: async (input) => {
           const userId = targetUser(input.userId);
+
           const body: SavePersonStatusInput = {
             UserId: userId,
             Type: input.statusType,
@@ -134,15 +144,18 @@ export const usePersonnelStatusStore = create<PersonnelStatusState>()(
             RespondingToType: input.respondingToType ?? null,
             Note: input.note ?? '',
             ...statusTimestamps(dataNow()),
-            ...gpsFields(input.location),
+            // Someone else's status (Dispatch) never takes this device's position.
+            ...gpsFields(input.location === undefined && userId !== getDataSessionScope()?.userId ? null : input.location),
             EventId: '',
           };
+
           return submitWrite<SavePersonStatusInput>({ type: PERSONNEL_STATUS_SET_EVENT, payload: body, orderKey: personnelStatusOrderKey(userId) });
         },
 
         setStaffing: async (input) => {
           const userId = targetUser(input.userId);
           const body: SavePersonnelStaffingInput = { UserId: userId, Type: input.staffingType, Note: input.note ?? '', ...statusTimestamps(dataNow()), EventId: '' };
+
           return submitWrite<SavePersonnelStaffingInput>({ type: PERSONNEL_STAFFING_SET_EVENT, payload: body, orderKey: personnelStaffingOrderKey(userId) });
         },
 
@@ -151,22 +164,28 @@ export const usePersonnelStatusStore = create<PersonnelStatusState>()(
         setQueuedWriteState: (localId, writeState) =>
           set((state) => {
             const existing = state.queuedWrites[localId];
+
             if (!existing) return {};
             const queuedWrites = { ...state.queuedWrites };
+
             if (writeState === null) delete queuedWrites[localId];
             else queuedWrites[localId] = { ...existing, state: writeState };
+
             return { queuedWrites };
           }),
       };
     },
     dataPersistOptions<PersonnelStatusState, Pick<PersonnelStatusData, 'currentStatus' | 'currentStaffing' | 'queuedWrites' | 'fetchedAt'>>({
       name: 'omni-personnel-status-storage',
-      partialize: (state) => ({ currentStatus: state.currentStatus, currentStaffing: state.currentStaffing, queuedWrites: state.queuedWrites, fetchedAt: state.fetchedAt }),
+      partialize: (state) => ({ currentStatus: state.currentStatus, currentStaffing: concealOwnStaffing(state.currentStaffing), queuedWrites: state.queuedWrites, fetchedAt: state.fetchedAt }),
     })
   )
 );
 
+registerProtectedStore<PersonnelStatusState>(usePersonnelStatusStore, (state) => ({ currentStaffing: concealOwnStaffing(state.currentStaffing) }));
+
 registerPersistedStore('omni-personnel-status-storage', usePersonnelStatusStore);
+
 registerDataStoreReset<PersonnelStatusState>('personnel-status', usePersonnelStatusStore, initialData, () => runner.invalidate());
 
 registerQueuedMarkerSource('personnel-status', {

@@ -4,7 +4,7 @@ import { callDisplayName } from '@resgrid/features/calls/lib/call-display';
 import { callRoutes } from '@resgrid/features/calls/routes';
 import { useTranslation } from '@resgrid/i18n';
 import type { RouteInstanceResultData } from '@resgrid/models';
-import { HStack, Pressable, Text, View } from '@resgrid/ui';
+import { HStack, Pressable, Text, touchHitSlop, useThemeColors, View } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { Phone } from 'lucide-react-native';
 import React from 'react';
@@ -23,6 +23,7 @@ export interface RunCallLinkProps {
  * the store does not hold (closed, or not loaded yet) still links, named only as "a call". Renders nothing for other runs.
  */
 export const RunCallLink: React.FC<RunCallLinkProps> = ({ instance, linked = true, testID = 'route-run-call' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const callId = runCallId(instance);
   const call = useCallsStore((state) => (callId ? selectCallById(state, callId) : undefined));
@@ -34,7 +35,7 @@ export const RunCallLink: React.FC<RunCallLinkProps> = ({ instance, linked = tru
   const content = (
     <HStack space="xs" className="items-center">
       <View>
-        <Phone size={14} color={linked ? '#2563eb' : '#6b7280'} />
+        <Phone size={14} color={linked ? colors.primaryStrong : colors.token('typography-500')} />
       </View>
       <Text className={`flex-1 text-sm font-medium ${linked ? 'text-primary-600' : 'text-typography-700'}`} numberOfLines={1}>
         {label}
@@ -51,7 +52,7 @@ export const RunCallLink: React.FC<RunCallLinkProps> = ({ instance, linked = tru
   }
 
   return (
-    <Pressable onPress={() => pushRoutePath(router, callRoutes.callDetail(callId))} accessibilityRole="link" testID={testID} className="py-1">
+    <Pressable onPress={() => pushRoutePath(router, callRoutes.callDetail(callId))} accessibilityRole="link" testID={testID} hitSlop={touchHitSlop(28)} className="py-1">
       {content}
     </Pressable>
   );

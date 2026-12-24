@@ -367,6 +367,19 @@ describe('CallDetailScreen', () => {
     expect(router.back).toHaveBeenCalled();
   });
 
+  it('closes a delete confirmation when another call takes the screen, so it never deletes the wrong one', async () => {
+    const deleteCall = jest.fn(async () => undefined);
+    useCallDetailStore.setState((state) => ({ deleteCall, details: { ...state.details, '11': { ...state.details['10'], call: makeCall('11') } } }));
+    activateVariant('unit');
+    const { rerender } = await render(<CallDetailScreen />);
+    await fireEvent.press(screen.getByTestId('call-detail-menu-button'));
+    await fireEvent.press(screen.getByTestId('call-menu-delete', hidden));
+    expect(screen.getByTestId('call-delete-confirm-confirm', hidden)).toBeTruthy();
+    jest.mocked(useLocalSearchParams).mockReturnValue({ id: '11' });
+    await rerender(<CallDetailScreen />);
+    expect(screen.queryByTestId('call-delete-confirm-confirm', hidden)).toBeNull();
+  });
+
   it('dispatches a Pending call from its banner with the proposed recipients preselected', async () => {
     const dispatchNow = jest.fn(async () => ({ ok: true, error: null }));
     useCallQueueActionsStore.setState({ dispatchNow });

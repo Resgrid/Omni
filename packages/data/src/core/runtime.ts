@@ -98,6 +98,7 @@ interface RuntimeState {
   generateId: () => string;
   variant: VariantManifest | null;
   stepUp: DataStepUp | null;
+  isFlagOff: ((key: string) => boolean) | null;
 }
 
 const hex = (count: number): string => {
@@ -118,9 +119,28 @@ export const defaultIdGenerator = (): string => {
   return `${hex(8)}-${hex(4)}-4${hex(3)}-${variantNibble}${hex(3)}-${hex(12)}`;
 };
 
-const initial = (): RuntimeState => ({ location: null, api: null, session: null, outbox: null, logger: noopDataLogger, now: () => Date.now(), generateId: defaultIdGenerator, variant: null, stepUp: null });
+const initial = (): RuntimeState => ({
+  location: null,
+  api: null,
+  session: null,
+  outbox: null,
+  logger: noopDataLogger,
+  now: () => Date.now(),
+  generateId: defaultIdGenerator,
+  variant: null,
+  stepUp: null,
+  isFlagOff: null,
+});
 
 let state: RuntimeState = initial();
+
+/** The department flags (from `@resgrid/auth` through the app shell): true once a flag is known to be off. */
+export function setDataFlagLookup(isFlagOff: ((key: string) => boolean) | null): void {
+  state.isFlagOff = isFlagOff;
+}
+
+/** False while the flags are not loaded: the server's own answer decides then. */
+export const isDataFlagOff = (key: string): boolean => state.isFlagOff?.(key) ?? false;
 
 const stepUpVerifiedListeners = new Set<(area: DataStepUpArea) => void>();
 let stopStepUpSubscription: (() => void) | null = null;
@@ -149,9 +169,27 @@ export function onDataStepUpVerified(listener: (area: DataStepUpArea) => void): 
   return () => stepUpVerifiedListeners.delete(listener);
 }
 
-/** The API context every endpoint function receives (client + cache + per-variant cache policy). */
+const grantEndListeners = new Set<() => void>();
+let stopGrantSubscription: (() => void) | null = null;
+
+/** The API context every endpoint function receives (client + cache + per-variant cache policy, and the grant's state). */
 export function setDataApiContext(ctx: ApiContext | null): void {
+  stopGrantSubscription?.();
   state.api = ctx;
+  stopGrantSubscription =
+    ctx?.protectedGrant?.onEnd(() => {
+      for (const listener of [...grantEndListeners]) listener();
+    }) ?? null;
+}
+
+/** Whether reads carry a Protected Data Grant right now, so protected fields come back in clear text. */
+export const isProtectedGrantHeld = (): boolean => state.api?.protectedGrant?.isHeld() ?? false;
+
+/** Runs when the grant ends (expiry, conceal, lock, background, sign-out). */
+export function onProtectedGrantEnd(listener: () => void): () => void {
+  grantEndListeners.add(listener);
+
+  return () => grantEndListeners.delete(listener);
 }
 
 export function getDataApiContext(): ApiContext {
@@ -260,5 +298,7 @@ export function getDataVariant(): VariantManifest | null {
 export function resetDataRuntimeForTests(): void {
   stopStepUpSubscription?.();
   stopStepUpSubscription = null;
+  stopGrantSubscription?.();
+  stopGrantSubscription = null;
   state = initial();
 }

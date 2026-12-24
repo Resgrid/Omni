@@ -9,6 +9,7 @@ import React from 'react';
 
 import { registerCallFormHookPoints, resetCallFormHookPointsForTests } from '../hook-points';
 import { type CallFormEditContext, callToFormValues, keepWithheldEditFieldsUnchanged, syncWithheldEditFields, toUpdateCallRequest, validateCallForm, withheldEditFields } from '../lib/call-form';
+import { buildAddResourcesRequest } from '../lib/dispatch-selection';
 import { createFieldPolicy } from '../lib/field-policy';
 import CallFormScreen from '../screens/call-form';
 import { activateVariant, makeCall, setRights } from './test-utils';
@@ -84,6 +85,15 @@ describe('edit form values for withheld fields (lib)', () => {
 
     expect(validation.errors).toEqual({});
     expect(validation.isValid).toBe(true);
+  });
+
+  it('adds resources without changing a field that was withheld', () => {
+    const none = { everyone: false, users: [], groups: [], roles: [], units: [] };
+    const request = buildAddResourcesRequest(withheldCall(), { ...none, units: ['7'] }, { ...none, units: ['8'] });
+
+    expect(request).toMatchObject({ name: 'REDACTED', nature: 'REDACTED', address: '', contactName: '', dispatchUnits: ['7', '8'] });
+    expect(request.latitude).toBeUndefined();
+    expect(request.longitude).toBeUndefined();
   });
 
   it('saves withheld fields as stored: the sentinel for name and nature, blank text, no point', () => {

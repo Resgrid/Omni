@@ -1,8 +1,10 @@
 import { navigateToNotificationTarget, usePushNotificationModalStore } from '@resgrid/notifications';
 import { NativeModal, Text, useThemeColors } from '@resgrid/ui';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import type { GateStep } from '../gate/gate-state';
+import { useShellGateStep } from '../gate/use-gate-step';
 import { useShellTranslation } from '../i18n';
 import { resolveNotificationRoute } from '../routes/notification-routes';
 import { useShellPushModal } from '../runtime/slots';
@@ -10,12 +12,48 @@ import { useShellPushModal } from '../runtime/slots';
 /**
  * The foreground push modal (Responder's behaviour; the store lives in @resgrid/notifications): a push that arrives
  * while the app is open, or a tapped one whose deep link could not land, stays visible here. The app layer's modal
- * (`registerShellPushModal`) is drawn when one is registered, else the shell's minimal one.
+ * (`registerShellPushModal`) is drawn when one is registered, else the shell's minimal one. While the ShellGate covers the
+ * app (a lock, sign-in) the alert still shows and sounds, but says nothing: this host is drawn above the lock screen, and a
+ * push carries a call's nature and address.
  */
 export function PushNotificationModalHost() {
   const Registered = useShellPushModal();
+  const step = useShellGateStep();
+  useHideForNextOperator(step);
+
+  if (step !== 'app') return <LockedPushNotificationModal step={step} />;
 
   return Registered ? <Registered /> : <BuiltInPushNotificationModal />;
+}
+
+/** Gates another person may come through: what was sent to the one before them is not theirs to read. */
+const OPERATOR_GATES: ReadonlySet<GateStep> = new Set(['login', 'shared-lock']);
+
+function useHideForNextOperator(step: GateStep): void {
+  const passedOperatorGate = useRef(false);
+
+  // Before the first frame behind the gate is drawn, so the content never flashes.
+  useLayoutEffect(() => {
+    if (OPERATOR_GATES.has(step)) passedOperatorGate.current = true;
+
+    if (step !== 'app') return;
+
+    if (passedOperatorGate.current) usePushNotificationModalStore.getState().hideNotificationModal();
+    passedOperatorGate.current = false;
+  }, [step]);
+}
+
+/** That something arrived, and nothing about it. Closed at the member's own lock it opens in full after the unlock. */
+function LockedPushNotificationModal({ step }: { step: GateStep }) {
+  const isOpen = usePushNotificationModalStore((state) => state.isOpen);
+  const notification = usePushNotificationModalStore((state) => state.notification);
+  const hide = usePushNotificationModalStore((state) => state.hideNotificationModal);
+  const [closed, setClosed] = useState<typeof notification>(null);
+  const { t } = useShellTranslation();
+
+  if (!isOpen || !notification || closed === notification) return null;
+
+  return <PushCard title={t('shell.push.default_title')} onClose={step === 'personal-lock' ? () => setClosed(notification) : hide} />;
 }
 
 /** The shell's minimal modal: title, body, Close, and "View" only when this variant has a screen for the target (route contract). */
@@ -23,7 +61,6 @@ function BuiltInPushNotificationModal() {
   const isOpen = usePushNotificationModalStore((state) => state.isOpen);
   const notification = usePushNotificationModalStore((state) => state.notification);
   const hide = usePushNotificationModalStore((state) => state.hideNotificationModal);
-  const colors = useThemeColors();
   const { t } = useShellTranslation();
   const [opening, setOpening] = useState(false);
 
@@ -34,7 +71,9 @@ function BuiltInPushNotificationModal() {
     if (!target) {
       return;
     }
+
     setOpening(true);
+
     try {
       hide();
       await navigateToNotificationTarget(target);
@@ -47,24 +86,38 @@ function BuiltInPushNotificationModal() {
     return null;
   }
 
-  const title = notification.title || t('shell.push.default_title');
+  return <PushCard title={notification.title || t('shell.push.default_title')} body={notification.body} onClose={hide} onView={canView ? onView : undefined} isOpening={opening} />;
+}
+
+interface PushCardProps {
+  title: string;
+  body?: string;
+  onClose: () => void;
+  /** Left out when there is no screen to open. */
+  onView?: () => Promise<void>;
+  isOpening?: boolean;
+}
+
+function PushCard({ title, body, onClose, onView, isOpening }: PushCardProps) {
+  const colors = useThemeColors();
+  const { t } = useShellTranslation();
 
   return (
-    <NativeModal visible transparent animationType="fade" onRequestClose={hide} testID="push-notification-modal">
+    <NativeModal visible transparent animationType="fade" onRequestClose={onClose} testID="push-notification-modal">
       <View style={StyleSheet.flatten([styles.backdrop, { backgroundColor: colors.backdrop }])}>
         <View accessibilityRole="alert" style={StyleSheet.flatten([styles.card, { backgroundColor: colors.background, borderColor: colors.border }])}>
           <Text style={StyleSheet.flatten([styles.title, { color: colors.text }])} accessibilityRole="header">
             {title}
           </Text>
-          {notification.body ? <Text style={StyleSheet.flatten([styles.body, { color: colors.textMuted }])}>{notification.body}</Text> : null}
+          {body ? <Text style={StyleSheet.flatten([styles.body, { color: colors.textMuted }])}>{body}</Text> : null}
           <View style={styles.actions}>
-            <Pressable accessibilityRole="button" onPress={hide} style={styles.action} testID="push-notification-close">
+            <Pressable accessibilityRole="button" onPress={onClose} style={styles.action} testID="push-notification-close">
               <Text style={{ color: colors.textMuted }}>{t('shell.push.close')}</Text>
             </Pressable>
-            {canView ? (
+            {onView ? (
               <Pressable
                 accessibilityRole="button"
-                disabled={opening}
+                disabled={isOpening}
                 onPress={onView}
                 style={StyleSheet.flatten([styles.action, styles.primaryAction, { backgroundColor: colors.primaryStrong }])}
                 testID="push-notification-view"

@@ -143,7 +143,7 @@ function WorkOrdersContent() {
               testID="work-orders-filter-button"
             >
               <View>
-                <SlidersHorizontal size={18} color={filterCount > 0 ? '#ffffff' : colors.icon} />
+                <SlidersHorizontal size={18} color={filterCount > 0 ? colors.textInverse : colors.icon} />
               </View>
               {filterCount > 0 ? <ButtonText testID="work-orders-filter-count">{String(filterCount)}</ButtonText> : null}
             </Button>

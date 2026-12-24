@@ -53,6 +53,8 @@ import { assertV4Success, unwrapItem, unwrapList } from '../core/envelope';
 import { type DataError, toDataError } from '../core/errors';
 import { defineDataHandler, submitWrite, type WriteResult } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
+import { concealStopContact } from '../core/protected-fields';
+import { concealRecord, registerProtectedStore } from '../core/protected-rows';
 import { registerDataStoreReset } from '../core/reset';
 import { type DataLocationFix, dataNow, getDataApiContext, getDataLocationFix } from '../core/runtime';
 import { cacheOptions, createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
@@ -314,6 +316,8 @@ class MissingPositionError extends Error {
 }
 
 let runner: SliceRunner<RoutesSlice, RoutesState>;
+
+const concealStopContacts = concealRecord(concealStopContact);
 
 export const useRoutesStore = create<RoutesState>()(
   persist(
@@ -675,7 +679,7 @@ export const useRoutesStore = create<RoutesState>()(
         progress: state.progress,
         instanceStops: state.instanceStops,
         stopDetails: state.stopDetails,
-        stopContactsById: state.stopContactsById,
+        stopContactsById: concealStopContacts(state.stopContactsById),
         callRoutePlans: state.callRoutePlans,
         isTracking: state.isTracking,
         fetchedAt: state.fetchedAt,
@@ -683,6 +687,8 @@ export const useRoutesStore = create<RoutesState>()(
     })
   )
 );
+
+registerProtectedStore<RoutesState>(useRoutesStore, (state) => ({ stopContactsById: concealStopContacts(state.stopContactsById) }));
 
 registerPersistedStore('omni-routes-storage', useRoutesStore);
 

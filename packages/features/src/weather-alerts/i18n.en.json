@@ -37,5 +37,6 @@
   "weather_alerts.settings.zone_name": "Name",
   "weather_alerts.settings.zone_radius": "Radius (miles)",
   "weather_alerts.settings.zones": "Zones",
-  "weather_alerts.settings_title": "Weather Alert Settings"
+  "weather_alerts.settings_title": "Weather Alert Settings",
+  "weather_alerts.settings.radius_invalid": "Enter a radius greater than 0, such as 25 or 12.5."
 }

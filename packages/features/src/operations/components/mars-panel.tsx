@@ -19,6 +19,7 @@ export interface MarsPanelProps {
  */
 export const MarsPanel: React.FC<MarsPanelProps> = ({ items, validation, canDraft, busy, onDraft, onValidate }) => {
   const { t } = useTranslation();
+
   return (
     <View testID="operations-mars">
       {items.length === 0 ? <Text className="text-typography-500">{t('operations.mars.none')}</Text> : null}
@@ -42,7 +43,7 @@ export const MarsPanel: React.FC<MarsPanelProps> = ({ items, validation, canDraf
                 </Text>
               ))}
               {validation.Warnings.map((issue, i) => (
-                <Text key={`w-${i}`} size="sm" className="text-warning-600">
+                <Text key={`w-${i}`} size="sm" className="text-warning-700">
                   {issue.Box ? `${issue.Box}: ${issue.Detail ?? issue.Code}` : (issue.Detail ?? issue.Code)}
                 </Text>
               ))}

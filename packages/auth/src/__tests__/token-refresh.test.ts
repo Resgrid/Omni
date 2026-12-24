@@ -27,6 +27,8 @@ const rig = (request: (refreshToken: string) => Promise<AuthResponse> = async ()
     onNoRefreshToken: jest.fn(),
     onSharedSessionLocked: jest.fn(),
     onTransientFailure: jest.fn(),
+    exclusively: jest.fn((run: () => Promise<boolean>) => run()),
+    adoptStoredSession: jest.fn(() => false),
   } as jest.Mocked<Required<TokenRefreshHandlers>>;
   return { handlers, session, engine: createTokenRefreshEngine(handlers) };
 };

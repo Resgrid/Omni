@@ -96,6 +96,7 @@ export default function CertificationDetailScreen({ certificationId }: Certifica
   /** The store keeps the last action's failure; it is shown only for an action taken on this screen. */
   const failureText = useCallback((): string => {
     const failure = useCertificationsStore.getState().actionError;
+
     return t(failure ? certificationErrorKey(failure) : 'errors.data.unknown');
   }, [t]);
 
@@ -103,9 +104,11 @@ export default function CertificationDetailScreen({ certificationId }: Certifica
     if (busy) return false;
     setBusy(scope);
     setFeedback(null);
+
     try {
       const ok = await work();
       setFeedback(ok ? { scope, tone: 'success', message: t(successKey) } : { scope, tone: 'error', title: t(failedTitleKey), message: failureText() });
+
       return ok;
     } finally {
       setBusy(null);
@@ -116,18 +119,23 @@ export default function CertificationDetailScreen({ certificationId }: Certifica
 
   const renew = async (record: Certification) => {
     const date = optionalDate(renewTo);
+
     if (!date.ok) return invalid('renew', 'certifications.dateInvalid');
     const type = record.TypeId ? types.find((item) => item.Id === record.TypeId) : undefined;
+
     // Core needs a date for anything that expires; a renewal without one would clear the expiry.
     if (!date.value && (record.ExpiresOn || (type && !type.NeverExpires))) return invalid('renew', 'certifications.errors.expiryRequired');
+
     if (date.value && record.ExpiresOn && expiryState(record) !== 'expired' && date.value <= dayOf(record.ExpiresOn))
       return invalid('renew', 'certifications.renewExpiryNotLater', { date: formatDay(record.ExpiresOn, locale) });
+
     const ok = await run(
       'renew',
       async () => (await useCertificationsStore.getState().renew({ Id: record.Id, ExpiresOn: date.value, Number: renewNumber.trim() || null })) !== null,
       'certifications.renewed',
       'certifications.renewFailedTitle'
     );
+
     if (ok) {
       setRenewTo('');
       setRenewNumber('');
@@ -136,12 +144,16 @@ export default function CertificationDetailScreen({ certificationId }: Certifica
 
   const addCredit = async (record: Certification, withPhoto: boolean) => {
     const hours = hoursOf(creditHours);
+
     if (hours === null) return invalid('credit', 'certifications.hoursInvalid');
     const date = optionalDate(creditDate);
+
     if (!date.ok) return invalid('credit', 'certifications.dateInvalid');
     let photo: CapturedPhoto | null = null;
+
     if (withPhoto) {
       setBusy('photo');
+
       try {
         photo = await capturePhoto('camera', 'ce-certificate.jpg');
       } catch (failure) {
@@ -149,12 +161,15 @@ export default function CertificationDetailScreen({ certificationId }: Certifica
       } finally {
         setBusy(null);
       }
+
       if (!photo) return;
     }
+
     const ok = await run(
       'credit',
       async () => {
         const store = useCertificationsStore.getState();
+
         const added = await store.addCredit({
           CertificationId: record.Id,
           CreditDate: date.value,
@@ -165,13 +180,16 @@ export default function CertificationDetailScreen({ certificationId }: Certifica
           FileName: photo?.name ?? null,
           FileType: photo?.contentType ?? null,
         });
+
         // The record's hour total changes with the entry.
         if (added) await store.fetchCertification(record.Id, { bypassCache: true });
+
         return added;
       },
       'certifications.creditAdded',
       'certifications.creditFailedTitle'
     );
+
     if (ok) {
       setCreditHours('');
       setCreditDate('');
@@ -184,17 +202,21 @@ export default function CertificationDetailScreen({ certificationId }: Certifica
     if (!id) return;
     setBusy('record');
     setFeedback(null);
+
     try {
       if (await useCertificationsStore.getState().remove(id)) {
         setConfirmRemove(false);
         showToast('success', t('certifications.removed'));
         goBack();
+
         return;
       }
+
       setFeedback({ scope: 'record', tone: 'error', title: t('certifications.removeFailedTitle'), message: failureText() });
     } finally {
       setBusy(null);
     }
+
     setConfirmRemove(false);
   };
 
@@ -277,7 +299,7 @@ export default function CertificationDetailScreen({ certificationId }: Certifica
               </Input>
             </FormField>
             <Button onPress={() => void renew(detail)} isDisabled={busy !== null} testID="certification-renew-save">
-              {busy === 'renew' ? <ButtonSpinner color={colors.textInverse} /> : <ButtonText>{t('certifications.renewSave')}</ButtonText>}
+              {busy === 'renew' ? <ButtonSpinner /> : <ButtonText>{t('certifications.renewSave')}</ButtonText>}
             </Button>
           </SectionCard>
 
@@ -332,7 +354,7 @@ export default function CertificationDetailScreen({ certificationId }: Certifica
               </FormField>
               <VStack space="sm">
                 <Button onPress={() => void addCredit(detail, false)} isDisabled={busy !== null || !creditHours.trim()} testID="certification-credit-save">
-                  {busy === 'credit' ? <ButtonSpinner color={colors.textInverse} /> : <ButtonText>{t('certifications.addHours')}</ButtonText>}
+                  {busy === 'credit' ? <ButtonSpinner /> : <ButtonText>{t('certifications.addHours')}</ButtonText>}
                 </Button>
                 <Button variant="outline" className="bg-background-0" onPress={() => void addCredit(detail, true)} isDisabled={busy !== null || !creditHours.trim()} testID="certification-credit-camera">
                   <View style={styles.buttonIcon}>
@@ -369,6 +391,7 @@ const Summary: React.FC<{ record: Certification; expiry: string }> = ({ record, 
   const state = expiryState(record);
   const accent = state === 'expired' ? colors.error : state === 'soon' ? colors.warning : colors.icon;
   const tile = state === 'expired' ? 'bg-background-error' : state === 'soon' ? 'bg-background-warning' : 'bg-background-100';
+
   return (
     <View className="mb-3 rounded-xl border border-outline-200 bg-background-0 p-4" testID="certification-summary">
       <HStack space="md" className="items-start">
@@ -401,6 +424,7 @@ const Summary: React.FC<{ record: Certification; expiry: string }> = ({ record, 
 
 const DetailRow: React.FC<{ icon: LucideIcon; label: string; value?: string | null; last?: boolean; testID?: string }> = ({ icon: Icon, label, value, last = false, testID }) => {
   const colors = useThemeColors();
+
   return (
     <HStack space="md" className={`items-start py-2.5 ${last ? '' : 'border-b border-outline-100'}`} testID={testID}>
       <View className="pt-0.5">
@@ -420,6 +444,7 @@ const DetailRow: React.FC<{ icon: LucideIcon; label: string; value?: string | nu
 const CreditProgress: React.FC<{ record: Certification }> = ({ record }) => {
   const { t } = useTranslation();
   const required = record.CreditHoursRequired ?? 0;
+
   if (required <= 0) {
     return (
       <Text className="mb-3 font-medium text-typography-900" testID="certification-credit-total">
@@ -427,7 +452,9 @@ const CreditProgress: React.FC<{ record: Certification }> = ({ record }) => {
       </Text>
     );
   }
+
   const percent = Math.min(100, Math.round((record.CreditHours / required) * 100));
+
   return (
     <VStack space="xs" className="mb-3" testID="certification-credit-total">
       <HStack className="items-baseline justify-between">
@@ -445,6 +472,7 @@ const CreditRow: React.FC<{ credit: CertificationCredit; locale: string; last: b
   const { t } = useTranslation();
   const colors = useThemeColors();
   const what = [credit.Category, credit.Description].filter(Boolean).join(' · ');
+
   return (
     <HStack space="md" className={`items-center py-2.5 ${last ? '' : 'border-b border-outline-100'}`} testID={`certification-credit-${credit.Id}`}>
       <View className="min-w-14 items-center rounded-md bg-background-100 px-2 py-1">

@@ -3,6 +3,9 @@
  * with `trailing` (realtime pings, pull-to-refresh) it instead queues one trailing run that starts when
  * the current one settles, because the change it is refreshing for may have been saved after the
  * in-flight request left (same rule as `singleFlight` in @resgrid/core, keyed).
+ *
+ * Trailing callers in the same synchronous turn (several components answering one ping) are the exception: a trailing run
+ * started in that turn cannot be older than what they refresh for, so they share it instead of reading everything twice.
  */
 export interface KeyedFlight {
   run<T>(key: string, fn: () => Promise<T>, options?: { trailing?: boolean }): Promise<T>;
@@ -17,6 +20,7 @@ export interface KeyedFlight {
 export function createKeyedFlight(): KeyedFlight {
   const inFlight = new Map<string, Promise<unknown>>();
   const trailing = new Map<string, Promise<unknown>>();
+  const startedThisTurn = new Set<Promise<unknown>>();
 
   const start = <T>(key: string, fn: () => Promise<T>): Promise<T> => {
     let result: Promise<T>;
@@ -35,8 +39,19 @@ export function createKeyedFlight(): KeyedFlight {
   return {
     run<T>(key: string, fn: () => Promise<T>, options: { trailing?: boolean } = {}): Promise<T> {
       const current = inFlight.get(key) as Promise<T> | undefined;
-      if (!current) return start(key, fn);
-      if (!options.trailing) return current;
+      if (!current) {
+        const started = start(key, fn);
+
+        // Only a trailing (cache-bypassing) run may stand in for another one; a plain read may answer from the cache.
+        if (options.trailing) {
+          startedThisTurn.add(started);
+          void Promise.resolve().then(() => startedThisTurn.delete(started));
+        }
+
+        return started;
+      }
+
+      if (!options.trailing || startedThisTurn.has(current)) return current;
       const queued = trailing.get(key) as Promise<T> | undefined;
       if (queued) return queued;
       const next = current

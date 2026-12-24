@@ -1,8 +1,8 @@
-import { selectUnitById, useUnitRolesStore, useUnitsStore, useUnitStatusStore } from '@resgrid/data';
+import { selectUnitById, UNIT_DESTINATIONS_TTL_MS, useUnitRolesStore, useUnitsStore, useUnitStatusStore } from '@resgrid/data';
 import type { CallUnitCandidate } from '@resgrid/features/calls/lib/call-release';
 import { toDestinationOrigin } from '@resgrid/features/pois/lib/poi-availability';
 import { type ActiveUnitRoleResultData, type CallResultData, type StatusesResultData, type UnitTypeStatusResultData } from '@resgrid/models';
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useWorkingCallDispatches } from '../hooks/use-working-call-dispatches';
 import { deferActiveCallEvents } from '../lib/active-call-events';
@@ -49,9 +49,15 @@ export const UnitStatusSheet: React.FC<UnitStatusSheetProps> = ({ isOpen, onClos
   const owner = unit ?? unitInfo ?? null;
   const statuses = useMemo(() => getUnitStatusOptions<StatusesResultData, UnitTypeStatusResultData>(statusSets, owner), [owner, statusSets]);
 
+  // Recent lists are offered while this open's own read is on its way; a save waits for that read when they are older.
+  const [hasRecentLists, setHasRecentLists] = useState(false);
+
   useEffect(() => {
     if (!isOpen || !unitId) return;
-    void useUnitStatusStore.getState().fetchDestinationData(unitId);
+    const cached = useUnitStatusStore.getState().destinationsByUnit[unitId];
+    setHasRecentLists(!!cached && Date.now() - cached.fetchedAt <= UNIT_DESTINATIONS_TTL_MS);
+    // Past the cache: a call dispatched since the last open must be there to respond to, and a closed one gone.
+    void useUnitStatusStore.getState().fetchDestinationData(unitId, { bypassCache: true });
     void useUnitStatusStore.getState().fetchCurrentStatus(unitId);
 
     if (statusSets.length === 0) void useUnitsStore.getState().fetchUnits();
@@ -154,7 +160,7 @@ export const UnitStatusSheet: React.FC<UnitStatusSheetProps> = ({ isOpen, onClos
       statuses={statuses}
       current={currentRef}
       destinations={lists}
-      isLoadingDestinations={isLoadingDestinations || (isOpen && !destinations && !hasDestinationError)}
+      isLoadingDestinations={(isLoadingDestinations && !(hasRecentLists && (defaultCall || !hasPotentialDefaultCall))) || (isOpen && !destinations && !hasDestinationError)}
       defaultCall={defaultCall}
       hasPotentialDefaultCall={hasPotentialDefaultCall}
       lenientDestinations

@@ -1,7 +1,7 @@
 import { selectActiveCalls, useCallsStore } from '@resgrid/data';
 import { callDisplayName } from '@resgrid/features/calls';
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonText, CustomBottomSheet, HStack, Pressable, Text, View, VStack } from '@resgrid/ui';
+import { Button, ButtonText, CustomBottomSheet, HStack, Pressable, Text, useThemeColors, View, VStack } from '@resgrid/ui';
 import { Check } from 'lucide-react-native';
 import React, { useEffect, useMemo } from 'react';
 
@@ -20,6 +20,7 @@ export interface ActiveCallSheetProps {
  * (works offline) and refreshes on open; a failed refresh says so instead of looking like "no open calls".
  */
 export const ActiveCallSheet: React.FC<ActiveCallSheetProps> = ({ isOpen, onClose, activeCallId, onSelect, rowMinHeight = 56, testID = 'active-call-sheet' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const allCalls = useCallsStore((state) => state.calls);
   const calls = useMemo(() => selectActiveCalls({ calls: allCalls }), [allCalls]);
@@ -71,7 +72,7 @@ export const ActiveCallSheet: React.FC<ActiveCallSheetProps> = ({ isOpen, onClos
               </VStack>
               {selected ? (
                 <View>
-                  <Check size={20} color="#2563eb" />
+                  <Check size={20} color={colors.primaryStrong} />
                 </View>
               ) : null}
             </HStack>

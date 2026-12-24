@@ -55,6 +55,7 @@ beforeEach(() => {
 
 const store = () => useNavigationStore.getState();
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
 const drive = (point: [number, number], options: { heading?: number; speed?: number; advanceMs?: number } = {}) => {
   now += options.advanceMs ?? 1_000;
   store().handleFix(fix(point, { heading: options.heading ?? 90, speed: options.speed ?? 10, timestamp: now }));
@@ -223,6 +224,7 @@ describe('route stops', () => {
 describe('helpers', () => {
   it('measures the time and distance left to a leg', () => {
     const route = parseNavRoute(buildTwoLegRouteObject());
+
     if (!route) throw new Error('no route');
     const atStart = startProgress(route);
     expect(remainingToLeg(route, atStart, 0)).toEqual({ seconds: expect.closeTo(60), meters: expect.closeTo(route.legs[0].endDistance) });
@@ -242,6 +244,7 @@ describe('helpers', () => {
       provider: null,
       at: 0,
     };
+
     expect(isReportStale(base, 59_000)).toBe(false);
     expect(isReportStale(base, 61_000)).toBe(true);
     expect(isReportStale({ ...base, state: UnitNavigationState.Ended }, 61_000)).toBe(false);
@@ -260,5 +263,56 @@ describe('helpers', () => {
     expect(fromDirectionsResult(directions as never)?.navigationAvailable).toBe(true);
     expect(fromDirectionsResult({ ...directions, IsLive: false } as never)?.navigationAvailable).toBe(false);
     expect(fromDirectionsResult({ ...directions, Provider: 'google' } as never)?.navigationAvailable).toBe(false);
+  });
+});
+
+describe('an arrival the crew dismissed ("Not there yet")', () => {
+  const arrive = async () => {
+    await store().start({ kind: 'call', callId: 12, name: null }, { unitId: 7 });
+    NORTH_LEG.forEach((point) => drive(point, { heading: 0 }));
+    expect(store().status).toBe('arrived');
+  };
+
+  const arrivals = () => reports.filter((report) => report.state === UnitNavigationState.Arrived).length;
+
+  it('does not come back on the next fix at the same place, also after a new route', async () => {
+    await arrive();
+    store().resumeAfterArrival();
+    drive(DESTINATION, { heading: 0, speed: 0 });
+    expect(store().status).toBe('navigating');
+    await store().reroute(fix(DESTINATION, { timestamp: now }));
+    drive(DESTINATION, { heading: 0, speed: 0 });
+    expect(store().status).toBe('navigating');
+    expect(arrivals()).toBe(1);
+  });
+
+  it('goes on past a stop it was dismissed at: driving on along the route arrives there', async () => {
+    toRouteStops.mockResolvedValue(resultFor(buildTwoLegRouteObject()));
+    await store().start({ kind: 'route', routeInstanceId: 'ri-1', name: null }, { unitId: 7 });
+    EAST_LEG.forEach((point) => drive(point));
+    expect(store()).toMatchObject({ status: 'arrived', activeLegIndex: 0 });
+    store().resumeAfterArrival();
+    drive(CORNER, { heading: 0, speed: 0 });
+    expect(store().status).toBe('navigating');
+    drive(NORTH_LEG[1], { heading: 0 });
+    expect(store()).toMatchObject({ status: 'arrived', activeLegIndex: 0 });
+  });
+
+  it('arrives again once the unit left the radius and came back', async () => {
+    await arrive();
+    store().resumeAfterArrival();
+    drive(DESTINATION, { heading: 0 });
+    drive(NORTH_LEG[0], { heading: 180 });
+    expect(store().status).toBe('navigating');
+    drive(DESTINATION, { heading: 0, speed: 0 });
+    expect(store().status).toBe('arrived');
+    expect(arrivals()).toBe(2);
+  });
+
+  it('is forgotten by the next session', async () => {
+    await arrive();
+    store().resumeAfterArrival();
+    await arrive();
+    expect(arrivals()).toBe(2);
   });
 });

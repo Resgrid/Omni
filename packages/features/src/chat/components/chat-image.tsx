@@ -3,7 +3,7 @@ import { useAuthStore } from '@resgrid/auth';
 import { getDataApiContext } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { type ChatMessageResultData } from '@resgrid/models';
-import { HStack, Image, ImageViewer, Pressable, Text } from '@resgrid/ui';
+import { HStack, Image, ImageViewer, Pressable, Text, useThemeColors } from '@resgrid/ui';
 import { ImageOff } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -21,8 +21,10 @@ export const useChatImageSource = (message: ChatMessageResultData | null, thumbn
   const accessToken = useAuthStore((state) => state.accessToken);
   const localUri = message?._localAttachmentUri;
   const attachmentId = message ? imageAttachmentOf(message)?.ChatAttachmentId : undefined;
+
   return useMemo(() => {
     if (localUri) return { uri: localUri };
+
     return attachmentId ? getChatAttachmentImageSource(getDataApiContext(), attachmentId, accessToken, thumbnail) : null;
   }, [accessToken, attachmentId, localUri, thumbnail]);
 };
@@ -37,6 +39,7 @@ export interface ChatImageThumbnailProps {
 
 /** An image message's picture inside its bubble (thumbnail endpoint); tap opens the full image. */
 export const ChatImageThumbnail: React.FC<ChatImageThumbnailProps> = ({ message, isOwn, onOpen, onLongPress, testID }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const source = useChatImageSource(message, true);
   // Keyed on the source object, so a new token (new source) retries an image that failed with the old one.
@@ -47,7 +50,7 @@ export const ChatImageThumbnail: React.FC<ChatImageThumbnailProps> = ({ message,
     // No attachment yet (the sender's upload is still running) or the download failed.
     return (
       <HStack space="xs" className="h-24 w-[200px] items-center justify-center rounded-[10px] bg-background-200" accessibilityRole="image" accessibilityLabel={label} testID={`${testID}-image-unavailable`}>
-        <ImageOff size={16} color={isOwn ? '#ffffff' : '#6b7280'} />
+        <ImageOff size={16} color={colors.token('typography-500')} />
         <Text className={`text-xs ${isOwn ? 'text-typography-0' : 'text-typography-500'}`}>{source ? t('chat.image_unavailable') : t('chat.image')}</Text>
       </HStack>
     );

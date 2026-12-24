@@ -1,7 +1,9 @@
 import {
+  addIncidentNote,
   assignResource,
   closeCallWith,
   closeCommand,
+  createAdHocUnit,
   establishCommand,
   getAdHocPersonnel,
   getAdHocUnits,
@@ -15,7 +17,7 @@ import {
 import { BaseV4Request, type CommandStructureNode, type IncidentCommandBoard, type ResourceAssignment } from '@resgrid/models';
 import { defaultResetRegistry } from '@resgrid/offline';
 
-import { createDataTestRuntime, type DataTestRuntime, flush, httpError, notFound, ok, persisted, scopeA } from '../../__tests__/helpers';
+import { createDataTestRuntime, type DataTestRuntime, flush, httpError, networkError, notFound, ok, persisted, scopeA } from '../../__tests__/helpers';
 import { setDataStorage } from '../../core/persist';
 import type { DataSessionScope } from '../../core/runtime';
 import { IC_EVENT, incidentOrderKey, RESOLVED_LOCAL_ID_RETENTION_MS, resolvedServerId, useCommandStore, withPendingLocalRows } from '../command-store';
@@ -23,6 +25,8 @@ import { useResourceViewStore } from '../resource-view-store';
 
 jest.mock('@resgrid/api', () => ({
   ...jest.requireActual('@resgrid/api'),
+  addIncidentNote: jest.fn(),
+  createAdHocUnit: jest.fn(),
   establishCommand: jest.fn(),
   closeCommand: jest.fn(),
   moveResource: jest.fn(),
@@ -68,6 +72,12 @@ const assignmentRow: ResourceAssignment = {
   RequirementsWarning: false,
 };
 
+// SAFETY: the API mocks answer v4 envelopes with only the fields the store reads.
+const answered = <T>(data: T): never => ok(data) as never;
+
+// SAFETY: as above, for a call without a command (or a write whose command is gone).
+const MISSING = notFound(null) as never;
+
 let runtime: DataTestRuntime;
 
 beforeEach(async () => {
@@ -93,6 +103,162 @@ describe('incident command board (IC stores/command/*)', () => {
     await flush();
     expect(establishCommand).toHaveBeenCalledWith(expect.anything(), { CallId: 7, CommandDefinitionId: 3 });
     expect(useCommandStore.getState().boards['7']).toMatchObject({ isProvisional: false, board: expect.objectContaining({ Command: expect.objectContaining({ IncidentCommandId: 'ic-7' }) }) });
+  });
+
+  describe('a command established on this device', () => {
+    const addObjective = (name: string) =>
+      useCommandStore.getState().dispatchCommandEvent(IC_EVENT.saveObjective, {
+        callId: '7',
+        resolveCommandId: true,
+        body: { CallId: 7, Name: name },
+        local: { collection: 'Objectives', idField: 'TacticalObjectiveId' },
+      });
+
+    // Dispatch looks the call up before it offers Establish, which leaves an entry without a board behind.
+    it('is established after the call was looked up and had none', async () => {
+      jest.mocked(getCommandBoard).mockResolvedValue(MISSING);
+      await useCommandStore.getState().refreshBoard('7');
+      expect(useCommandStore.getState().boards['7']).toMatchObject({ board: null, isProvisional: false });
+
+      jest.mocked(establishCommand).mockResolvedValue(answered({ IncidentCommandId: 'ic-7', CallId: 7 }));
+      jest.mocked(getCommandBoard).mockResolvedValue(answered(board(7)));
+      expect((await useCommandStore.getState().startCommand('7'))?.outcome).toBe('sent');
+      expect(establishCommand).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows what is added offline, and keeps it when the server is asked and knows no command yet', async () => {
+      runtime.connectivity.setOnline(false);
+      await useCommandStore.getState().startCommand('7');
+      await addObjective('Search floor 2');
+      const objectives = () => useCommandStore.getState().boards['7'].board?.Objectives.map((objective) => objective.Name);
+      expect(objectives()).toEqual(['Search floor 2']);
+      expect(useCommandStore.getState().boards['7'].board?.Command).toMatchObject({ IncidentCommandId: '', CallId: 7, CurrentCommanderUserId: 'user-a' });
+
+      jest.mocked(getCommandBoard).mockResolvedValue(MISSING);
+      await useCommandStore.getState().refreshBoard('7');
+      expect(objectives()).toEqual(['Search floor 2']);
+    });
+
+    it('is given up when the server refuses it, whether it says so with an error or with not_found', async () => {
+      useCommandStore.setState({ boards: { '8': { callId: '8', board: board(8), adHocUnits: [], adHocPersonnel: [], isProvisional: false, lastRefreshed: 1 } } });
+      jest.mocked(establishCommand).mockRejectedValueOnce(httpError(403));
+      expect((await useCommandStore.getState().startCommand('7'))?.outcome).toBe('rejected');
+      expect(useCommandStore.getState().boards['7']).toBeUndefined();
+      expect(useCommandStore.getState().activeCallId).toBe('8');
+
+      jest.mocked(establishCommand).mockResolvedValueOnce(MISSING);
+      expect((await useCommandStore.getState().startCommand('7'))?.outcome).toBe('rejected');
+      expect(useCommandStore.getState().boards['7']).toBeUndefined();
+    });
+
+    it('is given up when the member discards the queued establish', async () => {
+      runtime.connectivity.setOnline(false);
+      const started = await useCommandStore.getState().startCommand('7');
+      await runtime.outbox.discard(started?.id ?? '', { confirmed: true });
+      expect(useCommandStore.getState().boards).toEqual({});
+      expect(useCommandStore.getState().activeCallId).toBeNull();
+    });
+
+    it('ended before it was sent, is saved with its log and closed on the server, and only then the call', async () => {
+      runtime.connectivity.setOnline(false);
+      await useCommandStore.getState().startCommand('7');
+      await addObjective('Search floor 2');
+      const ended = await useCommandStore.getState().endCommand('7', { closeCall: { type: 1 } });
+      expect(ended.command?.outcome).toBe('queued');
+      expect(useCommandStore.getState().boards).toEqual({});
+
+      const order: string[] = [];
+
+      const answer =
+        <T>(name: string, data: T) =>
+        async () => {
+          order.push(name);
+
+          return answered(data);
+        };
+
+      jest.mocked(establishCommand).mockImplementation(answer('establish', { IncidentCommandId: 'ic-7' }));
+      jest.mocked(saveObjective).mockImplementation(answer('objective', { TacticalObjectiveId: 'o-1' }));
+      jest.mocked(closeCommand).mockImplementation(answer('close command', {}));
+      jest.mocked(closeCallWith).mockImplementation(answer('close call', {}));
+      const own = board(7);
+      jest.mocked(getCommandBoard).mockResolvedValue(answered({ ...own, Command: { ...own.Command, EstablishedByUserId: 'USER-A' } }));
+      runtime.connectivity.setOnline(true);
+      await runtime.outbox.drain();
+
+      expect(order).toEqual(['establish', 'objective', 'close command', 'close call']);
+      expect(closeCommand).toHaveBeenLastCalledWith(expect.anything(), { incidentCommandId: 'ic-7' });
+      expect(await runtime.rows()).toEqual([]);
+    });
+
+    it('never closes the command another member had already taken, and says it was not closed', async () => {
+      jest.mocked(closeCommand).mockClear();
+      runtime.connectivity.setOnline(false);
+      await useCommandStore.getState().startCommand('7');
+      await useCommandStore.getState().endCommand('7');
+      jest.mocked(establishCommand).mockResolvedValue(answered({ IncidentCommandId: 'ic-7' }));
+      const theirs = board(7);
+      jest.mocked(getCommandBoard).mockResolvedValue(answered({ ...theirs, Command: { ...theirs.Command, EstablishedByUserId: 'user-z' } }));
+      runtime.connectivity.setOnline(true);
+      await runtime.outbox.drain();
+
+      expect(closeCommand).not.toHaveBeenCalled();
+      expect((await runtime.rows())[0]).toMatchObject({ type: IC_EVENT.closeCommand, state: 'dead' });
+    });
+  });
+
+  describe('creates sent again', () => {
+    const track = () => useCommandStore.setState({ boards: { '7': { callId: '7', board: board(7), adHocUnits: [], adHocPersonnel: [], isProvisional: false, lastRefreshed: 1 } } });
+
+    it('carry one id through every attempt, so a create whose answer was lost is saved once', async () => {
+      track();
+      jest.mocked(getCommandBoard).mockResolvedValue(answered(board(7)));
+      jest
+        .mocked(saveNode)
+        .mockReset()
+        .mockRejectedValueOnce(networkError())
+        .mockResolvedValue(answered({ CommandStructureNodeId: 'n-1' }));
+
+      const lane = await useCommandStore.getState().dispatchCommandEvent(IC_EVENT.saveNode, {
+        callId: '7',
+        resolveCommandId: true,
+        body: { Name: 'Division A' },
+        local: { collection: 'Nodes', idField: 'CommandStructureNodeId' },
+      });
+
+      runtime.clock.advance(60_000);
+      await runtime.outbox.drain();
+      expect(jest.mocked(saveNode).mock.calls.map(([, node]) => node.CommandStructureNodeId)).toEqual([lane.id, lane.id]);
+
+      jest.mocked(createAdHocUnit).mockResolvedValue(answered({}));
+      const unit = await useCommandStore.getState().dispatchCommandEvent(IC_EVENT.createAdHocUnit, { callId: '7', body: { CallId: 7, Name: 'Mutual aid 1' } });
+      expect(createAdHocUnit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ IncidentAdHocUnitId: unit.id }));
+    });
+
+    it('keep the id an edited row already has', async () => {
+      track();
+      jest.mocked(getCommandBoard).mockResolvedValue(answered(board(7)));
+      jest.mocked(saveObjective).mockResolvedValue(answered({ TacticalObjectiveId: 'o-1' }));
+      await useCommandStore.getState().dispatchCommandEvent(IC_EVENT.saveObjective, { callId: '7', body: { TacticalObjectiveId: 'o-1', Name: 'Edited' } });
+      expect(saveObjective).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ TacticalObjectiveId: 'o-1' }));
+    });
+
+    it('are refused, not lost, when the command was closed meanwhile (not_found)', async () => {
+      track();
+      jest.mocked(addIncidentNote).mockResolvedValue(MISSING);
+
+      const note = await useCommandStore.getState().dispatchCommandEvent(IC_EVENT.addNote, {
+        callId: '7',
+        resolveCommandId: true,
+        body: { Body: 'Knockdown' },
+        local: { collection: 'Notes', idField: 'IncidentNoteId' },
+      });
+
+      expect(note.outcome).toBe('rejected');
+      expect((await runtime.rows())[0]).toMatchObject({ id: note.id, state: 'dead' });
+      // Core gives each note its own id: one sent from here would be ignored.
+      expect(jest.mocked(addIncidentNote).mock.calls[0]?.[1]).not.toHaveProperty('IncidentNoteId');
+    });
   });
 
   it('keeps optimistic rows across a refresh while their write is queued, and drops them once acknowledged', async () => {

@@ -1,6 +1,6 @@
 import { useTranslation } from '@resgrid/i18n';
 import type { DispatchRecommendationResultData, UnitRecommendationData } from '@resgrid/models';
-import { Badge, BadgeText, Button, ButtonSpinner, ButtonText, HStack, Pressable, Spinner, Text, VStack } from '@resgrid/ui';
+import { Badge, BadgeText, Button, ButtonSpinner, ButtonText, HStack, Pressable, Spinner, Text, useThemeColors, VStack } from '@resgrid/ui';
 import { AlertTriangle, Check, ChevronDown, ChevronUp, ClipboardList, MoveRight, RefreshCw } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -28,7 +28,6 @@ export interface RecommendationPanelProps {
   testID?: string;
 }
 
-const ACCENT = '#2563eb';
 const MUTED = '#737373';
 
 const Icon: React.FC<{ children: React.ReactNode }> = ({ children }) => <View>{children}</View>;
@@ -93,6 +92,7 @@ const UnitResponseCodePicker: React.FC<{ unit: UnitRecommendationData; condition
 const UnitStatusBadge: React.FC<{ unit: UnitRecommendationData; testID: string }> = ({ unit, testID }) => {
   if (!unit.CurrentStatusText) return null;
   const colors = unitStatusColors(unit);
+
   return (
     <View style={StyleSheet.flatten([styles.statusBadge, colors ? { backgroundColor: colors.backgroundColor } : null])} className={colors ? undefined : 'border-outline-300'} testID={testID}>
       <Text className={colors ? 'text-xs font-medium' : 'text-xs font-medium text-typography-500'} style={colors ? { color: colors.color } : undefined}>
@@ -120,6 +120,7 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
   conditions,
   testID = 'run-card-recommendation-panel',
 }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const [isExpanded, setIsExpanded] = useState(true);
   const hasContent = useMemo(() => hasRecommendationContent(recommendation), [recommendation]);
@@ -155,7 +156,7 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
     return (
       <View className="mb-4 rounded-lg border border-outline-200 bg-background-0 p-4" testID={`${testID}-error`}>
         <HStack space="md" className="items-center justify-between">
-          <Text className="flex-1 text-sm text-warning-600">{t('run_cards.lookup_failed')}</Text>
+          <Text className="flex-1 text-sm text-warning-700">{t('run_cards.lookup_failed')}</Text>
           <Pressable onPress={onRefresh} accessibilityRole="button" testID={`${testID}-retry`}>
             <Text className="text-sm font-semibold text-primary-600">{t('common.retry')}</Text>
           </Pressable>
@@ -170,7 +171,7 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
         <HStack space="md" className="items-center justify-between">
           <HStack space="sm" className="flex-1 items-center">
             <Icon>
-              <ClipboardList size={18} color={ACCENT} />
+              <ClipboardList size={18} color={colors.primaryStrong} />
             </Icon>
             <VStack className="flex-1">
               <Text className="font-semibold">{recommendation.MatchedRunCardName || t('run_cards.title')}</Text>
@@ -200,7 +201,7 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
         <HStack className="items-center justify-between">
           <HStack space="sm" className="flex-1 items-center">
             <Icon>
-              <ClipboardList size={18} color={ACCENT} />
+              <ClipboardList size={18} color={colors.primaryStrong} />
             </Icon>
             <VStack className="flex-1">
               <Text className="font-semibold">{recommendation.MatchedRunCardName || t('run_cards.title')}</Text>
@@ -238,6 +239,7 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
               <Text className="text-xs font-semibold uppercase text-typography-500">{t('run_cards.units_section', { count: unitCount })}</Text>
               {recommendation.Units.map((unit) => {
                 const details = unitDetailParts(unit);
+
                 return (
                   <View key={`rc-unit-${unit.UnitId}`} className="rounded border border-outline-200 p-2" testID={`${testID}-unit-${unit.UnitId}`}>
                     <HStack space="sm" className="items-center justify-between">
@@ -256,7 +258,7 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
                       <VStack space="xs" className="items-end">
                         {showConditions && conditions ? <UnitResponseCodePicker unit={unit} conditions={conditions} testID={`${testID}-unit-${unit.UnitId}`} /> : null}
                         <Text className="text-xs text-typography-500">{t(selectionReasonKey(unit.SelectionReason))}</Text>
-                        {unit.LocationIsStale ? <Text className="text-xs text-warning-600">{t('run_cards.stale_location')}</Text> : null}
+                        {unit.LocationIsStale ? <Text className="text-xs text-warning-700">{t('run_cards.stale_location')}</Text> : null}
                       </VStack>
                     </HStack>
                   </View>
@@ -270,6 +272,7 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
               <Text className="text-xs font-semibold uppercase text-typography-500">{t('run_cards.personnel_section', { count: personnelCount })}</Text>
               {recommendation.Personnel.map((person) => {
                 const details = personnelDetailParts(person);
+
                 return (
                   <View key={`rc-person-${person.UserId}`} className="rounded border border-outline-200 p-2" testID={`${testID}-person-${person.UserId}`}>
                     <HStack space="sm" className="items-center justify-between">
@@ -286,7 +289,7 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
                         {/* Codes are posted per unit only, so a person's proposed code is shown, not picked. */}
                         {showConditions ? <ResponseCodeChip code={person.ResponseCode} name={person.ResponseCodeName} color={person.ResponseCodeColor} testID={`${testID}-person-${person.UserId}-code`} /> : null}
                         <Text className="text-xs text-typography-500">{t(selectionReasonKey(person.SelectionReason))}</Text>
-                        {person.LocationIsStale ? <Text className="text-xs text-warning-600">{t('run_cards.stale_location')}</Text> : null}
+                        {person.LocationIsStale ? <Text className="text-xs text-warning-700">{t('run_cards.stale_location')}</Text> : null}
                       </VStack>
                     </HStack>
                   </View>
@@ -302,11 +305,11 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
                 <Icon>
                   <AlertTriangle size={14} color="#d97706" />
                 </Icon>
-                <Text className="text-xs font-semibold uppercase text-warning-600">{t('run_cards.shortfalls_section')}</Text>
+                <Text className="text-xs font-semibold uppercase text-warning-700">{t('run_cards.shortfalls_section')}</Text>
               </HStack>
               {recommendation.Shortfalls.map((shortfall) => (
                 <HStack key={`rc-short-${shortfall.IsUnitRequirement ? 'u' : 'p'}-${shortfall.RequirementScope ?? 0}-${shortfall.RequirementId}`} space="xs" className="flex-wrap items-center">
-                  <Text className="text-xs text-warning-600">
+                  <Text className="text-xs text-warning-700">
                     {t('run_cards.shortfall_line', { name: shortfall.TypeOrRoleName, filled: shortfall.FilledCount, required: shortfall.RequiredCount, reason: t(shortfallReasonKey(shortfall.Reason)) })}
                   </Text>
                   {showConditions && shortfall.Outstanding ? (
@@ -358,7 +361,7 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
               <Button variant={isApplied ? 'outline' : 'solid'} action="primary" onPress={onApply} className="flex-1" testID={`${testID}-apply`}>
                 {isApplied ? (
                   <Icon>
-                    <Check size={16} color={ACCENT} />
+                    <Check size={16} color={colors.primaryStrong} />
                   </Icon>
                 ) : null}
                 <ButtonText>{isApplied ? t('run_cards.applied') : t('run_cards.apply')}</ButtonText>

@@ -1,5 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
-import { HStack, Pressable, ScrollRow, Text } from '@resgrid/ui';
+import { CHIP_HIT_SLOP, HStack, Pressable, ScrollRow, Text } from '@resgrid/ui';
 import React from 'react';
 
 import { AVAILABILITY_CLASSES, type AvailabilityClass } from '../lib/base-types';
@@ -24,6 +24,7 @@ const KEYS: Record<AvailabilityFilter, string> = {
 export const AvailabilityFilterChips: React.FC<AvailabilityFilterChipsProps> = ({ value, onChange, testID = 'availability-filter' }) => {
   const { t } = useTranslation();
   const options: AvailabilityFilter[] = ['all', ...AVAILABILITY_CLASSES];
+
   return (
     <ScrollRow testID={testID}>
       <HStack space="sm" className="py-1">
@@ -34,6 +35,7 @@ export const AvailabilityFilterChips: React.FC<AvailabilityFilterChipsProps> = (
             onPress={() => onChange(option)}
             accessibilityRole="button"
             accessibilityState={{ selected: option === value }}
+            hitSlop={CHIP_HIT_SLOP}
             className={`rounded-full px-3 py-1.5 ${option === value ? 'bg-primary-500' : 'bg-background-100'}`}
           >
             <Text className={`text-sm font-medium ${option === value ? 'text-typography-0' : 'text-typography-700'}`}>{t(KEYS[option])}</Text>

@@ -119,6 +119,24 @@ describe('rg wrapper — native renderer', () => {
     expect(screen.getByTestId('mlrn-layer-standalone').props).toMatchObject({ source: 'composite', 'source-layer': 'poi', beforeId: 'labels' });
   });
 
+  it('leaves label text out of a style document without a font source, and keeps the icon', async () => {
+    const raster = { version: 8 as const, sources: {}, layers: [] };
+
+    const tree = (mapStyle: typeof raster & { glyphs?: string }) => (
+      <MapProvider config={config} colorScheme="light">
+        <MapView testID="map" mapStyle={mapStyle}>
+          <SymbolLayer id="stops-label" sourceID="stops" style={{ textField: ['get', 'label'], iconImage: 'pin' }} />
+        </MapView>
+      </MapProvider>
+    );
+
+    const { rerender } = await render(tree(raster));
+
+    expect(screen.getByTestId('mlrn-layer-stops-label').props.layout).toEqual({ 'icon-image': 'pin' });
+    await rerender(tree({ ...raster, glyphs: 'https://tiles.example/{fontstack}/{range}.pbf' }));
+    expect(screen.getByTestId('mlrn-layer-stops-label').props.layout).toMatchObject({ 'text-field': ['get', 'label'] });
+  });
+
   it('re-adds sources, layers and images after a style swap (styleRevision)', async () => {
     const tree = (scheme: 'light' | 'dark') => (
       <MapProvider config={config} colorScheme={scheme}>
@@ -130,6 +148,7 @@ describe('rg wrapper — native renderer', () => {
         </MapView>
       </MapProvider>
     );
+
     const { rerender } = await render(tree('light'));
     await act(() => screen.getByTestId('map').props.onDidFinishLoadingStyle());
     expect(mockMountCounts['source:route']).toBe(1);
@@ -156,6 +175,7 @@ describe('rg wrapper — native renderer', () => {
         </MapView>
       </MapProvider>
     );
+
     const { rerender } = await render(tree(0));
     await rerender(tree(1));
     expect(mockMountCounts['source:units']).toBe(2);

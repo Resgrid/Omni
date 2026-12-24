@@ -1,6 +1,6 @@
 import { type AssistantMessage, useIncidentAssistantStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
-import { Badge, BadgeText, HStack, Input, InputField, Pressable, ScrollRow, Spinner, Text, VStack } from '@resgrid/ui';
+import { Badge, BadgeText, CHIP_HIT_SLOP, HStack, Input, InputField, Pressable, ScrollRow, Spinner, Text, useThemeColors, VStack } from '@resgrid/ui';
 import { Send, Sparkles, Trash2 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -23,6 +23,7 @@ export interface AssistantSheetProps {
  * and a per-incident conversation. Shown only behind the department's `Ai.Assistant` flag; online only.
  */
 export const AssistantSheet: React.FC<AssistantSheetProps> = ({ isOpen, onClose, callId, isOnline }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const [question, setQuestion] = useState('');
   const messages = useIncidentAssistantStore((state) => state.messagesByCallId[callId] ?? EMPTY);
@@ -37,6 +38,7 @@ export const AssistantSheet: React.FC<AssistantSheetProps> = ({ isOpen, onClose,
   const submit = useCallback(
     (text: string) => {
       const trimmed = text.trim();
+
       if (!trimmed || isAsking || !isOnline) return;
       setQuestion('');
       void useIncidentAssistantStore.getState().ask(callId, trimmed);
@@ -58,7 +60,15 @@ export const AssistantSheet: React.FC<AssistantSheetProps> = ({ isOpen, onClose,
         <ScrollRow className="mb-2" testID="assistant-sheet-suggestions">
           <HStack space="sm">
             {suggestions.Questions.map((suggestion) => (
-              <Pressable key={suggestion} onPress={() => submit(suggestion)} disabled={!isOnline} accessibilityRole="button" accessibilityLabel={suggestion} className="rounded-full bg-background-100 px-4 py-2">
+              <Pressable
+                key={suggestion}
+                onPress={() => submit(suggestion)}
+                disabled={!isOnline}
+                accessibilityRole="button"
+                accessibilityLabel={suggestion}
+                hitSlop={CHIP_HIT_SLOP}
+                className="rounded-full bg-background-100 px-4 py-2"
+              >
                 <Text className="text-xs font-medium text-typography-800">{suggestion}</Text>
               </Pressable>
             ))}
@@ -68,7 +78,7 @@ export const AssistantSheet: React.FC<AssistantSheetProps> = ({ isOpen, onClose,
       {messages.length === 0 ? (
         <VStack className="items-center py-6" space="xs" testID="assistant-sheet-empty">
           <View>
-            <Sparkles size={32} color="#9ca3af" />
+            <Sparkles size={32} color={colors.token('typography-500')} />
           </View>
           <Text className="text-center text-sm text-typography-500">{t('incident_command.assistant_empty')}</Text>
         </VStack>
@@ -106,7 +116,7 @@ export const AssistantSheet: React.FC<AssistantSheetProps> = ({ isOpen, onClose,
             testID="assistant-sheet-input"
           />
         </Input>
-        <IconPress label={t('incident_command.assistant_send')} icon={Send} color="#2563eb" onPress={() => submit(question)} testID="assistant-sheet-send" />
+        <IconPress label={t('incident_command.assistant_send')} icon={Send} color={colors.primaryStrong} onPress={() => submit(question)} testID="assistant-sheet-send" />
       </HStack>
     </SheetForm>
   );

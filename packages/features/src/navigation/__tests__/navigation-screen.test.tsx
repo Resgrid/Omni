@@ -7,7 +7,7 @@ import { StatusProvider } from '@resgrid/features/status';
 import { encodePolyline, type LngLat, type NavigationRouteResult, parseNavRoute, resetNavigationServicesForTests, resetNavigationStoreForTests, setNavigationServices, useNavigationStore } from '@resgrid/navigation';
 import { useToastStore } from '@resgrid/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 
 import { findOnSceneStatus } from '../components/arrival-panels';
@@ -89,20 +89,22 @@ beforeEach(() => {
     },
   });
   jest.mocked(useLocalSearchParams).mockReturnValue({});
+  jest.mocked(useIsFocused).mockReturnValue(true);
   useUnitsStore.setState({ units: [], unitInfos: [], unitTypeStatuses: [] });
   useRoutesStore.setState({ instanceStops: [], stopDetails: [] });
 });
 
 afterEach(() => useToastStore.getState().clearToasts());
 
-const wrap = async () =>
-  render(
-    <NavigationHandoffProvider value={{ navigateTo, openExternal }}>
-      <StatusProvider activeUnitId="10">
-        <NavigationScreen />
-      </StatusProvider>
-    </NavigationHandoffProvider>
-  );
+const tree = () => (
+  <NavigationHandoffProvider value={{ navigateTo, openExternal }}>
+    <StatusProvider activeUnitId="10">
+      <NavigationScreen />
+    </StatusProvider>
+  </NavigationHandoffProvider>
+);
+
+const wrap = async () => render(tree());
 
 describe('navigation routes', () => {
   it('builds and reads /navigate links and hands a point over in memory', () => {
@@ -428,6 +430,11 @@ describe('NavigationScreen: a call’s route (Core M0322)', () => {
       expect(reachRouteStart).not.toHaveBeenCalled();
       expect(useNavigationStore.getState().activeLegIndex).toBe(0);
 
+      // Still standing there: the next fix does not bring the panel (and its countdown) straight back.
+      await act(async () => useNavigationStore.getState().handleFix(position(EAST[2], 0)));
+      expect(screen.queryByTestId('navigation-arrival-route-start-auto')).toBeNull();
+
+      await act(async () => useNavigationStore.getState().handleFix(position(EAST[1])));
       await act(async () => useNavigationStore.getState().handleFix(position(EAST[2], 0)));
       expect(screen.getByTestId('navigation-arrival-route-start-auto')).toHaveTextContent('navigation.arrival.route_start_auto:5');
       await act(async () => {
@@ -519,5 +526,51 @@ describe('NavigationScreen: a call’s route (Core M0322)', () => {
     await waitFor(() => expect(endRouteInstance).toHaveBeenCalled());
     expect(useNavigationStore.getState().status).toBe('arrived');
     expect(screen.getByTestId('navigation-arrival-route-end')).toBeTruthy();
+  });
+
+  // Unit's tab navigator keeps the screen mounted and swaps its params: each visit must follow what it was opened for.
+  describe('kept mounted between visits', () => {
+    const visit = async (rerender: Awaited<ReturnType<typeof wrap>>['rerender'], params: Record<string, string>) => {
+      jest.mocked(useIsFocused).mockReturnValue(false);
+      await rerender(tree());
+      jest.mocked(useLocalSearchParams).mockReturnValue(params);
+      jest.mocked(useIsFocused).mockReturnValue(true);
+      await rerender(tree());
+    };
+
+    it('guides to the next call it is opened for, not the first', async () => {
+      jest.mocked(useLocalSearchParams).mockReturnValue({ callId: '12' });
+      const { rerender } = await wrap();
+      await waitFor(() => expect(screen.getByTestId('navigation-session')).toBeTruthy());
+      await visit(rerender, { callId: '13' });
+      await waitFor(() => expect(toCall).toHaveBeenLastCalledWith(expect.objectContaining({ callId: 13 })));
+      expect(useNavigationStore.getState().destination).toMatchObject({ kind: 'call', callId: 13 });
+    });
+
+    it('starts again when it is opened for the call whose guidance was ended', async () => {
+      jest.mocked(useLocalSearchParams).mockReturnValue({ callId: '12' });
+      const { rerender } = await wrap();
+      await waitFor(() => expect(screen.getByTestId('navigation-session')).toBeTruthy());
+      await fireEvent.press(screen.getByTestId('navigation-trip-bar-end'));
+      await visit(rerender, { callId: '12' });
+      await waitFor(() => expect(screen.getByTestId('navigation-session')).toBeTruthy());
+      expect(toCall).toHaveBeenCalledTimes(2);
+    });
+
+    it('takes a point handed over on a later visit, and keeps guidance under way on a plain return', async () => {
+      jest.mocked(useLocalSearchParams).mockReturnValue({ callId: '12' });
+      const { rerender } = await wrap();
+      await waitFor(() => expect(screen.getByTestId('navigation-session')).toBeTruthy());
+      requestPointNavigation({ latitude: END[1], longitude: END[0], name: 'Hydrant' });
+      await visit(rerender, {});
+      await waitFor(() => expect(toPoint).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.getByTestId('navigation-session')).toBeTruthy());
+      await visit(rerender, {});
+      expect(screen.getByTestId('navigation-session')).toBeTruthy();
+      expect(toPoint).toHaveBeenCalledTimes(1);
+      requestPointNavigation({ latitude: START[1], longitude: START[0], name: 'Hospital' });
+      await visit(rerender, {});
+      await waitFor(() => expect(toPoint).toHaveBeenLastCalledWith(expect.objectContaining({ latitude: START[1], longitude: START[0] })));
+    });
   });
 });

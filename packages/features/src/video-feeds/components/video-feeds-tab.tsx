@@ -2,7 +2,7 @@ import { useCapability } from '@resgrid/config';
 import { useCallVideoFeedsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { CallVideoFeedResultData } from '@resgrid/models';
-import { Button, ButtonText, CustomBottomSheet, Loading, Text, useToast } from '@resgrid/ui';
+import { Button, ButtonText, CustomBottomSheet, Loading, Text, useToast, ZeroState } from '@resgrid/ui';
 import * as Clipboard from 'expo-clipboard';
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -27,6 +27,9 @@ export const VideoFeedsTab: React.FC<VideoFeedsTabProps> = ({ callId, canManage 
   const manage = canManage ?? capability === 'manage';
   const feeds = useCallVideoFeedsStore((state) => state.feedsByCall[callId] ?? EMPTY);
   const isLoading = useCallVideoFeedsStore((state) => state.loading.feeds === true);
+  // The error is one per screen, not per call: this call's feeds are known once a read of them has landed.
+  const isRead = useCallVideoFeedsStore((state) => callId in state.feedsByCall);
+  const error = useCallVideoFeedsStore((state) => state.errors.feeds ?? null);
   const fetchFeeds = useCallVideoFeedsStore((state) => state.fetchFeeds);
   const deleteFeed = useCallVideoFeedsStore((state) => state.deleteFeed);
   const [playing, setPlaying] = useState<CallVideoFeedResultData | null>(null);
@@ -55,6 +58,7 @@ export const VideoFeedsTab: React.FC<VideoFeedsTabProps> = ({ callId, canManage 
     const feed = deleting;
     setDeleting(null);
     const ok = await deleteFeed(feed.CallVideoFeedId, callId);
+
     if (ok) toast.success(t('video_feeds.delete_success'));
     else toast.error(t('video_feeds.delete_error'));
   };
@@ -78,6 +82,8 @@ export const VideoFeedsTab: React.FC<VideoFeedsTabProps> = ({ callId, canManage 
 
       {isLoading && feeds.length === 0 ? (
         <Loading text={t('video_feeds.loading')} />
+      ) : error && !isRead ? (
+        <ZeroState description={t(error.messageKey)} isError onRetry={() => fetchFeeds(callId, { bypassCache: true })} viewClassName="p-4" testID="video-feeds-error" />
       ) : feeds.length === 0 ? (
         <Text className="text-typography-600">{t('video_feeds.no_feeds')}</Text>
       ) : (

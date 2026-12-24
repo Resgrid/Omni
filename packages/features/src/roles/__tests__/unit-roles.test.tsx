@@ -3,7 +3,7 @@ import '../../status/__tests__/test-setup';
 import { usePersonnelStore, useUnitRolesStore, useUnitsStore } from '@resgrid/data';
 import { StatusProvider } from '@resgrid/features/status';
 import { type ActiveUnitRoleResultData, type PersonnelInfoResultData, type UnitResultData, type UnitRoleResultData } from '@resgrid/models';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
 
 import { UnitRolesSheet } from '../components/unit-roles-sheet';
@@ -47,7 +47,7 @@ describe('UnitRolesSheet', () => {
   beforeEach(() => {
     assignRoles.mockReset();
     useUnitsStore.setState({ units: [{ UnitId: 'u1', Name: 'Engine 1' } as UnitResultData] });
-    useUnitRolesStore.setState({ rolesByUnit: { u1: SEATS }, assignmentsByUnit: { u1: [assigned('driver', 'a')] }, roles: [], fetchAllForUnit: jest.fn(async () => undefined), assignRoles });
+    useUnitRolesStore.setState({ rolesByUnit: { u1: SEATS }, assignmentsByUnit: { u1: [assigned('driver', 'a')] }, roles: [], fetchAllForUnit: jest.fn(async () => true), assignRoles });
     usePersonnelStore.setState({ personnel: [person('a', 'Alex'), person('b', 'Blair', ['Captain'])], fetchPersonnel: jest.fn(async () => undefined) });
   });
 
@@ -81,6 +81,38 @@ describe('UnitRolesSheet', () => {
       })
     );
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('saves only on a crew read for this opening: a failed read asks for another instead of emptying the other seats', async () => {
+    let answer: (answered: boolean) => void = () => undefined;
+    const fetchAllForUnit = jest.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    useUnitRolesStore.setState({ assignmentsByUnit: {}, fetchAllForUnit });
+    await renderSheet();
+    await fireEvent.press(screen.getByTestId('role-assignment-officer', q));
+    await fireEvent.press(screen.getByTestId('role-user-b', q));
+    expect(screen.getByTestId('unit-roles-save', q)).toBeDisabled();
+    await fireEvent.press(screen.getByTestId('unit-roles-save', q));
+
+    await act(async () => answer(false));
+    expect(screen.getByTestId('unit-roles-load-error', q)).toHaveTextContent(/roles\.load_error/);
+    expect(screen.getByTestId('unit-roles-save', q)).toBeDisabled();
+    expect(assignRoles).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId('unit-roles-retry', q));
+    useUnitRolesStore.setState({ assignmentsByUnit: { u1: [assigned('driver', 'a')] } });
+    await act(async () => answer(true));
+    expect(screen.queryByTestId('unit-roles-load-error', q)).toBeNull();
+    await fireEvent.press(screen.getByTestId('unit-roles-save', q));
+    // The pick made meanwhile is kept, and the driver the retry read is not unseated.
+    await waitFor(() =>
+      expect(assignRoles).toHaveBeenCalledWith({
+        UnitId: 'u1',
+        Roles: [
+          { RoleId: 'driver', UserId: 'a', Name: '' },
+          { RoleId: 'officer', UserId: 'b', Name: '' },
+        ],
+      })
+    );
   });
 
   it('keeps the picks and shows the error when the save fails', async () => {

@@ -125,6 +125,16 @@ describe('protocols store', () => {
     expect(useProtocolsStore.getState().protocolDetailsById['3']).toMatchObject({ Id: '3' });
   });
 
+  it('reads an opened protocol again, and answers with the stored copy when the server cannot be reached', async () => {
+    jest.mocked(getProtocol).mockResolvedValueOnce(detailAnswer(wireProtocol('3', { ProtocolText: 'old' })));
+    await useProtocolsStore.getState().fetchProtocol('3');
+    jest.mocked(getProtocol).mockResolvedValueOnce(detailAnswer(wireProtocol('3', { ProtocolText: 'revised' })));
+    await useProtocolsStore.getState().fetchProtocol('3');
+    expect(useProtocolsStore.getState().protocolDetailsById['3']).toMatchObject({ ProtocolText: 'revised' });
+    jest.mocked(getProtocol).mockRejectedValueOnce(new Error('offline'));
+    await expect(useProtocolsStore.getState().fetchProtocol('3')).resolves.toMatchObject({ ProtocolText: 'revised' });
+  });
+
   it('a not_found detail keeps nothing (the page keeps showing the listed copy)', async () => {
     jest.mocked(getAllProtocols).mockResolvedValue(listAnswer([wireProtocol('4')]));
     await useProtocolsStore.getState().fetchProtocols();

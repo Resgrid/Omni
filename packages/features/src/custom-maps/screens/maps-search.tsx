@@ -1,7 +1,7 @@
 import { type MapFeatureSearchScope, useCustomMapsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { MapFeatureResultData } from '@resgrid/models';
-import { HStack, Input, InputField, InputIcon, InputSlot, Loading, Pressable, ScreenHeader, ScrollView, Text, View, VStack, ZeroState } from '@resgrid/ui';
+import { CHIP_HIT_SLOP, HStack, Input, InputField, InputIcon, InputSlot, Loading, Pressable, ScreenHeader, ScrollView, Text, View, VStack, ZeroState } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { Building2, Map as MapIcon, Search } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -45,10 +45,13 @@ export default function MapsSearchScreen() {
 
   const search = useCallback((text: string, nextScope: MapFeatureSearchScope) => {
     if (timer.current) clearTimeout(timer.current);
+
     if (!text.trim()) {
       useCustomMapsStore.getState().clearMapSearch();
+
       return;
     }
+
     timer.current = setTimeout(() => void useCustomMapsStore.getState().searchMapFeatures(text, nextScope), MAP_SEARCH_DEBOUNCE_MS);
   }, []);
 
@@ -61,6 +64,7 @@ export default function MapsSearchScreen() {
 
   const open = (item: MapFeatureResultData) => {
     const href = searchResultRoute(item);
+
     if (href) router.push(href);
   };
 
@@ -93,6 +97,7 @@ export default function MapsSearchScreen() {
               onPress={() => changeScope(option.value)}
               accessibilityRole="button"
               accessibilityState={{ selected: scope === option.value }}
+              hitSlop={CHIP_HIT_SLOP}
               className={`rounded-full border px-3 py-1 ${scope === option.value ? 'border-primary-500 bg-primary-50' : 'border-outline-200 bg-background-0'}`}
               testID={`maps-search-scope-${option.value}`}
             >
@@ -108,6 +113,7 @@ export default function MapsSearchScreen() {
         ) : null}
         {results.map((item) => {
           const indoor = item.FeatureType === 'indoor_zone';
+
           return (
             <Pressable key={`${item.FeatureType}:${item.Id}`} onPress={() => open(item)} accessibilityRole="button" testID={`maps-search-result-${item.Id}`}>
               <HStack space="md" className="mb-2 items-center rounded-xl border border-outline-200 bg-background-0 p-3">

@@ -8,7 +8,7 @@ import { type DataError, toDataError } from '../core/errors';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
 import { registerDataStoreReset } from '../core/reset';
 import { getDataApiContext, getDataLogger } from '../core/runtime';
-import { cacheOptions, createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
+import { cacheOptions, createSliceRunner, emptySliceMeta, type FetchOptions, isSliceFresh, type SliceMeta, type SliceRunner } from '../core/slices';
 
 type PoisSlice = 'pois' | 'destinationPois' | 'poiTypes' | 'detail' | 'capabilities' | 'destinationRules';
 
@@ -53,10 +53,11 @@ export interface SuggestedDestinationsQuery {
 }
 
 export interface PoisState extends PoisData {
-  /** Skips when already loaded unless `bypassCache` (Dispatch). */
+  /** Skips when read within the last minute unless `bypassCache`; an older copy stays on screen while it is read again. */
   fetchPois: (options?: FetchOptions) => Promise<void>;
   fetchDestinationPois: (options?: FetchOptions) => Promise<void>;
   fetchPoiTypes: (options?: FetchOptions) => Promise<void>;
+  /** Always asks the server (the stored copy shows meanwhile); answers with the stored copy when it cannot be reached. */
   fetchPoi: (poiId: number, options?: FetchOptions) => Promise<PoiResultData | null>;
   fetchPoiCapabilities: (options?: FetchOptions) => Promise<void>;
   /** Skips when already loaded unless `bypassCache`; keeps the last copy when the server cannot answer. */
@@ -103,6 +104,16 @@ const laterSaveOf = (poi: PoiResultData, readStartedAt: number): PoiResultData =
   return saved && saved.write > readStartedAt ? saved.poi : poi;
 };
 
+/** How long a loaded list is shown without asking again: whether a hospital is open or on diversion changes during a shift. */
+const POIS_MAX_AGE_MS = 60_000;
+
+/** The opened POIs' own copies, brought up to a list just read: they win over the lists, so they must not outlive it. */
+const withListed = (details: Record<number, PoiResultData>, listed: readonly PoiResultData[]): Record<number, PoiResultData> => {
+  const updated = listed.filter((poi) => poi.PoiId in details);
+
+  return updated.length === 0 ? details : { ...details, ...Object.fromEntries(updated.map((poi) => [poi.PoiId, poi])) };
+};
+
 const initialData = (): PoisData => ({ ...emptySliceMeta<PoisSlice>(), pois: [], destinationPois: [], poiTypes: [], poiDetailsById: {}, poiCapabilities: [], destinationRules: null });
 
 let runner: SliceRunner<PoisSlice, PoisState>;
@@ -116,22 +127,38 @@ export const usePoisStore = create<PoisState>()(
         ...initialData(),
 
         fetchPois: async (options) => {
-          if (!options?.bypassCache && get().pois.length > 0) return;
+          const isRevalidation = !options?.bypassCache && get().pois.length > 0;
+
+          if (isRevalidation && isSliceFresh(get(), 'pois', POIS_MAX_AGE_MS)) return;
           const readStartedAt = availabilityWrites;
+
           await runner.run(
             'pois',
-            async () => unwrapList(await getPois(getDataApiContext(), {}, cacheOptions(options))),
-            (pois) => ({ pois: withLaterSaves(pois, readStartedAt) })
+            async () => unwrapList(await getPois(getDataApiContext(), {}, { forceRefresh: isRevalidation || options?.bypassCache === true })),
+            (listed, state) => {
+              const pois = withLaterSaves(listed, readStartedAt);
+
+              return { pois, poiDetailsById: withListed(state.poiDetailsById, pois) };
+            },
+            { silent: isRevalidation }
           );
         },
 
         fetchDestinationPois: async (options) => {
-          if (!options?.bypassCache && get().destinationPois.length > 0) return;
+          const isRevalidation = !options?.bypassCache && get().destinationPois.length > 0;
+
+          if (isRevalidation && isSliceFresh(get(), 'destinationPois', POIS_MAX_AGE_MS)) return;
           const readStartedAt = availabilityWrites;
+
           await runner.run(
             'destinationPois',
-            async () => unwrapList(await getPois(getDataApiContext(), { destinationOnly: true }, cacheOptions(options))),
-            (destinationPois) => ({ destinationPois: withLaterSaves(destinationPois, readStartedAt) })
+            async () => unwrapList(await getPois(getDataApiContext(), { destinationOnly: true }, { forceRefresh: isRevalidation || options?.bypassCache === true })),
+            (listed, state) => {
+              const destinationPois = withLaterSaves(listed, readStartedAt);
+
+              return { destinationPois, poiDetailsById: withListed(state.poiDetailsById, destinationPois) };
+            },
+            { silent: isRevalidation }
           );
         },
 
@@ -144,16 +171,13 @@ export const usePoisStore = create<PoisState>()(
           );
         },
 
-        fetchPoi: async (poiId, options) => {
+        fetchPoi: async (poiId) => {
           const cached = get().poiDetailsById[poiId] ?? get().pois.find((poi) => poi.PoiId === poiId);
-
-          if (cached && !options?.bypassCache) return cached;
-
           const readStartedAt = availabilityWrites;
 
           const result = await runner.run(
             'detail',
-            async () => unwrapItem(await getPoi(getDataApiContext(), { poiId }, cacheOptions(options))),
+            async () => unwrapItem(await getPoi(getDataApiContext(), { poiId }, { forceRefresh: true })),
             (poi, state) => (poi ? { poiDetailsById: { ...state.poiDetailsById, [poiId]: laterSaveOf(poi, readStartedAt) } } : {}),
             { flightKey: `detail:${poiId}` }
           );

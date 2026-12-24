@@ -25,6 +25,7 @@ interface ProtocolsData extends SliceMeta<ProtocolsSlice> {
 
 export interface ProtocolsState extends ProtocolsData {
   fetchProtocols: (options?: FetchOptions) => Promise<void>;
+  /** Always asks the server (the stored copy shows meanwhile); answers with the stored copy when it cannot be reached. */
   fetchProtocol: (protocolId: string, options?: FetchOptions) => Promise<CallProtocolsResultData | null>;
   /** A version's content in the reader's language (`locale`, else the source); the persisted copy when the read fails. */
   fetchVersionContent: (protocolVersionId: string, options?: FetchOptions & { locale?: string }) => Promise<ProtocolVersionContentData | null>;
@@ -130,10 +131,8 @@ export const useProtocolsStore = create<ProtocolsState>()(
             { trailing: options?.bypassCache === true }
           );
         },
-        fetchProtocol: async (protocolId, options) => {
+        fetchProtocol: async (protocolId) => {
           const cached = get().protocolDetailsById[protocolId];
-
-          if (cached && !options?.bypassCache) return cached;
           let ticket = 0;
 
           const result = await runner.run(

@@ -31,8 +31,8 @@ export interface RunOptions {
   /** Do not flip the loading flag (poll rounds, background prefetch). */
   silent?: boolean;
   /**
-   * Race-guard lane; defaults to the flight key, or the slice key without one. The newest request in a lane wins and older
-   * answers in it are dropped. Fetches stored per id each have their own flight key, so ids loaded together never drop each
+   * Race-guard lane; defaults to the flight key, or the slice key without one. The choice asked for last in a lane wins and
+   * answers for another one are dropped, also when it was picked before and shares the request still out for it. Fetches stored per id each have their own flight key, so ids loaded together never drop each
    * other. Fetches with different flight keys that replace one shared field (a date range, the open route) name the slice
    * as their lane, so a slower answer for the earlier choice cannot land over the later one.
    */
@@ -56,12 +56,13 @@ const metaPatch = <K extends string, S extends SliceMeta<K>>(state: S, key: K, p
 
 /**
  * Runs fetches for a store's slices with loading/error bookkeeping, de-duplication, a race guard per lane
- * (the newest request in a lane wins — Dispatch video-feed guard, Unit records guards; see `RunOptions.raceKey`) and a
+ * (the choice asked for last in a lane wins — Dispatch video-feed guard, Unit records guards; see `RunOptions.raceKey`) and a
  * generation guard so a response that lands after sign-out is dropped.
  */
 export function createSliceRunner<K extends string, S extends SliceMeta<K>>(storeName: string, set: SetState<S>): SliceRunner<K, S> {
   let generation = 0;
-  const sequences = new Map<string, number>();
+  /** The flight each lane shows: set when it is asked for, so going back to a choice that is still loading counts as newest. */
+  const wanted = new Map<string, string>();
   const flights = createKeyedFlight();
 
   return {
@@ -69,15 +70,17 @@ export function createSliceRunner<K extends string, S extends SliceMeta<K>>(stor
       // The generation of the call, not of the moment the read starts: a trailing read queued before sign-out (or a reset)
       // starts after it, and must settle as stale without reading anything for the next session.
       const startedIn = generation;
+      const flight = options.flightKey ?? key;
+      const lane = options.raceKey ?? flight;
+      const isCurrent = (): boolean => startedIn === generation && wanted.get(lane) === flight;
+
+      wanted.set(lane, flight);
 
       return flights.run<SliceResult<T>>(
-        options.flightKey ?? key,
+        flight,
         async () => {
-          if (startedIn !== generation) return { ok: false, stale: true };
-          const lane = options.raceKey ?? options.flightKey ?? key;
-          const sequence = (sequences.get(lane) ?? 0) + 1;
-          sequences.set(lane, sequence);
-          const isCurrent = (): boolean => startedIn === generation && sequences.get(lane) === sequence;
+          // A trailing read queued for a choice the lane has since left reads nothing.
+          if (!isCurrent()) return { ok: false, stale: true };
           if (!options.silent) set((state) => metaPatch(state, key, { loading: true, error: null }));
           try {
             const value = await fetcher();
@@ -97,7 +100,7 @@ export function createSliceRunner<K extends string, S extends SliceMeta<K>>(stor
     },
     invalidate() {
       generation++;
-      sequences.clear();
+      wanted.clear();
       flights.clear();
     },
     generation: () => generation,

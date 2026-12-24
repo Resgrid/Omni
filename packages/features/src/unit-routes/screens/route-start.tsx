@@ -6,7 +6,7 @@ import { routePlansRoutes } from '@resgrid/features/route-plans/routes';
 import { useStatusContext } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import type { RouteStopResultData } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, Divider, HStack, Loading, Pressable, ScreenHeader, ScrollView, Text, useFormFactor, useToast, View, VStack, ZeroState } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, Divider, HStack, Loading, Pressable, ScreenHeader, ScrollView, Text, useFormFactor, useThemeColors, useToast, View, VStack, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Clock, Eye, History, Info, MapPin, Navigation, Play, Route, Truck, User } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -31,6 +31,7 @@ export interface RouteStartScreenProps {
  * needs the server (it creates the instance).
  */
 export default function RouteStartScreen({ planId: planIdProp, renderMap }: RouteStartScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const toast = useToast();
@@ -127,7 +128,7 @@ export default function RouteStartScreen({ planId: planIdProp, renderMap }: Rout
             {stop.Address ? (
               <HStack space="xs" className="items-center">
                 <View>
-                  <MapPin size={12} color="#9ca3af" />
+                  <MapPin size={12} color={colors.token('typography-500')} />
                 </View>
                 <Text className="flex-1 text-sm text-typography-600">{stop.Address}</Text>
               </HStack>
@@ -137,7 +138,7 @@ export default function RouteStartScreen({ planId: planIdProp, renderMap }: Rout
             {stop.EstimatedDwellMinutes && stop.EstimatedDwellMinutes > 0 ? (
               <HStack space="xs" className="items-center">
                 <View>
-                  <Clock size={12} color="#9ca3af" />
+                  <Clock size={12} color={colors.token('typography-500')} />
                 </View>
                 <Text className="text-xs text-typography-500">{`${t('routes.dwell_time')}: ${t('unit_routes.duration_minutes', { minutes: stop.EstimatedDwellMinutes })}`}</Text>
               </HStack>
@@ -147,7 +148,7 @@ export default function RouteStartScreen({ planId: planIdProp, renderMap }: Rout
               <Pressable onPress={() => pushRoutePath(router, unitRoutesRoutes.stopContact(stop.RouteStopId))} accessibilityRole="button" testID={`route-start-contact-${stop.RouteStopId}`}>
                 <HStack space="xs" className="items-center py-1">
                   <View>
-                    <User size={12} color="#2563eb" />
+                    <User size={12} color={colors.primaryStrong} />
                   </View>
                   <Text className="text-xs font-medium text-primary-600">{stop.ContactName || t('routes.view_contact')}</Text>
                 </HStack>
@@ -176,11 +177,11 @@ export default function RouteStartScreen({ planId: planIdProp, renderMap }: Rout
                 testID="route-start-preview"
                 className="p-2"
               >
-                <Eye size={20} color="#2563eb" />
+                <Eye size={20} color={colors.primaryStrong} />
               </Pressable>
             ) : null}
             <Pressable onPress={() => pushRoutePath(router, unitRoutesRoutes.history(plan.RoutePlanId))} accessibilityRole="button" accessibilityLabel={t('routes.history')} testID="route-start-history" className="p-2">
-              <History size={20} color="#2563eb" />
+              <History size={20} color={colors.primaryStrong} />
             </Pressable>
           </HStack>
         }
@@ -198,7 +199,7 @@ export default function RouteStartScreen({ planId: planIdProp, renderMap }: Rout
             {plan.Description ? <Text className="text-sm text-typography-600">{plan.Description}</Text> : null}
             <HStack space="xs" className="items-center">
               <View>
-                <Truck size={14} color={unitName ? '#3b82f6' : '#9ca3af'} />
+                <Truck size={14} color={unitName ? colors.primaryStrong : colors.token('typography-500')} />
               </View>
               <Text className={`text-sm font-medium ${unitName ? 'text-primary-600' : 'text-typography-400'}`}>{unitName || t('routes.unassigned')}</Text>
             </HStack>
@@ -242,7 +243,7 @@ export default function RouteStartScreen({ planId: planIdProp, renderMap }: Rout
             ) : (
               <>
                 <View style={styles.buttonIcon}>
-                  <Play size={18} color="#ffffff" />
+                  <Play size={18} color={colors.textInverse} />
                 </View>
                 <ButtonText>{t('routes.start_route')}</ButtonText>
               </>
@@ -253,7 +254,7 @@ export default function RouteStartScreen({ planId: planIdProp, renderMap }: Rout
         <View className="border-t border-outline-200 bg-background-0 px-4 py-4">
           <Button size="xl" onPress={openRunning} testID="route-start-open-active" style={{ minHeight: isElectron || isDesktop ? 64 : 52 }}>
             <View style={styles.buttonIcon}>
-              <Route size={18} color="#ffffff" />
+              <Route size={18} color={colors.textInverse} />
             </View>
             <ButtonText>{t('routes.active_route')}</ButtonText>
           </Button>

@@ -7,7 +7,7 @@ import path from 'path';
 import React from 'react';
 
 import { LinkedCallModal } from '../components/call-form/form-pickers';
-import { callDisplayName, callDisplayText, revealedCallText } from '../lib/call-display';
+import { attachmentName, callDisplayName, callDisplayText, displayText, revealedCallText } from '../lib/call-display';
 import { makeCall } from './test-utils';
 
 const LABEL = 'Protected';
@@ -25,6 +25,15 @@ describe('call display text (Advanced Data Protection)', () => {
     expect(callDisplayName(call, LABEL)).toBe(LABEL);
     expect(callDisplayText(call, 'Nature', LABEL)).toBe(LABEL);
     expect(revealedCallText(call, 'Address')).toBeNull();
+  });
+
+  it('labels a withheld part of a call that has no list of withheld fields: activity text, attachment names', () => {
+    expect(displayText('On scene', LABEL)).toBe('On scene');
+    expect(displayText('REDACTED', LABEL)).toBe(LABEL);
+    expect(attachmentName({ Name: 'Floor plan', FileName: 'plan.pdf' }, LABEL)).toBe('Floor plan');
+    expect(attachmentName({ Name: '', FileName: 'plan.pdf' }, LABEL)).toBe('plan.pdf');
+    expect(attachmentName({ Name: 'REDACTED', FileName: 'REDACTED' }, LABEL)).toBe(LABEL);
+    expect(attachmentName({}, LABEL)).toBe('');
   });
 
   it('falls back to the sentinel when the payload carries no RedactedFields list', () => {
@@ -77,7 +86,8 @@ const RAW_CALL_FIELD = /\b[A-Za-z_$]*[cC]all\??\.(Name|Nature|Address|CallName|C
 
 const ALLOWED_RAW_READS = new Map(
   Object.entries({
-    'calls/lib/call-form.ts': { count: 8, reason: 'the edit form starts from the stored value, checks which fields ADP withheld and keeps the stored rich-text nature' },
+    'calls/lib/call-form.ts': { count: 5, reason: 'the edit form starts from the stored value and keeps the stored rich-text nature' },
+    'calls/lib/withheld-fields.ts': { count: 3, reason: 'checks which fields ADP withheld' },
     'calls/lib/dispatch-selection.ts': { count: 3, reason: 'the add-resources EditCall request echoes the stored value' },
     'calls/lib/call-filters.ts': { count: 3, reason: 'search matching, not display' },
     'call-queues/lib/archived-calls.ts': { count: 3, reason: 'search matching, not display' },

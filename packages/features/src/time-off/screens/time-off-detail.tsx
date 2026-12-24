@@ -1,13 +1,14 @@
 import { isRedactedValue } from '@resgrid/auth';
 import { formatUtcInDepartmentTime, sortByUtcTime } from '@resgrid/core/utils/dates';
 import { downloadTimeOffFile, useTimeOffStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui';
 import { ProtectedLabel } from '@resgrid/features/data-protection';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { FileList } from '@resgrid/features/protocols';
 import { useTranslation } from '@resgrid/i18n';
 import { type TimeOffRequestDetailResultData, TimeOffRequestState } from '@resgrid/models';
 import { Badge, BadgeText, Button, ButtonSpinner, ButtonText, HStack, KeyboardAwareScrollView, Loading, ScreenHeader, Text, View, VStack, ZeroState } from '@resgrid/ui';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { CalendarOff } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -18,7 +19,7 @@ import { TimeOffGate } from '../components/time-off-gate';
 import { memberActionsFor, timeOffActionKey, TimeOffTypeDot } from '../components/time-off-row';
 import { type TimeOffActionKind, useTimeOffAction } from '../hooks/use-time-off-action';
 import { formatTimeOffDates, formatTimeOffHours, timeOffHistoryKey, timeOffStateAction, timeOffStateKey, timeOffTypeLabel } from '../lib/time-off-format';
-import { readTimeOffParam } from '../routes';
+import { readTimeOffParam, timeOffRoutes } from '../routes';
 
 export interface TimeOffDetailScreenProps {
   /** Defaults to the `id` route param (`/shifts/time-off/[id]`, a deep link or a list row). */
@@ -218,7 +219,6 @@ const DetailBody: React.FC<{ detail: TimeOffRequestDetailResultData }> = ({ deta
 
 function TimeOffDetailContent({ id }: { id: number }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const detail = useTimeOffStore((state) => state.detailsById[String(id)] ?? null);
   const missing = useTimeOffStore((state) => state.missingIds[String(id)] === true);
   const loading = useTimeOffStore((state) => state.loading.detail === true);
@@ -236,7 +236,7 @@ function TimeOffDetailContent({ id }: { id: number }) {
 
   return (
     <View style={styles.fill} className="bg-background-0" testID="time-off-detail-screen">
-      <ScreenHeader title={t('time_off.detail.title')} onBack={() => router.back()} testID="time-off-detail-header" />
+      <ScreenHeader title={t('time_off.detail.title')} onBack={() => goBackOr(timeOffRoutes.list())} testID="time-off-detail-header" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {detail ? (
           <DetailBody detail={detail} />
@@ -259,7 +259,6 @@ function TimeOffDetailContent({ id }: { id: number }) {
  */
 export default function TimeOffDetailScreen({ requestId }: TimeOffDetailScreenProps) {
   const { t } = useTranslation();
-  const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = requestId ?? readTimeOffParam(params.id);
 
@@ -269,7 +268,7 @@ export default function TimeOffDetailScreen({ requestId }: TimeOffDetailScreenPr
         <TimeOffDetailContent id={id} />
       ) : (
         <View style={styles.fill} className="bg-background-0">
-          <ScreenHeader title={t('time_off.detail.title')} onBack={() => router.back()} />
+          <ScreenHeader title={t('time_off.detail.title')} onBack={() => goBackOr(timeOffRoutes.list())} />
           <ZeroState isError icon={CalendarOff} heading={t('time_off.detail.not_found')} testID="time-off-detail-invalid" />
         </View>
       )}

@@ -25,6 +25,8 @@ export interface FeatureNavEntry {
   requiresModule?: FeatureModuleId;
   /** Count badge beside the entry (the shell's `NavEntry.badge`). */
   badge?: NavBadge;
+  /** Whether the screen stays mounted after Back in a tabs shell (the shell's `NavEntry.staysMounted`). */
+  staysMounted?: boolean;
 }
 
 /** "My certifications"; the detail and edit screens are reached from the list. */

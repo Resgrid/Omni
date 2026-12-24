@@ -1,4 +1,5 @@
 import { useTerm } from '@resgrid/auth';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import type { CalendarItemResultData } from '@resgrid/models';
 import { Button, ButtonText, Heading, HStack, Text, useThemeColors, VStack } from '@resgrid/ui';
@@ -26,14 +27,18 @@ const DEFAULT_DOT = '#3B82F6';
 /** Marks every day an item covers (multi-day and all-day included) with a dot in the item's type colour. */
 export function buildMarkedDates(items: readonly CalendarItemResultData[], selectedDate: string | null, selectedColor: string): MarkedDates {
   const marked: MarkedDates = {};
+
   for (const item of items) {
     const dot = { key: item.CalendarItemId, color: item.TypeColor || DEFAULT_DOT };
+
     for (const day of itemDays(item)) {
       const entry = marked[day] ?? { marked: true, dots: [] };
       marked[day] = { ...entry, marked: true, dots: [...(entry.dots ?? []), dot] };
     }
   }
+
   if (selectedDate) marked[selectedDate] = { ...(marked[selectedDate] ?? {}), selected: true, selectedColor };
+
   return marked;
 }
 
@@ -45,7 +50,8 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({ items, selectedDat
   const { t, i18n } = useTranslation();
   const colors = useThemeColors();
   const title = useTerm('module.calendar', t('calendar.title'));
-  const [visibleMonth, setVisibleMonth] = useState(() => `${todayKey().slice(0, 7)}-01`);
+  const timeZone = useDepartmentTimeZone();
+  const [visibleMonth, setVisibleMonth] = useState(() => `${todayKey(timeZone).slice(0, 7)}-01`);
   // react-native-calendars reads `current` only when it mounts: "Today" from another month remounts the grid on it.
   const [gridKey, setGridKey] = useState(0);
   const markedDates = useMemo(() => buildMarkedDates(items, selectedDate, colors.primary), [colors.primary, items, selectedDate]);
@@ -84,13 +90,15 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({ items, selectedDat
   };
 
   const goToToday = () => {
-    const today = todayKey();
+    const today = todayKey(timeZone);
     const month = `${today.slice(0, 7)}-01`;
+
     if (month !== visibleMonth) {
       setVisibleMonth(month);
       setGridKey((key) => key + 1);
       onMonthChange(Number(today.slice(0, 4)), Number(today.slice(5, 7)));
     }
+
     onSelectDate(today);
   };
 

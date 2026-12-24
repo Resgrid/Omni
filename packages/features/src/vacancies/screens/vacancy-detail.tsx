@@ -1,9 +1,10 @@
 import { useVacanciesStore, type VacancyActionOutcome } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { type VacancyCampaignData, type VacancyDetailData, type VacancyOfferData, VacancyOfferStatus } from '@resgrid/models';
 import { Badge, BadgeText, Button, ButtonText, HStack, KeyboardAwareScrollView, Loading, ScreenHeader, showToast, Text, View, VStack, ZeroState } from '@resgrid/ui';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { CalendarPlus } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -27,7 +28,7 @@ import {
   vacancyStatusAction,
   vacancyStatusKey,
 } from '../lib/vacancy-format';
-import { readVacancyParam } from '../routes';
+import { readVacancyParam, vacancyRoutes } from '../routes';
 
 export interface VacancyDetailScreenProps {
   /** Tests and embedding pass the id; the route reads `[id]`. */
@@ -171,7 +172,6 @@ const DetailBody: React.FC<{ detail: VacancyDetailData; onStart: () => void; onR
 
 function VacancyDetailContent({ id }: { id: number }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const detail = useVacanciesStore((state) => state.detailsById[String(id)] ?? null);
   const missing = useVacanciesStore((state) => state.missingIds[String(id)] === true);
   const loading = useVacanciesStore((state) => state.loading.detail === true);
@@ -214,7 +214,7 @@ function VacancyDetailContent({ id }: { id: number }) {
 
   return (
     <View style={styles.fill} className="bg-background-0" testID="vacancy-detail-screen">
-      <ScreenHeader title={t('vacancies.details_title')} onBack={() => router.back()} testID="vacancy-detail-header" />
+      <ScreenHeader title={t('vacancies.details_title')} onBack={() => goBackOr(vacancyRoutes.list())} testID="vacancy-detail-header" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {detail ? (
           <DetailBody detail={detail} onStart={() => setPreviewing(true)} onReason={setReasonAction} />
@@ -239,7 +239,6 @@ function VacancyDetailContent({ id }: { id: number }) {
  */
 export default function VacancyDetailScreen({ vacancyId }: VacancyDetailScreenProps) {
   const { t } = useTranslation();
-  const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = vacancyId ?? readVacancyParam(params.id);
 
@@ -249,7 +248,7 @@ export default function VacancyDetailScreen({ vacancyId }: VacancyDetailScreenPr
         <VacancyDetailContent id={id} />
       ) : (
         <View style={styles.fill} className="bg-background-0">
-          <ScreenHeader title={t('vacancies.details_title')} onBack={() => router.back()} />
+          <ScreenHeader title={t('vacancies.details_title')} onBack={() => goBackOr(vacancyRoutes.list())} />
           <ZeroState isError icon={CalendarPlus} heading={t('vacancies.error.not_found')} testID="vacancy-detail-invalid" />
         </View>
       )}

@@ -41,9 +41,12 @@ export interface OutboxEvent<T = unknown> {
  * - `permanent` — the server refused the payload (4xx): dead-letter now.
  * - `retry` — server/transient failure (5xx, 408, 429): back off, dead-letter after max attempts.
  * - `network` — the request never got an answer: back off without spending the attempt budget, stop the pass.
+ * - `timeout` — no answer in time. Offline it is `network`. Online it may be this one write (a large upload, a slow save),
+ *   so it backs off longer each time, still without spending the attempt budget, and the pass goes on to writes that do not
+ *   wait for it; several in a row mean the connection, and stop the pass.
  * - `auth` — 401: stop the pass so auth can refresh; the event stays pending.
  */
-export type OutboxErrorClass = 'retry' | 'permanent' | 'network' | 'auth';
+export type OutboxErrorClass = 'retry' | 'permanent' | 'network' | 'timeout' | 'auth';
 
 export interface SendContext {
   /** Same as `event.id`; pass it as the idempotency key / client GUID. */

@@ -10,11 +10,15 @@ import { Segments } from './operations-layout';
 /** "Crew: Engine 41", "My time", "Whole deployment"… for a scope. */
 export const useScopeLabel = (): ((deployment: Deployment, scope: TimeScope | null) => string) => {
   const { t } = useTranslation();
+
   return useCallback(
     (deployment: Deployment, scope: TimeScope | null) => {
       if (!scope) return '';
+
       if (scope.kind === 'deployment') return t('operations.scope.deployment');
+
       if (scope.kind === 'individual' && scope.personnelId === deployment.TimeAccess?.PersonnelId) return t('operations.scope.mine');
+
       return scope.kind === 'crew' ? t('operations.scope.crew', { name: scopeName(deployment, scope) }) : t('operations.scope.individual', { name: scopeName(deployment, scope) });
     },
     [t]
@@ -34,14 +38,17 @@ export interface ScopePickerProps {
  */
 export const ScopePicker: React.FC<ScopePickerProps> = ({ deployment, scopes, current, onPick }) => {
   const label = useScopeLabel();
+
   if (scopes.length < 2) return null;
   const byKey = new Map(scopes.map((scope) => [scopeKey(scope), scope]));
+
   return (
     <Segments
       options={scopes.map((scope) => ({ value: scopeKey(scope), label: label(deployment, scope), testID: `operations-scope-${scopeKey(scope)}` }))}
       value={scopeKey(current) || null}
       onChange={(key) => {
         const scope = byKey.get(key);
+
         if (scope) onPick(scope);
       }}
     />
@@ -59,13 +66,14 @@ const ReportRow: React.FC<{ deployment: Deployment; report: TimeReport; selected
   const { t } = useTranslation();
   const label = useScopeLabel();
   const title = `${documentNumberLabel(reportNumberText(report))} · ${label(deployment, reportScope(report))}`;
+
   return (
     <Pressable
       onPress={() => onOpen(report)}
       accessibilityRole="button"
       accessibilityLabel={title}
       testID={testID}
-      className={compact ? 'py-1' : `mb-2 rounded-lg border p-2 ${selected ? 'border-primary-500' : 'border-outline-200'}`}
+      className={compact ? 'min-h-11 justify-center py-1' : `mb-2 rounded-lg border p-2 ${selected ? 'border-primary-500' : 'border-outline-200'}`}
     >
       {compact ? (
         <Text size="sm" className="text-primary-600">{`${dateOf(report.ReportDate)} · ${title}`}</Text>
@@ -89,7 +97,9 @@ const ReportRow: React.FC<{ deployment: Deployment; report: TimeReport; selected
 /** Every live report on the day (managers and approvers): who it covers, its status and hours. */
 export const DayReports: React.FC<{ deployment: Deployment; reports: TimeReport[]; openId: string | null; onOpen: (report: TimeReport) => void }> = ({ deployment, reports, openId, onOpen }) => {
   const { t } = useTranslation();
+
   if (reports.length === 0) return null;
+
   return (
     <View testID="operations-day-reports">
       <Text className="mb-1 font-semibold text-typography-900">{t('operations.time.dayReports')}</Text>
@@ -103,7 +113,9 @@ export const DayReports: React.FC<{ deployment: Deployment; reports: TimeReport[
 /** Submitted reports on any day, oldest first: the approver's queue for this deployment. */
 export const AwaitingApproval: React.FC<{ deployment: Deployment; reports: TimeReport[]; onOpen: (report: TimeReport) => void }> = ({ deployment, reports, onOpen }) => {
   const { t } = useTranslation();
+
   if (reports.length === 0) return null;
+
   return (
     <View className="rounded-lg bg-background-50 p-3" testID="operations-awaiting-approval">
       <Text className="font-semibold text-typography-900">{t('operations.time.awaitingApproval', { count: reports.length })}</Text>

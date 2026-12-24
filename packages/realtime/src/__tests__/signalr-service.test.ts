@@ -1,7 +1,7 @@
 import { addLogListener, logger } from '@resgrid/core/logging/logger';
 import type { LogRecord } from '@resgrid/core/logging/types';
 
-import { reconnectDelayForAttempt, SIGNALR_MAX_RECONNECT_ATTEMPTS, SIGNALR_SERVER_TIMEOUT_MS } from '../constants';
+import { reconnectDelayForAttempt, SIGNALR_MAX_RECONNECT_ATTEMPTS, SIGNALR_PARKED_RETRY_MAX_MS, SIGNALR_PARKED_RETRY_MIN_MS, SIGNALR_SERVER_TIMEOUT_MS } from '../constants';
 import {
   buildHubUrl,
   HUB_CONNECTED_EVENT,
@@ -16,7 +16,7 @@ import {
 } from '../signalr-service';
 import { Platform } from './fakes/react-native';
 import { fakeSignalR, HttpError, HttpTransportType, HubConnectionState, LogLevel } from './fakes/signalr';
-import { createTestConnectivity, flush } from './helpers/realtime-test-env';
+import { createTestConnectivity, flush, REBUILD_LOOP_MS } from './helpers/realtime-test-env';
 
 const EVENTING = 'eventingHub';
 const GEO = 'geolocationHub';
@@ -373,7 +373,8 @@ describe('SignalRService', () => {
       expect(exhausted).toHaveBeenCalledWith(EVENTING);
       expect(service.isHubReconnectExhausted(EVENTING)).toBe(true);
       expect(service.isHubAvailable(EVENTING)).toBe(false);
-      expect(jest.getTimerCount()).toBe(0);
+      // Only the slow retry is left.
+      expect(jest.getTimerCount()).toBe(1);
       expect(reconnectDelayForAttempt(12)).toBe(60000);
       expect(reconnectDelayForAttempt(50)).toBe(60000);
     });
@@ -418,7 +419,7 @@ describe('SignalRService', () => {
       failAllStarts(SIGNALR_MAX_RECONNECT_ATTEMPTS);
 
       fakeSignalR.latest(EVENTING).simulateClose();
-      await jest.advanceTimersByTimeAsync(11 * 60 * 1000);
+      await jest.advanceTimersByTimeAsync(REBUILD_LOOP_MS);
       expect(service.isHubReconnectExhausted(EVENTING)).toBe(true);
       expect(connectivity.listenerCount()).toBe(1);
 
@@ -432,13 +433,72 @@ describe('SignalRService', () => {
       expect(service.getReconnectAttempts(EVENTING)).toBe(0);
     });
 
+    describe('a hub parked while the network never left (an Eventing outage)', () => {
+      const built = () => fakeSignalR.forHub(EVENTING).length;
+
+      const park = async (failures: number) => {
+        await service.connectToHubWithEventingUrl(config(EVENTING));
+        failAllStarts(failures);
+        fakeSignalR.latest(EVENTING).simulateClose();
+        await jest.advanceTimersByTimeAsync(REBUILD_LOOP_MS);
+        expect(service.isHubReconnectExhausted(EVENTING)).toBe(true);
+      };
+
+      afterEach(() => jest.restoreAllMocks());
+
+      it('is tried once every 1 to 5 minutes, at a random moment, until it answers', async () => {
+        const connected = jest.fn();
+        const random = jest.spyOn(Math, 'random').mockReturnValue(0);
+        await park(SIGNALR_MAX_RECONNECT_ATTEMPTS + 2);
+        service.on(HUB_CONNECTED_EVENT, connected);
+        const parkedAt = built();
+
+        await jest.advanceTimersByTimeAsync(SIGNALR_PARKED_RETRY_MIN_MS - 1);
+        expect(built()).toBe(parkedAt);
+        random.mockReturnValue(0.999999);
+        await jest.advanceTimersByTimeAsync(1);
+        expect(built()).toBe(parkedAt + 1);
+        expect(service.isHubReconnectExhausted(EVENTING)).toBe(true);
+
+        await jest.advanceTimersByTimeAsync(SIGNALR_PARKED_RETRY_MAX_MS - 1000);
+        expect(built()).toBe(parkedAt + 1);
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(built()).toBe(parkedAt + 2);
+
+        await jest.advanceTimersByTimeAsync(SIGNALR_PARKED_RETRY_MAX_MS);
+        expect(service.isHubConnected(EVENTING)).toBe(true);
+        expect(service.isHubReconnectExhausted(EVENTING)).toBe(false);
+        // Subscribers re-announce themselves and catch up.
+        expect(connected).toHaveBeenCalledTimes(1);
+        expect(jest.getTimerCount()).toBe(0);
+      });
+
+      it('is left alone after a disconnect (background, sign-out)', async () => {
+        await park(SIGNALR_MAX_RECONNECT_ATTEMPTS);
+        const parkedAt = built();
+        await service.disconnectAll();
+        expect(jest.getTimerCount()).toBe(0);
+        await jest.advanceTimersByTimeAsync(SIGNALR_PARKED_RETRY_MAX_MS * 2);
+        expect(built()).toBe(parkedAt);
+      });
+
+      it('gets one loop, not two, when the app connects it again meanwhile', async () => {
+        await park(SIGNALR_MAX_RECONNECT_ATTEMPTS + 1);
+        await expect(service.connectToHubWithEventingUrl(config(EVENTING))).rejects.toThrow('network down');
+        expect(jest.getTimerCount()).toBe(1);
+        await jest.advanceTimersByTimeAsync(reconnectDelayForAttempt(1));
+        expect(service.isHubConnected(EVENTING)).toBe(true);
+        expect(jest.getTimerCount()).toBe(0);
+      });
+    });
+
     it('does not stack retries on repeated online events', async () => {
       const connectivity = createTestConnectivity(true);
       service.configure({ connectivity });
       await service.connectToHubWithEventingUrl(config(EVENTING));
       failAllStarts(SIGNALR_MAX_RECONNECT_ATTEMPTS);
       fakeSignalR.latest(EVENTING).simulateClose();
-      await jest.advanceTimersByTimeAsync(11 * 60 * 1000);
+      await jest.advanceTimersByTimeAsync(REBUILD_LOOP_MS);
       const built = fakeSignalR.forHub(EVENTING).length;
 
       connectivity.setOnline(false);

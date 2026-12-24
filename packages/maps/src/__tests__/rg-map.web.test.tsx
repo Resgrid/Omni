@@ -84,6 +84,57 @@ describe('rg wrapper — web renderer (maplibre-gl)', () => {
     expect(attribution?.position).toBe('bottom-right');
   });
 
+  it('leaves the icons already in the style alone when the pins change, and drops the ones no longer used', () => {
+    const decoded: { src: string; onload: (() => void) | null }[] = [];
+
+    class DecodingImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      crossOrigin = '';
+      src = '';
+      constructor() {
+        decoded.push(this);
+      }
+    }
+
+    const original = window.Image;
+
+    Object.defineProperty(window, 'Image', { configurable: true, writable: true, value: DecodingImage });
+
+    try {
+      const pins = (images: Record<string, string>) => (
+        <MapProvider config={{ MapLibreStyleUrlDay: DAY }} colorScheme="light">
+          <MapView testID="map">
+            <Images images={images} />
+          </MapView>
+        </MapProvider>
+      );
+
+      act(() => root.render(pins({ engine: 'https://example.org/engine.png', medic: 'https://example.org/medic.png' })));
+      const map = loadedMap();
+
+      expect(decoded.map((image) => image.src)).toEqual(['https://example.org/engine.png', 'https://example.org/medic.png']);
+      const removed = jest.spyOn(map, 'removeImage');
+
+      // A pin moved while the icons still decode: a new object with the same icons.
+      act(() => root.render(pins({ engine: 'https://example.org/engine.png', medic: 'https://example.org/medic.png' })));
+      act(() => decoded.forEach((image) => image.onload?.()));
+      expect(map.hasImage('engine')).toBe(true);
+      act(() => root.render(pins({ engine: 'https://example.org/engine.png', medic: 'https://example.org/medic.png' })));
+      expect(decoded).toHaveLength(2);
+      expect(removed).not.toHaveBeenCalled();
+
+      act(() => root.render(pins({ engine: 'https://example.org/engine-2.png' })));
+      expect(removed.mock.calls.map(([name]) => name).sort()).toEqual(['engine', 'medic']);
+      expect(decoded).toHaveLength(3);
+      act(() => decoded[2]?.onload?.());
+      expect(map.hasImage('engine')).toBe(true);
+      expect(map.hasImage('medic')).toBe(false);
+    } finally {
+      window.Image = original;
+    }
+  });
+
   it('looks up rendered features around a point in the layers the style has, as plain GeoJSON features', async () => {
     const ref = React.createRef<MapViewRef>();
     act(() =>

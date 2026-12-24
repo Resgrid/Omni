@@ -186,6 +186,8 @@ describe('Dockerfile and nginx', () => {
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("connect-src 'self' https: wss:");
     expect(csp).not.toMatch(/connect-src[^;]* http:/);
+    // 'wasm-unsafe-eval' allows WebAssembly only; code from strings stays blocked, as in the desktop window.
+    expect(csp).not.toMatch(/script-src[^;]*'unsafe-eval'/);
   });
 
   it('lets MapLibre run: its module worker from the export, styles, tiles and glyphs over https, raster/sprite images', () => {

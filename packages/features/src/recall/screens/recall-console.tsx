@@ -1,17 +1,18 @@
 import { useRecallsStore } from '@resgrid/data';
 import { ConfirmDialog } from '@resgrid/features/auth-ui';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { type RecallConsoleResultData, RecallKind, type RecallResponseResultData, RecallStatus } from '@resgrid/models';
 import { Badge, BadgeText, Button, ButtonText, HStack, KeyboardAwareScrollView, Loading, ScreenHeader, showToast, Switch, Text, View, VStack, ZeroState } from '@resgrid/ui';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Siren } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { RecallGate } from '../components/recall-gate';
 import { formatRecallMoment, formatRecallUpdated, orderRecallResponses, RECALL_CONSOLE_REFRESH_MS, recallAnswerAction, recallAnswerKey, recallErrorKey, recallKindKey } from '../lib/recall-format';
-import { readRecallParam } from '../routes';
+import { readRecallParam, recallRoutes } from '../routes';
 
 export interface RecallConsoleScreenProps {
   /** Tests and embedding pass the id; the route reads `[id]`. */
@@ -98,7 +99,6 @@ const Headcount: React.FC<{ data: RecallConsoleResultData }> = ({ data }) => {
 
 function ConsoleContent({ id }: { id: number }) {
   const { t, i18n } = useTranslation();
-  const router = useRouter();
   const timeZone = useDepartmentTimeZone();
   const data = useRecallsStore((state) => state.consolesById[String(id)] ?? null);
   const missing = useRecallsStore((state) => state.missingIds[String(id)] === true);
@@ -212,7 +212,7 @@ function ConsoleContent({ id }: { id: number }) {
 
   return (
     <View style={styles.fill} className="bg-background-50" testID="recall-console-screen">
-      <ScreenHeader title={t('recall.console_title')} onBack={() => router.back()} testID="recall-console-header" />
+      <ScreenHeader title={t('recall.console_title')} onBack={() => goBackOr(recallRoutes.list())} testID="recall-console-header" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {body()}
       </KeyboardAwareScrollView>
@@ -248,7 +248,6 @@ function ConsoleContent({ id }: { id: number }) {
  */
 export default function RecallConsoleScreen({ recallId }: RecallConsoleScreenProps) {
   const { t } = useTranslation();
-  const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = recallId ?? readRecallParam(params.id);
 
@@ -258,7 +257,7 @@ export default function RecallConsoleScreen({ recallId }: RecallConsoleScreenPro
         <ConsoleContent id={id} />
       ) : (
         <View style={styles.fill} className="bg-background-0">
-          <ScreenHeader title={t('recall.console_title')} onBack={() => router.back()} />
+          <ScreenHeader title={t('recall.console_title')} onBack={() => goBackOr(recallRoutes.list())} />
           <ZeroState isError icon={Siren} heading={t('recall.error.not_found')} testID="recall-console-invalid" />
         </View>
       )}

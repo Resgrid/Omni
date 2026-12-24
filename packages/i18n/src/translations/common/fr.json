@@ -840,7 +840,8 @@
       "retry": "La synchronisation n’a pas abouti. Votre travail local est conservé.",
       "storage_full": "La limite locale de brouillons ou de justificatifs est atteinte.",
       "validation": "Vérifiez les réponses obligatoires, les dates, les notes et les justificatifs, puis réessayez.",
-      "scan_not_available": "Cette liste de contrôle ne peut pas être démarrée ici. Elle appartient peut-être à une autre unité ou doit être démarrée sur le web."
+      "scan_not_available": "Cette liste de contrôle ne peut pas être démarrée ici. Elle appartient peut-être à une autre unité ou doit être démarrée sur le web.",
+      "number": "Saisissez un nombre simple, par exemple 12,5, sans séparateur de milliers."
     },
     "labels": {
       "Actions": "Opérations",
@@ -1257,7 +1258,8 @@
       "website": "Opens the website"
     },
     "all_categories": "All",
-    "not_found": "Contact not found"
+    "not_found": "Contact not found",
+    "saved_copy": "Actualisation impossible. Il s'agit de la dernière copie enregistrée sur cet appareil ; elle n'est peut-être plus à jour."
   },
   "data_protection": {
     "conceal": "Masquer à nouveau",
@@ -2487,7 +2489,9 @@
       "unpaidBreak": "Pause non payée (min)",
       "queued": "Entries saved on this device. They send when you are back online.",
       "rejected": "The server refused these entries. Review them in Pending sync.",
-      "saved": "Entries saved."
+      "saved": "Entries saved.",
+      "discardTitle": "Abandonner les entrées non enregistrées ?",
+      "discardBody": "Les entrées de temps modifiées ici n'ont pas été enregistrées. Ouvrir un autre jour ou un autre rapport les abandonnera."
     },
     "title": "Déploiements",
     "usage": {
@@ -3041,7 +3045,11 @@
     "no_call_records": "No Records for this call yet.",
     "remove_attachment": "Remove attachment",
     "remove_row": "Remove row",
-    "definition_missing": "Cet enregistrement n'est lié à aucun formulaire, ses champs ne peuvent donc pas être affichés."
+    "definition_missing": "Cet enregistrement n'est lié à aucun formulaire, ses champs ne peuvent donc pas être affichés.",
+    "field_number": "Saisissez un nombre simple, par exemple 12,5, sans séparateur de milliers.",
+    "field_range": "Cette valeur est en dehors de la plage autorisée.",
+    "field_length": "Ce texte est trop long.",
+    "concealed_edits": "Vos modifications des champs protégés ne sont pas encore enregistrées. Affichez les données protégées, puis enregistrez à nouveau."
   },
   "roles": {
     "modal": {
@@ -3058,7 +3066,8 @@
     "not_qualified": "Not qualified",
     "saved_successfully": "Role assignments saved",
     "search_people": "Search people",
-    "tap_to_assign": "Tap to assign someone to {{role}}"
+    "tap_to_assign": "Tap to assign someone to {{role}}",
+    "load_error": "L'équipage actuel n'a pas pu être chargé. Rechargez-le avant d'enregistrer."
   },
   "routes": {
     "acknowledge": "Accuser réception",
@@ -3596,7 +3605,8 @@
     "webrtc_not_supported": "Lecture WebRTC bientôt disponible",
     "loading": "Loading video feeds...",
     "name_required": "Enter a name for the feed",
-    "url_invalid": "Enter a valid http, https or rtsp address"
+    "url_invalid": "Enter a valid http, https or rtsp address",
+    "coordinate_invalid": "Saisissez un nombre compris entre -{{max}} et {{max}}"
   },
   "weather_alerts": {
     "activeAlerts": "Alertes Actives",
@@ -3710,7 +3720,8 @@
       "zone_code": "Code de zone",
       "zone_name": "Name",
       "zone_radius": "Radius (miles)",
-      "zones": "Zones"
+      "zones": "Zones",
+      "radius_invalid": "Saisissez un rayon supérieur à 0, par exemple 25 ou 12,5."
     },
     "settings_title": "Weather Alert Settings",
     "errorLoading": "Échec du chargement des alertes météo",

@@ -1,10 +1,10 @@
 import { useAuthStore } from '@resgrid/auth';
 import { usePersonnelStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
-import { type ChatChannelResultData } from '@resgrid/models';
-import { Button, ButtonText, CustomBottomSheet, HStack, Input, InputField, Pressable, ScrollView, Spinner, Text, useThemeColors, View, VStack } from '@resgrid/ui';
+import type { ChatChannelResultData, PersonnelInfoResultData } from '@resgrid/models';
+import { Button, ButtonText, CustomBottomSheet, FlatList, HStack, Input, InputField, Pressable, Spinner, Text, useThemeColors, View, VStack } from '@resgrid/ui';
 import { Check } from 'lucide-react-native';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { startDirectConversation, startGroupConversation } from '../lib/chat-actions';
 
@@ -43,7 +43,32 @@ export const NewConversationSheet: React.FC<NewConversationSheetProps> = ({ isOp
     return personnel.filter((person) => person.UserId !== userId && (!needle || fullName(person).toLowerCase().includes(needle) || (person.GroupName ?? '').toLowerCase().includes(needle)));
   }, [personnel, query, userId]);
 
-  const toggle = (id: string) => setSelected((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
+  const renderPerson = useCallback(
+    ({ item }: { item: PersonnelInfoResultData }) => {
+      const isSelected = selected.includes(item.UserId);
+
+      return (
+        <Pressable
+          testID={`new-conversation-person-${item.UserId}`}
+          onPress={() => setSelected((current) => (current.includes(item.UserId) ? current.filter((value) => value !== item.UserId) : [...current, item.UserId]))}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: isSelected }}
+          className={`rounded-lg px-3 py-2.5 ${isSelected ? 'bg-primary-50' : ''}`}
+        >
+          <HStack space="sm" className="items-center">
+            <View className={`size-5 items-center justify-center rounded border-2 ${isSelected ? 'border-primary-500 bg-primary-500' : 'border-outline-300'}`}>
+              {isSelected ? <Check size={12} color={colors.textInverse} /> : null}
+            </View>
+            <VStack className="flex-1">
+              <Text className="text-typography-900">{fullName(item)}</Text>
+              {item.GroupName ? <Text className="text-xs text-typography-500">{item.GroupName}</Text> : null}
+            </VStack>
+          </HStack>
+        </Pressable>
+      );
+    },
+    [colors.textInverse, selected]
+  );
 
   const create = async () => {
     if (selected.length === 0 || busy) return;
@@ -73,33 +98,15 @@ export const NewConversationSheet: React.FC<NewConversationSheetProps> = ({ isOp
             <InputField testID="new-conversation-group-name" value={groupName} onChangeText={setGroupName} placeholder={t('chat.group_name')} accessibilityLabel={t('chat.group_name')} />
           </Input>
         ) : null}
-        <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
-          {isLoading && personnel.length === 0 ? <Spinner /> : null}
-          {!isLoading && people.length === 0 ? <Text className="py-4 text-center text-typography-500">{t('chat.no_people')}</Text> : null}
-          {people.map((person) => {
-            const isSelected = selected.includes(person.UserId);
-            return (
-              <Pressable
-                key={person.UserId}
-                testID={`new-conversation-person-${person.UserId}`}
-                onPress={() => toggle(person.UserId)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: isSelected }}
-                className={`rounded-lg px-3 py-2.5 ${isSelected ? 'bg-primary-50' : ''}`}
-              >
-                <HStack space="sm" className="items-center">
-                  <View className={`size-5 items-center justify-center rounded border-2 ${isSelected ? 'border-primary-500 bg-primary-500' : 'border-outline-300'}`}>
-                    {isSelected ? <Check size={12} color={colors.textInverse} /> : null}
-                  </View>
-                  <VStack className="flex-1">
-                    <Text className="text-typography-900">{fullName(person)}</Text>
-                    {person.GroupName ? <Text className="text-xs text-typography-500">{person.GroupName}</Text> : null}
-                  </VStack>
-                </HStack>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        <View className="flex-1">
+          {isLoading && personnel.length === 0 ? (
+            <Spinner />
+          ) : people.length === 0 ? (
+            <Text className="py-4 text-center text-typography-500">{t('chat.no_people')}</Text>
+          ) : (
+            <FlatList data={people} keyExtractor={(person: PersonnelInfoResultData) => person.UserId} renderItem={renderPerson} extraData={selected} keyboardShouldPersistTaps="handled" testID="new-conversation-people" />
+          )}
+        </View>
         {error ? (
           <Text className="text-center text-sm text-error-600" testID="new-conversation-error" accessibilityRole="alert">
             {error}

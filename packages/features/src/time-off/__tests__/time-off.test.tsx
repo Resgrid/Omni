@@ -51,6 +51,9 @@ const mockPicker = {
 };
 
 // Imports are hoisted above `mockPicker`, so the factory delegates lazily.
+// The folder's entry loads the sign-in screens and their native modules; these screens only go back.
+jest.mock('@resgrid/features/auth-ui', () => jest.requireActual('@resgrid/features/auth-ui/lib/navigation'));
+
 jest.mock('expo-image-picker', () => ({
   requestCameraPermissionsAsync: () => mockPicker.requestCameraPermissionsAsync(),
   requestMediaLibraryPermissionsAsync: () => mockPicker.requestMediaLibraryPermissionsAsync(),

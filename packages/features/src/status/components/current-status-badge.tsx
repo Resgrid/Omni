@@ -75,7 +75,7 @@ export const CurrentStatusBadge: React.FC<CurrentStatusBadgeProps> = ({
       {showPending ? (
         <HStack space="xs" className="items-center" testID={`${testID}-pending`}>
           <CloudOff size={12} color="#d97706" />
-          <Text className="text-xs text-warning-600">{t('status.pending_sync')}</Text>
+          <Text className="text-xs text-warning-700">{t('status.pending_sync')}</Text>
         </HStack>
       ) : null}
     </HStack>

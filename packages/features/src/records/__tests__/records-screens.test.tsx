@@ -21,8 +21,25 @@ import RecordDetailScreen from '../screens/record-detail';
 import RecordNewScreen from '../screens/record-new';
 import RecordsHomeScreen from '../screens/records-home';
 
+interface RevealStub {
+  refresh: (() => void | Promise<void>) | null;
+}
+
+const mockReveal: RevealStub = { refresh: null };
+
+jest.mock('@resgrid/features/data-protection', () => ({
+  ...jest.requireActual('@resgrid/features/data-protection'),
+  // The screen's contract with the bar: a reveal, a conceal and the grant running out all call `onRefresh`.
+  ProtectedRevealBar: ({ onRefresh }: { onRefresh: () => void | Promise<void> }) => {
+    mockReveal.refresh = onRefresh;
+
+    return null;
+  },
+}));
+
 const mockFetchRecord = jest.fn();
 const mockDeleteAttachment = jest.fn();
+
 jest.mock('../lib/records-api', () => ({
   fetchRecord: (id: string) => mockFetchRecord(id),
   fetchRecordAttachments: jest.fn(async () => [{ AttachmentId: 'a1', FileName: 'photo.jpg', MetadataStripped: true }]),
@@ -229,6 +246,7 @@ describe('RecordNewScreen', () => {
     useRecordsStore.setState({
       pushDraft: jest.fn(async (id: string) => {
         useRecordsStore.getState().applyDraftResult(id, { RecordId: 'r77', RowVersion: 1, DefinitionVersion: 1, State: 1 });
+
         return { outcome: 'sent' as const, id: 'e1' };
       }),
     });
@@ -258,6 +276,40 @@ describe('RecordNewScreen', () => {
     await fireEvent.press(screen.getByTestId('records-choose-sealed'));
     await waitFor(() => expect(screen.getByTestId('record-form')).toBeTruthy());
     expect(screen.getByTestId('records-save-local')).toBeDisabled();
+  });
+
+  it('saves one record however often it is pressed, and changes that record once it was sent', async () => {
+    await render(<RecordNewScreen />);
+    await fireEvent.press(screen.getByTestId('records-choose-system.run'));
+    await waitFor(() => expect(screen.getByTestId('record-form')).toBeTruthy());
+    await fireEvent.changeText(screen.getByTestId('records-field-main-summary-input'), 'Smoke');
+    await fireEvent.press(screen.getByTestId('records-save-send'));
+    await waitFor(() => expect(screen.getByTestId('record-new-message')).toHaveTextContent('records.saved_locally'));
+    await fireEvent.press(screen.getByTestId('records-save-local'));
+    await fireEvent.press(screen.getByTestId('records-save-send'));
+    const [clientRecordId, ...others] = Object.keys(useRecordsStore.getState().pendingDrafts);
+    expect(others).toEqual([]);
+
+    // The outbox delivers it while the form is still open.
+    await act(() => useRecordsStore.getState().applyDraftResult(clientRecordId, { RecordId: 'r9', RowVersion: 4, DefinitionVersion: 1, State: 1 }));
+    await fireEvent.changeText(screen.getByTestId('records-field-main-summary-input'), 'Smoke and fire');
+    await fireEvent.press(screen.getByTestId('records-save-local'));
+    expect(useRecordsStore.getState().pendingDrafts).toEqual({ [clientRecordId]: expect.objectContaining({ recordId: 'r9', rowVersion: 4 }) });
+  });
+
+  it('says what is wrong with a number', async () => {
+    const water = { Key: 'water', Label: 'Water', Type: RmsFieldType.Quantity, Classification: RmsFieldClassification.Standard };
+    useRecordsStore.setState({ fetchSchema: jest.fn(async () => ({ Sections: [{ Key: 'main', Label: 'Main', Fields: [water] }] })) });
+    await render(<RecordNewScreen />);
+    await fireEvent.press(screen.getByTestId('records-choose-system.run'));
+    await waitFor(() => expect(screen.getByTestId('record-form')).toBeTruthy());
+    await fireEvent.changeText(screen.getByTestId('records-field-main-water-input'), '12abc');
+    await fireEvent.press(screen.getByTestId('records-save-local'));
+    expect(screen.getByTestId('records-field-main-water-issue')).toHaveTextContent('records.field_number');
+    expect(useRecordsStore.getState().pendingDrafts).toEqual({});
+    await fireEvent.changeText(screen.getByTestId('records-field-main-water-input'), '12,5');
+    await fireEvent.press(screen.getByTestId('records-save-local'));
+    expect(Object.values(useRecordsStore.getState().pendingDrafts)[0]?.values).toEqual([expect.objectContaining({ FieldKey: 'water', Value: '12.5' })]);
   });
 
   it('resumes a staged draft and offers to discard one whose definition was retired', async () => {
@@ -312,6 +364,80 @@ describe('RecordDetailScreen', () => {
     const staged = stageDraft.mock.calls[0]?.[0] ?? useRecordsStore.getState().pendingDrafts['edit-r1-3'];
     expect(staged?.values.map((value) => value.FieldKey)).toEqual(['summary']);
     expect(mockFetchRecord).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps unsaved edits when the record is re-read for a reveal, a conceal or an expired grant', async () => {
+    const revealed = (rowVersion = 3) =>
+      record({
+        RowVersion: rowVersion,
+        Values: {
+          Sections: [
+            {
+              SectionKey: 'main',
+              Rows: [
+                {
+                  Ordinal: 0,
+                  Cells: [
+                    { FieldKey: 'summary', Value: 'Smoke' },
+                    { FieldKey: 'secret', Value: 'plain' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      });
+
+    mockFetchRecord.mockResolvedValue(record());
+    useRecordsStore.setState({ pushDraft: jest.fn(async () => ({ outcome: 'sent' as const, id: 'e1' })) });
+    const stageDraft = jest.fn(useRecordsStore.getState().stageDraft);
+    useRecordsStore.setState({ stageDraft });
+    await render(<RecordDetailScreen recordId="r1" />);
+    await waitFor(() => expect(screen.getByTestId('record-form')).toBeTruthy());
+    await fireEvent.changeText(screen.getByTestId('records-field-main-summary-input'), 'Smoke and fire');
+
+    // Revealed: the edit stays, the secret arrives and is edited too.
+    mockFetchRecord.mockResolvedValue(revealed());
+    await act(async () => mockReveal.refresh?.());
+    expect(screen.getByTestId('records-field-main-summary-input')).toHaveProp('value', 'Smoke and fire');
+    expect(screen.getByTestId('records-field-main-secret-input')).toHaveProp('value', 'plain');
+    await fireEvent.changeText(screen.getByTestId('records-field-main-secret-input'), 'changed');
+
+    // The grant runs out, and somebody else saved the record meanwhile.
+    mockFetchRecord.mockResolvedValue(record({ RowVersion: 4 }));
+    await act(async () => mockReveal.refresh?.());
+    expect(screen.getByTestId('records-field-main-summary-input')).toHaveProp('value', 'Smoke and fire');
+    expect(screen.getByTestId('records-field-main-secret-protected')).toBeTruthy();
+    expect(screen.queryByDisplayValue('changed')).toBeNull();
+
+    // The save keeps the version the edits started from (a conflict is the server's to answer), leaves the concealed edit out
+    // and says so.
+    await fireEvent.press(screen.getByTestId('record-save'));
+    await waitFor(() => expect(screen.getByTestId('record-detail-message')).toHaveTextContent('records.concealed_edits'));
+    expect(stageDraft).toHaveBeenLastCalledWith(expect.objectContaining({ clientRecordId: 'edit-r1-3', rowVersion: 3, values: [expect.objectContaining({ FieldKey: 'summary', Value: 'Smoke and fire' })] }));
+
+    // Revealed again, the concealed edit is back and is saved.
+    mockFetchRecord.mockResolvedValue(revealed(5));
+    await act(async () => mockReveal.refresh?.());
+    expect(screen.getByTestId('records-field-main-secret-input')).toHaveProp('value', 'changed');
+    await fireEvent.press(screen.getByTestId('record-save'));
+    await waitFor(() => expect(screen.getByTestId('record-detail-message')).toHaveTextContent('records.saved'));
+    expect(stageDraft.mock.calls.at(-1)?.[0].values).toContainEqual(expect.objectContaining({ FieldKey: 'secret', Value: 'changed' }));
+  });
+
+  it('drops the plaintext of a cell nobody edited when it is concealed', async () => {
+    mockFetchRecord.mockResolvedValue(record({ Values: { Cells: [{ SectionKey: 'main', FieldKey: 'secret', Value: 'plain' }] } }));
+    await render(<RecordDetailScreen recordId="r1" />);
+    await waitFor(() => expect(screen.getByTestId('records-field-main-secret-input')).toHaveProp('value', 'plain'));
+    await fireEvent.changeText(screen.getByTestId('records-field-main-summary-input'), 'Edited');
+    mockFetchRecord.mockResolvedValue(record());
+    await act(async () => mockReveal.refresh?.());
+    expect(screen.getByTestId('records-field-main-secret-protected')).toBeTruthy();
+    expect(screen.queryByDisplayValue('plain')).toBeNull();
+    // Nothing concealed is waiting, so the save is complete.
+    useRecordsStore.setState({ pushDraft: jest.fn(async () => ({ outcome: 'sent' as const, id: 'e1' })) });
+    await fireEvent.press(screen.getByTestId('record-save'));
+    await waitFor(() => expect(screen.getByTestId('record-detail-message')).toHaveTextContent('records.saved'));
   });
 
   it('finalizes only after attestation, and a legal command waits for confirmation without an outbox', async () => {
@@ -377,6 +503,7 @@ describe('deployments and connectors', () => {
 
   it('lets an administrator read a connector feed now and shows the run that was made', async () => {
     securityStore.setState({ rights: { IsAdmin: true } as never, isLoaded: true });
+
     const connector = {
       Id: 'c1',
       Name: 'IROC feed',
@@ -391,6 +518,7 @@ describe('deployments and connectors', () => {
       MaxRequestsPerHour: 10,
       PollIntervalMinutes: 15,
     };
+
     const ranOk = {
       Id: 'run1',
       ConnectorId: 'c1',
@@ -407,6 +535,7 @@ describe('deployments and connectors', () => {
       Conflicts: 0,
       Messages: [],
     };
+
     useRecordDeploymentsStore.setState({
       connectors: [connector as never],
       fetchConnector: jest.fn(async () => connector as never),
@@ -414,6 +543,7 @@ describe('deployments and connectors', () => {
       fetchReconciliation: jest.fn(async () => []),
       runConnector: jest.fn(async () => {
         useRecordDeploymentsStore.setState({ runs: { c1: [ranOk as never] } });
+
         return true;
       }),
     });

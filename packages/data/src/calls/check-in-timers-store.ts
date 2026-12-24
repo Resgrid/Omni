@@ -17,10 +17,11 @@ import { defineDataHandler, submitWrite, type WriteResult } from '../core/outbox
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
 import { registerQueuedMarkerSource, withoutMarkers } from '../core/queued-markers';
 import { registerDataStoreReset } from '../core/reset';
-import { type DataLocationFix, getDataApiContext, getDataLocationFix } from '../core/runtime';
+import { type DataLocationFix, getDataApiContext, getDataLocationFix, getDataSessionScope } from '../core/runtime';
 import { createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
 import { personnelFullName, usePersonnelStore } from '../personnel/personnel-store';
 import { useUnitsStore } from '../units/units-store';
+import { useCallsStore } from './calls-store';
 
 export const CHECK_IN_PERFORM_EVENT = 'checkIn.perform';
 
@@ -45,35 +46,49 @@ export function enrichTimerNames(
   personnel: Pick<PersonnelInfoResultData, 'UserId' | 'IdentificationNumber' | 'FirstName' | 'LastName'>[]
 ): CheckInTimerStatusResultData[] {
   const resolvedNames = new Map<string, string>();
+
   for (const timer of resolved) {
     if (!timer.TargetName) continue;
+
     if (timer.TargetEntityId) resolvedNames.set(`${timer.TargetType}-${timer.TargetEntityId}`, timer.TargetName);
+
     if (!resolvedNames.has(`type-${timer.TargetType}`)) resolvedNames.set(`type-${timer.TargetType}`, timer.TargetName);
   }
+
   const unitNames = new Map<string, string>();
+
   for (const unit of units) {
     if (!unit.Name) continue;
     unitNames.set(unit.UnitId, unit.Name);
     const numeric = parseInt(unit.UnitId, 10);
+
     if (!Number.isNaN(numeric)) unitNames.set(String(numeric), unit.Name);
   }
+
   const personNames = new Map<string, string>();
+
   for (const person of personnel) {
     const name = personnelFullName(person);
+
     if (!name) continue;
     personNames.set(person.UserId, name);
+
     if (person.IdentificationNumber) personNames.set(person.IdentificationNumber, name);
   }
+
   return statuses.map((status) => {
     const isTypeLabel = !status.TargetName || /type$/i.test(status.TargetName) || status.TargetName === status.TargetTypeName;
+
     if (!isTypeLabel) return status;
     const entity = status.TargetEntityId;
+
     const name =
       (entity ? resolvedNames.get(`${status.TargetType}-${entity}`) : undefined) ??
       resolvedNames.get(`type-${status.TargetType}`) ??
       (entity ? unitNames.get(entity) : undefined) ??
       (status.UnitId ? unitNames.get(String(status.UnitId)) : undefined) ??
       (entity ? personNames.get(entity) : undefined);
+
     return name ? { ...status, TargetName: name } : status;
   });
 }
@@ -95,8 +110,21 @@ export interface PerformCheckInRequest {
   userId?: string | null;
   unitId?: number | null;
   note?: string | null;
+  /** Omitted: the device's position for the member's own (or this device's unit's) check-in, none for anyone else's. */
   location?: DataLocationFix | null;
 }
+
+/** Core's check-in target type for a person; the other types check in a unit, or the incident's own timers. */
+const PERSONNEL_CHECK_IN = 0;
+
+/** The member checks in as themselves, or as the unit this device is on: only then is the device where they are. */
+const isOwnCheckIn = ({ checkInType, userId, unitId }: PerformCheckInRequest): boolean => {
+  const scope = getDataSessionScope();
+
+  if (userId && userId !== scope?.userId) return false;
+
+  return checkInType === PERSONNEL_CHECK_IN || !unitId || unitId === scope?.unitId;
+};
 
 type CheckInSlice = 'statuses' | 'resolved' | 'history' | 'personnelStatuses' | 'globalOverdue';
 
@@ -136,12 +164,29 @@ const initialData = (): CheckInData => ({
 
 const loadStatuses = async (callId: number, resolvedFallback: ResolvedCheckInTimerResultData[] | null): Promise<{ statuses: CheckInTimerStatusResultData[]; resolved: ResolvedCheckInTimerResultData[] }> => {
   const ctx = getDataApiContext();
+
   const [statuses, resolved] = await Promise.all([
     getTimerStatuses(ctx, { callId }).then(unwrapList),
     resolvedFallback ? Promise.resolve(resolvedFallback) : getTimersForCall(ctx, { callId }).then(unwrapList, () => [] as ResolvedCheckInTimerResultData[]),
   ]);
+
   const enriched = enrichTimerNames(statuses, resolved, useUnitsStore.getState().units, usePersonnelStore.getState().personnel);
+
   return { statuses: sortByCheckInSeverity(enriched), resolved };
+};
+
+/** Closed calls whose timers stay on the device: the ones read last (a closed call left open on screen). */
+export const RECENT_TIMER_CALLS_KEPT = 10;
+
+let recentCallIds: string[] = [];
+
+/** A call's timers added to what is kept: the open calls' and the last few read. The rest belong to calls long closed. */
+const withCall = <T>(byCall: Record<string, T>, callId: number, value: T) => {
+  const id = String(callId);
+  recentCallIds = [id, ...recentCallIds.filter((other) => other !== id)].slice(0, RECENT_TIMER_CALLS_KEPT);
+  const kept = new Set([...recentCallIds, ...useCallsStore.getState().calls.map((call) => call.CallId)]);
+
+  return { ...Object.fromEntries(Object.entries(byCall).filter(([other]) => kept.has(other))), [id]: value };
 };
 
 let runner: SliceRunner<CheckInSlice, CheckInTimersState>;
@@ -150,6 +195,7 @@ export const useCheckInTimersStore = create<CheckInTimersState>()(
   persist(
     (set, get) => {
       runner = createSliceRunner<CheckInSlice, CheckInTimersState>('check-in-timers', set);
+
       return {
         ...initialData(),
 
@@ -159,7 +205,7 @@ export const useCheckInTimersStore = create<CheckInTimersState>()(
           await runner.run(
             'statuses',
             () => loadStatuses(callId, reuse),
-            (value, state) => ({ statusesByCall: { ...state.statusesByCall, [String(callId)]: value.statuses }, resolvedByCall: { ...state.resolvedByCall, [String(callId)]: value.resolved } }),
+            (value, state) => ({ statusesByCall: withCall(state.statusesByCall, callId, value.statuses), resolvedByCall: withCall(state.resolvedByCall, callId, value.resolved) }),
             { flightKey: `statuses:${callId}`, silent: options?.silent, trailing: options?.bypassCache === true }
           );
         },
@@ -172,7 +218,7 @@ export const useCheckInTimersStore = create<CheckInTimersState>()(
           await runner.run(
             'history',
             async () => unwrapList(await getCheckInHistory(getDataApiContext(), { callId })),
-            (list, state) => ({ historyByCall: { ...state.historyByCall, [String(callId)]: list } }),
+            (list, state) => ({ historyByCall: withCall(state.historyByCall, callId, list) }),
             {
               flightKey: `history:${callId}`,
             }
@@ -183,7 +229,7 @@ export const useCheckInTimersStore = create<CheckInTimersState>()(
           await runner.run(
             'personnelStatuses',
             async () => sortByCheckInSeverity(unwrapList(await getCallPersonnelCheckInStatuses(getDataApiContext(), { callId }))),
-            (list, state) => ({ personnelStatusesByCall: { ...state.personnelStatusesByCall, [String(callId)]: list } }),
+            (list, state) => ({ personnelStatusesByCall: withCall(state.personnelStatusesByCall, callId, list) }),
             { flightKey: `personnelStatuses:${callId}` }
           );
         },
@@ -203,6 +249,7 @@ export const useCheckInTimersStore = create<CheckInTimersState>()(
                   }
                 })
               );
+
               return counts.reduce((total, count) => total + count, 0);
             },
             (globalOverdueCount) => ({ globalOverdueCount }),
@@ -211,7 +258,9 @@ export const useCheckInTimersStore = create<CheckInTimersState>()(
         },
 
         performCheckIn: async (request) => {
-          const fix = request.location ?? getDataLocationFix();
+          const deviceFix = isOwnCheckIn(request) ? getDataLocationFix() : null;
+          const fix = request.location === undefined ? deviceFix : request.location;
+
           const body: PerformCheckInInput = {
             CallId: request.callId,
             CheckInType: request.checkInType,
@@ -221,6 +270,7 @@ export const useCheckInTimersStore = create<CheckInTimersState>()(
             Latitude: fix ? String(fix.latitude) : null,
             Longitude: fix ? String(fix.longitude) : null,
           };
+
           return submitWrite<PerformCheckInInput>({ type: CHECK_IN_PERFORM_EVENT, payload: body });
         },
 
@@ -228,6 +278,7 @@ export const useCheckInTimersStore = create<CheckInTimersState>()(
           try {
             assertV4Success(await toggleCallTimers(getDataApiContext(), { callId, enabled }));
             await get().fetchTimerStatuses(callId, { bypassCache: true });
+
             return true;
           } catch {
             return false;
@@ -239,10 +290,13 @@ export const useCheckInTimersStore = create<CheckInTimersState>()(
         setQueuedCheckInState: (localId, checkInState) =>
           set((state) => {
             const existing = state.queuedCheckIns[localId];
+
             if (!existing) return {};
             const queuedCheckIns = { ...state.queuedCheckIns };
+
             if (checkInState === null) delete queuedCheckIns[localId];
             else queuedCheckIns[localId] = { ...existing, state: checkInState };
+
             return { queuedCheckIns };
           }),
       };
@@ -255,7 +309,11 @@ export const useCheckInTimersStore = create<CheckInTimersState>()(
 );
 
 registerPersistedStore('omni-check-in-storage', useCheckInTimersStore);
-registerDataStoreReset<CheckInTimersState>('check-in-timers', useCheckInTimersStore, initialData, () => runner.invalidate());
+
+registerDataStoreReset<CheckInTimersState>('check-in-timers', useCheckInTimersStore, initialData, () => {
+  recentCallIds = [];
+  runner.invalidate();
+});
 
 registerQueuedMarkerSource('check-in-timers', {
   ids: () => Object.keys(useCheckInTimersStore.getState().queuedCheckIns),

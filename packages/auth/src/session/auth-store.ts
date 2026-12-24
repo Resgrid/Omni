@@ -1,7 +1,7 @@
 import type { DurableKv, PendingWipeReason } from '@resgrid/offline';
 import { clearPendingWipe, CONTRACT_KEYS, markWipePending } from '@resgrid/offline';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 
 import { externalTokenGrant, type ExternalTokenInput, passwordGrant, refreshTokenGrant } from '../api/connect';
 import { isLoginErrorCode, type LoginFailure } from '../errors/login-errors';
@@ -27,11 +27,13 @@ import type { ApprovalRequestData, MfaChallenge, TotpSetupData } from '../mfa/ty
 import { clearPasswordVerification, computePasswordVerification, type PasswordVerification, savePasswordVerification } from '../personal-lock/password-verifier';
 import { getAuthApiContext } from '../runtime/api-context';
 import { authLogger, describeError } from '../runtime/logger';
+import { isWebPlatform } from '../runtime/platform';
 import { applyApiCacheScope, authServices } from '../runtime/services';
 import { lateBoundStateStorage, mainKv, storeKv } from '../runtime/storage';
 import { identifyTelemetryUser } from '../runtime/telemetry';
-import { authCapabilities } from '../runtime/variant';
-import { markSharedSessionLocked, noteSessionRestoredAtLaunch, resetSharedSession } from '../shared-session/shared-session-store';
+import { authCapabilities, resgridClientId } from '../runtime/variant';
+import { runExclusively } from '../runtime/web-lock';
+import { markSharedSessionLocked, noteSessionRestoredAtLaunch, resetSharedSession, wasSessionShared } from '../shared-session/shared-session-store';
 import { getJwtExpiryMs, profileFromIdToken } from './jwt';
 import { getBaseApiUrl } from './server-url';
 import { isSharedInstallation } from './shared-installation';
@@ -156,6 +158,11 @@ let pendingPasswordVerification: PasswordVerification | null = null;
 let pendingSsoExchange: Omit<ExternalTokenInput, 'otpCode'> | null = null;
 let logoutInFlight: Promise<void> | null = null;
 
+/** Counts sign-ins and sign-outs of this run, so a request can tell it was made in a session that is over. */
+let signIns = 0;
+
+export const signInNumber = (): number => signIns;
+
 /**
  * Resolves once no sign-out is running. A sign-in commits its tokens only after that: committed while a sign-out still
  * waits on its hooks, the app would open on the leaving member's stores (in memory until the wipe resets them) and the
@@ -250,6 +257,48 @@ export const readPersistedAuth = (persisted: unknown): Partial<PersistedAuth> =>
     isFirstTime: typeof raw.isFirstTime === 'boolean' ? raw.isFirstTime : true,
     authMethod: method === 'password' || method === 'sso' || method === 'external' ? method : null,
     status: raw.status === 'onboarding' ? 'onboarding' : raw.status === 'signedIn' ? 'signedIn' : 'signedOut',
+  };
+};
+
+/** The session as it is in storage right now: on the web another tab may have written it since this one did. */
+const readStoredSession = (): Partial<PersistedAuth> | null => {
+  const envelope = storeKv(AUTH_STORE_NAME)?.getJSON<{ state?: Partial<PersistedAuth> }>(AUTH_STORE_NAME, { deleteOnCorrupt: false });
+
+  return envelope ? readPersistedAuth(envelope.state) : null;
+};
+
+const holdsCredentials = (session: Partial<PersistedAuth> | null): session is Partial<PersistedAuth> => !!session?.accessToken || !!session?.refreshToken;
+
+/** The member whose stored session this tab last read or wrote, and the sign-in that wrote it. */
+let storedMember: string | null = null;
+let storedSignIn = 0;
+
+/**
+ * Web tabs share one stored session. A tab writes over credentials it did not put there or restore only when a member signs
+ * in on it: never with the tokens of a member another tab has since replaced, or with the empty state of its login page.
+ */
+const mayStoreSession = (): boolean => {
+  if (!isWebPlatform()) return true;
+
+  const next = useAuthStore.getState();
+  const stored = readStoredSession();
+
+  return !holdsCredentials(stored) || stored.userId === storedMember || (holdsCredentials(next) && storedSignIn !== signIns);
+};
+
+const sessionStorage = (): StateStorage => {
+  const storage = lateBoundStateStorage(() => storeKv(AUTH_STORE_NAME));
+
+  return {
+    ...storage,
+    setItem: (name, value) => {
+      if (!mayStoreSession()) return;
+
+      const { userId } = useAuthStore.getState();
+      storedMember = userId;
+      storedSignIn = signIns;
+      void storage.setItem(name, value);
+    },
   };
 };
 
@@ -394,7 +443,7 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: AUTH_STORE_NAME,
-      storage: createJSONStorage(() => lateBoundStateStorage(() => storeKv(AUTH_STORE_NAME))),
+      storage: createJSONStorage(sessionStorage),
       // Hydrated explicitly by initAuth() once the variant's storage is bound (legacy fallbacks first).
       skipHydration: true,
       version: 0,
@@ -413,6 +462,7 @@ export const useAuthStore = create<AuthState>()(
       // The persisted status is advisory: restoreSession() derives the real one from the tokens (Unit). Onboarding stays.
       merge: (persisted, current) => {
         const restored = readPersistedAuth(persisted);
+        storedMember = restored.userId ?? null;
 
         return { ...current, ...restored, status: restored.status === 'onboarding' ? 'onboarding' : current.status, hydrated: true };
       },
@@ -430,6 +480,7 @@ export const useAuthStore = create<AuthState>()(
  */
 export const signInWithTokens = (authResponse: AuthResponse, recoveryCodes: string[] | null, method: AuthMethod): void => {
   const profile = profileFromIdToken(authResponse.id_token ?? null);
+  signIns += 1;
   refreshEngine.endSession();
   useAuthStore.setState({
     accessToken: authResponse.access_token,
@@ -493,7 +544,41 @@ const leaveRestoreWait = (): void => {
   }
 };
 
+/**
+ * What the stored session is to this tab: `same-member` (perhaps with newer tokens), `ended` (signed out elsewhere),
+ * `other-member`, `signed-in-elsewhere` (this tab is signed out), or `none` (neither has one).
+ */
+export const storedSessionState = (): 'none' | 'same-member' | 'ended' | 'other-member' | 'signed-in-elsewhere' => {
+  const current = useAuthStore.getState();
+  const stored = readStoredSession();
+
+  if (!holdsCredentials(current)) return holdsCredentials(stored) ? 'signed-in-elsewhere' : 'none';
+
+  if (!holdsCredentials(stored)) return 'ended';
+
+  return stored.userId === current.userId ? 'same-member' : 'other-member';
+};
+
+/** Takes over the tokens another tab stored for the same member; true when the access token among them is still good. */
+export const adoptStoredSession = (now: number = Date.now()): boolean => {
+  const { refreshToken, accessToken, refreshTokenExpiresOn } = readStoredSession() ?? {};
+
+  if (storedSessionState() !== 'same-member' || !refreshToken || !accessToken || refreshToken === useAuthStore.getState().refreshToken) return false;
+
+  useAuthStore.setState({ accessToken, refreshToken, refreshTokenExpiresOn: refreshTokenExpiresOn ?? null });
+  const expiresAt = getAccessTokenExpiryMs(accessToken, refreshTokenExpiresOn);
+
+  if (expiresAt === null || expiresAt - now <= ACCESS_TOKEN_EXPIRY_SKEW_MS) return false;
+
+  leaveRestoreWait();
+  refreshEngine.schedule((expiresAt - now) / 1000);
+
+  return true;
+};
+
 export const refreshEngine = createTokenRefreshEngine({
+  exclusively: (run) => runExclusively(`resgrid-token-refresh-${resgridClientId()}`, run),
+  adoptStoredSession: () => isWebPlatform() && adoptStoredSession(),
   requestRefresh: (refreshToken) => refreshTokenGrant(getAuthApiContext(), refreshToken),
   getRefreshToken: () => useAuthStore.getState().refreshToken,
   applyAuthResponse: (response) => {
@@ -589,14 +674,24 @@ export const restoreSession = (now: number = Date.now()): void => {
   afterRestore(state.userId);
 };
 
+const sharedDeviceCapable = (): boolean => {
+  try {
+    return authCapabilities().sharedDevice;
+  } catch {
+    return false;
+  }
+};
+
 const afterRestore = (userId: string | null): void => {
   identifyTelemetryUser(userId);
-  // A shared session restored at launch locks before anyone can use it (passkey plan section 12.5.3): the screen is
-  // concealed from the first frame, before the server is even asked.
-  noteSessionRestoredAtLaunch();
 
-  if (isSharedInstallation()) {
+  // A shared session restored at launch locks before anyone can use it (passkey plan section 12.5.3): the screen is
+  // concealed from the first frame, before the server is even asked. A session shared by department policy rather than by
+  // this installation's setting is known from the last run; failing that, the first status answer locks it.
+  if (isSharedInstallation() || (sharedDeviceCapable() && wasSessionShared())) {
     markSharedSessionLocked(null);
+  } else {
+    noteSessionRestoredAtLaunch();
   }
 };
 
@@ -649,6 +744,7 @@ const performLogout = async (reason: string | null, cause: SignOutReason): Promi
 
   let marked = !wipe || markSignOutWipePending(wipeReason);
 
+  signIns += 1;
   refreshEngine.endSession();
   forgetLoginSecrets();
   pendingSsoExchange = null;
@@ -713,5 +809,7 @@ export const resetAuthStoreForTests = (): void => {
   pendingPasswordVerification = null;
   pendingSsoExchange = null;
   logoutInFlight = null;
+  storedMember = null;
+  storedSignIn = signIns;
   useAuthStore.setState({ ...INITIAL_SESSION });
 };

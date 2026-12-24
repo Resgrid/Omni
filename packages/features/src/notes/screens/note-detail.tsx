@@ -29,6 +29,7 @@ export default function NoteDetailScreen({ noteId: noteIdProp }: NoteDetailScree
   const noteId = isSafeRouteId(rawId) ? rawId : null;
   const note = useNotesStore((state) => (noteId ? state.notes.find((item) => item.NoteId === noteId) : undefined));
   const isLoading = useNotesStore((state) => state.loading.notes === true);
+  const failure = useNotesStore((state) => (noteId ? (state.errors.notes ?? null) : null));
   const hasNote = note !== undefined;
   const back = () => (router.canGoBack() ? router.back() : router.replace(noteRoutes.noteList()));
   const deletion = useDeleteNote(back);
@@ -46,7 +47,14 @@ export default function NoteDetailScreen({ noteId: noteIdProp }: NoteDetailScree
         {(isLoading && noteId) || isRemoving ? (
           <Loading />
         ) : (
-          <ZeroState icon={StickyNote} heading={t('notes.not_found')} onRetry={noteId ? () => useNotesStore.getState().fetchNotes({ bypassCache: true }) : undefined} testID="note-detail-missing" />
+          <ZeroState
+            icon={StickyNote}
+            isError={failure !== null}
+            heading={failure ? undefined : t('notes.not_found')}
+            description={failure ? t(failure.messageKey) : undefined}
+            onRetry={noteId ? () => useNotesStore.getState().fetchNotes({ bypassCache: true }) : undefined}
+            testID="note-detail-missing"
+          />
         )}
       </View>
     );

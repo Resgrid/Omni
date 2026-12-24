@@ -61,7 +61,7 @@ describe('location outbox handlers', () => {
   it('treats a 200 whose envelope says failure as a refusal', async () => {
     const registry = createOutboxHandlerRegistry();
     const api = createFakeApi();
-    api.request.mockResolvedValueOnce({ data: { Status: 'failure' } });
+    api.request.mockResolvedValueOnce({ data: { Status: 'failure' }, config: { headers: {} } });
     registerLocationOutboxHandlers({ getApiContext: () => api.ctx, registry });
     const handler = registry.get(LOCATION_UNIT_EVENT) as OutboxHandler<LocationPayload>;
 
@@ -98,7 +98,7 @@ describe('classifyLocationError', () => {
     [new ApiError({ kind: 'http', status: 429 }), 'retry'],
     [new ApiError({ kind: 'http', status: 503 }), 'retry'],
     [new ApiError({ kind: 'network' }), 'network'],
-    [new ApiError({ kind: 'timeout' }), 'network'],
+    [new ApiError({ kind: 'timeout' }), 'timeout'],
     [new NoActiveSessionError('/UnitLocation/SetUnitLocation'), 'auth'],
     [new V4FailureError({ Status: 'failure' }), 'permanent'],
   ])('classifies %p as %s', (error, expected) => {

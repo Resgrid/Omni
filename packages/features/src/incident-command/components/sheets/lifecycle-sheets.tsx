@@ -1,6 +1,6 @@
 import { useCommandSupportStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
-import { HStack, Loading, Pressable, Switch, Text, Textarea, TextareaInput, VStack } from '@resgrid/ui';
+import { HStack, Loading, Pressable, Switch, Text, Textarea, TextareaInput, useThemeColors, VStack } from '@resgrid/ui';
 import { ClipboardList, LayoutTemplate } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -21,6 +21,7 @@ export interface StartCommandSheetProps {
  * event with lanes like Medical Booth / Patrols). Offline, or when templates cannot load, the blank board still works.
  */
 export const StartCommandSheet: React.FC<StartCommandSheetProps> = ({ isOpen, onClose, onStart }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const definitions = useCommandSupportStore((state) => state.definitions);
   const isLoading = useCommandSupportStore((state) => state.loading.definitions === true);
@@ -41,7 +42,7 @@ export const StartCommandSheet: React.FC<StartCommandSheetProps> = ({ isOpen, on
         <Pressable onPress={() => start(null)} accessibilityRole="button" accessibilityLabel={t('incident_command.template_blank')} className="rounded-lg bg-background-50 px-3 py-3" testID="start-command-blank">
           <HStack className="items-center" space="sm">
             <View>
-              <ClipboardList size={22} color="#2563eb" />
+              <ClipboardList size={22} color={colors.primaryStrong} />
             </View>
             <VStack className="flex-1">
               <Text className="font-medium text-typography-900">{t('incident_command.template_blank')}</Text>
@@ -61,7 +62,7 @@ export const StartCommandSheet: React.FC<StartCommandSheetProps> = ({ isOpen, on
           >
             <HStack className="items-center" space="sm">
               <View>
-                <LayoutTemplate size={22} color="#2563eb" />
+                <LayoutTemplate size={22} color={colors.primaryStrong} />
               </View>
               <VStack className="flex-1">
                 <Text className="font-medium text-typography-900">{definition.Name}</Text>

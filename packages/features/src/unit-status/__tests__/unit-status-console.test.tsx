@@ -99,7 +99,7 @@ beforeEach(() => {
     fetchCurrentStatus: jest.fn(async () => undefined),
     fetchDestinationData: jest.fn(async () => undefined),
   });
-  useUnitRolesStore.setState({ roles: [], rolesByUnit: { u1: [] }, assignmentsByUnit: { u1: [] }, fetchAllForUnit: jest.fn(async () => undefined) });
+  useUnitRolesStore.setState({ roles: [], rolesByUnit: { u1: [] }, assignmentsByUnit: { u1: [] }, fetchAllForUnit: jest.fn(async () => true) });
   useCallsStore.setState({ calls: [makeCall('7')], callPriorities: [], loading: {}, errors: {}, fetchCalls: jest.fn(async () => undefined) });
   useCheckInTimersStore.setState({ statusesByCall: {}, fetchTimerStatuses: jest.fn(async () => undefined) });
 });
@@ -189,7 +189,7 @@ describe('UnitStatusSidebar', () => {
     await renderSidebar();
     await fireEvent.press(screen.getByTestId('unit-status-buttons-31'));
     await waitFor(() => expect(screen.getByTestId('unit-status-sheet', hidden)).toBeTruthy());
-    expect(useUnitStatusStore.getState().fetchDestinationData).toHaveBeenCalledWith('u1');
+    expect(useUnitStatusStore.getState().fetchDestinationData).toHaveBeenCalledWith('u1', { bypassCache: true });
   });
 
   it('uses press-and-hold buttons when the department requires it', async () => {

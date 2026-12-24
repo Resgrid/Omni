@@ -4,7 +4,8 @@ import { AlertTriangle, ImagePlay, Send } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
 
 export interface MessageComposerProps {
-  onSend: (body: string, urgent: boolean) => void;
+  /** Resolving to false (a failed edit) puts the text back, unless something else was typed since. */
+  onSend: (body: string, urgent: boolean) => void | Promise<boolean>;
   /** Read-only channel (locked, archived or frozen incident chat). */
   disabled?: boolean;
   placeholder?: string;
@@ -43,9 +44,15 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({ onSend, disabl
 
   const send = useCallback(() => {
     if (!canSend) return;
-    onSend(text.trim(), urgent);
+    const outcome = onSend(text.trim(), urgent);
     setText('');
     setUrgent(false);
+
+    if (outcome) {
+      void outcome.then((sent) => {
+        if (!sent) setText((current) => (current === '' ? text : current));
+      });
+    }
   }, [canSend, onSend, text, urgent]);
 
   return (

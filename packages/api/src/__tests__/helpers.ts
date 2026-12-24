@@ -10,6 +10,8 @@ export interface MockAuth {
   accessToken: string | null;
   active: boolean;
   expired: boolean;
+  /** The Protected Data Grant the client holds. */
+  grant: string | null;
 }
 
 export type AdapterMock = jest.Mock<Promise<AxiosResponse>, [InternalAxiosRequestConfig]>;
@@ -39,7 +41,7 @@ export interface TestClient {
 
 /** An HTTP client whose transport is a jest mock (no network). Defaults: signed in with `access-token`. */
 export const createTestClient = (overrides: Partial<HttpClientOptions> = {}): TestClient => {
-  const auth: MockAuth = { accessToken: 'access-token', active: true, expired: false };
+  const auth: MockAuth = { accessToken: 'access-token', active: true, expired: false, grant: null };
   const refresh = jest.fn<Promise<boolean>, []>(async () => {
     auth.accessToken = 'refreshed-token';
     auth.expired = false;
@@ -53,7 +55,7 @@ export const createTestClient = (overrides: Partial<HttpClientOptions> = {}): Te
     onAuthRejected,
     isSessionActive: () => auth.active,
     isAccessTokenExpired: () => auth.expired,
-    getHeaders: ({ anonymous }) => ({ 'X-Resgrid-Client': 'unit', 'X-Resgrid-App-Version': '10.0.0', 'X-Resgrid-Protected-Grant': anonymous ? undefined : 'grant-1', 'X-Empty': '' }),
+    getHeaders: ({ anonymous }) => ({ 'X-Resgrid-Client': 'unit', 'X-Resgrid-App-Version': '10.0.0', 'X-Resgrid-Protected-Grant': anonymous ? undefined : auth.grant, 'X-Empty': '' }),
     ...overrides,
   });
   const adapter: AdapterMock = jest.fn(async (config: InternalAxiosRequestConfig) => ok(config));

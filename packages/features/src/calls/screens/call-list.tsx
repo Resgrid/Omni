@@ -47,9 +47,9 @@ export default function CallListScreen({ density, realtime = true, onOpenCall }:
   const { formFactor } = useFormFactor();
   const isOnline = useIsOnline();
   const assignment = useCallAssignmentContext();
-  const { activeCalls, pendingCalls, scheduledCalls, isLoading, hasError, refresh } = useCallList({ queues: calls.queues, realtime });
+  const rowDensity: CallCardDensity = density ?? (formFactor === 'wall' ? 'wall' : 'comfortable');
+  const { activeCalls, pendingCalls, scheduledCalls, isLoading, hasError, refresh } = useCallList({ queues: calls.queues, realtime, dispatches: rowDensity !== 'compact' });
   const callPriorities = useCallsStore((state) => state.callPriorities);
-  const callExtrasById = useCallsStore((state) => state.callExtrasById);
   const callDispatches = useCallsStore((state) => state.callDispatches);
   const queuedCount = useCallsStore((state) => Object.keys(state.queuedCalls).length);
   const fetchCallDispatches = useCallsStore((state) => state.fetchCallDispatches);
@@ -70,7 +70,6 @@ export default function CallListScreen({ density, realtime = true, onOpenCall }:
     }
   }, [refresh]);
 
-  const rowDensity: CallCardDensity = density ?? (formFactor === 'wall' ? 'wall' : 'comfortable');
   const tabs: CallListTab[] = calls.queues ? ['active', 'pending', 'scheduled'] : ['active'];
   const activeTab: CallListTab = tabs.includes(tab) ? tab : 'active';
   const source: CallListItem[] = activeTab === 'pending' ? pendingCalls : activeTab === 'scheduled' ? scheduledCalls : activeCalls;
@@ -105,7 +104,7 @@ export default function CallListScreen({ density, realtime = true, onOpenCall }:
 
   const openCallById = useCallback((callId: string) => (onOpenCall ? onOpenCall(callId) : pushRoutePath(router, callDetail(callId))), [onOpenCall, router]);
 
-  const dispatchesFor = useCallback((callId: string): DispatchedEventResultData[] | null => callExtrasById[callId]?.Dispatches ?? callDispatches[callId] ?? null, [callExtrasById, callDispatches]);
+  const dispatchesFor = useCallback((callId: string): DispatchedEventResultData[] | null => callDispatches[callId] ?? null, [callDispatches]);
 
   const timerStateFor = useCallback(
     (callId: string): CallCardTimerState | null => {

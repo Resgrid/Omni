@@ -1,4 +1,4 @@
-import { isFieldRedacted, ProtectedFieldIds } from '@resgrid/auth';
+import { isFieldRedacted, isRedactedValue, ProtectedFieldIds } from '@resgrid/auth';
 import { richTextToPlain } from '@resgrid/ui';
 
 /** The call text fields Advanced Data Protection can withhold that screens show as a call's title and summary. */
@@ -37,3 +37,9 @@ export const callDisplayText = (call: CallTextFields, field: CallTextField, prot
 
 /** The call's name as every list, card, header and accessibility label shows it. */
 export const callDisplayName = (call: CallTextFields, protectedLabel: string): string => callDisplayText(call, 'Name', protectedLabel);
+
+/** Text of a part of a call that carries no list of withheld fields (activity, attachments): the label in place of the sentinel. */
+export const displayText = (text: string, protectedLabel: string): string => (isRedactedValue(text) ? protectedLabel : text);
+
+/** An attachment's name, else its file name. */
+export const attachmentName = (file: { readonly Name?: string | null; readonly FileName?: string | null }, protectedLabel: string): string => displayText(file.Name || file.FileName || '', protectedLabel);

@@ -1,6 +1,6 @@
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonText } from '@resgrid/ui';
+import { Button, ButtonText, useThemeColors } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
 import { ClipboardCheck } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
@@ -24,6 +24,7 @@ export interface DueChecksCardProps {
  * protected department never leaves it on the task switcher.
  */
 export const DueChecksCard: React.FC<DueChecksCardProps> = ({ onPress, testID = 'home-due-checks' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const router = useRouter();
   const flagStatus = useChecklistsFlagStatus();
@@ -39,6 +40,7 @@ export const DueChecksCard: React.FC<DueChecksCardProps> = ({ onPress, testID = 
         void reload();
       } else setConcealed(true);
     });
+
     return () => subscription.remove();
   }, [reload]);
 
@@ -49,7 +51,7 @@ export const DueChecksCard: React.FC<DueChecksCardProps> = ({ onPress, testID = 
   return (
     <Button variant="outline" onPress={onPress ?? (() => pushRoutePath(router, checklistsList()))} accessibilityLabel={label} testID={testID}>
       <View>
-        <ClipboardCheck size={16} color="#2563eb" />
+        <ClipboardCheck size={16} color={colors.primaryStrong} />
       </View>
       <ButtonText>{label}</ButtonText>
     </Button>

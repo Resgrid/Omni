@@ -38,3 +38,6 @@ export * from './utils/label-codes';
 export * from './utils/request-errors';
 export * from './utils/route-ids';
 export * from './utils/single-flight';
+
+// Numbers typed with a decimal comma or point, read the way the server does.
+export * from './utils/decimal-text';

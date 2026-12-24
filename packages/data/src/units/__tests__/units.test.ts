@@ -1,4 +1,15 @@
-import { getAllUnits, getAllUnitStatuses, getRoleAssignmentsForUnit, getSetUnitStatusData, getUnitStatus, getUnitTypeStatuses, saveUnitStatus, setRoleAssignmentsForUnit } from '@resgrid/api';
+import {
+  getAllUnitRolesAndAssignmentsForDepartment,
+  getAllUnits,
+  getAllUnitStatuses,
+  getRoleAssignmentsForUnit,
+  getRolesForUnit,
+  getSetUnitStatusData,
+  getUnitStatus,
+  getUnitTypeStatuses,
+  saveUnitStatus,
+  setRoleAssignmentsForUnit,
+} from '@resgrid/api';
 import { defaultResetRegistry } from '@resgrid/offline';
 
 import { createDataTestRuntime, type DataTestRuntime, flush, httpError, networkError, notFound, ok, persisted } from '../../__tests__/helpers';
@@ -16,6 +27,8 @@ jest.mock('@resgrid/api', () => ({
   getSetUnitStatusData: jest.fn(),
   getUnitStatus: jest.fn(),
   saveUnitStatus: jest.fn(),
+  getAllUnitRolesAndAssignmentsForDepartment: jest.fn(),
+  getRolesForUnit: jest.fn(),
   getRoleAssignmentsForUnit: jest.fn(),
   setRoleAssignmentsForUnit: jest.fn(),
 }));
@@ -26,6 +39,7 @@ beforeEach(async () => {
   runtime = await createDataTestRuntime({ variant: 'unit' });
   jest.mocked(getAllUnitStatuses).mockResolvedValue(ok([{ UnitId: '10', State: 'Available' }]) as never);
   jest.mocked(getUnitStatus).mockResolvedValue(ok({ UnitId: '10', State: 'Responding' }) as never);
+
   for (const name of ['data.units', 'data.unit-status', 'data.unit-roles']) await defaultResetRegistry.getStoreResets().get(name)?.('logout');
 });
 
@@ -48,6 +62,20 @@ describe('units store (IC shape)', () => {
     expect(getAllUnits).toHaveBeenCalledWith(expect.anything(), { forceRefresh: true });
     expect(useUnitsStore.getState().units).toEqual([]);
     expect(persisted(runtime.kv, 'omni-units-storage')?.state).not.toHaveProperty('loading');
+  });
+
+  it('fetchAllForUnit says whether the seats and the crew were both read (a save replaces the whole crew)', async () => {
+    // SAFETY: test doubles of the v4 envelope the store unwraps, with only the fields it reads.
+    jest.mocked(getRolesForUnit).mockResolvedValue(ok([{ UnitRoleId: 'r1', UnitId: '10', Name: 'Driver' }]) as never);
+    // SAFETY: as above.
+    jest.mocked(getRoleAssignmentsForUnit).mockResolvedValue(ok([]) as never);
+    // The department-wide list is only a fallback for the seats: its failure does not matter.
+    jest.mocked(getAllUnitRolesAndAssignmentsForDepartment).mockRejectedValue(networkError());
+    await expect(useUnitRolesStore.getState().fetchAllForUnit('10', { bypassCache: true })).resolves.toBe(true);
+    jest.mocked(getRoleAssignmentsForUnit).mockRejectedValueOnce(networkError());
+    await expect(useUnitRolesStore.getState().fetchAllForUnit('10', { bypassCache: true })).resolves.toBe(false);
+    jest.mocked(getRolesForUnit).mockRejectedValueOnce(networkError());
+    await expect(useUnitRolesStore.getState().fetchAllForUnit('10', { bypassCache: true })).resolves.toBe(false);
   });
 
   it('assignRoles rethrows so the crew is told the save failed (Unit), leaving the loaded seats', async () => {

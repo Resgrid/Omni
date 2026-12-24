@@ -5,6 +5,9 @@ import { StyleSheet, View } from 'react-native';
 import { Pressable } from '../pressable';
 import { useThemeColors } from '../theme/use-theme-colors';
 import { useTranslation } from '../utils/i18n';
+import { touchHitSlop } from '../utils/touch-target';
+
+const BUTTON_SIZE = 40;
 
 export interface HeaderBackButtonProps {
   onPress: () => void;
@@ -18,6 +21,7 @@ export interface HeaderBackButtonProps {
 // frame after the first native commit, so the glass capsule caches a stretched
 // constraint on re-entry — the wrapper guarantees a fixed frame from the first commit.
 // collapsable={false} keeps the native view (and its frame) from being optimized away.
+// The frame stays 40; the touch area reaches 44 beyond it.
 // The Pressable fills the wrapper from the stylesheet too: NativeWind's rem is 14px, so a
 // `size-10` class comes out at 35pt and leaves the icon off-centre in the glass.
 export const HeaderBackButton: React.FC<HeaderBackButtonProps> = ({ onPress, color, testID = 'back-button' }) => {
@@ -26,7 +30,7 @@ export const HeaderBackButton: React.FC<HeaderBackButtonProps> = ({ onPress, col
 
   return (
     <View style={styles.button} collapsable={false} testID={`${testID}-container`}>
-      <Pressable onPress={onPress} testID={testID} style={styles.pressable} accessibilityRole="button" accessibilityLabel={t('common.back', { defaultValue: 'Back' })}>
+      <Pressable onPress={onPress} testID={testID} style={styles.pressable} hitSlop={touchHitSlop(BUTTON_SIZE, BUTTON_SIZE)} accessibilityRole="button" accessibilityLabel={t('common.back', { defaultValue: 'Back' })}>
         {/* lucide icons draw with `stroke="currentColor"`, which react-native-svg resolves
             to black — a `className` text colour never reaches a raw icon. Pass `color` instead,
             or the arrow is invisible against the dark header. */}
@@ -38,8 +42,8 @@ export const HeaderBackButton: React.FC<HeaderBackButtonProps> = ({ onPress, col
 
 const styles = StyleSheet.create({
   button: {
-    width: 40,
-    height: 40,
+    width: BUTTON_SIZE,
+    height: BUTTON_SIZE,
   },
   pressable: {
     flex: 1,

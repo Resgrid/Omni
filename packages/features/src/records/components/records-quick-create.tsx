@@ -2,7 +2,7 @@ import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useRecordsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { FieldRecordContextInput } from '@resgrid/models';
-import { Button, ButtonText } from '@resgrid/ui';
+import { Button, ButtonText, useThemeColors } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
 import { FilePlus2 } from 'lucide-react-native';
 import React, { useEffect } from 'react';
@@ -29,6 +29,7 @@ const sameContext = (a: FieldRecordContextInput, b: FieldRecordContextInput): bo
   (a.ContactId ?? null) === (b.ContactId ?? null);
 
 export const RecordsQuickCreate: React.FC<RecordsQuickCreateProps> = ({ context, size = 'sm', variant = 'outline', testID = 'records-quick-create' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const router = useRouter();
   const flagStatus = useRecordsFieldStatus();
@@ -41,6 +42,7 @@ export const RecordsQuickCreate: React.FC<RecordsQuickCreateProps> = ({ context,
   useEffect(() => {
     if (flagStatus !== 'enabled') return;
     const next: FieldRecordContextInput = { CallId, UnitId, GroupId, CommandRole, ContactId };
+
     if (!sameContext(useRecordsStore.getState().context, next)) setContext(next);
     void fetchCatalog();
   }, [flagStatus, CallId, UnitId, GroupId, CommandRole, ContactId, setContext, fetchCatalog]);
@@ -49,7 +51,7 @@ export const RecordsQuickCreate: React.FC<RecordsQuickCreateProps> = ({ context,
 
   return (
     <Button action="secondary" size={size} variant={variant} onPress={() => pushRoutePath(router, recordNew())} accessibilityLabel={t('records.new_record')} testID={testID}>
-      <FilePlus2 size={16} color="#2563eb" />
+      <FilePlus2 size={16} color={colors.primaryStrong} />
       <ButtonText>{t('records.new_record')}</ButtonText>
     </Button>
   );

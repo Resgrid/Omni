@@ -30,6 +30,8 @@ export interface TimeReportEditorProps {
   canApprove: boolean;
   canWrite: (subjectId: string) => boolean;
   dirty: boolean;
+  /** Saved entries still wait on this device: nobody submits, signs or approves the server's older ones meanwhile. */
+  hasUnsent: boolean;
   busy: boolean;
   onStart: () => void;
   onChange: (entries: TimeEntry[]) => void;
@@ -65,6 +67,7 @@ export const TimeReportEditor: React.FC<TimeReportEditorProps> = ({
   canApprove,
   canWrite,
   dirty,
+  hasUnsent,
   busy,
   onStart,
   onChange,
@@ -93,25 +96,32 @@ export const TimeReportEditor: React.FC<TimeReportEditorProps> = ({
 
   const update = (index: number, patch: Partial<TimeEntry>) => onChange(entries.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)));
   const remove = (index: number) => onChange(entries.filter((_, i) => i !== index).map((entry, i) => ({ ...entry, SortOrder: i })));
+
   const add = () => {
     const subject = subjects[0];
+
     if (subject) onChange([...entries, newEntry(subject, dateKey, entries.length)]);
   };
+
   const setSubject = (index: number, value: string) => {
     const subject = subjects.find((candidate) => subjectValue(candidate.type, candidate.id) === value);
+
     if (!subject) return;
     const blank = newEntry(subject, dateKey, index);
     update(index, { SubjectType: blank.SubjectType, DeploymentPersonnelId: blank.DeploymentPersonnelId, DeploymentUnitId: blank.DeploymentUnitId, DeploymentEquipmentId: blank.DeploymentEquipmentId });
   };
+
   const setStart = (index: number, clock: string) => {
     const entry = entries[index];
     const startLocal = combineDateTime(dateOf(entry.StartLocal) || dateKey, clock);
     update(index, { StartLocal: startLocal, EndLocal: endLocalFor(startLocal, timeOf(entry.EndLocal) || clock) });
   };
+
   const issueFor = (index: number) => issues.filter((issue) => issue.EntryId === String(index) || (!!entries[index]?.Id && issue.EntryId === entries[index]?.Id));
   const issueText = (issue: TimeReportIssue) => t(`operations.issues.${issue.Code}`, { defaultValue: issue.Detail ?? issue.Code });
+
   const alert = (issue: TimeReportIssue, key: string, tone: 'error' | 'warning') => (
-    <Text key={key} size="sm" accessibilityRole={tone === 'error' ? 'alert' : undefined} className={tone === 'error' ? 'text-error-600' : 'text-warning-600'}>
+    <Text key={key} size="sm" accessibilityRole={tone === 'error' ? 'alert' : undefined} className={tone === 'error' ? 'text-error-600' : 'text-warning-700'}>
       {issue.SubjectId && names[issue.SubjectId] ? `${issueText(issue)} — ${names[issue.SubjectId]}` : issueText(issue)}
     </Text>
   );
@@ -138,6 +148,7 @@ export const TimeReportEditor: React.FC<TimeReportEditorProps> = ({
       : report.Scope === TimeReportScope.Individual
         ? t('operations.time.individualReport', { number: reportNumberText(report), name: scopeLabel })
         : t('operations.time.report', { number: reportNumberText(report) });
+
   const signable = report.CanAct && (report.Status === TimeReportStatus.Draft || report.Status === TimeReportStatus.Submitted);
   const customerName = report.CustomerSignerName ?? '';
 
@@ -174,6 +185,7 @@ export const TimeReportEditor: React.FC<TimeReportEditorProps> = ({
         const subjectId = subjectIdOf(entry);
         const rowEditable = editable && canWrite(subjectId);
         const label = names[subjectId] ?? '';
+
         return (
           <View key={entry.Id ?? `new-${index}`} className="mt-3 rounded-lg border border-outline-200 p-3" testID={`operations-entry-${index}`}>
             {entry.Id || !rowEditable ? (
@@ -296,6 +308,11 @@ export const TimeReportEditor: React.FC<TimeReportEditorProps> = ({
       <Text className="mt-3 font-semibold text-typography-900" testID="operations-total-hours">
         {t('operations.time.total', { hours: sumHours(entries) })}
       </Text>
+      {hasUnsent ? (
+        <Text className="mt-1 text-warning-700" testID="operations-entries-unsent">
+          {t('operations.time.queued')}
+        </Text>
+      ) : null}
 
       {editable ? (
         <View className="mt-3">
@@ -305,7 +322,7 @@ export const TimeReportEditor: React.FC<TimeReportEditorProps> = ({
           <Button className="mt-2" onPress={onSave} isDisabled={busy || !dirty} testID="operations-save-entries">
             <ButtonText>{t('operations.time.save')}</ButtonText>
           </Button>
-          <Button className="mt-2" action="positive" onPress={onSubmit} isDisabled={busy || dirty || entries.length === 0} testID="operations-submit-report">
+          <Button className="mt-2" action="positive" onPress={onSubmit} isDisabled={busy || dirty || hasUnsent || entries.length === 0} testID="operations-submit-report">
             <ButtonText>{t('operations.time.submit')}</ButtonText>
           </Button>
         </View>
@@ -325,7 +342,7 @@ export const TimeReportEditor: React.FC<TimeReportEditorProps> = ({
           {signable ? (
             <>
               {!report.ContractorSignedOn ? (
-                <Button variant="outline" className="mt-2" onPress={() => setSignatureSheet('contractor')} isDisabled={busy || dirty} testID="operations-sign-crew-boss">
+                <Button variant="outline" className="mt-2" onPress={() => setSignatureSheet('contractor')} isDisabled={busy || dirty || hasUnsent} testID="operations-sign-crew-boss">
                   <ButtonText>{t('operations.sign.asCrewBoss')}</ButtonText>
                 </Button>
               ) : null}
@@ -334,7 +351,7 @@ export const TimeReportEditor: React.FC<TimeReportEditorProps> = ({
                   <Text size="sm" className="mt-2 text-typography-500">
                     {t('operations.sign.customerHint')}
                   </Text>
-                  <Button variant="outline" className="mt-2" onPress={() => setSignatureSheet('paper')} isDisabled={busy || dirty} testID="operations-sign-paper">
+                  <Button variant="outline" className="mt-2" onPress={() => setSignatureSheet('paper')} isDisabled={busy || dirty || hasUnsent} testID="operations-sign-paper">
                     <ButtonText>{t('signatures.paper.title')}</ButtonText>
                   </Button>
                 </>
@@ -362,7 +379,7 @@ export const TimeReportEditor: React.FC<TimeReportEditorProps> = ({
       ) : null}
 
       {canApprove && report.Status === TimeReportStatus.Submitted ? (
-        <Button className="mt-3" action="positive" onPress={onApprove} isDisabled={busy} testID="operations-approve-report">
+        <Button className="mt-3" action="positive" onPress={onApprove} isDisabled={busy || hasUnsent} testID="operations-approve-report">
           <ButtonText>{t('operations.time.approve')}</ButtonText>
         </Button>
       ) : null}

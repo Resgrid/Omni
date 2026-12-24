@@ -1,5 +1,5 @@
-import { createGuardedStateStorage, type DurableKv } from '@resgrid/offline';
-import { createJSONStorage, type PersistOptions, type StateStorage } from 'zustand/middleware';
+import type { DurableKv } from '@resgrid/offline';
+import type { PersistOptions, PersistStorage, StorageValue } from 'zustand/middleware';
 
 import { getDataLogger } from './runtime';
 
@@ -16,14 +16,48 @@ import { getDataLogger } from './runtime';
  * `incident-assistant-storage`) are kept; new stores use an `omni-` prefix.
  */
 
-let guarded: StateStorage | null = null;
 let currentKv: DurableKv | null = null;
 
-const lateBoundStorage: StateStorage = {
-  getItem: (name) => (guarded ? guarded.getItem(name) : null),
-  setItem: (name, value) => (guarded ? guarded.setItem(name, value) : undefined),
-  removeItem: (name) => (guarded ? guarded.removeItem(name) : undefined),
+/** The same persisted fields, each the very same value: writing them again would store the same bytes. */
+const hasSameFields = <P>(a: StorageValue<P>, b: StorageValue<P>): boolean => {
+  if (a.version !== b.version) return false;
+  const before = new Map(Object.entries(a.state ?? {}));
+  const after = Object.entries(b.state ?? {});
+
+  return before.size === after.length && after.every(([field, value]) => before.has(field) && Object.is(before.get(field), value));
 };
+
+/**
+ * One store's storage over the late-bound KV. zustand persists on every `set`, also when only a loading flag or an error
+ * changed, and each write serialises the whole store on the JS thread. A state whose persisted fields are all unchanged
+ * since the last write is therefore not written again, unless its key has gone from the KV meanwhile (a wipe). Stores never
+ * mutate persisted values in place. Reads parse once; a value that is not valid JSON is dropped, so the store starts clean.
+ */
+function createStoreStorage<P>(): PersistStorage<P> {
+  let saved: { kv: DurableKv; value: StorageValue<P> } | null = null;
+
+  return {
+    getItem: (name) => {
+      saved = null;
+
+      return currentKv?.getJSON<StorageValue<P>>(name) ?? null;
+    },
+    setItem: (name, value) => {
+      const kv = currentKv;
+
+      if (!kv) return;
+
+      if (saved?.kv === kv && hasSameFields(saved.value, value) && kv.contains(name)) return;
+      saved = kv.setJSON(name, value) ? { kv, value } : null;
+
+      if (!saved) getDataLogger().warn({ message: 'Persisted store state was not saved', context: { store: name } });
+    },
+    removeItem: (name) => {
+      saved = null;
+      currentKv?.delete(name);
+    },
+  };
+}
 
 interface PersistedStoreHandle {
   persist: { rehydrate: () => Promise<void> | void };
@@ -34,7 +68,7 @@ const persistedStores = new Map<string, PersistedStoreHandle>();
 /** Registers a persisted store for `setDataStorage()` / `rehydrateDataStores()`. Rehydrates now if storage is already set. */
 export function registerPersistedStore(name: string, store: PersistedStoreHandle): void {
   persistedStores.set(name, store);
-  if (guarded) void Promise.resolve(store.persist.rehydrate()).catch(() => undefined);
+  if (currentKv) void Promise.resolve(store.persist.rehydrate()).catch(() => undefined);
 }
 
 export function getPersistedStoreNames(): string[] {
@@ -60,7 +94,6 @@ export async function rehydrateDataStores(): Promise<void> {
  */
 export async function setDataStorage(kv: DurableKv | null): Promise<void> {
   currentKv = kv;
-  guarded = kv ? createGuardedStateStorage(kv) : null;
   if (kv) await rehydrateDataStores();
 }
 
@@ -82,7 +115,7 @@ export interface DataPersistConfig<S, P> {
 export function dataPersistOptions<S, P>(config: DataPersistConfig<S, P>): PersistOptions<S, P> {
   return {
     name: config.name,
-    storage: createJSONStorage<P>(() => lateBoundStorage),
+    storage: createStoreStorage<P>(),
     partialize: config.partialize,
     version: config.version ?? 0,
     ...(config.migrate ? { migrate: config.migrate } : {}),

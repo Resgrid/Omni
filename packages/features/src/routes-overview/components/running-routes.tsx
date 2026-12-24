@@ -3,6 +3,7 @@ import { useCallsStore, useRoutesStore, useUnitsStore } from '@resgrid/data';
 import { callDisplayName } from '@resgrid/features/calls/lib/call-display';
 import { callRoutes } from '@resgrid/features/calls/routes';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
+import { StatusLookBadge } from '@resgrid/features/unit-routes/components/status-look-badge';
 import { formatRouteTime } from '@resgrid/features/unit-routes/lib/route-format';
 import { instanceStatusLook } from '@resgrid/features/unit-routes/lib/route-status';
 import { useTranslation } from '@resgrid/i18n';
@@ -85,11 +86,7 @@ export const RunningRoutes: React.FC<{ testID?: string }> = ({ testID = 'running
                 <Text className="flex-1 text-base font-bold text-typography-900" numberOfLines={1}>
                   {item.RoutePlanName || t('routes.active_route')}
                 </Text>
-                <View style={StyleSheet.flatten([styles.badge, { backgroundColor: `${look.color}26` }])} testID={`${testID}-${item.RouteInstanceId}-status`}>
-                  <Text className="text-xs font-semibold" style={{ color: look.color }}>
-                    {t(look.labelKey)}
-                  </Text>
-                </View>
+                <StatusLookBadge look={look} testID={`${testID}-${item.RouteInstanceId}-status`} />
               </HStack>
               <HStack space="xs" className="items-center">
                 <View>
@@ -98,7 +95,7 @@ export const RunningRoutes: React.FC<{ testID?: string }> = ({ testID = 'running
                 <Text className="text-sm font-medium text-primary-600">{unitName || t('routes.unit')}</Text>
               </HStack>
               {item.CurrentStopName ? <Text className="text-sm text-typography-700">{t('routes_overview.next_stop', { name: item.CurrentStopName })}</Text> : null}
-              <View style={styles.track}>
+              <View style={styles.track} className="bg-background-200">
                 <View style={StyleSheet.flatten([styles.fill, { width: `${progress}%`, backgroundColor: look.color }])} testID={`${testID}-${item.RouteInstanceId}-progress`} />
               </View>
               <Text className="text-xs text-typography-500">
@@ -154,7 +151,6 @@ export const RunningRoutes: React.FC<{ testID?: string }> = ({ testID = 'running
 };
 
 const styles = StyleSheet.create({
-  badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  track: { height: 6, borderRadius: 3, backgroundColor: '#e5e7eb', overflow: 'hidden', marginTop: 4 },
+  track: { height: 6, borderRadius: 3, overflow: 'hidden', marginTop: 4 },
   fill: { height: 6, borderRadius: 3 },
 });

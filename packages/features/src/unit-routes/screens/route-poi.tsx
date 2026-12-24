@@ -4,7 +4,7 @@ import { parsePoiId, poiLabel } from '@resgrid/features/pois';
 import { UnitStatusSheet, useStatusContext } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import type { PoiResultData } from '@resgrid/models';
-import { Button, ButtonText, HStack, Loading, ScreenHeader, ScrollView, Text, TypeIcon, useToast, View, VStack, ZeroState } from '@resgrid/ui';
+import { Button, ButtonText, HStack, Loading, ScreenHeader, ScrollView, Text, TypeIcon, useThemeColors, useToast, View, VStack, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Flag, MapPinned, Navigation } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -28,6 +28,7 @@ export const isPoiDestination = (poi: Pick<PoiResultData, 'IsDestination' | 'Poi
  * to the crew's navigation app, and "Set destination" (destination POIs) which opens the unit status sheet.
  */
 export default function RoutePoiScreen({ poiId: poiIdProp, renderMap }: RoutePoiScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const toast = useToast();
   const handoff = useNavigationHandoff();
@@ -43,6 +44,7 @@ export default function RoutePoiScreen({ poiId: poiIdProp, renderMap }: RoutePoi
   useEffect(() => {
     if (!poiId) return undefined;
     let active = true;
+
     if (usePoisStore.getState().poiTypes.length === 0) void usePoisStore.getState().fetchPoiTypes();
     void usePoisStore
       .getState()
@@ -53,12 +55,14 @@ export default function RoutePoiScreen({ poiId: poiIdProp, renderMap }: RoutePoi
       .finally(() => {
         if (active) setIsLoading(false);
       });
+
     return () => {
       active = false;
     };
   }, [poiId]);
 
-  const current = poi ?? cached ?? null;
+  // The store's copy first: it is the one an availability change and a list refresh keep up to date.
+  const current = cached ?? (poi?.PoiId === poiId ? poi : null);
   const destinationTypes = useMemo(() => new Set(poiTypes.filter((type) => type.IsDestination).map((type) => type.PoiTypeId)), [poiTypes]);
   const back = () => (router.canGoBack() ? router.back() : router.replace(unitRoutesRoutes.list()));
 
@@ -92,7 +96,9 @@ export default function RoutePoiScreen({ poiId: poiIdProp, renderMap }: RoutePoi
 
   const navigate = async () => {
     const target = positioned ? { latitude: current.Latitude, longitude: current.Longitude, label } : current.Address ? { address: current.Address, label } : null;
+
     if (!target) return;
+
     if (!(await handoff.navigateTo(target))) toast.error(t('routes.failed_to_open_poi_maps'));
   };
 
@@ -120,7 +126,7 @@ export default function RoutePoiScreen({ poiId: poiIdProp, renderMap }: RoutePoi
           {positioned || current.Address ? (
             <Button onPress={() => void navigate()} testID="route-poi-directions" style={{ minHeight: 52 }}>
               <View style={styles.buttonIcon}>
-                <Navigation size={16} color="#ffffff" />
+                <Navigation size={16} color={colors.textInverse} />
               </View>
               <ButtonText>{t('routes.route_to_poi')}</ButtonText>
             </Button>
@@ -128,7 +134,7 @@ export default function RoutePoiScreen({ poiId: poiIdProp, renderMap }: RoutePoi
           {canSetDestination ? (
             <Button variant="outline" onPress={() => setIsStatusOpen(true)} testID="route-poi-set-destination" style={{ minHeight: 52 }}>
               <View style={styles.buttonIcon}>
-                <Flag size={16} color="#2563eb" />
+                <Flag size={16} color={colors.primaryStrong} />
               </View>
               <ButtonText>{t('routes.set_poi_destination')}</ButtonText>
             </Button>

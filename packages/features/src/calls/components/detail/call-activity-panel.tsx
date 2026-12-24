@@ -6,6 +6,8 @@ import { Text } from '@resgrid/ui';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { displayText } from '../../lib/call-display';
+
 export interface CallActivityPanelProps {
   activity: readonly DispatchedEventResultData[];
 }
@@ -54,7 +56,7 @@ export const CallActivityPanel: React.FC<CallActivityPanelProps> = ({ activity }
             </Text>
             {event.Note ? (
               <Text size="xs" className="text-typography-600">
-                {event.Note}
+                {displayText(event.Note, t('data_protection.protected_value'))}
               </Text>
             ) : null}
           </View>

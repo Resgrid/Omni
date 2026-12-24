@@ -43,7 +43,8 @@ export function createFakeApi(): FakeApi {
         request: jest.fn(async (config: { method: string; url: string; data?: Record<string, unknown>; signal?: AbortSignal }) => {
           const record: ApiRequestRecord = { method: config.method, url: config.url, data: config.data, ...(config.signal ? { signal: config.signal } : {}) };
           requests.push(record);
-          return { data: await respond(record) };
+          // axios answers with the request's config; the client reads its headers.
+          return { data: await respond(record), config };
         }),
       },
     },

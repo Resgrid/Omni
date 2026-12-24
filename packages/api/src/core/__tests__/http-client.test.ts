@@ -38,7 +38,8 @@ describe('createHttpClient', () => {
   });
 
   it('sends the bearer token and the injected client headers, skipping empty values', async () => {
-    const { http, adapter } = createTestClient();
+    const { http, adapter, auth } = createTestClient();
+    auth.grant = 'grant-1';
     await http.axios.get('/Calls/GetActiveCalls');
     const headers = lastRequest(adapter).headers;
     expect(headers.Authorization).toBe('Bearer access-token');
@@ -53,6 +54,7 @@ describe('createHttpClient', () => {
     const { http, adapter, auth } = createTestClient();
     auth.accessToken = null;
     auth.active = false;
+    auth.grant = 'grant-1';
     await http.axios.get('/Config/GetSystemConfig', { resgrid: { anonymous: true } } as never);
     const headers = lastRequest(adapter).headers;
     expect(headers.Authorization).toBeUndefined();
@@ -123,6 +125,66 @@ describe('createHttpClient', () => {
       await expect(http.axios.get('/Calls/GetActiveCalls')).resolves.toMatchObject({ status: 200 });
       expect(refresh).not.toHaveBeenCalled();
       expect(adapter.mock.calls[1][0].headers.Authorization).toBe('Bearer rotated-elsewhere');
+    });
+
+    describe('when the sign-in changed while a request was out', () => {
+      const switchMember = (auth: { accessToken: string | null }, session: { key: string }): void => {
+        auth.accessToken = 'token-of-the-next-member';
+        session.key = 'server#2';
+      };
+
+      it('never replays the first member’s write as the next one', async () => {
+        const session = { key: 'server#1' };
+        const { http, adapter, auth, refresh } = createTestClient({ getSessionKey: () => session.key });
+        adapter.mockImplementationOnce(async (config) => {
+          switchMember(auth, session);
+          throw unauthorized(config);
+        });
+
+        await expect(http.axios.post('/Calls/SaveCallNote', { Note: 'x' })).rejects.toBeInstanceOf(NoActiveSessionError);
+        expect(adapter).toHaveBeenCalledTimes(1);
+        expect(refresh).not.toHaveBeenCalled();
+      });
+
+      it('never replays it after a refresh that outlived the sign-in', async () => {
+        const session = { key: 'server#1' };
+        const client = createTestClient({ getSessionKey: () => session.key });
+        client.refresh.mockImplementation(async () => {
+          switchMember(client.auth, session);
+
+          return true;
+        });
+        client.adapter.mockImplementationOnce(async (config) => {
+          throw unauthorized(config);
+        });
+
+        await expect(client.http.axios.post('/Calls/SaveCallNote', { Note: 'x' })).rejects.toBeInstanceOf(NoActiveSessionError);
+        expect(client.adapter).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not lock or end the next member’s session for the first one’s refusal', async () => {
+        const session = { key: 'server#1' };
+        const { http, adapter, auth, onAuthRejected } = createTestClient({ getSessionKey: () => session.key });
+        adapter.mockImplementationOnce(async (config) => {
+          switchMember(auth, session);
+          throw unauthorized(config, { error: 'shared_session_expired' });
+        });
+
+        await expect(http.axios.get('/Calls/GetActiveCalls')).rejects.toBeInstanceOf(NoActiveSessionError);
+        expect(onAuthRejected).not.toHaveBeenCalled();
+      });
+    });
+
+    it('does not carry a protected-data grant that has gone since into the replay', async () => {
+      const { http, adapter, auth } = createTestClient();
+      auth.grant = 'grant-1';
+      adapter.mockImplementationOnce(async (config) => {
+        auth.grant = null;
+        throw unauthorized(config);
+      });
+      await http.axios.get('/Calls/GetActiveCalls');
+      expect(adapter).toHaveBeenCalledTimes(2);
+      expect(lastRequest(adapter).headers['X-Resgrid-Protected-Grant']).toBeUndefined();
     });
 
     it('shares one refresh between parallel 401s (single flight) and replays each request once', async () => {

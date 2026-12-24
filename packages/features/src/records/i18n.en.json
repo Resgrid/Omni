@@ -8,5 +8,9 @@
   "records.no_call_records": "No Records for this call yet.",
   "records.remove_attachment": "Remove attachment",
   "records.remove_row": "Remove row",
-  "records.definition_missing": "This Record is not linked to a form, so its fields cannot be shown."
+  "records.definition_missing": "This Record is not linked to a form, so its fields cannot be shown.",
+  "records.field_number": "Enter a plain number, such as 12.5, without thousands separators.",
+  "records.field_range": "This value is outside the allowed range.",
+  "records.field_length": "This text is too long.",
+  "records.concealed_edits": "Your changes to protected fields are not saved yet. Reveal the protected data, then save again."
 }

@@ -189,7 +189,14 @@ export const PathCard: React.FC<{ path: LmsMyPathData; onOpenCourse: (enrollment
         const open = step.State === 'Locked' ? undefined : step.Kind === 'Course' && enrollmentId ? () => onOpenCourse(enrollmentId) : step.Kind === 'Training' ? () => onOpenTraining(step.TargetId) : undefined;
 
         return (
-          <Pressable key={step.Order} onPress={open} disabled={!open} accessibilityRole={open ? 'button' : undefined} testID={`training-path-${path.PathId}-step-${step.Order}`} className="flex-row items-center py-1">
+          <Pressable
+            key={step.Order}
+            onPress={open}
+            disabled={!open}
+            accessibilityRole={open ? 'button' : undefined}
+            testID={`training-path-${path.PathId}-step-${step.Order}`}
+            className="min-h-11 flex-row items-center py-1"
+          >
             <View>
               <Icon size={16} color={step.State === 'Done' ? colors.success : colors.icon} />
             </View>

@@ -1,4 +1,5 @@
 import { formatUtcInDepartmentTime, parseDateISOString } from '@resgrid/core/utils/dates';
+import { parseDecimalText } from '@resgrid/core/utils/decimal-text';
 import type { DataError } from '@resgrid/data';
 import { type WorkOrderChoice, type WorkOrderDetail, WorkOrderStatus } from '@resgrid/models';
 
@@ -26,6 +27,7 @@ export const transitionNeeds = (detail: Pick<WorkOrderDetail, 'Order' | 'Input'>
   const backFromCompleted = from === WorkOrderStatus.Completed && to === WorkOrderStatus.InProgress;
   const openSteps = (detail.Input?.Content?.Steps ?? []).some((step) => !step.Completed);
   const reasonStatuses: number[] = [WorkOrderStatus.OnHold, WorkOrderStatus.Cancelled, WorkOrderStatus.Rejected, WorkOrderStatus.Duplicate];
+
   return {
     reason: reopen || backFromCompleted || reasonStatuses.includes(to),
     resolution: to === WorkOrderStatus.Completed,
@@ -50,11 +52,17 @@ export const BLANK_TRANSITION_FIELDS: TransitionFields = { reason: '', resolutio
 /** The first missing required field, or null when the form can be sent. */
 export const missingField = (needs: TransitionNeeds, fields: TransitionFields): keyof TransitionFields | null => {
   if (needs.reason && !fields.reason.trim()) return 'reason';
+
   if (needs.resolution && !fields.resolution.trim()) return 'resolution';
+
   if (needs.cause && !fields.cause.trim()) return 'cause';
+
   if (needs.verification && !fields.verification.trim()) return 'verification';
+
   if (needs.duplicateOf && !fields.duplicateOf.trim()) return 'duplicateOf';
+
   if (needs.confirmTasks && !fields.confirmTasks) return 'confirmTasks';
+
   return null;
 };
 
@@ -85,14 +93,21 @@ const KNOWN_ERROR_CODES = new Set([
 export const workOrderErrorCode = (error: DataError | null | undefined): string => {
   if (!error) return 'retry';
   const type = error.problemType ?? '';
+
   if (type === 'protected_data_required') return 'locked';
+
   if (error.status === 402) return 'readiness_required';
+
   if (type.startsWith('work_order_')) {
     const code = type.slice('work_order_'.length);
+
     return KNOWN_ERROR_CODES.has(code) ? code : 'retry';
   }
+
   if (error.status === 409 || error.code === 'conflict') return 'Conflict';
+
   if (error.status === 401 || error.status === 403 || error.status === 404) return 'denied';
+
   return 'retry';
 };
 
@@ -101,20 +116,20 @@ export const workOrderErrorKey = (code: string): string => `workOrders.errors.${
 /** Someone else changed the order: reload it so the person decides again on what it is now. */
 export const isConflictCode = (code: string): boolean => code === 'Conflict' || code === 'RevisionConflict';
 
-/** A local calendar day as the `yyyy-MM-dd` a labor entry carries. */
-export const todayKey = (date: Date = new Date()): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-
 /** Hours typed by the person (comma or dot), 0 < h ≤ 24, two decimals; null when invalid. */
 export const parseHours = (text: string): number | null => {
-  const value = Number(text.trim().replace(',', '.'));
-  return text.trim() !== '' && Number.isFinite(value) && value > 0 && value <= 24 ? Math.round(value * 100) / 100 : null;
+  const value = parseDecimalText(text, { largest: 24 });
+
+  return value !== null && value > 0 && value <= 24 ? Math.round(value * 100) / 100 : null;
 };
 
 /** A due date is a calendar day: format its date part as is (never shifted through a time zone). */
 export const formatDueDate = (value: string | null | undefined, locale?: string): string => {
   if (!value) return '';
   const day = parseDateISOString(String(value).slice(0, 10));
+
   if (!day) return String(value).slice(0, 10);
+
   try {
     return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(day);
   } catch {

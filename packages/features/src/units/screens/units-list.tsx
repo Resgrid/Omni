@@ -1,6 +1,6 @@
 import { useTerm } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
-import { selectPendingUnitStatus, useUnitsStore, useUnitStatusStore } from '@resgrid/data';
+import { selectPendingUnitStatus, selectUnitInfosFor, useUnitsStore, useUnitStatusStore } from '@resgrid/data';
 import { useIsNavigationEtaEnabled, useNavigationEtaSync } from '@resgrid/features/navigation-eta';
 import { AvailabilityFilterChips } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
@@ -30,15 +30,16 @@ export interface UnitsListScreenProps {
 export default function UnitsListScreen({ onSelectUnit }: UnitsListScreenProps) {
   const { t } = useTranslation();
   const title = useTerm('module.units', t('units.title'));
-  const unitInfos = useUnitsStore((state) => state.unitInfos);
   const filterOptions = useUnitsStore((state) => state.filterOptions);
-  const isLoading = useUnitsStore((state) => state.loading.unitInfos === true);
-  const hasError = useUnitsStore((state) => !!state.errors.unitInfos);
   const queuedStatuses = useUnitStatusStore((state) => state.queuedStatuses);
   const { query, selectedFilters, availability, setQuery, toggleFilter, clearFilters, setAvailability } = useUnitsViewStore();
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const activeFilter = toActiveFilter(selectedFilters);
+  const listSlice = activeFilter ? 'filteredUnitInfos' : 'unitInfos';
+  const unitInfos = useUnitsStore((state) => selectUnitInfosFor(state, activeFilter));
+  const isLoading = useUnitsStore((state) => state.loading[listSlice] === true);
+  const hasError = useUnitsStore((state) => !!state.errors[listSlice]);
   // Dispatch and BigBoard: live ETAs of units navigating in the Unit app.
   useNavigationEtaSync(useIsNavigationEtaEnabled());
 

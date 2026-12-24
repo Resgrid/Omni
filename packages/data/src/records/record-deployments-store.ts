@@ -88,7 +88,8 @@ export const useRecordDeploymentsStore = create<RecordDeploymentsState>()(
           const result = await runner.run(
             'reconciliation',
             async () => unwrapList(await getRecordDeploymentReconciliation(ctx(), { id: connectorId })),
-            (reconciliation) => ({ reconciliation })
+            (reconciliation) => ({ reconciliation }),
+            { flightKey: `reconciliation:${connectorId}`, raceKey: 'reconciliation' }
           );
           return result.ok ? result.value : [];
         },

@@ -188,6 +188,26 @@ let unsubscribeNetwork: (() => void) | null = null;
 /** The Android voice foreground service is up (started once per session, kept across rejoins). */
 let foregroundServiceRunning = false;
 
+/** A microphone change LiveKit has not settled yet, and the state asked for since (the newest press or release wins). */
+interface MicrophoneChange {
+  room: Room;
+  wanted: boolean;
+  source: PttInputSource;
+  settled: Promise<boolean | null>;
+}
+
+let microphoneChange: MicrophoneChange | null = null;
+
+/**
+ * Whether the microphone is, or is about to be, open. LiveKit's own flag stays false while the first press still publishes
+ * the track, so a release (or a mute from the system call) read against it alone would look already done and the
+ * microphone would open afterwards with nobody holding the button.
+ */
+const isMicrophoneWanted = (room: Room): boolean => (microphoneChange?.room === room ? microphoneChange.wanted : room.localParticipant.isMicrophoneEnabled);
+
+/** Leaving a channel, until its audio session, system call and foreground service are down. A join waits for it. */
+let teardown: Promise<void> | null = null;
+
 const routeTarget = () => {
   const { connectedDevice, selectedAudioDevices } = useBluetoothAudioStore.getState();
 
@@ -232,6 +252,68 @@ export const useLiveKitStore = create<LiveKitState>((set, get) => {
     detachRemoteAudio = null;
     room.removeAllListeners();
     await room.disconnect();
+  };
+
+  /**
+   * Applies the newest wanted microphone state, one change at a time. Resolves to the state it settled on, or null when
+   * nothing was applied (it failed, or the channel was left meanwhile).
+   */
+  const settleMicrophone = async (change: MicrophoneChange): Promise<boolean | null> => {
+    const { room } = change;
+
+    for (;;) {
+      const target = change.wanted;
+
+      try {
+        await room.localParticipant.setMicrophoneEnabled(target);
+
+        if (!currentRoomIs(room)) return null;
+        set({ isMicrophoneEnabled: target, lastLocalMuteChangeTimestamp: Date.now() });
+      } catch (error) {
+        logger.error({ message: 'Failed to change microphone state', context: { enabled: target, source: change.source, error } });
+
+        if (!currentRoomIs(room)) return null;
+        set({ lastError: microphoneError(error) });
+
+        // Asked for the other state meanwhile, and it already holds (a release after a press that could not open it).
+        if (change.wanted === target || room.localParticipant.isMicrophoneEnabled === change.wanted) return null;
+        continue;
+      }
+
+      if (change.wanted !== target) continue;
+
+      // App → CallKit (not for changes CallKit itself asked for).
+      if (change.source !== 'callkeep') void quietly('CallKeep setMuted', () => getCallKeepService().setMuted(!target));
+
+      return target;
+    }
+  };
+
+  /** Everything a channel kept up, taken down in order. Every step is bounded, so a join waiting for it always goes on. */
+  const tearDownChannel = async (room: Room | null): Promise<void> => {
+    const callKeep = getCallKeepService();
+    getHeadsetButtonService().stopMonitoring('livekit');
+
+    // Marked gone at once; only the wait for the server is bounded.
+    const leaving = room ? leaveRoom(room) : null;
+    set(DISCONNECTED_STATE);
+    await boundedQuietly('Room disconnect', () => leaving);
+
+    await boundedQuietly('Disconnect sound', () => voiceSounds.play('disconnectedFromAudioRoom'));
+
+    if (Platform.OS === 'ios' && callKeep.isEnabled) await delay(IOS_DISCONNECT_SOUND_DELAY_MS);
+
+    if (Platform.OS !== 'web') await boundedQuietly('Stop audio session', () => stopAudioSession());
+    await boundedQuietly('CallKeep endCall', () => callKeep.endCall());
+    callKeep.setMuteStateCallback(null);
+    callKeep.setEndCallCallback(null);
+
+    if (Platform.OS === 'android') {
+      foregroundServiceRunning = false;
+      await boundedQuietly('Stop voice foreground service', () => getVoiceRuntime().foregroundService?.stop());
+    }
+
+    if (Platform.OS !== 'web') await boundedQuietly('Release recording session', () => releaseRecordingSession());
   };
 
   const clearRejoinTimer = (): void => {
@@ -357,7 +439,7 @@ export const useLiveKitStore = create<LiveKitState>((set, get) => {
 
     const callKeep = getCallKeepService();
     const room = get().currentRoom;
-    const wasTransmitting = room?.localParticipant.isMicrophoneEnabled ?? false;
+    const wasTransmitting = room ? isMicrophoneWanted(room) : false;
 
     // Stopping never waits: the microphone closes at once.
     if (room && wasTransmitting) await get().setMicrophoneEnabled(false, 'headset');
@@ -470,7 +552,7 @@ export const useLiveKitStore = create<LiveKitState>((set, get) => {
         if (Date.now() - state.lastLocalMuteChangeTimestamp < CALLKEEP_MUTE_DEBOUNCE_MS) return;
         const shouldBeEnabled = !muted;
 
-        if (room.localParticipant.isMicrophoneEnabled !== shouldBeEnabled) void state.setMicrophoneEnabled(shouldBeEnabled, 'callkeep');
+        if (isMicrophoneWanted(room) !== shouldBeEnabled) void state.setMicrophoneEnabled(shouldBeEnabled, 'callkeep');
       });
       callKeep.setEndCallCallback((callUUID) => {
         if (currentRoomIs(room)) void handleSystemEndCall(callUUID);
@@ -565,6 +647,14 @@ export const useLiveKitStore = create<LiveKitState>((set, get) => {
       if (stale()) return cancelled();
 
       if (!permission.granted) return failed({ code: 'permission_denied', canAskAgain: permission.canAskAgain, roomName: roomInfo.Name });
+
+      // The channel left a moment ago is still coming down: its audio session, system call and foreground service would
+      // otherwise be stopped under this one.
+      if (teardown) {
+        await teardown;
+
+        if (stale()) return cancelled();
+      }
 
       getBluetoothAudioService()?.ensurePttInputMonitoring('livekit connect start');
 
@@ -769,7 +859,7 @@ export const useLiveKitStore = create<LiveKitState>((set, get) => {
     },
 
     disconnectFromRoom: async () => {
-      connectGeneration++;
+      const generation = ++connectGeneration;
       // Waiting to rejoin a dropped channel: there is no room, but the background session is still up.
       const wasRejoining = rejoinChannel !== null;
       stopAutoRejoin();
@@ -778,32 +868,22 @@ export const useLiveKitStore = create<LiveKitState>((set, get) => {
       if (!currentRoom && !wasRejoining) {
         if (get().isConnecting || get().isReconnecting) set({ isConnecting: false, isReconnecting: false });
 
+        // Already leaving: done when that is.
+        await teardown;
+
         return;
       }
 
-      const callKeep = getCallKeepService();
+      const running = tearDownChannel(currentRoom);
+      teardown = running;
 
       try {
-        getHeadsetButtonService().stopMonitoring('livekit');
-
-        if (currentRoom) await quietly('Room disconnect', () => leaveRoom(currentRoom));
-        await quietly('Disconnect sound', () => voiceSounds.play('disconnectedFromAudioRoom'));
-
-        if (Platform.OS === 'ios' && callKeep.isEnabled) await delay(IOS_DISCONNECT_SOUND_DELAY_MS);
-
-        if (Platform.OS !== 'web') await quietly('Stop audio session', () => stopAudioSession());
-        await quietly('CallKeep endCall', () => callKeep.endCall());
-        callKeep.setMuteStateCallback(null);
-        callKeep.setEndCallCallback(null);
-
-        if (Platform.OS === 'android') {
-          foregroundServiceRunning = false;
-          await quietly('Stop voice foreground service', () => getVoiceRuntime().foregroundService?.stop());
-        }
-
-        if (Platform.OS !== 'web') await releaseRecordingSession();
+        await running;
       } finally {
-        set({ ...DISCONNECTED_STATE, isConnecting: false });
+        if (teardown === running) teardown = null;
+
+        // A channel joined meanwhile owns the state now.
+        if (generation === connectGeneration) set({ ...DISCONNECTED_STATE, isConnecting: false });
       }
     },
 
@@ -816,8 +896,17 @@ export const useLiveKitStore = create<LiveKitState>((set, get) => {
         return;
       }
 
-      if (room.state !== getLiveKitClient().ConnectionState.Connected) {
+      // Opening needs a live connection; closing never waits for one (a release while LiveKit reconnects still counts).
+      if (enabled && room.state !== getLiveKitClient().ConnectionState.Connected) {
         logger.debug({ message: 'Microphone change ignored: room not connected', context: { enabled, state: room.state } });
+
+        return;
+      }
+
+      if (microphoneChange?.room === room) {
+        microphoneChange.wanted = enabled;
+        microphoneChange.source = source;
+        await microphoneChange.settled;
 
         return;
       }
@@ -828,26 +917,24 @@ export const useLiveKitStore = create<LiveKitState>((set, get) => {
         return;
       }
 
-      try {
-        await room.localParticipant.setMicrophoneEnabled(enabled);
+      const change: MicrophoneChange = { room, wanted: enabled, source, settled: Promise.resolve(null) };
+      microphoneChange = change;
 
-        if (!currentRoomIs(room)) return;
-        set({ isMicrophoneEnabled: enabled, lastLocalMuteChangeTimestamp: Date.now() });
+      // The change is over in the same step that settles it: a press right after starts one of its own.
+      change.settled = settleMicrophone(change).finally(() => {
+        if (microphoneChange === change) microphoneChange = null;
+      });
+      const settled = await change.settled;
 
-        // App → CallKit (not for changes CallKit itself asked for).
-        if (source !== 'callkeep') void quietly('CallKeep setMuted', () => getCallKeepService().setMuted(!enabled));
-        await quietly('Transmit sound', () => voiceSounds.play(enabled ? 'startTransmitting' : 'stopTransmitting'));
-      } catch (error) {
-        logger.error({ message: 'Failed to change microphone state', context: { enabled, source, error } });
-        set({ lastError: microphoneError(error) });
-      }
+      // After the change has settled, so a release never waits for the talk chime.
+      if (settled !== null) await quietly('Transmit sound', () => voiceSounds.play(settled ? 'startTransmitting' : 'stopTransmitting'));
     },
 
     toggleMicrophone: async (source = 'ui') => {
       const room = get().currentRoom;
 
       if (!room) return;
-      await get().setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled, source);
+      await get().setMicrophoneEnabled(!isMicrophoneWanted(room), source);
     },
 
     startTransmitting: (source = 'ui') => get().setMicrophoneEnabled(true, source),
@@ -870,6 +957,8 @@ export function resetLiveKitSessionForTests(): void {
   unsubscribeNetwork?.();
   unsubscribeNetwork = null;
   foregroundServiceRunning = false;
+  microphoneChange = null;
+  teardown = null;
 }
 
 registerMicrophoneController({

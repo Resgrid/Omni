@@ -1,3 +1,4 @@
+import { normalizeDecimalText, parseDecimalText } from '@resgrid/core/utils/decimal-text';
 import type { DataError } from '@resgrid/data';
 import type { ChecklistAnswer, ChecklistDefinition, ChecklistForm, ChecklistInput, ChecklistItem, ChecklistRun, ChecklistTarget } from '@resgrid/models';
 
@@ -24,14 +25,43 @@ export const ChecklistAnswerStatus = { Unanswered: 0, Answered: 1, NotApplicable
 /** ChecklistRun.State values. */
 export const ChecklistRunState = { InProgress: 0, AwaitingWitness: 1, Submitted: 2 } as const;
 
+const isNumberItem = (item: ChecklistItem): boolean => item.Type === ChecklistItemType.Number || item.Type === ChecklistItemType.Quantity;
+
+/** Both limits known: in an item that cannot reach a thousand, a comma is a decimal comma. */
+const numberOptions = (item: ChecklistItem) => ({ largest: item.Minimum != null && item.Maximum != null ? Math.max(Math.abs(item.Minimum), Math.abs(item.Maximum)) : undefined });
+
+/** An answered number item whose text is not a number the server accepts (a quantity is never negative). */
+export const isInvalidNumberAnswer = (item: ChecklistItem, answer?: ChecklistAnswer): boolean => {
+  if (!isNumberItem(item) || answer?.Status !== ChecklistAnswerStatus.Answered) return false;
+  const value = parseDecimalText(answer.Value, numberOptions(item));
+
+  return value === null || (item.Type === ChecklistItemType.Quantity && value < 0);
+};
+
+/** The answers with every number written the way the server reads it ("7,5" → "7.5"); other answers are as they were. */
+export const withServerNumbers = (form: ChecklistForm, answers: ChecklistAnswer[]): ChecklistAnswer[] => {
+  const numberItems = new Map(form.Sections.flatMap((section) => section.Items.filter(isNumberItem).map((item) => [item.Id, item] as const)));
+
+  return answers.map((answer) => {
+    const item = numberItems.get(answer.ItemId);
+    const value = item && answer.Status === ChecklistAnswerStatus.Answered ? normalizeDecimalText(answer.Value, numberOptions(item)) : null;
+
+    return value === null ? answer : { ...answer, Value: value };
+  });
+};
+
 /** Items shown for the current answers: a conditional item appears only when its controlling item is shown and answered with the value. */
-export const visibleChecklistItems = (form: ChecklistForm, answers: ChecklistAnswer[]): ChecklistItem[] => {
+export const visibleChecklistItems = (form: ChecklistForm, typed: ChecklistAnswer[]): ChecklistItem[] => {
+  const answers = withServerNumbers(form, typed);
   const visible = new Set<string>();
+
   return form.Sections.flatMap((section) => section.Items).filter((item) => {
     const condition = item.VisibleWhen;
     const answer = condition ? answers.find((candidate) => candidate.ItemId === condition.ItemId) : undefined;
     const show = !condition || (visible.has(condition.ItemId) && answer?.Status === ChecklistAnswerStatus.Answered && answer.Value === condition.EqualsValue);
+
     if (show) visible.add(item.Id);
+
     return show;
   });
 };
@@ -41,12 +71,17 @@ export const isChecklistRequired = (item: ChecklistItem, answers: ChecklistAnswe
 
 export const checklistFailed = (item: ChecklistItem, answer?: ChecklistAnswer): boolean => {
   if (answer?.Status !== ChecklistAnswerStatus.Answered) return false;
+
   if (item.Type === ChecklistItemType.PassFail) return answer.Value === 'fail';
+
   if (item.Type === ChecklistItemType.YesNo || item.Type === ChecklistItemType.Checkbox || item.Type === ChecklistItemType.Choice) return answer.Value !== item.PassingValue;
-  if (item.Type === ChecklistItemType.Number || item.Type === ChecklistItemType.Quantity) {
-    const n = Number(answer.Value);
-    return !Number.isFinite(n) || (item.Minimum != null && n < item.Minimum) || (item.Maximum != null && n > item.Maximum);
+
+  if (isNumberItem(item)) {
+    const n = parseDecimalText(answer.Value, numberOptions(item));
+
+    return n === null || (item.Minimum != null && n < item.Minimum) || (item.Maximum != null && n > item.Maximum);
   }
+
   return false;
 };
 
@@ -82,17 +117,35 @@ export const applyAnswer = (form: ChecklistForm, answers: ChecklistAnswer[], ite
   const current = answers.find((answer) => answer.ItemId === itemId);
   const changed = [...answers.filter((answer) => answer.ItemId !== itemId), { ...current, ItemId: itemId, Status: current?.Status ?? ChecklistAnswerStatus.Answered, ...patch }];
   const visible = new Set(visibleChecklistItems(form, changed).map((item) => item.Id));
+
   return changed.filter((answer) => visible.has(answer.ItemId));
 };
 
-/** Required, visible items still unanswered (and N/A without a reason, and failures without a required note). */
-export const missingAnswers = (form: ChecklistForm, input: ChecklistInput): ChecklistItem[] =>
-  visibleChecklistItems(form, input.Answers).filter((item) => {
+/** Shown number items whose text is not a number: the server refuses the whole run for one, saved or submitted. */
+export const invalidNumberAnswers = (form: ChecklistForm, input: ChecklistInput): ChecklistItem[] =>
+  visibleChecklistItems(form, input.Answers).filter((item) =>
+    isInvalidNumberAnswer(
+      item,
+      input.Answers.find((candidate) => candidate.ItemId === item.Id)
+    )
+  );
+
+/** Required, visible items still unanswered (and N/A without a reason, failures without a required note, and text that is not a number). */
+export const missingAnswers = (form: ChecklistForm, typed: ChecklistInput): ChecklistItem[] => {
+  const input = { ...typed, Answers: withServerNumbers(form, typed.Answers) };
+
+  return visibleChecklistItems(form, input.Answers).filter((item) => {
     const answer = input.Answers.find((candidate) => candidate.ItemId === item.Id);
+
+    if (isInvalidNumberAnswer(item, answer)) return true;
+
     if (answer?.Status === ChecklistAnswerStatus.NotApplicable) return !answer.NotApplicableReason?.trim();
+
     if (item.RequireNoteOnFail && checklistFailed(item, answer) && !answer?.Note?.trim()) return true;
+
     return isChecklistRequired(item, input.Answers) && answer?.Status !== ChecklistAnswerStatus.Answered;
   });
+};
 
 /**
  * A local, not-yet-started run for an on-demand definition (legacy `startDefinition`): the client GUID is the run id
@@ -120,7 +173,9 @@ export const localRunForDefinition = (definition: ChecklistDefinition, target: C
 /** The `checklists.errors.<key>` for a data-layer failure (legacy `checklistError`). */
 export const checklistErrorKey = (error: DataError | null | undefined): string | null => {
   if (!error) return null;
+
   if (error.problemType === 'step_up_required' || error.problemType === 'grant_expired' || error.problemType === 'protected_data_required') return 'locked';
+
   switch (error.code) {
     case 'unauthorized':
     case 'forbidden':

@@ -14,6 +14,7 @@ export function isNavEntryAvailable(entry: NavEntry, context: NavFilterContext):
   if (entry.requiresModule && !context.hasModule(entry.requiresModule)) {
     return false;
   }
+
   if (entry.requiresCapability) {
     try {
       if (!entry.requiresCapability(context.capabilities)) {
@@ -24,6 +25,7 @@ export function isNavEntryAvailable(entry: NavEntry, context: NavFilterContext):
       return false;
     }
   }
+
   return flagsOf(entry).every((flag) => context.isFlagEnabled(flag));
 }
 
@@ -42,9 +44,11 @@ export interface NavLabelSource {
 /** The department's own name for the module when it renamed it, else the translated label. */
 export function resolveNavLabel(entry: NavEntry, source: NavLabelSource): string {
   const term = entry.termKey ? source.terms[entry.termKey] : undefined;
+
   if (typeof term === 'string' && term.trim() !== '') {
     return term;
   }
+
   return source.translate(entry.labelKey, entry.defaultLabel ?? entry.id);
 }
 
@@ -55,21 +59,31 @@ export interface TabScreenSpec {
   /** False renders the route without a tab button. */
   visible: boolean;
   title: string;
+  /** The text under the icon: the entry's short label when it has one, else the title. */
+  tabLabel: string;
   entry: NavEntry;
 }
 
 /**
  * The `Tabs.Screen` list for a tabs shell: every registered route gets a screen so expo-router never invents a tab for
- * it; only available `tab` entries get a button. Other entries keep their routes without a button.
+ * it; only available `tab` entries get a button. Other entries keep their routes without a button. A route inside a folder
+ * with its own layout is that layout's screen, not a tab (`inFolderLayout`).
  */
 export function buildTabScreens(entries: readonly NavEntry[], context: NavFilterContext, label: (entry: NavEntry) => string): TabScreenSpec[] {
-  return entries.map((entry) => ({
-    name: navRouteName(entry),
-    entryId: entry.id,
-    visible: entry.placement === 'tab' && isNavEntryAvailable(entry, context),
-    title: label(entry),
-    entry,
-  }));
+  return entries.flatMap((entry) => {
+    if (entry.inFolderLayout) return [];
+
+    return [
+      {
+        name: navRouteName(entry),
+        entryId: entry.id,
+        visible: entry.placement === 'tab' && isNavEntryAvailable(entry, context),
+        title: label(entry),
+        tabLabel: label(entry.tabLabelKey ? { ...entry, labelKey: entry.tabLabelKey } : entry),
+        entry,
+      },
+    ];
+  });
 }
 
 /**
@@ -78,5 +92,6 @@ export function buildTabScreens(entries: readonly NavEntry[], context: NavFilter
  */
 export function findUnregisteredRoutes(routeNames: readonly string[], entries: readonly NavEntry[]): string[] {
   const registered = new Set(entries.map((entry) => navRouteName(entry)));
+
   return routeNames.filter((name) => !registered.has(name) && !name.startsWith('+') && name !== '_sitemap');
 }

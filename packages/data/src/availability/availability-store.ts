@@ -191,7 +191,7 @@ export const useAvailabilityStore = create<AvailabilityState>()((set, get) => {
         'team',
         async () => unwrapList(await getTeamAvailability(ctx(), { from: range.from, to: range.to })),
         (teamDays) => ({ teamDays, teamRange: { from: range.from, to: range.to } }),
-        { trailing: options?.bypassCache === true }
+        { flightKey: `team:${range.from}|${range.to}`, raceKey: 'team', trailing: options?.bypassCache === true }
       );
 
       if (result.ok) return result.value;

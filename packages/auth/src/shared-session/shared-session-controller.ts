@@ -4,7 +4,7 @@ import { getAuthApiContext } from '../runtime/api-context';
 import { authLogger } from '../runtime/logger';
 import { authCapabilities } from '../runtime/variant';
 import { refreshEngine, useAuthStore } from '../session/auth-store';
-import { applySharedSessionStatus, markSharedSessionLocked, resetSharedSession, sharedLockGeneration, useSharedSessionStore } from './shared-session-store';
+import { applySharedSessionStatus, consumeSessionRestoredAtLaunch, markSharedSessionLocked, resetSharedSession, sharedLockGeneration, useSharedSessionStore } from './shared-session-store';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Following a shared-device session (passkey plan section 10.5; Unit's controller, which re-checks after an unlock), with
@@ -61,6 +61,10 @@ export const checkSharedSession = (activity = false): Promise<CurrentSessionData
       const stale = sharedLockGeneration() !== generation || (useSharedSessionStore.getState().locked && !current.Locked);
       if (!stale) {
         applySharedSessionStatus(current);
+
+        if (consumeSessionRestoredAtLaunch() && current.Shared && !current.Locked) {
+          void lockSharedSession('restart');
+        }
       }
       return current;
     })

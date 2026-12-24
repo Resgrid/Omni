@@ -840,7 +840,8 @@
       "retry": "Synkroniseringen kunde inte slutföras. Ditt lokala arbete har sparats.",
       "storage_full": "Den lokala gränsen för utkast eller underlag har nåtts.",
       "validation": "Kontrollera obligatoriska svar, datum, anteckningar och underlag och försök igen.",
-      "scan_not_available": "Den här checklistan kan inte startas här. Den kan tillhöra en annan enhet eller behöva startas på webben."
+      "scan_not_available": "Den här checklistan kan inte startas här. Den kan tillhöra en annan enhet eller behöva startas på webben.",
+      "number": "Ange ett enkelt tal, till exempel 12,5, utan tusentalsavgränsare."
     },
     "labels": {
       "Actions": "Åtgärder",
@@ -1257,7 +1258,8 @@
       "website": "Opens the website"
     },
     "all_categories": "All",
-    "not_found": "Contact not found"
+    "not_found": "Contact not found",
+    "saved_copy": "Det gick inte att uppdatera. Det här är den senaste kopian som sparats på enheten och den kan vara inaktuell."
   },
   "data_protection": {
     "conceal": "Dölj igen",
@@ -2487,7 +2489,9 @@
       "unpaidBreak": "Obetald rast (min)",
       "queued": "Entries saved on this device. They send when you are back online.",
       "rejected": "The server refused these entries. Review them in Pending sync.",
-      "saved": "Entries saved."
+      "saved": "Entries saved.",
+      "discardTitle": "Kasta osparade poster?",
+      "discardBody": "Tidsposterna du ändrade här har inte sparats. Om du öppnar en annan dag eller rapport kastas de."
     },
     "title": "Insatser",
     "usage": {
@@ -3041,7 +3045,11 @@
     "no_call_records": "No Records for this call yet.",
     "remove_attachment": "Remove attachment",
     "remove_row": "Remove row",
-    "definition_missing": "Den här posten är inte kopplad till något formulär, så dess fält kan inte visas."
+    "definition_missing": "Den här posten är inte kopplad till något formulär, så dess fält kan inte visas.",
+    "field_number": "Ange ett enkelt tal, till exempel 12,5, utan tusentalsavgränsare.",
+    "field_range": "Värdet ligger utanför det tillåtna intervallet.",
+    "field_length": "Texten är för lång.",
+    "concealed_edits": "Dina ändringar i skyddade fält är inte sparade än. Visa de skyddade uppgifterna och spara igen."
   },
   "roles": {
     "modal": {
@@ -3058,7 +3066,8 @@
     "not_qualified": "Not qualified",
     "saved_successfully": "Role assignments saved",
     "search_people": "Search people",
-    "tap_to_assign": "Tap to assign someone to {{role}}"
+    "tap_to_assign": "Tap to assign someone to {{role}}",
+    "load_error": "Den aktuella besättningen kunde inte läsas in. Läs in den igen innan du sparar."
   },
   "routes": {
     "acknowledge": "Bekräfta",
@@ -3596,7 +3605,8 @@
     "webrtc_not_supported": "WebRTC-uppspelning kommer snart",
     "loading": "Loading video feeds...",
     "name_required": "Enter a name for the feed",
-    "url_invalid": "Enter a valid http, https or rtsp address"
+    "url_invalid": "Enter a valid http, https or rtsp address",
+    "coordinate_invalid": "Ange ett tal från -{{max}} till {{max}}"
   },
   "weather_alerts": {
     "activeAlerts": "Aktiva Varningar",
@@ -3710,7 +3720,8 @@
       "zone_code": "Zonkod",
       "zone_name": "Name",
       "zone_radius": "Radius (miles)",
-      "zones": "Zones"
+      "zones": "Zones",
+      "radius_invalid": "Ange en radie större än 0, till exempel 25 eller 12,5."
     },
     "settings_title": "Weather Alert Settings",
     "errorLoading": "Kunde inte ladda vädervarningar",

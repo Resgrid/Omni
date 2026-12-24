@@ -1,22 +1,27 @@
+import { getConfig } from '@resgrid/api';
 import { getBaseApiUrl, switchServer, useAuthStore } from '@resgrid/auth';
+import { configureData } from '@resgrid/data';
 import { initI18n, loadLanguage } from '@resgrid/i18n';
-import { configureLocation } from '@resgrid/location';
+import { configureLocation, getLocationTransmissionStatus, getRecentLocation } from '@resgrid/location';
 import { configureNotifications, ensureLocalNotificationsCancelled, type NotificationsDependencies, pushNotificationService } from '@resgrid/notifications';
 import { defaultResetRegistry, PENDING_WIPE_KEY, secureKeyName } from '@resgrid/offline';
 import { __resetSecureStoreFake, setItemAsync } from '@resgrid/offline/__tests__/fakes/expo-secure-store';
 import { __getMmkvFile, __resetMmkvFake, __seedMmkvFile } from '@resgrid/offline/__tests__/fakes/mmkv';
 import { __emitNetInfo, __resetNetInfoFake } from '@resgrid/offline/__tests__/fakes/netinfo';
-import { configureRealtime, teardownRealtime } from '@resgrid/realtime';
+import { configureRealtime, teardownRealtime, useRealtimeStore } from '@resgrid/realtime';
 import { configureVoice, registerVoiceResets } from '@resgrid/voice';
 
 import { activateVariant } from '../../__tests__/helpers/variants';
 import { MOCK_PUSH_STATUS_EMPTY, mockPushStatus } from '../../__tests__/mocks/platform';
 import { defineRoutes } from '../../routes/define-routes';
 import { setRouteContract } from '../../routes/href';
+import { resetActiveSession, setActiveCallId, setActiveUnitId } from '../../runtime/active-session';
 import { getShellRuntime, resetShellRuntimeForTests } from '../../runtime/runtime-holder';
 import { getShellState, resetShellStateForTests } from '../../runtime/shell-state';
 import { createAppInit } from '../create-app-init';
 import { cachePolicyFor, createStartupSteps, LANGUAGE_LOAD_BUDGET_MS, registerDefaultInitSteps, resetDefaultStepsForTests } from '../default-steps';
+
+jest.mock('@resgrid/api', () => ({ ...jest.requireActual('@resgrid/api'), getConfig: jest.fn(async () => ({ Data: null })) }));
 
 const LEGACY_KEY = '9f066882-5c07-47a4-9bf3-783074b590d5';
 const DEVICE_KEY = 'DEVICEKEY0123456';
@@ -24,11 +29,13 @@ const DEVICE_KEY = 'DEVICEKEY0123456';
 function startup() {
   const variant = activateVariant('unit');
   const init = createAppInit({ name: 'startup-test', retry: false, steps: createStartupSteps({ variant, i18nResources: undefined }) });
+
   return { variant, init };
 }
 
 const notificationDeps = (): NotificationsDependencies => {
   const calls = (configureNotifications as jest.Mock).mock.calls;
+
   return calls[calls.length - 1][0] as NotificationsDependencies;
 };
 
@@ -329,6 +336,66 @@ describe('startup steps', () => {
 
     expect(order).toEqual(['reconnect', 'push']);
     expect(pushNotificationService.registerForPushNotifications).toHaveBeenCalledWith({ requestPermission: false });
+  });
+
+  it('fetches a department config the sign-in could not load before live updates resume on reconnect', async () => {
+    const { init } = startup();
+    await init.run();
+    const signedOut = useAuthStore.getState();
+    // No refresh token: the sequence's auth step has nothing to do.
+    useAuthStore.setState({ status: 'signedIn', accessToken: 'token', refreshToken: null, userId: 'user-1' });
+    // SAFETY: only the field this test reads.
+    jest.mocked(getConfig).mockResolvedValueOnce({ Data: { EventingUrl: 'https://events.example.com/' } } as never);
+    let urlAtConnect: string | undefined;
+
+    jest.mocked(useRealtimeStore.getState().connectAll).mockImplementationOnce(async () => {
+      urlAtConnect = getShellState().departmentConfig?.EventingUrl;
+    });
+
+    try {
+      await getShellRuntime().offline?.sync.onReconnect();
+    } finally {
+      useAuthStore.setState(signedOut, true);
+    }
+
+    expect(urlAtConnect).toBe('https://events.example.com/');
+  });
+
+  // Unit's position is only sent once a unit is selected: picking one after sign-in used to start nothing until the next
+  // token refresh, up to a day later.
+  it('tells the location transmitter when the unit changes, not when the active call does', async () => {
+    const { init } = startup();
+    await init.run();
+    const listener = jest.fn();
+    const stop = jest.mocked(configureLocation).mock.calls[0]?.[0].subscribeSession?.(listener);
+
+    setActiveUnitId('12');
+    expect(listener).toHaveBeenCalledTimes(1);
+    setActiveCallId('5');
+    expect(listener).toHaveBeenCalledTimes(1);
+    useAuthStore.setState({ userId: useAuthStore.getState().userId });
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    stop?.();
+    setActiveUnitId('13');
+    useAuthStore.setState({ userId: useAuthStore.getState().userId });
+    expect(listener).toHaveBeenCalledTimes(2);
+    resetActiveSession();
+  });
+
+  it('gives the data stores the device position, for longer while the watcher would have reported a move', async () => {
+    const { init } = startup();
+    await init.run();
+    const getLocation = jest.mocked(configureData).mock.calls[0]?.[0].getLocation;
+    const position = { latitude: 39.5, longitude: -104.9, heading: null, accuracy: 5, speed: null, altitude: null, timestamp: 1, source: 'watcher' as const };
+    jest.mocked(getRecentLocation).mockReturnValue(position);
+
+    expect(getLocation?.()).toEqual(position);
+    jest.mocked(getLocationTransmissionStatus).mockReturnValueOnce({ ...getLocationTransmissionStatus(), watcherActive: true });
+    getLocation?.();
+    const [still, watched] = jest.mocked(getRecentLocation).mock.calls.map(([options]) => options.maxAgeMs);
+    expect(watched).toBeGreaterThan(still ?? Infinity);
+    jest.mocked(getRecentLocation).mockReturnValue(null);
   });
 
   it('is idempotent across runs (a background relaunch reuses what startup opened)', async () => {

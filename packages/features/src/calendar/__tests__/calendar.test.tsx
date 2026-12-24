@@ -2,12 +2,14 @@
 import './test-setup';
 
 import { useCalendarStore, usePersonnelStore } from '@resgrid/data';
+import { useDepartmentConfigStore } from '@resgrid/features/department-config';
 import { type CalendarItemResultData, type PersonnelInfoResultData } from '@resgrid/models';
 import { useToastStore } from '@resgrid/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import { type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 
+import { setOtherDayDepartment } from '../../department-config/__tests__/other-day-zone';
 import { CalendarItemDetailsSheet } from '../components/calendar-item-details-sheet';
 import { buildMarkedDates } from '../components/month-calendar';
 import { canSignUp, isDateInRange, itemDays, monthRange, resolveAllDayEndDate, todayKey, upcomingRange } from '../lib/calendar-dates';
@@ -47,8 +49,8 @@ const item = (CalendarItemId: string, extra: Partial<CalendarItemResultData> = {
   ({
     CalendarItemId,
     Title: `Event ${CalendarItemId}`,
-    Start: `${todayKey()}T09:30:00`,
-    End: `${todayKey()}T11:00:00`,
+    Start: `${todayKey(null)}T09:30:00`,
+    End: `${todayKey(null)}T11:00:00`,
     IsAllDay: false,
     Description: '',
     Location: '',
@@ -74,6 +76,7 @@ beforeEach(() => {
   Object.values(fetchers).forEach((fn) => fn.mockClear());
   fetchers.setAttendance.mockImplementation(async () => true);
   useToastStore.getState().clearToasts();
+  useDepartmentConfigStore.setState({ config: null });
   useCalendarStore.setState({ todayItems: [], upcomingItems: [], rangeItems: [], itemDetailsById: {}, loading: {}, errors: {}, attendanceError: null, ...fetchers });
   usePersonnelStore.setState({ personnel: [{ UserId: 'creator', FirstName: 'Robin', LastName: 'Ray' } as PersonnelInfoResultData], loading: {}, fetchPersonnel: jest.fn(async () => undefined) });
 });
@@ -91,7 +94,7 @@ describe('calendar dates', () => {
 
   it('builds the request ranges and the sign-up rule', () => {
     expect(monthRange(2026, 2)).toEqual({ start: '2026-02-01', end: '2026-02-28' });
-    expect(upcomingRange(new Date(2026, 11, 28))).toEqual({ start: '2026-12-28', end: '2027-01-04' });
+    expect(upcomingRange('2026-12-28')).toEqual({ start: '2026-12-28', end: '2027-01-04' });
     expect(canSignUp({ SignupType: 1, LockEditing: false })).toBe(true);
     expect(canSignUp({ SignupType: 1, LockEditing: true })).toBe(false);
   });
@@ -110,7 +113,7 @@ describe('CalendarScreen', () => {
       todayItems: [item('1', { Location: 'Station 1', Description: '<p>Bring <b>gear</b></p><script>alert(1)</script>' }), item('2', { Start: '2001-01-01T09:00:00', End: '2001-01-01T10:00:00' })],
     });
     await render(<CalendarScreen />);
-    await waitFor(() => expect(fetchers.fetchTodaysItems).toHaveBeenCalledWith(todayKey(), todayKey(), { bypassCache: false }));
+    await waitFor(() => expect(fetchers.fetchTodaysItems).toHaveBeenCalledWith(todayKey(null), todayKey(null), { bypassCache: false }));
     expect(fetchers.fetchUpcomingItems).toHaveBeenCalled();
 
     expect(screen.getByTestId('calendar-card-1')).toBeTruthy();
@@ -132,6 +135,23 @@ describe('CalendarScreen', () => {
     await waitFor(() => expect(screen.getByTestId('calendar-upcoming-list-error')).toBeTruthy());
   });
 
+  it("asks for the department's day when the device is on another date", async () => {
+    const day = setOtherDayDepartment();
+    await render(<CalendarScreen />);
+    expect(day).not.toBe(todayKey(null));
+    await waitFor(() => expect(fetchers.fetchTodaysItems).toHaveBeenCalledWith(day, day, { bypassCache: false }));
+  });
+
+  it('shows a month that could not be read as an error, not as an empty day', async () => {
+    useCalendarStore.setState({ errors: { range: { code: 'network', messageKey: 'errors.data.network' } } });
+    await render(<CalendarScreen initialTab="calendar" />);
+    await fireEvent.press(screen.getByTestId('mock-calendar-today'));
+    expect(screen.queryByTestId('calendar-day-empty')).toBeNull();
+    fetchers.fetchItemsForDateRange.mockClear();
+    await fireEvent.press(screen.getByTestId('calendar-month-error-retry'));
+    await waitFor(() => expect(fetchers.fetchItemsForDateRange).toHaveBeenCalledWith(expect.any(String), expect.any(String), { bypassCache: true }));
+  });
+
   it('loads the visible month and lists the selected day', async () => {
     useCalendarStore.setState({ rangeItems: [item('7', { Title: 'Drill' })] });
     await render(<CalendarScreen />);
@@ -140,7 +160,7 @@ describe('CalendarScreen', () => {
     const range = monthRange(now.getFullYear(), now.getMonth() + 1);
     await waitFor(() => expect(fetchers.fetchItemsForDateRange).toHaveBeenCalledWith(range.start, range.end, { bypassCache: false }));
     expect(screen.getByTestId('calendar-select-date')).toBeTruthy();
-    expect(screen.getByTestId('mock-calendar-marked')).toHaveTextContent(todayKey());
+    expect(screen.getByTestId('mock-calendar-marked')).toHaveTextContent(todayKey(null));
 
     await fireEvent.press(screen.getByTestId('mock-calendar-today'));
     expect(screen.getByTestId('calendar-card-7')).toBeTruthy();
