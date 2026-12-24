@@ -118,7 +118,7 @@ Shared by all five apps:
 - **Turn-by-turn navigation** — built into Unit, with live ETAs shown to dispatchers and on the BigBoard.
 - **Secure sign-in** — multi-factor authentication, passkeys and single sign-on (OIDC/SAML), shared-device sessions for vehicles and consoles, protected data handling.
 - **Fits your organization** — department terminology (rename calls, units, record types…), custom statuses, permissions and feature flags are honoured everywhere.
-- **Eleven languages** — English, Arabic, Dutch, German, Greek, Spanish, French, Italian, Polish, Swedish and Ukrainian. Dutch is being added screen by screen; the rest of it shows English for now.
+- **Eleven languages** — English, Arabic, Dutch, German, Greek, Spanish, French, Italian, Polish, Swedish and Ukrainian. The Dutch text is machine-made and no Dutch speaker has checked it yet.
 - **Quick fixes** — fixes ship as over-the-air updates without waiting for an app store review.
 
 ## :toolbox: Run It Yourself

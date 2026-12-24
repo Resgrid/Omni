@@ -1,12 +1,14 @@
-/** The phone's own microphone and speaker, which the voice package lists under fixed ids with English names. */
-const DEFAULT_DEVICE_KEYS: Partial<Record<string, string>> = {
-  'default-mic': 'settings.audio_device_selection.default_microphone',
-  'default-speaker': 'settings.audio_device_selection.default_speaker',
-};
-
-/** An audio device's name for display: a headset's own name, or the translated default device. */
+/**
+ * An audio device's name for display: a headset's own name, or the translated name of the phone's own microphone or speaker,
+ * which the voice package lists under fixed ids with English names.
+ */
 export const audioDeviceName = (device: { id?: string; name: string }, t: (key: string) => string): string => {
-  const key = DEFAULT_DEVICE_KEYS[device.id ?? ''];
-
-  return key ? t(key) : device.name;
+  switch (device.id) {
+    case 'default-mic':
+      return t('settings.audio_device_selection.default_microphone');
+    case 'default-speaker':
+      return t('settings.audio_device_selection.default_speaker');
+    default:
+      return device.name;
+  }
 };

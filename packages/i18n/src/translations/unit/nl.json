@@ -16,26 +16,26 @@
     "view_on_map": "Op kaart bekijken"
   },
   "chat": {
-    "chatting_as": "Chatting as {{name}}"
+    "chatting_as": "Chatten als {{name}}"
   },
   "common": {
     "no_unit": "Geen eenheid",
     "unknown_error": "Onbekende fout"
   },
   "contacts": {
-    "unknown_company": "Unknown Company",
-    "unknown_person": "Unknown Person"
+    "unknown_company": "Onbekend bedrijf",
+    "unknown_person": "Onbekende persoon"
   },
   "incident_command": {
-    "error": "Failed to load incident command information",
-    "no_active_command": "No incident command is active for this call",
+    "error": "Informatie over interventieleiding laden mislukt",
+    "no_active_command": "Voor deze interventie is geen interventieleiding actief",
     "objective_status": {
-      "complete": "Complete",
-      "in_progress": "In Progress",
-      "pending": "Pending"
+      "complete": "Voltooid",
+      "in_progress": "Bezig",
+      "pending": "Wachtend"
     },
-    "progress": "{{percent}}% complete",
-    "quantity_fulfilled": "{{fulfilled}} of {{requested}} fulfilled"
+    "progress": "{{percent}}% voltooid",
+    "quantity_fulfilled": "{{fulfilled}} van {{requested}} ingevuld"
   },
   "map": {
     "legend": {
@@ -106,11 +106,11 @@
     "title": "Functietoewijzingen eenheid"
   },
   "routes": {
-    "traffic_heavy": "Heavy traffic",
-    "traffic_light": "Light traffic",
-    "traffic_moderate": "Moderate traffic",
-    "traffic_no_data": "No traffic data",
-    "traffic_severe": "Severe traffic"
+    "traffic_heavy": "Druk verkeer",
+    "traffic_light": "Weinig verkeer",
+    "traffic_moderate": "Matig verkeer",
+    "traffic_no_data": "Geen verkeersgegevens",
+    "traffic_severe": "Zeer druk verkeer"
   },
   "settings": {
     "realtime_geolocation_warning": "Deze functie stuurt de locatie van deze eenheid naar uw organisatie terwijl de app open is, en maakt verbinding met de realtime-locatiehub om de posities van andere eenheden te ontvangen. Hiervoor is een actieve netwerkverbinding nodig."

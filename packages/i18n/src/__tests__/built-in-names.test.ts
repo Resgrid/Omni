@@ -9,6 +9,7 @@ jest.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   I18nManager: { isRTL: false, allowRTL: jest.fn(), forceRTL: jest.fn() },
 }));
+
 jest.mock('expo-localization', () => ({ getLocales: jest.fn(() => [{ languageCode: 'en', languageTag: 'en-US' }]) }));
 
 const names = (language: string): Record<string, string> => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'translations', 'common', `${language}.json`), 'utf8')).built_in;
