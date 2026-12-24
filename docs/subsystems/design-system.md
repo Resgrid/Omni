@@ -23,7 +23,15 @@ Owner decision 21 (plan §15, §7.9): all five apps use one design system, taken
   `ButtonIcon`, `ButtonText` and `ButtonSpinner` already do this for every variant and action: pass a spinner no `color` (`buttonContentColor()` gives a raw icon in a button the same one).
 - A panel, sheet or notice never sits on a fixed light colour (`#ffffff`, `#FEE2E2`): its text turns light in dark mode. Use `bg-background-0`, or `bg-background-error` / `-warning` / `-success` / `-info` with a `-300` border.
 - Warning and info **text** is the `-700` tone (`-600` is under 4.5:1 on white). On their pastel backgrounds and in badges: warning `-800`, info and error `-700`, success `-600`. Icon greys are `colors.icon`, `colors.textMuted` or `colors.token('typography-500')`; accent icons are `colors.primaryStrong`.
-- React Navigation's own theme is built from the tokens (`NAVIGATION_THEMES` in `RootProviders`), so the background behind a sliding screen is the app's.
+- The page colour is `bg-background-50`. React Navigation's own theme is built from the tokens (`NAVIGATION_THEMES` in `RootProviders`) with that background, so a sliding screen and a screen that returns a bare `ZeroState` have it too.
+- A form page with something typed in it asks before it is left: `useUnsavedChanges(isDirty)` (`@resgrid/features/auth-ui/hooks`), render its `dialog`, call `release()` once saved. Leave pages with `goBackOr`, never `router.back()`: in the tab shells the router's own `usePreventRemove` never fires.
+- A link an app has no page for opens `NotFoundScreen` (`variants/<v>/app/+not-found.tsx`, which `variant-uniformity.test.ts` requires of every app); the router's own sitemap is off.
+- A search box is `SearchInput` (magnifier, clear button, named by its placeholder); a design rule test refuses a bare `InputField` for one.
+- Text boxes come from `Input` / `Textarea`, never React Native's `TextInput`: Android ignores the padding Tailwind compiles for a text field (`paddingInline`), and the primitive names it in a way Android reads. An `InputSlot` with an `onPress` is a button to a screen reader; one without is decoration.
+- Text in a department's own colour (a status, a priority, a staffing level) goes through `readableOnSurface(color, useResolvedColorScheme())`; the raw colour is only for fills, dots and edges.
+- Text follows the device's text size, HTML from the server included; only the app bar title and the tab labels are capped.
+- Lists, module homes and settings are cards (`background-0`) on the page colour. A detail or form page may be one flat `background-0` sheet instead; an inset row on it is `background-50`.
+- A solid button's text and icons are `typography-0` for every action, secondary included (at least 4.5:1 in both modes).
 - Department and server colours (status, staffing, priority, note colours) drawn as text, dots or borders go through `useReadableColor()` (`text()` for 4.5:1, `mark()` for 3:1); content drawn on such a colour uses `contentOnFill()`.
 - Categorical colours that mean the same in both modes (stats tiles, PTT state, call priority fills, type chips) are fixed hex or Tailwind palette classes with a `dark:` pair, as Dispatch draws them.
 - A `Pressable` that is not interactive is drawn at 40% opacity; render a `View` for a tile or row that has no action.
@@ -41,7 +49,9 @@ Owner decision 21 (plan §15, §7.9): all five apps use one design system, taken
 
 ## Dispatch's surfaces
 
-- **App bar** (`@resgrid/app-shell` `ShellHeader`): `background-50` with body text, a hairline and a soft shadow; screen actions on the right (the Dispatch console puts "Available only" / "Single list" there, icon-only on phones).
+- **App bar** (`@resgrid/app-shell` `ShellHeader`): `background-50` with body text, a hairline and a soft shadow; screen actions on the right (the Dispatch console puts "Available only" / "Single list" there, icon-only on phones). There is one header: a screen's `ScreenHeader` always titles the bar, and gives it its back where the bar has nothing to go back to (a link or a notification opened the app on it).
+- **Tab bar:** a nav entry whose label is too long for a tab has a `tabLabelKey` (`tabs.weather_alerts`); the menu, the header and screen readers keep the full label.
+- **Empty states** (`ZeroState`): a heading that says what is missing stands alone; a description is only for something it adds.
 - **Sidebar:** the canvas, with the active entry washed in primary.
 - **Panels** (`PanelFrame` in the console): `background-0` with an `outline-200` border; header on `background-50` with the panel's colour icon, a `typography-800` title and an indigo count pill.
 - **Rows** (units, personnel, notes): `background-50` cards with an `outline-200` border, indigo when selected; status as a dot and its name in the readable department colour.

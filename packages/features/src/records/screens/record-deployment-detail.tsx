@@ -13,6 +13,7 @@ import React, { useCallback, useEffect, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { DeploymentFillItem, ReconciliationListItem } from '../components/deployment-items';
+import { withRecordsGate } from '../components/records-gate';
 import { ContentFrame, DetailRow, EmptyRow, Notice, RecordsSection } from '../components/records-layout';
 import { useDepartmentReconciliation } from '../hooks/use-department-reconciliation';
 import { deploymentStatusAction, formatWhen, isConnectorOwned, reconciliationFor, reconciliationKey, statusKey } from '../lib/deployment-format';
@@ -32,7 +33,7 @@ const isHttpsUrl = (value: string | null | undefined): value is string => !!valu
  * administrator — where the source and the department's record disagree. Fills are moved by a coordinator on the
  * web; nothing on this screen changes one.
  */
-export default function RecordDeploymentDetailScreen({ orderId: idProp, showHeader = true }: RecordDeploymentDetailScreenProps) {
+function RecordDeploymentDetailScreen({ orderId: idProp, showHeader = true }: RecordDeploymentDetailScreenProps) {
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const router = useRouter();
@@ -173,3 +174,5 @@ const styles = StyleSheet.create({
   badges: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, paddingVertical: 12 },
 });
+
+export default withRecordsGate(RecordDeploymentDetailScreen);

@@ -1,7 +1,7 @@
 import { type ShiftBoardOutcome, useShiftBoardStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { type LaborRuleFindingData, type ShiftBoardData, type ShiftBoardDay, type ShiftBoardMember, type ShiftBoardPoolMember, ShiftBoardScope, type ShiftBoardScopeValue, type ShiftBoardShift } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, CustomBottomSheet, HStack, Input, InputField, Pressable, showToast, Text, Textarea, TextareaInput, VStack } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, CustomBottomSheet, HStack, Pressable, SearchInput, showToast, Text, Textarea, TextareaInput, VStack } from '@resgrid/ui';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
@@ -212,9 +212,7 @@ export const BoardWriteSheet: React.FC<BoardWriteSheetProps> = ({ board, day, sh
                 <Text size="sm" className="font-medium text-typography-700">
                   {t('shift_board.pick_member', { group: boardGroupName(board, write.groupId, t) })}
                 </Text>
-                <Input className="min-h-[44px]">
-                  <InputField value={query} onChangeText={setQuery} placeholder={t('shift_board.search_pool')} accessibilityLabel={t('shift_board.search_pool')} testID="shift-day-board-pool-search" />
-                </Input>
+                <SearchInput className="min-h-[44px]" value={query} onChangeText={setQuery} placeholder={t('shift_board.search_pool')} testID="shift-day-board-pool-search" />
                 {candidates.length === 0 ? (
                   <Text size="sm" className="text-typography-500" testID="shift-day-board-pool-empty">
                     {t('shift_board.pool_empty')}

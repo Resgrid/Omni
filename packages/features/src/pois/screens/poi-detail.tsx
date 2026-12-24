@@ -89,7 +89,7 @@ export default function PoiDetailScreen({ poiId: poiIdProp, renderMap }: PoiDeta
         {positioned && renderMap ? <VStack className="mx-4 mt-4 h-56 overflow-hidden rounded-xl">{renderMap(current)}</VStack> : null}
         <Box className="mx-4 mt-4 rounded-xl border border-outline-200 bg-background-0 p-4">
           <HStack space="md" className="items-center">
-            <TypeIcon iconUrl={current.IconUrl ?? null} size={36} fallback={<MapPinned size={28} color="#6b7280" />} />
+            <TypeIcon iconUrl={current.IconUrl ?? null} size={36} fallback={<MapPinned size={28} color={colors.token('typography-500')} />} />
             <VStack className="flex-1">
               <Heading size="md" className="text-typography-900">
                 {poiLabel(current)}

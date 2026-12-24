@@ -2,7 +2,7 @@ import { useAuthStore } from '@resgrid/auth';
 import { usePersonnelStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { ChatChannelResultData, PersonnelInfoResultData } from '@resgrid/models';
-import { Button, ButtonText, CustomBottomSheet, FlatList, HStack, Input, InputField, Pressable, Spinner, Text, useThemeColors, View, VStack } from '@resgrid/ui';
+import { Button, ButtonText, CustomBottomSheet, FlatList, HStack, Input, InputField, Pressable, SearchInput, Spinner, Text, useThemeColors, View, VStack } from '@resgrid/ui';
 import { Check } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -90,9 +90,7 @@ export const NewConversationSheet: React.FC<NewConversationSheetProps> = ({ isOp
     <CustomBottomSheet isOpen={isOpen} onClose={onClose} snapPoints={[85]} testID="new-conversation-sheet">
       <VStack space="md" className="w-full flex-1">
         <Text className="text-lg font-bold text-typography-900">{selected.length > 1 ? t('chat.new_group') : t('chat.new_direct_message')}</Text>
-        <Input>
-          <InputField testID="new-conversation-search" value={query} onChangeText={setQuery} placeholder={t('chat.search_people')} accessibilityLabel={t('chat.search_people')} />
-        </Input>
+        <SearchInput testID="new-conversation-search" value={query} onChangeText={setQuery} placeholder={t('chat.search_people')} />
         {selected.length > 1 ? (
           <Input>
             <InputField testID="new-conversation-group-name" value={groupName} onChangeText={setGroupName} placeholder={t('chat.group_name')} accessibilityLabel={t('chat.group_name')} />

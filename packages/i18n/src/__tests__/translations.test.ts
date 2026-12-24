@@ -32,6 +32,15 @@ describe('merged translations', () => {
     }
   });
 
+  // "1 recipients": a text that opens with the count and a plural noun needs its `_one` form.
+  it.each(NAMESPACES)('%s: a counted plural has a singular form', (ns) => {
+    const en = flatten(all[ns].en);
+    const plural = /^\{\{count\}\} (?:[a-z]+ ){0,3}[a-z]+s\b/;
+    const missing = Object.entries(en).filter(([key, text]) => !/_(?:one|other)$/.test(key) && plural.test(String(text)) && !(`${key}_one` in en));
+
+    expect(missing.map(([key]) => key)).toEqual([]);
+  });
+
   it.each(NAMESPACES)('%s: every language has exactly the English keys', (ns) => {
     const enKeys = Object.keys(flatten(all[ns].en)).sort();
     expect(enKeys.length).toBeGreaterThan(0);

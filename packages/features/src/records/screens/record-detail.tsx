@@ -15,6 +15,7 @@ import { StyleSheet, View } from 'react-native';
 import { RecordAttachments } from '../components/record-attachments';
 import { RecordForm } from '../components/record-form';
 import { recordStateName } from '../components/record-list-item';
+import { withRecordsGate } from '../components/records-gate';
 import { CheckRow, ContentFrame } from '../components/records-layout';
 import { useRecord } from '../hooks/use-record';
 import { useDefinitionDisplayName } from '../lib/definition-name';
@@ -36,7 +37,7 @@ const firstParam = (value: string | string[] | undefined): string | undefined =>
  * void and approval stay web-first (RMS plan RMS-1D). Withheld (protected/restricted) cells render as protected and
  * are never posted back; the reveal bar re-reads the record with a grant.
  */
-export default function RecordDetailScreen({ recordId: idProp, showHeader = true }: RecordDetailScreenProps) {
+function RecordDetailScreen({ recordId: idProp, showHeader = true }: RecordDetailScreenProps) {
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const routeId = firstParam(params.id);
@@ -317,3 +318,5 @@ const styles = StyleSheet.create({
   summary: { marginBottom: 16 },
   actions: { marginTop: 16 },
 });
+
+export default withRecordsGate(RecordDetailScreen);

@@ -156,7 +156,7 @@ export default function RecordsHomeScreen({ context: contextProp }: RecordsHomeS
   );
 
   return (
-    <View style={styles.screen} className="bg-background-0" testID="records-home-screen">
+    <View style={styles.screen} className="bg-background-50" testID="records-home-screen">
       <ScrollView refreshControl={<RefreshControl refreshing={isSyncing} onRefresh={() => void load()} />} contentContainerStyle={{ paddingBottom: fabListPadding }}>
         <ContentFrame maxWidth={twoColumns ? 1280 : undefined}>
           <Text className="px-4 pt-3 text-xl font-bold text-typography-900" accessibilityRole="header">

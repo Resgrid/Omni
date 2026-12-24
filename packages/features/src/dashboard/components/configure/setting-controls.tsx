@@ -1,5 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonText, chipHitSlop, HStack, Input, InputField, Pressable, Switch, Text, View, VStack } from '@resgrid/ui';
+import { Button, ButtonText, chipHitSlop, HStack, Input, InputField, Pressable, SearchInput, Switch, Text, useThemeColors, View, VStack } from '@resgrid/ui';
 import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react-native';
 import React, { type ReactNode, useEffect, useMemo, useState } from 'react';
 
@@ -41,6 +41,7 @@ export interface NumberStepperProps {
 
 /** − value + : keyboard- and screen-reader-friendly on every platform (sliders are not, on web and Electron). */
 export const NumberStepper: React.FC<NumberStepperProps> = ({ label, value, min, max, step = 1, onChange, testID, format }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const clamp = (next: number): number => Math.min(max, Math.max(min, next));
   const display = format ? format(value) : String(value);
@@ -57,7 +58,7 @@ export const NumberStepper: React.FC<NumberStepperProps> = ({ label, value, min,
           accessibilityLabel={t('dashboard.decrease', { name: label })}
           testID={`${testID}-decrease`}
         >
-          <Minus size={14} color="#6b7280" />
+          <Minus size={14} color={colors.token('typography-500')} />
         </Pressable>
         <Text className="min-w-12 text-center text-sm font-semibold text-typography-900" testID={`${testID}-value`} accessibilityLabel={`${label}: ${display}`}>
           {display}
@@ -70,7 +71,7 @@ export const NumberStepper: React.FC<NumberStepperProps> = ({ label, value, min,
           accessibilityLabel={t('dashboard.increase', { name: label })}
           testID={`${testID}-increase`}
         >
-          <Plus size={14} color="#6b7280" />
+          <Plus size={14} color={colors.token('typography-500')} />
         </Pressable>
       </HStack>
     </HStack>
@@ -178,6 +179,7 @@ export interface ColumnOrderEditorProps<K extends string> {
 
 /** Up/down arrows per column (BigBoard's column order editor). */
 export function ColumnOrderEditor<K extends string>({ order, labelOf, onChange, testID }: ColumnOrderEditorProps<K>) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
 
   const move = (index: number, direction: -1 | 1): void => {
@@ -202,7 +204,7 @@ export function ColumnOrderEditor<K extends string>({ order, labelOf, onChange, 
             accessibilityLabel={t('configure.move_column_up', { columnName: labelOf(key) })}
             testID={`${testID}-${key}-up`}
           >
-            <ChevronUp size={14} color="#6b7280" />
+            <ChevronUp size={14} color={colors.token('typography-500')} />
           </Pressable>
           <Pressable
             onPress={() => move(index, 1)}
@@ -212,7 +214,7 @@ export function ColumnOrderEditor<K extends string>({ order, labelOf, onChange, 
             accessibilityLabel={t('configure.move_column_down', { columnName: labelOf(key) })}
             testID={`${testID}-${key}-down`}
           >
-            <ChevronDown size={14} color="#6b7280" />
+            <ChevronDown size={14} color={colors.token('typography-500')} />
           </Pressable>
         </HStack>
       ))}
@@ -265,17 +267,15 @@ export const EntityMultiSelect: React.FC<EntityMultiSelectProps> = ({ label, opt
       ) : (
         <>
           {options.length > 8 ? (
-            <Input size="sm" variant="outline">
-              <InputField
-                value={query}
-                onChangeText={setQuery}
-                placeholder={t('configure.filter_search')}
-                autoCapitalize="none"
-                autoCorrect={false}
-                accessibilityLabel={`${label} ${t('configure.filter_search')}`}
-                testID={`${testID}-search`}
-              />
-            </Input>
+            <SearchInput
+              size="sm"
+              value={query}
+              onChangeText={setQuery}
+              placeholder={t('configure.filter_search')}
+              autoCapitalize="none"
+              accessibilityLabel={`${label} ${t('configure.filter_search')}`}
+              testID={`${testID}-search`}
+            />
           ) : null}
           {!needle && options.length > MAX_INLINE_OPTIONS ? <Text className="text-xs text-typography-400">{t('configure.filter_search_hint', { count: options.length })}</Text> : null}
           <View className="flex-row flex-wrap">

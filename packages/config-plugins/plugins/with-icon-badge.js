@@ -83,7 +83,13 @@ function isBadgeOutput(projectRoot, source) {
   return relative.length > 0 && !relative.startsWith('..') && !path.isAbsolute(relative);
 }
 
-function getOutputPath(projectRoot, target, badges) {
+// One folder per app: rendering one app's icons removes that app's older ones, and must not take the files
+// a Metro server or build of another app is still serving.
+function getOutputDir(config) {
+  return path.join(OUTPUT_DIR, String(config.slug ?? 'app').replace(/[^a-z0-9-]/gi, '-'));
+}
+
+function getOutputPath(projectRoot, outputDir, target, badges) {
   const hash = crypto
     .createHash('sha256')
     .update(fs.readFileSync(path.resolve(projectRoot, target.source)))
@@ -91,11 +97,11 @@ function getOutputPath(projectRoot, target, badges) {
     .digest('hex')
     .slice(0, 12);
 
-  return path.join(OUTPUT_DIR, `${target.name}-${hash}.png`);
+  return path.join(outputDir, `${target.name}-${hash}.png`);
 }
 
-function renderBadges(projectRoot, targets, badges) {
-  const outputDir = path.resolve(projectRoot, OUTPUT_DIR);
+function renderBadges(projectRoot, appOutputDir, targets, badges) {
+  const outputDir = path.resolve(projectRoot, appOutputDir);
   fs.mkdirSync(outputDir, { recursive: true });
 
   const jobs = targets.map((target) => {
@@ -132,14 +138,15 @@ const withIconBadge = (config, { enabled = true, badges = [] } = {}) => {
   }
 
   const projectRoot = config._internal?.projectRoot ?? process.cwd();
+  const outputDir = getOutputDir(config);
   const targets = getIconTargets(config)
     .map((target) => ({ ...target, source: resolveSource(config, target) }))
     .filter((target) => !isBadgeOutput(projectRoot, target.source))
-    .map((target) => ({ ...target, output: getOutputPath(projectRoot, target, badges) }));
+    .map((target) => ({ ...target, output: getOutputPath(projectRoot, outputDir, target, badges) }));
   const pending = targets.filter((target) => !fs.existsSync(path.resolve(projectRoot, target.output)));
 
   if (pending.length > 0) {
-    renderBadges(projectRoot, pending, badges);
+    renderBadges(projectRoot, outputDir, pending, badges);
   }
 
   targets.forEach((target) => target.apply(target.output));

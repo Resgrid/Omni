@@ -136,6 +136,15 @@ describe('UnitDetailScreen', () => {
     expect(screen.getByTestId('unit-detail-set-status')).toBeTruthy();
   });
 
+  it('leaves the vehicle details card out when the unit has none', async () => {
+    useUnitsStore.setState({ unitInfos: [unit('bare', 'Engine 9'), unit('full', 'Engine 8', { PlateNumber: 'RG-8' })] });
+    await render(<UnitDetailScreen unitId="bare" />);
+    expect(screen.queryByTestId('unit-detail-info')).toBeNull();
+
+    await render(<UnitDetailScreen unitId="full" />);
+    expect(screen.getByTestId('unit-detail-info')).toHaveTextContent(/RG-8/);
+  });
+
   it('shows not found for an unknown unit, with a retry that reloads the units', async () => {
     useUnitsStore.setState({ unitInfos: [] });
     await render(<UnitDetailScreen unitId="missing" />);

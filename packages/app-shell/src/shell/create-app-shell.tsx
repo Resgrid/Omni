@@ -2,7 +2,7 @@ import { reportOperatorActivity, updateActivity } from '@resgrid/auth';
 import type { VariantManifest } from '@resgrid/config';
 import { isDev, recordUserActivity } from '@resgrid/core';
 import { useBadgeCountLookup } from '@resgrid/data';
-import { AppBarExitContext, BottomInsetConsumedContext, contentOnFill, formatBadgeCount, TAB_BAR_SAFE_AREA_INSETS, useThemeColors } from '@resgrid/ui';
+import { AppBarExitContext, BottomInsetConsumedContext, contentOnFill, formatBadgeCount, TAB_BAR_SAFE_AREA_INSETS, useFormFactor, useThemeColors } from '@resgrid/ui';
 import { Stack, Tabs } from 'expo-router';
 import React, { type ComponentProps, type ComponentType, useCallback, useEffect, useMemo, useRef } from 'react';
 import { type ColorValue, Platform, StyleSheet, View } from 'react-native';
@@ -65,18 +65,27 @@ function useActivityCapture(): () => boolean {
   return onActivity;
 }
 
+/** Padding that keeps content clear of a landscape phone's notch; what is painted behind it runs edge to edge. */
+interface SideInsets {
+  paddingLeft: number;
+  paddingRight: number;
+}
+
+const NO_SIDE_INSETS: SideInsets = { paddingLeft: 0, paddingRight: 0 };
+
 type TabScreenLayout = NonNullable<ComponentProps<typeof Tabs>['screenLayout']>;
 
 /**
  * Tabs generated from the nav registry: every registered route gets a screen; only available `tab` entries a button.
  * The tab bar keeps itself clear of the home indicator, so the screens above it tell their bottom controls (FABs,
- * composers) not to (`BottomInsetConsumedContext`); the shell's content already pads the sides (ShellFrame). Tabs and
+ * composers) not to (`BottomInsetConsumedContext`); the screens and the bar pad the sides, each over its own colour. Tabs and
  * menu screens stay mounted; detail and form routes (placement `hidden`) live for one visit (`TabScreenVisit`).
  */
-export function RegistryTabs({ nav }: { nav: NavRegistry }) {
+export function RegistryTabs({ nav, sideInsets = NO_SIDE_INSETS }: { nav: NavRegistry; sideInsets?: SideInsets }) {
   const context = useNavFilterContext();
   const label = useNavLabel();
   const colors = useThemeColors();
+  const { formFactor, isLandscape } = useFormFactor();
   const { t } = useShellTranslation();
   const screens = useMemo(() => buildTabScreens(nav.entries, context, label), [nav, context, label]);
   // Tab badges (open calls, severe weather alerts…): ShellBadgeCounts asks for every visible entry's count.
@@ -102,6 +111,8 @@ export function RegistryTabs({ nav }: { nav: NavRegistry }) {
   const visitRoutes = useMemo(() => new Set(nav.entries.filter((entry) => !(entry.staysMounted ?? entry.placement !== 'hidden')).map((entry) => navRouteName(entry))), [nav]);
   const screenLayout = useCallback<TabScreenLayout>(({ route, children }) => (visitRoutes.has(route.name.replace(/\/index$/, '')) ? <TabScreenVisit route={route}>{children}</TabScreenVisit> : children), [visitRoutes]);
 
+  const hasLabelsBesideIcons = formFactor === 'phone' && isLandscape;
+
   return (
     <BottomInsetConsumedContext.Provider value>
       <Tabs
@@ -113,7 +124,12 @@ export function RegistryTabs({ nav }: { nav: NavRegistry }) {
           headerShown: false,
           tabBarActiveTintColor: colors.primaryStrong,
           tabBarInactiveTintColor: colors.textMuted,
-          tabBarStyle: { backgroundColor: colors.background, borderTopColor: colors.border },
+          // A phone held sideways has little height: the low bar, its labels beside the icons.
+          tabBarLabelPosition: hasLabelsBesideIcons ? 'beside-icon' : undefined,
+          sceneStyle: { ...sideInsets, backgroundColor: colors.surface },
+          tabBarStyle: { ...sideInsets, backgroundColor: colors.background, borderTopColor: colors.border },
+          // Unit has eight tabs: on a phone each label needs its tab's whole width, not what the tab's 5 pt padding leaves.
+          tabBarLabelStyle: hasLabelsBesideIcons ? undefined : { marginHorizontal: -5 },
         }}
       >
         {screens.map((screen) => {
@@ -179,6 +195,7 @@ function ShellFrame({ variant, nav }: { variant: VariantManifest; nav: NavRegist
   const onTouchCapture = useActivityCapture();
   // The app bar owns leaving the screen (back, or the menu at the top level): in-content headers title it instead.
   const { exit } = useHeaderLeading(nav);
+  const isTabs = variant.shell.kind === 'tabs';
   const sides = shellSideInsets(insets, isInlineSidebarShown(shell.sidebarMode, shell.isMenuOpen));
 
   return (
@@ -192,8 +209,8 @@ function ShellFrame({ variant, nav }: { variant: VariantManifest; nav: NavRegist
       </View>
       <View style={styles.body}>
         <InlineSidebar nav={nav} />
-        <View style={StyleSheet.flatten([styles.content, sides.content])} testID="shell-content">
-          <AppBarExitContext.Provider value={exit}>{variant.shell.kind === 'tabs' ? <RegistryTabs nav={nav} /> : <Stack screenOptions={DRAWER_STACK_OPTIONS} />}</AppBarExitContext.Provider>
+        <View style={StyleSheet.flatten([styles.content, { backgroundColor: colors.surface }, isTabs ? undefined : sides.content])} testID="shell-content">
+          <AppBarExitContext.Provider value={exit}>{isTabs ? <RegistryTabs nav={nav} sideInsets={sides.content} /> : <Stack screenOptions={DRAWER_STACK_OPTIONS} />}</AppBarExitContext.Provider>
         </View>
       </View>
       <DrawerSidebar nav={nav} />

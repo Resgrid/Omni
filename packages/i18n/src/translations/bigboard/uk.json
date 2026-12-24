@@ -40,11 +40,6 @@
     "yellow_threshold": "Жовтий поріг: {{value}} хв",
     "zoom_level": "Рівень масштабування: {{value}}"
   },
-  "errors": {
-    "go_home": "Перейти на головний екран!",
-    "not_found_message": "Цей екран не існує.",
-    "not_found_title": "Ой!"
-  },
   "maintenance": {
     "support_email": "support@resgrid.com"
   },

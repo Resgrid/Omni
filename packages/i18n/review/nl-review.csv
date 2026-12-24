@@ -709,6 +709,7 @@ common,chat.shared_location,Shared location,Gedeelde locatie,machine
 common,chat.someone,Someone,Iemand,machine
 common,chat.thread,Thread,Thread,machine
 common,chat.thread_replies,{{count}} replies,{{count}} antwoorden,machine
+common,chat.thread_replies_one,{{count}} reply,{{count}} antwoord,machine
 common,chat.title,Chat,Chat,machine
 common,chat.type_a_message,Type a message,Typ een bericht,machine
 common,chat.unit,Unit,Eenheid,machine
@@ -1173,6 +1174,7 @@ common,contacts.twitter,Twitter,Twitter,machine
 common,contacts.visibility,Visibility,Zichtbaarheid,machine
 common,contacts.website,Website,Website,machine
 common,contacts.withheld,{{count}} protected details are hidden.,{{count}} beschermde gegevens zijn verborgen.,machine
+common,contacts.withheld_one,{{count}} protected detail is hidden.,{{count}} beschermd gegeven is verborgen.,machine
 common,contacts.zip,Zip Code,Postcode,machine
 common,contacts.action_hint.address,Opens directions in your navigation app,Opent de routebeschrijving in uw navigatieapp,machine
 common,contacts.action_hint.coordinates,Opens directions in your navigation app,Opent de routebeschrijving in uw navigatieapp,machine
@@ -1336,6 +1338,7 @@ common,incident_command.last_check_in,Last check-in {{time}},Laatste veiligheids
 common,incident_command.link_failed,That link could not be opened.,Die link kon niet worden geopend.,machine
 common,incident_command.log,Incident log,Incidentlogboek,machine
 common,incident_command.log_count,{{count}} entries,{{count}} vermeldingen,machine
+common,incident_command.log_count_one,{{count}} entry,{{count}} vermelding,machine
 common,incident_command.log_entry,Log entry,Logboekvermelding,machine
 common,incident_command.log_results,{{shown}} of {{total}} entries,{{shown}} van {{total}} vermeldingen,machine
 common,incident_command.map_marker,Marker,Marker,machine
@@ -1509,6 +1512,7 @@ common,incident_command.structure,Command structure,Commandostructuur,machine
 common,incident_command.template_blank,Blank board,Leeg bord,machine
 common,incident_command.template_blank_description,Add lanes as the incident grows.,Voeg sectoren toe naarmate het incident groeit.,machine
 common,incident_command.template_lane_count,{{count}} lanes,{{count}} sectoren,machine
+common,incident_command.template_lane_count_one,{{count}} lane,{{count}} sector,machine
 common,incident_command.timer_interval,Every,Om de,machine
 common,incident_command.timer_name,Timer name,Naam van timer,machine
 common,incident_command.timer_name_placeholder,"e.g. Air check, PAR","bv. Persluchtcontrole, PAR",machine
@@ -2001,6 +2005,8 @@ common,mfa.approve.purpose.unlock,Someone is unlocking a shared device as you,Ie
 common,mfa.approve.shared,On a shared device,Op een gedeeld toestel,machine
 common,mfa.approve.title,Approve sign-in?,Aanmelding goedkeuren?,machine
 common,mfa.approve.unknown_app,Another Resgrid app,Een andere Resgrid-app,machine
+common,not_found.go_home,Go to home screen,Naar het startscherm,machine
+common,not_found.heading,This screen doesn't exist,Dit scherm bestaat niet,machine
 common,notes.actions.add,Add Note,Notitie toevoegen,machine
 common,notes.actions.delete_confirm,Are you sure you want to delete this note?,Weet u zeker dat u deze notitie wilt verwijderen?,machine
 common,notes.details.close,Close,Sluiten,machine
@@ -3200,6 +3206,10 @@ common,units.special_permit,Special permit,Speciale vergunning,machine
 common,units.status_info,Status,Status,machine
 common,units.status_updated,Status updated,Status bijgewerkt,machine
 common,units.yes,Yes,Ja,machine
+common,unsaved_changes.discard,Discard,Negeren,machine
+common,unsaved_changes.keep_editing,Keep editing,Verder bewerken,machine
+common,unsaved_changes.message,You have unsaved changes. Are you sure you want to discard them?,U hebt niet-opgeslagen wijzigingen. Weet u zeker dat u ze wilt negeren?,machine
+common,unsaved_changes.title,Unsaved changes,Niet-opgeslagen wijzigingen,machine
 common,video_feeds.add_feed,Add Feed,Feed toevoegen,machine
 common,video_feeds.added_by,Added by,Toegevoegd door,machine
 common,video_feeds.added_on,Added on,Toegevoegd op,machine
@@ -3438,6 +3448,7 @@ common,storage_sync.clear_all,Clear all local data,Alle lokale gegevens wissen,m
 common,storage_sync.clear_all_description,"Removes everything this app stored on this device, including map packs and changes not sent yet, and signs you out. Device preferences such as language and theme are kept.","Verwijdert alles wat deze app op dit toestel heeft opgeslagen, inclusief kaartpakketten en nog niet verzonden wijzigingen, en meldt u af. Toestelvoorkeuren zoals taal en thema blijven behouden.",machine
 common,storage_sync.clear_all_message,Everything this app stored on this device is removed and you are signed out.,"Alles wat deze app op dit toestel heeft opgeslagen, wordt verwijderd en u wordt afgemeld.",machine
 common,storage_sync.clear_all_message_unsent,{{count}} changes have not been sent yet and will be lost. Everything this app stored on this device is removed and you are signed out.,"{{count}} wijzigingen zijn nog niet verzonden en gaan verloren. Alles wat deze app op dit toestel heeft opgeslagen, wordt verwijderd en u wordt afgemeld.",machine
+common,storage_sync.clear_all_message_unsent_one,{{count}} change has not been sent yet and will be lost. Everything this app stored on this device is removed and you are signed out.,"{{count}} wijziging is nog niet verzonden en gaat verloren. Alles wat deze app op dit toestel heeft opgeslagen, wordt verwijderd en u wordt afgemeld.",machine
 common,storage_sync.clear_all_title,Clear all local data?,Alle lokale gegevens wissen?,machine
 common,storage_sync.clear_cached,Clear cached data,Gecachte gegevens wissen,machine
 common,storage_sync.clear_cached_description,Removes downloaded data and map packs; they download again when needed. You stay signed in and unsent changes are kept.,Verwijdert gedownloade gegevens en kaartpakketten; ze worden opnieuw gedownload wanneer nodig. U blijft aangemeld en niet-verzonden wijzigingen blijven behouden.,machine
@@ -3454,7 +3465,9 @@ common,storage_sync.discard_message,This change will never reach the server. Thi
 common,storage_sync.discard_title,Discard this change?,Deze wijziging negeren?,machine
 common,storage_sync.discarded,Change discarded,Wijziging genegeerd,machine
 common,storage_sync.failed_count,{{count}} changes failed,{{count}} wijzigingen mislukt,machine
+common,storage_sync.failed_count_one,{{count}} change failed,{{count}} wijziging mislukt,machine
 common,storage_sync.held,{{count}} changes from another account or server are kept on this device.,{{count}} wijzigingen van een ander account of een andere server worden op dit toestel bewaard.,machine
+common,storage_sync.held_one,{{count}} change from another account or server is kept on this device.,{{count}} wijziging van een ander account of een andere server wordt op dit toestel bewaard.,machine
 common,storage_sync.last_error,Last error: {{error}},Laatste fout: {{error}},machine
 common,storage_sync.last_hydration,Last offline download,Laatste offline download,machine
 common,storage_sync.last_maintenance,Last cleanup,Laatste opschoning,machine
@@ -3463,6 +3476,7 @@ common,storage_sync.never,Never,Nooit,machine
 common,storage_sync.no_pending,No changes waiting to be sent.,Geen wijzigingen die wachten op verzending.,machine
 common,storage_sync.over_budget,Using {{used}} of {{budget}}. The oldest cached data is removed first; unsent changes are never removed.,{{used}} van {{budget}} in gebruik. De oudste gecachte gegevens worden eerst verwijderd; niet-verzonden wijzigingen worden nooit verwijderd.,machine
 common,storage_sync.pending_count,{{count}} changes waiting,{{count}} wijzigingen in wachtrij,machine
+common,storage_sync.pending_count_one,{{count}} change waiting,{{count}} wijziging in wachtrij,machine
 common,storage_sync.pending_summary,{{unsent}} waiting · {{failed}} failed · {{stuck}} stuck,{{unsent}} wachtend · {{failed}} mislukt · {{stuck}} vastgelopen,machine
 common,storage_sync.pending_title,Pending changes,Wachtende wijzigingen,machine
 common,storage_sync.report_failed,Storage information could not be read. Pull down to try again.,Opslaginformatie kon niet worden gelezen. Trek omlaag om opnieuw te proberen.,machine
@@ -4181,6 +4195,7 @@ common,inventory.save_rejected,The server refused the counted values. Review the
 common,inventory.saved,Progress saved,Voortgang opgeslagen,machine
 common,inventory.saved_offline,Saved on this device. It will be sent when you are back online.,Opgeslagen op dit toestel. Het wordt verzonden zodra u weer online bent.,machine
 common,inventory.unsaved,{{count}} counted values not saved yet,{{count}} getelde waarden nog niet opgeslagen,machine
+common,inventory.unsaved_one,{{count}} counted value not saved yet,{{count}} getelde waarde nog niet opgeslagen,machine
 common,inventory.assetStatus.0,In service,In dienst,machine
 common,inventory.assetStatus.1,Issued,Uitgegeven,machine
 common,inventory.assetStatus.2,Out for repair,In herstelling,machine
@@ -4197,6 +4212,7 @@ common,inventory.cancelTitle,Cancel this count?,Deze telling annuleren?,machine
 common,inventory.cannotCount,Counting needs the Adjust Inventory permission at this unit.,Om te tellen hebt u bij deze eenheid de machtiging Voorraad aanpassen nodig.,machine
 common,inventory.complete,Complete,Voltooien,machine
 common,inventory.completeBody,{{count}} items differ from what was expected. Completing posts the differences.,{{count}} artikelen wijken af van wat verwacht werd. Bij het voltooien worden de verschillen geboekt.,machine
+common,inventory.completeBody_one,{{count}} item differs from what was expected. Completing posts the difference.,{{count}} artikel wijkt af van wat verwacht werd. Bij het voltooien wordt het verschil geboekt.,machine
 common,inventory.completeNoChanges,Everything matches what was expected.,Alles komt overeen met wat verwacht werd.,machine
 common,inventory.completeTitle,Complete count?,Telling voltooien?,machine
 common,inventory.completed,Count completed.,Telling voltooid.,machine
@@ -4208,6 +4224,7 @@ common,inventory.countStatus.2,Completed,Voltooid,machine
 common,inventory.countStatus.3,Cancelled,Geannuleerd,machine
 common,inventory.counts,Recent counts,Recente tellingen,machine
 common,inventory.differences,{{count}} differences,{{count}} verschillen,machine
+common,inventory.differences_one,{{count}} difference,{{count}} verschil,machine
 common,inventory.disabled,Inventory is turned off for your department.,Voorraad is uitgeschakeld voor uw organisatie.,machine
 common,inventory.empty,Nothing here.,Niets hier.,machine
 common,inventory.errors.CountAlreadyExists,This count already exists.,Deze telling bestaat al.,machine
@@ -4350,9 +4367,7 @@ common,member_home.destination,Destination,Bestemming,machine
 common,messages.delete,Delete,Verwijderen,machine
 common,messages.delete_failed,The message could not be deleted. Please try again.,Het bericht kon niet worden verwijderd. Probeer het opnieuw.,machine
 common,messages.deleted,Deleted,Verwijderd,machine
-common,messages.discard,Discard,Negeren,machine
 common,messages.everyone,Everyone,Iedereen,machine
-common,messages.keep_editing,Keep editing,Verder bewerken,machine
 common,messages.load_error,Could not load messages,Berichten konden niet worden geladen,machine
 common,messages.not_found,This message is no longer available.,Dit bericht is niet meer beschikbaar.,machine
 common,messages.not_sent,Not sent,Niet verzonden,machine
@@ -4417,6 +4432,7 @@ common,offline_maps.error.waiting_for_wifi,"Connect to Wi-Fi to continue, or tur
 common,offline_maps.error.archive_invalid,The map labels could not be unpacked. Check for updates and try again.,De kaartlabels konden niet worden uitgepakt. Controleer op updates en probeer het opnieuw.,machine
 common,offline_maps.item.basemap,Base map,Basiskaart,machine
 common,offline_maps.item.basemap_count,{{count}} areas,{{count}} gebieden,machine
+common,offline_maps.item.basemap_count_one,{{count}} area,{{count}} gebied,machine
 common,offline_maps.item.corridor,Route corridor,Routecorridor,machine
 common,offline_maps.item.custom_map,Custom map,Aangepaste kaart,machine
 common,offline_maps.item.department_data,Department data and icons,Organisatiegegevens en pictogrammen,machine
@@ -5240,6 +5256,7 @@ common,dispatcher_desk.rosters.empty,No dispatch rosters on this day,Geen dispat
 common,dispatcher_desk.rosters.empty_description,No shift with a dispatcher roster runs on this day.,Op deze dag loopt geen shift met een dispatcherrooster.,machine
 common,dispatcher_desk.rosters.count,{{count}} of {{required}} dispatchers,{{count}} van {{required}} dispatchers,machine
 common,dispatcher_desk.rosters.count_open,{{count}} dispatchers,{{count}} dispatchers,machine
+common,dispatcher_desk.rosters.count_open_one,{{count}} dispatcher,{{count}} dispatcher,machine
 common,dispatcher_desk.rosters.below_required,{{count}} more needed,Nog {{count}} nodig,machine
 common,dispatcher_desk.rosters.none,No dispatchers on this roster yet.,Nog geen dispatchers op dit rooster.,machine
 common,dispatcher_desk.rosters.supervisor,Supervisor,Supervisor,machine
@@ -6913,6 +6930,7 @@ common,coverage.not_allowed,Coverage is for supervisors,Bezetting is voor superv
 common,coverage.not_allowed_description,"It shows the shift days ahead that are short of people, for the shifts you supervise.","Toont de komende shiftdagen met te weinig mensen, voor de shifts waarvan u supervisor bent.",machine
 common,coverage.days_label,Look ahead,Vooruitkijken,machine
 common,coverage.days,{{count}} days,{{count}} dagen,machine
+common,coverage.days_one,{{count}} day,{{count}} dag,machine
 common,coverage.range,{{from}} to {{to}},{{from}} tot {{to}},machine
 common,coverage.tab_short,Short days,Onderbezette dagen,machine
 common,coverage.tab_alerts,Open alerts,Waarschuwingen openen,machine
@@ -7920,7 +7938,9 @@ responder,messages.note_optional,Note (Optional),Notitie (optioneel),machine
 responder,messages.people,People,Personen,machine
 responder,messages.recipients,Recipients,Ontvangers,machine
 responder,messages.recipients_count,{{count}} recipients,{{count}} ontvangers,machine
+responder,messages.recipients_count_one,{{count}} recipient,{{count}} ontvanger,machine
 responder,messages.recipients_selected,{{count}} recipients selected,{{count}} ontvangers geselecteerd,machine
+responder,messages.recipients_selected_one,{{count}} recipient selected,{{count}} ontvanger geselecteerd,machine
 responder,messages.respond_failed,Failed to respond to message,Beantwoorden van bericht mislukt,machine
 responder,messages.respond_to_message,Respond to Message,Bericht beantwoorden,machine
 responder,messages.responded,Responded,Beantwoord,machine
@@ -7946,14 +7966,9 @@ responder,messages.types.alert,Alert,Alarm,machine
 responder,messages.types.calendar_rsvp,Calendar RSVP,Agenda-RSVP,machine
 responder,messages.types.message,Message,Bericht,machine
 responder,messages.types.poll,Poll,Peiling,machine
-responder,messages.unsaved_changes,Unsaved Changes,Niet-opgeslagen wijzigingen,machine
-responder,messages.unsaved_changes_message,You have unsaved changes. Are you sure you want to discard them?,U hebt niet-opgeslagen wijzigingen. Weet u zeker dat u ze wilt negeren?,machine
 responder,messages.validation.body_required,Message body is required,Berichttekst is verplicht,machine
 responder,messages.validation.recipients_required,At least one recipient is required,Minstens één ontvanger is verplicht,machine
 responder,messages.validation.subject_required,Subject is required,Onderwerp is verplicht,machine
-responder,not_found.go_home,Go to home screen!,Naar het startscherm!,machine
-responder,not_found.message,This screen doesn't exist.,Dit scherm bestaat niet.,machine
-responder,not_found.title,Oops!,Oeps!,machine
 responder,notifications.additionalInformation,Additional Information,Bijkomende informatie,machine
 responder,notifications.bulkDeleteError,Failed to remove notifications,Meldingen verwijderen mislukt,machine
 responder,notifications.bulkDeleteSuccess,"{{count}} notification{{count, plural, one {} other {s}}} removed","{{count}} notificatie{{count, plural, one {} other {s}}} verwijderd",machine
@@ -8269,6 +8284,7 @@ unit,notifications.open,Open notifications,Meldingen openen,machine
 unit,notifications.remove_failed_count,Failed to remove notifications,Meldingen verwijderen mislukt,machine
 unit,notifications.remove_failed_one,Failed to remove notification,Melding verwijderen mislukt,machine
 unit,notifications.removed_count,{{count}} notifications removed,{{count}} meldingen verwijderd,machine
+unit,notifications.removed_count_one,{{count}} notification removed,{{count}} melding verwijderd,machine
 unit,notifications.removed_one,Notification removed,Melding verwijderd,machine
 unit,notifications.unable_to_load,Unable to load notifications,Kan de meldingen niet laden,machine
 unit,roles.assignedElsewhere,In another role,In een andere functie,machine
@@ -8488,6 +8504,7 @@ ic,command.linked_need_label,Linked Need,Gekoppelde behoefte,machine
 ic,command.location_geocode_hint,No pin set — the text will be geocoded on save,Geen speld geplaatst — de tekst wordt bij het opslaan omgezet naar coördinaten,machine
 ic,command.location_placeholder,"Describe the location (address, landmark, ...)","Beschrijf de locatie (adres, herkenningspunt, ...)",machine
 ic,command.log_entries_count,{{count}} entries,{{count}} vermeldingen,machine
+ic,command.log_entries_count_one,{{count}} entry,{{count}} vermelding,machine
 ic,command.log_no_results,No matching log entries,Geen overeenkomende logboekitems,machine
 ic,command.log_results_count,{{shown}} of {{total}} entries,{{shown}} van {{total}} vermeldingen,machine
 ic,command.log_search_placeholder,Search log entries,Logboekitems zoeken,machine
@@ -8787,6 +8804,7 @@ ic,incident_assistant.offline_badge,Offline,Offline,machine
 ic,incident_assistant.offline_cannot_answer,"I can't answer that without a connection. Offline I can still give you PAR, resources, objectives, needs, ICS positions, timers, the incident log, a briefing, and the checklist for this incident type.","Dat kan ik zonder verbinding niet beantwoorden. Offline kan ik u wel nog PAR, middelen, doelstellingen, behoeften, ICS-posities, timers, het incidentlogboek, een briefing en de checklist voor dit incidenttype geven.",machine
 ic,incident_assistant.offline_hint,No connection — answers come from the board cached on this device.,Geen verbinding — antwoorden komen van het bord dat op dit toestel is bewaard.,machine
 ic,incident_assistant.open_needs,{{count}} needs still open.,{{count}} behoeften staan nog open.,machine
+ic,incident_assistant.open_needs_one,{{count}} need still open.,{{count}} behoefte staat nog open.,machine
 ic,incident_assistant.par_all_good,Everyone is accounted for.,Iedereen is verantwoord.,machine
 ic,incident_assistant.par_counts,"{{green}} green, {{warning}} approaching, {{critical}} overdue.","{{green}} groen, {{warning}} bijna te laat, {{critical}} te laat.",machine
 ic,incident_assistant.par_critical_header,Overdue — not accounted for:,Te laat — niet verantwoord:,machine
@@ -9084,7 +9102,6 @@ dispatch,check_in.summary,"{{overdue}} overdue, {{warning}} warning, {{ok}} ok",
 dispatch,check_in.warning_count,{{count}} Warning,{{count}} waarschuwing,machine
 dispatch,common.creating,Creating...,Aanmaken...,machine
 dispatch,common.saving,Saving...,Opslaan...,machine
-dispatch,common.unsaved_changes,Unsaved changes,Niet-opgeslagen wijzigingen,machine
 dispatch,contacts.files.load_failed,The files could not be loaded.,De bestanden konden niet worden geladen.,machine
 dispatch,contacts.preplan.load_failed,The pre-plan could not be loaded.,Het interventieplan kon niet worden geladen.,machine
 dispatch,dispatch.add_call_note_placeholder,Add a note...,Een notitie toevoegen...,machine
@@ -9495,9 +9512,6 @@ bigboard,configure.weather_widget,Weather Widget,Widget weer,machine
 bigboard,configure.width_grid_units,Width (grid units): {{value}},Breedte (rastereenheden): {{value}},machine
 bigboard,configure.yellow_threshold,Yellow threshold: {{value}} min,Drempel geel: {{value}} min,machine
 bigboard,configure.zoom_level,Zoom Level: {{value}},Zoomniveau: {{value}},machine
-bigboard,errors.go_home,Go to home screen!,Naar het startscherm!,machine
-bigboard,errors.not_found_message,This screen doesn't exist.,Dit scherm bestaat niet.,machine
-bigboard,errors.not_found_title,Oops!,Oeps!,machine
 bigboard,maintenance.support_email,support@resgrid.com,support@resgrid.com,machine
 bigboard,notifications.bulk_delete_error,Failed to remove notifications,Meldingen verwijderen mislukt,machine
 bigboard,notifications.bulk_delete_success,{{count}} notification(s) removed,{{count}} melding(en) verwijderd,machine

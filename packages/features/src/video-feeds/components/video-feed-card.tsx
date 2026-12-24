@@ -2,7 +2,7 @@ import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { type CallVideoFeedResultData, CallVideoFeedStatus } from '@resgrid/models';
-import { Button, ButtonText, Text, useThemeColors } from '@resgrid/ui';
+import { Button, ButtonText, readableOnSurface, Text, useResolvedColorScheme, useThemeColors } from '@resgrid/ui';
 import { Video } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -24,6 +24,7 @@ const STATUS_COLORS: Record<number, string> = { [CallVideoFeedStatus.Active]: '#
 export const VideoFeedCard: React.FC<VideoFeedCardProps> = ({ feed, onWatch, onCopyUrl, onEdit, onDelete }) => {
   const colors = useThemeColors();
   const { t } = useTranslation();
+  const scheme = useResolvedColorScheme();
   const timeZone = useDepartmentTimeZone();
 
   const meta = [feed.FeedType !== null ? t(FEED_TYPE_LABELS[feed.FeedType] ?? 'video_feeds.type_other') : null, feed.FeedFormat !== null ? t(FEED_FORMAT_LABELS[feed.FeedFormat] ?? 'video_feeds.format_other') : null]
@@ -48,7 +49,7 @@ export const VideoFeedCard: React.FC<VideoFeedCardProps> = ({ feed, onWatch, onC
           ) : null}
         </View>
         <View style={StyleSheet.flatten([styles.status, { backgroundColor: `${STATUS_COLORS[feed.Status] ?? '#6B7280'}22` }])} accessible accessibilityLabel={status}>
-          <Text size="xs" style={{ color: STATUS_COLORS[feed.Status] ?? '#6B7280' }}>
+          <Text size="xs" style={{ color: readableOnSurface(STATUS_COLORS[feed.Status] ?? '#6B7280', scheme) }}>
             {status}
           </Text>
         </View>

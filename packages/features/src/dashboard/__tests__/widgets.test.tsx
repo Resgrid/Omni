@@ -3,6 +3,7 @@ import './test-setup';
 import { useNetInfo } from '@react-native-community/netinfo';
 import { useCallsStore, useCustomMapsStore, useMapMarkersStore, useNotesStore, usePersonnelStore, useUnitsStore, useWeatherAlertsStore } from '@resgrid/data';
 import type { CallPriorityResultData, CallResultData, MapMakerInfoData, NoteResultData, PersonnelInfoResultData, StatusesResultData, UnitInfoResultData, WeatherAlertResultData } from '@resgrid/models';
+import { contrastRatio } from '@resgrid/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import React from 'react';
@@ -85,6 +86,15 @@ describe('PersonnelWidget', () => {
     // Responding people first.
     expect(screen.getAllByText(/Smith$/).map((node) => node.props.children)).toEqual(['Cy Smith', 'Ann Smith']);
     expect(screen.queryByText('personnel.column.roles')).toBeNull();
+  });
+
+  it('makes a department’s colour readable on the widget', async () => {
+    usePersonnelStore.setState({ personnel: [person('Ann', { Status: 'Standing By', StatusColor: '#ffff00' })] });
+    await render(<PersonnelWidget {...props} />);
+    const { color } = StyleSheet.flatten(screen.getByText('Standing By').props.style);
+
+    expect(color).not.toBe('#ffff00');
+    expect(contrastRatio(String(color), '#ffffff')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('shows the last data as stale when offline, and an error with nothing to show', async () => {

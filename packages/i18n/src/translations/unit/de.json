@@ -91,6 +91,7 @@
     "remove_failed_count": "Benachrichtigungen konnten nicht gelöscht werden",
     "remove_failed_one": "Benachrichtigung konnte nicht gelöscht werden",
     "removed_count": "{{count}} Benachrichtigungen gelöscht",
+    "removed_count_one": "{{count}} Benachrichtigung gelöscht",
     "removed_one": "Benachrichtigung gelöscht",
     "unable_to_load": "Benachrichtigungen konnten nicht geladen werden"
   },

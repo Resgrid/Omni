@@ -2,7 +2,7 @@ import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 import { useCommandStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { CommandLogEntry } from '@resgrid/models';
-import { FlatList, HStack, Input, InputField, RefreshControl, ScreenHeader, Text, View, ZeroState } from '@resgrid/ui';
+import { FlatList, HStack, RefreshControl, ScreenHeader, SearchInput, Text, View, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { RefreshCw, ScrollText } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -49,9 +49,7 @@ export default function CommandLogScreen({ callId: callIdProp }: CommandLogScree
       {callId ? (
         <>
           <View className="px-4 pb-2">
-            <Input size="md" variant="outline">
-              <InputField value={query} onChangeText={setQuery} placeholder={t('incident_command.search_log')} accessibilityLabel={t('incident_command.search_log')} testID="command-log-search" />
-            </Input>
+            <SearchInput value={query} onChangeText={setQuery} placeholder={t('incident_command.search_log')} testID="command-log-search" />
             <HStack className="mt-1">
               <Text className="text-xs text-typography-500" testID="command-log-count">
                 {query.trim() ? t('incident_command.log_results', { shown: rows.length, total: entries.length }) : t('incident_command.log_count', { count: entries.length })}

@@ -3,7 +3,7 @@ import { ProtectedText } from '@resgrid/features/data-protection';
 import { readableColors } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import type { CalendarItemResultData } from '@resgrid/models';
-import { Badge, BadgeText, Card, Heading, HStack, htmlToPlainText, Pressable, Text, VStack } from '@resgrid/ui';
+import { Badge, BadgeText, Card, Heading, HStack, htmlToPlainText, Pressable, Text, useThemeColors, VStack } from '@resgrid/ui';
 import { CalendarDays, CheckCircle, Clock, MapPin, Users } from 'lucide-react-native';
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -18,8 +18,6 @@ export interface CalendarCardProps {
   testID?: string;
 }
 
-const ICON_COLOR = '#6b7280';
-
 /**
  * One calendar item (Responder CalendarCard + CompactCalendarItem): title, type, day(s) and time in the department's
  * wall clock, location, a plain-text description preview, attendees and sign-up state. The description is never
@@ -27,6 +25,7 @@ const ICON_COLOR = '#6b7280';
  */
 export const CalendarCard: React.FC<CalendarCardProps> = ({ item, onPress, density = 'comfortable', testID }) => {
   const { t, i18n } = useTranslation();
+  const iconColor = useThemeColors().token('typography-500');
   const locale = i18n?.language;
   const id = testID ?? `calendar-card-${item.CalendarItemId}`;
   const compact = density === 'compact';
@@ -67,13 +66,13 @@ export const CalendarCard: React.FC<CalendarCardProps> = ({ item, onPress, densi
 
           <HStack className="flex-wrap items-center" space="sm">
             <HStack className="items-center" space="xs">
-              <CalendarDays size={iconSize} color={ICON_COLOR} />
+              <CalendarDays size={iconSize} color={iconColor} />
               <Text className={compact ? 'text-xs text-typography-600' : 'text-sm text-typography-600'} testID={`${id}-day`}>
                 {dayText}
               </Text>
             </HStack>
             <HStack className="items-center" space="xs">
-              <Clock size={iconSize} color={ICON_COLOR} />
+              <Clock size={iconSize} color={iconColor} />
               <Text className={compact ? 'text-xs text-typography-600' : 'text-sm text-typography-600'} testID={`${id}-time`}>
                 {timeText}
               </Text>
@@ -82,7 +81,7 @@ export const CalendarCard: React.FC<CalendarCardProps> = ({ item, onPress, densi
 
           {item.Location ? (
             <HStack className="items-center" space="xs">
-              <MapPin size={iconSize} color={ICON_COLOR} />
+              <MapPin size={iconSize} color={iconColor} />
               <View style={styles.flex}>
                 <ProtectedText value={item.Location} fieldId={ProtectedFieldIds.calendarLocation} size={compact ? 'xs' : 'sm'} className="text-typography-600" />
               </View>
@@ -97,7 +96,7 @@ export const CalendarCard: React.FC<CalendarCardProps> = ({ item, onPress, densi
 
           {!compact && item.Attendees && item.Attendees.length > 0 ? (
             <HStack className="items-center" space="xs">
-              <Users size={iconSize} color={ICON_COLOR} />
+              <Users size={iconSize} color={iconColor} />
               <Text className="text-sm text-typography-600">{t('calendar.attendeesCount', { count: item.Attendees.length })}</Text>
             </HStack>
           ) : null}

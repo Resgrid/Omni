@@ -4,7 +4,7 @@ import { useContactsStore } from '@resgrid/data';
 import { ProtectedLabel, ProtectedRevealBar, ProtectedText } from '@resgrid/features/data-protection';
 import { useTranslation } from '@resgrid/i18n';
 import { type ContactResultData, ContactType } from '@resgrid/models';
-import { Heading, HStack, Loading, Pressable, ScreenHeader, ScrollView, Text, View, VStack, ZeroState } from '@resgrid/ui';
+import { Heading, HStack, Loading, Pressable, ScreenHeader, ScrollView, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Contact, GlobeIcon, MailIcon, MapPinIcon, PhoneIcon, SmartphoneIcon } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -50,6 +50,7 @@ const FreeText: React.FC<{ value: string | null | undefined }> = ({ value }) => 
 };
 
 export default function ContactDetailScreen({ contactId: contactIdProp, initialTab = 'details', renderMap }: ContactDetailScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const rawId = contactIdProp ?? (Array.isArray(params.id) ? params.id[0] : params.id);
@@ -140,7 +141,7 @@ export default function ContactDetailScreen({ contactId: contactIdProp, initialT
                 label={t('contacts.email')}
                 value={contact.Email}
                 action="email"
-                icon={<MailIcon size={18} color="#6b7280" />}
+                icon={<MailIcon size={18} color={colors.token('typography-500')} />}
                 fieldId={ProtectedFieldIds.contactEmail}
                 redactedFields={redacted}
                 testID="contact-field-email"
@@ -149,7 +150,7 @@ export default function ContactDetailScreen({ contactId: contactIdProp, initialT
                 label={t('contacts.cellPhone')}
                 value={contact.CellPhoneNumber}
                 action="phone"
-                icon={<SmartphoneIcon size={18} color="#6b7280" />}
+                icon={<SmartphoneIcon size={18} color={colors.token('typography-500')} />}
                 fieldId={ProtectedFieldIds.contactCellPhone}
                 redactedFields={redacted}
                 testID="contact-field-cell"
@@ -158,16 +159,16 @@ export default function ContactDetailScreen({ contactId: contactIdProp, initialT
                 label={t('contacts.homePhone')}
                 value={contact.HomePhoneNumber}
                 action="phone"
-                icon={<PhoneIcon size={18} color="#6b7280" />}
+                icon={<PhoneIcon size={18} color={colors.token('typography-500')} />}
                 fieldId={ProtectedFieldIds.contactHomePhone}
                 redactedFields={redacted}
                 testID="contact-field-home"
               />
-              <ContactField label={t('contacts.officePhone')} value={contact.OfficePhoneNumber} action="phone" icon={<PhoneIcon size={18} color="#6b7280" />} testID="contact-field-office" />
+              <ContactField label={t('contacts.officePhone')} value={contact.OfficePhoneNumber} action="phone" icon={<PhoneIcon size={18} color={colors.token('typography-500')} />} testID="contact-field-office" />
               <ContactField label={t('contacts.faxPhone')} value={contact.FaxPhoneNumber} testID="contact-field-fax" />
             </Section>
             <Section title={t('contacts.locationInformation')}>
-              <ContactField label={t('contacts.physicalAddress')} value={physical} action="address" icon={<MapPinIcon size={18} color="#6b7280" />} testID="contact-field-physical" />
+              <ContactField label={t('contacts.physicalAddress')} value={physical} action="address" icon={<MapPinIcon size={18} color={colors.token('typography-500')} />} testID="contact-field-physical" />
               <ContactField label={t('contacts.mailingAddress')} value={mailing} action="address" testID="contact-field-mailing" />
               <ContactField label={t('contacts.locationCoordinates')} value={contact.LocationGpsCoordinates} action="coordinates" testID="contact-field-location" />
               <ContactField label={t('contacts.entranceCoordinates')} value={contact.EntranceGpsCoordinates} action="coordinates" testID="contact-field-entrance" />
@@ -177,7 +178,7 @@ export default function ContactDetailScreen({ contactId: contactIdProp, initialT
             </Section>
             {contact.Website || contact.Twitter || contact.Facebook || contact.LinkedIn || contact.Instagram ? (
               <Section title={t('contacts.socialMediaWeb')}>
-                <ContactField label={t('contacts.website')} value={contact.Website} action="website" icon={<GlobeIcon size={18} color="#6b7280" />} testID="contact-field-website" />
+                <ContactField label={t('contacts.website')} value={contact.Website} action="website" icon={<GlobeIcon size={18} color={colors.token('typography-500')} />} testID="contact-field-website" />
                 <ContactField label={t('contacts.twitter')} value={contact.Twitter} />
                 <ContactField label={t('contacts.facebook')} value={contact.Facebook} />
                 <ContactField label={t('contacts.linkedin')} value={contact.LinkedIn} />

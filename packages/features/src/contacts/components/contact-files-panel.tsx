@@ -3,7 +3,7 @@ import { useContactsStore } from '@resgrid/data';
 import { ProtectedLabel } from '@resgrid/features/data-protection';
 import { useTranslation } from '@resgrid/i18n';
 import { type ContactFileResultData } from '@resgrid/models';
-import { HStack, Pressable, Spinner, Text, useToast, VStack, ZeroState } from '@resgrid/ui';
+import { HStack, Pressable, Spinner, Text, useThemeColors, useToast, VStack, ZeroState } from '@resgrid/ui';
 import { FileIcon, FileImage, FileText } from 'lucide-react-native';
 import React, { useCallback, useEffect } from 'react';
 import { Linking } from 'react-native';
@@ -26,6 +26,7 @@ const iconFor = (mime: string) => (mime.startsWith('image/') ? FileImage : mime.
  * on every list call, never persisted). A protected file has no link without a grant and shows as protected.
  */
 export const ContactFilesPanel: React.FC<{ contactId: string }> = ({ contactId }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const toast = useToast();
   const files = useContactsStore((state) => state.filesByContact[contactId] ?? NO_FILES);
@@ -76,7 +77,7 @@ export const ContactFilesPanel: React.FC<{ contactId: string }> = ({ contactId }
             className="rounded-lg border border-outline-200 bg-background-0 p-3"
           >
             <HStack space="md" className="items-center">
-              <Icon size={20} color="#6b7280" />
+              <Icon size={20} color={colors.token('typography-500')} />
               <VStack className="flex-1">
                 {isWithheld ? <ProtectedLabel size="sm" /> : <Text className="text-sm font-medium text-typography-900">{file.Name || file.FileName}</Text>}
                 <Text className="text-xs text-typography-500">{[file.TypeName, formatFileSize(file.Size)].filter((part) => !!part).join(' • ')}</Text>

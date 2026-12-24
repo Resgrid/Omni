@@ -173,4 +173,16 @@ Core's side (RG-T152) is committed on `develop` (f3b2fd24, fixes 34949e2d) but n
 
 ## Phase 6 — hardening
 
-⬜ Not started — see plan §11.1.
+🟡 In progress — see plan §11.1.
+
+**Security, stability, performance and UI pass (2026-12-23).** What it changed is described where it belongs (`docs/subsystems/`, the plan, the skills). How it was checked, against the local QA server:
+
+| App       | Signed-in web sweep | Signed-in Electron sweep | iOS simulator                                         | Android emulator                                   |
+| --------- | ------------------- | ------------------------ | ----------------------------------------------------- | -------------------------------------------------- |
+| Responder | ✅                  | ✅                       | ✅ light, 62 pages                                    | ✅ dark, 62 pages                                  |
+| Unit      | ✅                  | ✅                       | ✅ light, 36 pages                                    | ✅ light and dark, 36 pages                        |
+| IC        | ✅                  | ✅                       | ✅ dark, 26 pages; landscape and largest text by hand | ✅ light, 26 pages                                 |
+| Dispatch  | ✅                  | ✅                       | ✅ light, 44 pages; dark by hand                      | ✅ dark, 44 pages                                  |
+| BigBoard  | ✅                  | ✅                       | ✅ light, 16 pages                                    | ✅ dark, 16 pages; dashboard and landscape by hand |
+
+A sweep signs in as a seeded member, opens every page the app has and fails on a missing screen. Not covered: real phones, push delivery, PTT audio, background location, store builds, Windows and Linux Electron.

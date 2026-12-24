@@ -2,7 +2,7 @@ import { useAuthStore } from '@resgrid/auth';
 import { generateDataId, type InventoryState, type InventoryWriteOutcome, useInventoryStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { InventoryAssetStatus, type InventoryIssuance, type InventoryLocation } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, CustomBottomSheet, HStack, Input, InputField, Pressable, ScrollView, showToast, Text, Textarea, TextareaInput, VStack } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, CustomBottomSheet, HStack, Input, InputField, Pressable, ScrollView, SearchInput, showToast, Text, Textarea, TextareaInput, VStack } from '@resgrid/ui';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { inventoryErrorKey, parseQuantityText } from '../lib/count';
@@ -222,15 +222,14 @@ export const InventoryActionSheet: React.FC<InventoryActionSheetProps> = ({ acti
                 <Text className="text-sm font-semibold text-typography-700">{t('inventory.member.return_to')}</Text>
                 {locations.length === 0 ? <Text className="text-sm text-typography-500">{t('inventory.member.no_locations')}</Text> : null}
                 {locations.length > RETURN_LOCATIONS_SHOWN ? (
-                  <Input isDisabled={frozen}>
-                    <InputField
-                      value={locationQuery}
-                      onChangeText={setLocationQuery}
-                      placeholder={t('inventory.member.return_search')}
-                      accessibilityLabel={t('inventory.member.return_search')}
-                      testID="inventory-return-location-search"
-                    />
-                  </Input>
+                  <SearchInput
+                    isDisabled={frozen}
+                    value={locationQuery}
+                    onChangeText={setLocationQuery}
+                    placeholder={t('inventory.member.return_search')}
+
+                    testID="inventory-return-location-search"
+                  />
                 ) : null}
                 {shownLocations.map((location) => {
                   const selected = location.Id === targetLocation;

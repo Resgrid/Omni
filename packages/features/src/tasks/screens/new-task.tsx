@@ -1,11 +1,12 @@
 import { securityStore } from '@resgrid/auth';
 import { parseApiUtcDate } from '@resgrid/core/utils/dates';
 import { generateDataId, personnelFullName, usePersonnelStore, useTasksStore, useUnitsStore } from '@resgrid/data';
+import { useUnsavedChanges } from '@resgrid/features/auth-ui/hooks/use-unsaved-changes';
 import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { DEPARTMENT_TASK_ANY_CREW, DepartmentTaskAudienceKind } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, DateTimeField, Input, InputField, KeyboardAwareScrollView, ScreenHeader, showToast, Text, Textarea, TextareaInput, View, VStack } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, DateTimeField, Input, InputField, KeyboardAwareScrollView, ScreenHeader, SearchInput, showToast, Text, Textarea, TextareaInput, View, VStack } from '@resgrid/ui';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -127,6 +128,8 @@ function NewTaskContent() {
   const missingTarget = needsTarget(audience) && audienceId === NONE;
   const dueInstant = due ? parseApiUtcDate(due) : null;
 
+  const unsaved = useUnsavedChanges(title.trim() !== '' || description.trim() !== '');
+
   const submit = async () => {
     if (!title.trim() || missingTarget || busy) return;
     setBusy(true);
@@ -155,6 +158,7 @@ function NewTaskContent() {
       }
 
       showToast(result.outcome === 'sent' ? 'success' : 'info', t(result.outcome === 'sent' ? 'tasks.created' : 'tasks.create_queued'));
+      unsaved.release();
       goBackOr(taskRoutes.list());
     } finally {
       setBusy(false);
@@ -163,6 +167,7 @@ function NewTaskContent() {
 
   return (
     <View style={styles.fill} className="bg-background-0" testID="new-task-screen">
+      {unsaved.dialog}
       <ScreenHeader title={t('tasks.new')} onBack={() => goBackOr(taskRoutes.list())} testID="new-task-header" />
       <TasksAccessBanner />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -223,9 +228,7 @@ function NewTaskContent() {
                 ) : null}
                 {!needsTarget(audience) ? null : (
                   <VStack space="xs">
-                    <Input className="min-h-[44px]">
-                      <InputField value={query} onChangeText={setQuery} placeholder={t('tasks.audience.search')} accessibilityLabel={t('tasks.audience.search')} testID="new-task-audience-search" />
-                    </Input>
+                    <SearchInput className="min-h-[44px]" value={query} onChangeText={setQuery} placeholder={t('tasks.audience.search')} testID="new-task-audience-search" />
                     {shownTargets.length === 0 ? <Text className="text-typography-500">{t('tasks.audience.none')}</Text> : null}
                     <TaskChoiceChips options={shownTargets} value={audienceId} onChange={setAudienceId} accessibilityLabel={t(`tasks.audience.${audience}`)} testID="new-task-audience-target" />
                   </VStack>

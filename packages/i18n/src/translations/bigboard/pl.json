@@ -40,11 +40,6 @@
     "yellow_threshold": "Próg żółty: {{value}} min",
     "zoom_level": "Poziom przybliżenia: {{value}}"
   },
-  "errors": {
-    "go_home": "Przejdź do ekranu głównego!",
-    "not_found_message": "Ten ekran nie istnieje.",
-    "not_found_title": "Ups!"
-  },
   "maintenance": {
     "support_email": "support@resgrid.com"
   },

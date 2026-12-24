@@ -1,5 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
-import { View } from '@resgrid/ui';
+import { useThemeColors, View } from '@resgrid/ui';
 import { MoveDiagonal2 } from 'lucide-react-native';
 import React, { useCallback, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
@@ -35,6 +35,7 @@ interface DraggableWidgetProps extends Omit<DashboardGridProps, 'widgets' | 'lay
 }
 
 const DraggableWidget: React.FC<DraggableWidgetProps> = ({ widget, rect, config, isEditMode, onMove, onResize, onRemove, onConfigure, onDragStateChange }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const frame = rectToFrame(rect, config);
   const translateX = useSharedValue(0);
@@ -139,7 +140,7 @@ const DraggableWidget: React.FC<DraggableWidgetProps> = ({ widget, rect, config,
           <Animated.View pointerEvents="none" style={[styles.resizePreview, previewStyle]} />
           <GestureDetector gesture={resizeGesture}>
             <View style={styles.resizeHandle} accessibilityLabel={t('dashboard.resize_widget')} testID={`dashboard-widget-${widget.type}-resize-handle`}>
-              <MoveDiagonal2 size={16} color="#6b7280" />
+              <MoveDiagonal2 size={16} color={colors.token('typography-500')} />
             </View>
           </GestureDetector>
         </>

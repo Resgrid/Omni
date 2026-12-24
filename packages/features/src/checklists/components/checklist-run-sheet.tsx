@@ -3,7 +3,24 @@ import { toDataError, useChecklistsStore } from '@resgrid/data';
 import { ChecklistReviewPanel } from '@resgrid/features/reviews/components/checklist-review-panel';
 import { useTranslation } from '@resgrid/i18n';
 import type { ChecklistAnswer, ChecklistInput, ChecklistItem, ChecklistRun } from '@resgrid/models';
-import { Button, ButtonText, DateTimeField, Image, ImageViewer, Input, InputField, KeyboardAwareScrollView, NativeModal, NativeModalScreen, Pressable, Text, Textarea, TextareaInput, useFormFactor } from '@resgrid/ui';
+import {
+  Button,
+  ButtonText,
+  DateTimeField,
+  Image,
+  ImageViewer,
+  Input,
+  InputField,
+  KeyboardAwareScrollView,
+  NativeModal,
+  NativeModalScreen,
+  Pressable,
+  Text,
+  Textarea,
+  TextareaInput,
+  useFormFactor,
+  useThemeColors,
+} from '@resgrid/ui';
 import { X } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -50,6 +67,7 @@ export const ChecklistRunSheet: React.FC<ChecklistRunSheetProps> = ({ run, onClo
 );
 
 function RunBody({ run, onClose, onSaved, onOpenRun }: { run: ChecklistRun; onClose: () => void; onSaved?: (run: ChecklistRun | null) => void; onOpenRun?: (completionId: string) => void }) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const { isPhone } = useFormFactor();
   const writer = useChecklistRunWriter();
@@ -165,7 +183,7 @@ function RunBody({ run, onClose, onSaved, onOpenRun }: { run: ChecklistRun; onCl
           {run.Form.Name}
         </Text>
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('checklists.ui.close')} className="p-2" testID="checklist-run-close">
-          <X size={22} color="#6B7280" />
+          <X size={22} color={colors.token('typography-500')} />
         </Pressable>
       </View>
       <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>

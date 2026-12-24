@@ -40,11 +40,6 @@
     "yellow_threshold": "Κίτρινο όριο: {{value}} λεπτά",
     "zoom_level": "Επίπεδο Ζουμ: {{value}}"
   },
-  "errors": {
-    "go_home": "Μετάβαση στην αρχική οθόνη!",
-    "not_found_message": "Αυτή η οθόνη δεν υπάρχει.",
-    "not_found_title": "Ωχ!"
-  },
   "maintenance": {
     "support_email": "support@resgrid.com"
   },

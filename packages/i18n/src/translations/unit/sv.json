@@ -91,6 +91,7 @@
     "remove_failed_count": "Det gick inte att ta bort aviseringarna",
     "remove_failed_one": "Det gick inte att ta bort aviseringen",
     "removed_count": "{{count}} aviseringar har tagits bort",
+    "removed_count_one": "{{count}} avisering har tagits bort",
     "removed_one": "Aviseringen har tagits bort",
     "unable_to_load": "Det gick inte att läsa in aviseringarna"
   },

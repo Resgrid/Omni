@@ -3,7 +3,7 @@ import '../sections/built-in';
 import { useIsAuthenticated } from '@resgrid/auth';
 import { useActiveVariant } from '@resgrid/config';
 import { useTranslation } from '@resgrid/i18n';
-import { Heading, ScrollView, useFormFactor, VStack } from '@resgrid/ui';
+import { ScrollView, useFormFactor, VStack } from '@resgrid/ui';
 import React, { useMemo, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
@@ -37,9 +37,6 @@ export function SettingsScreen() {
   return (
     <ScrollView className="flex-1 bg-background-50" contentContainerStyle={{ padding: 16 }} testID="settings-screen">
       <VStack className={`w-full self-center ${isPhone ? '' : 'max-w-3xl'}`}>
-        <Heading size="xl" className="mb-4" accessibilityRole="header">
-          {t('settings.title')}
-        </Heading>
         {sections.map((section) => (
           <SettingsCard key={section.id} title={t(section.title)} testID={`settings-section-${section.id}`}>
             {section.render(context)}

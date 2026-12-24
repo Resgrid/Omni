@@ -1,4 +1,4 @@
-import { Heading, HStack, Text } from '@resgrid/ui';
+import { Heading, HStack, Text, useThemeColors } from '@resgrid/ui';
 import type { LucideIcon } from 'lucide-react-native';
 import React from 'react';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -19,6 +19,7 @@ export interface SectionCardProps {
 
 /** A titled board card (IC section cards + Dispatch `Section`); inside a `SectionGrid` it takes one grid cell. */
 export const SectionCard: React.FC<SectionCardProps> = ({ title, icon: Icon, count, action, children, testID }) => {
+  const colors = useThemeColors();
   const cell = React.useContext(SectionGridCellContext);
 
   return (
@@ -27,7 +28,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({ title, icon: Icon, cou
         <HStack className="min-w-0 flex-1 items-center" space="sm">
           {Icon ? (
             <View>
-              <Icon size={18} color="#6b7280" />
+              <Icon size={18} color={colors.token('typography-500')} />
             </View>
           ) : null}
           <Heading size="sm" accessibilityRole="header">

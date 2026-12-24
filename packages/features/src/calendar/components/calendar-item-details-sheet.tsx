@@ -5,7 +5,7 @@ import { ProtectedText } from '@resgrid/features/data-protection';
 import { readableColors } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import type { CalendarItemResultData } from '@resgrid/models';
-import { Badge, BadgeText, Box, Button, ButtonSpinner, ButtonText, CustomBottomSheet, Heading, HStack, HtmlRenderer, Text, Textarea, TextareaInput, useToast, VStack } from '@resgrid/ui';
+import { Badge, BadgeText, Box, Button, ButtonSpinner, ButtonText, CustomBottomSheet, Heading, HStack, HtmlRenderer, Text, Textarea, TextareaInput, useThemeColors, useToast, VStack } from '@resgrid/ui';
 import { AlertCircle, CalendarDays, CheckCircle, Clock, FileText, MapPin, User, Users } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -22,7 +22,6 @@ export interface CalendarItemDetailsSheetProps {
 
 /** Sign-up types (Core CalendarItemSignupTypes): 0 none, 1 RSVP, 2+ with a note. */
 const SIGNUP_WITH_NOTE = 2;
-const ICON_COLOR = '#6b7280';
 
 /**
  * A calendar item's details (Responder CalendarItemDetailsSheet): date and time in the department's wall clock,
@@ -34,6 +33,7 @@ const ICON_COLOR = '#6b7280';
  */
 export const CalendarItemDetailsSheet: React.FC<CalendarItemDetailsSheetProps> = ({ item, isOpen, onClose, onAttendanceChanged }) => {
   const { t, i18n } = useTranslation();
+  const iconColor = useThemeColors().token('typography-500');
   const toast = useToast();
   const locale = i18n?.language;
   const detail = useCalendarStore((state) => (item ? state.itemDetailsById[item.CalendarItemId] : undefined));
@@ -135,11 +135,11 @@ export const CalendarItemDetailsSheet: React.FC<CalendarItemDetailsSheetProps> =
 
           <VStack space="xs">
             <HStack className="items-center" space="sm">
-              <CalendarDays size={18} color={ICON_COLOR} />
+              <CalendarDays size={18} color={iconColor} />
               <Text className="flex-1 font-medium text-typography-900">{dayText}</Text>
             </HStack>
             <HStack className="items-center" space="sm">
-              <Clock size={18} color={ICON_COLOR} />
+              <Clock size={18} color={iconColor} />
               <Text className="flex-1 text-typography-600" testID="calendar-item-details-time">
                 {timeText}
               </Text>
@@ -148,7 +148,7 @@ export const CalendarItemDetailsSheet: React.FC<CalendarItemDetailsSheetProps> =
 
           {current.Location ? (
             <HStack className="items-center" space="sm">
-              <MapPin size={18} color={ICON_COLOR} />
+              <MapPin size={18} color={iconColor} />
               <View style={styles.flex}>
                 <ProtectedText value={current.Location} fieldId={ProtectedFieldIds.calendarLocation} className="text-typography-600" />
               </View>
@@ -158,7 +158,7 @@ export const CalendarItemDetailsSheet: React.FC<CalendarItemDetailsSheetProps> =
           {current.Description ? (
             <VStack space="xs">
               <HStack className="items-center" space="sm">
-                <FileText size={18} color={ICON_COLOR} />
+                <FileText size={18} color={iconColor} />
                 <Heading size="sm">{t('calendar.description')}</Heading>
               </HStack>
               {/* A withheld description is not HTML: the sentinel must never render as body copy. */}
@@ -176,7 +176,7 @@ export const CalendarItemDetailsSheet: React.FC<CalendarItemDetailsSheetProps> =
 
           {current.CreatorUserId ? (
             <HStack className="items-center" space="sm">
-              <User size={18} color={ICON_COLOR} />
+              <User size={18} color={iconColor} />
               <Text className="flex-1 text-typography-600" testID="calendar-item-details-creator">{`${t('calendar.createdBy')}: ${creatorName}`}</Text>
             </HStack>
           ) : null}
@@ -231,12 +231,12 @@ export const CalendarItemDetailsSheet: React.FC<CalendarItemDetailsSheetProps> =
           {current.Attendees && current.Attendees.length > 0 ? (
             <VStack space="sm" testID="calendar-item-details-attendees">
               <HStack className="items-center" space="sm">
-                <Users size={18} color={ICON_COLOR} />
+                <Users size={18} color={iconColor} />
                 <Heading size="sm">{`${t('calendar.attendees.title')} (${current.Attendees.length})`}</Heading>
               </HStack>
               {current.Attendees.map((attendee) => (
                 <HStack key={`${attendee.UserId}-${attendee.CalendarItemId}`} className="items-center rounded-lg bg-background-50 p-3" space="sm">
-                  <User size={16} color={ICON_COLOR} />
+                  <User size={16} color={iconColor} />
                   <VStack className="flex-1">
                     <Text className="font-medium text-typography-900">{attendee.Name}</Text>
                     {attendee.GroupName ? <Text className="text-sm text-typography-500">{attendee.GroupName}</Text> : null}

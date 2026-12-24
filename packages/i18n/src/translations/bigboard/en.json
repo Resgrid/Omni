@@ -40,11 +40,6 @@
     "yellow_threshold": "Yellow threshold: {{value}} min",
     "zoom_level": "Zoom Level: {{value}}"
   },
-  "errors": {
-    "go_home": "Go to home screen!",
-    "not_found_message": "This screen doesn't exist.",
-    "not_found_title": "Oops!"
-  },
   "maintenance": {
     "support_email": "support@resgrid.com"
   },

@@ -40,11 +40,6 @@
     "yellow_threshold": "Seuil jaune : {{value}} min",
     "zoom_level": "Niveau de zoom : {{value}}"
   },
-  "errors": {
-    "go_home": "Aller à l'écran d'accueil !",
-    "not_found_message": "Cet écran n'existe pas.",
-    "not_found_title": "Oups !"
-  },
   "maintenance": {
     "support_email": "support@resgrid.com"
   },

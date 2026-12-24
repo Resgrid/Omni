@@ -91,6 +91,7 @@
     "remove_failed_count": "Failed to remove notifications",
     "remove_failed_one": "Failed to remove notification",
     "removed_count": "{{count}} notifications removed",
+    "removed_count_one": "{{count}} notification removed",
     "removed_one": "Notification removed",
     "unable_to_load": "Unable to load notifications"
   },

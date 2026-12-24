@@ -218,7 +218,9 @@
     "people": "Personen",
     "recipients": "Ontvangers",
     "recipients_count": "{{count}} ontvangers",
+    "recipients_count_one": "{{count}} ontvanger",
     "recipients_selected": "{{count}} ontvangers geselecteerd",
+    "recipients_selected_one": "{{count}} ontvanger geselecteerd",
     "respond_failed": "Beantwoorden van bericht mislukt",
     "respond_to_message": "Bericht beantwoorden",
     "responded": "Beantwoord",
@@ -246,18 +248,11 @@
       "message": "Bericht",
       "poll": "Peiling"
     },
-    "unsaved_changes": "Niet-opgeslagen wijzigingen",
-    "unsaved_changes_message": "U hebt niet-opgeslagen wijzigingen. Weet u zeker dat u ze wilt negeren?",
     "validation": {
       "body_required": "Berichttekst is verplicht",
       "recipients_required": "Minstens één ontvanger is verplicht",
       "subject_required": "Onderwerp is verplicht"
     }
-  },
-  "not_found": {
-    "go_home": "Naar het startscherm!",
-    "message": "Dit scherm bestaat niet.",
-    "title": "Oeps!"
   },
   "notifications": {
     "additionalInformation": "Bijkomende informatie",

@@ -2,7 +2,7 @@ import { useAuthStore } from '@resgrid/auth';
 import { usePersonnelStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { FireWatchView, PersonnelInfoResultData } from '@resgrid/models';
-import { CustomBottomSheet, Input, InputField, Pressable, ScrollView, Text, VStack } from '@resgrid/ui';
+import { CustomBottomSheet, Pressable, ScrollView, SearchInput, Text, VStack } from '@resgrid/ui';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { handoverCandidates } from '../lib/watch-format';
@@ -56,9 +56,7 @@ export const HandoverSheet: React.FC<HandoverSheetProps> = ({ isOpen, view, busy
           {t('fire_watch.handover_title')}
         </Text>
         <Text className="text-sm text-typography-600">{t('fire_watch.handover_help')}</Text>
-        <Input>
-          <InputField value={query} onChangeText={setQuery} placeholder={t('fire_watch.handover_search')} accessibilityLabel={t('fire_watch.handover_search')} testID="fire-watch-handover-search" />
-        </Input>
+        <SearchInput value={query} onChangeText={setQuery} placeholder={t('fire_watch.handover_search')} testID="fire-watch-handover-search" />
         <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
           {candidates.length === 0 ? <Text className="py-4 text-center text-typography-500">{t('fire_watch.handover_none')}</Text> : null}
           {candidates.map((person) => (

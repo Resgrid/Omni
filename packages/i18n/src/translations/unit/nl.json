@@ -91,6 +91,7 @@
     "remove_failed_count": "Meldingen verwijderen mislukt",
     "remove_failed_one": "Melding verwijderen mislukt",
     "removed_count": "{{count}} meldingen verwijderd",
+    "removed_count_one": "{{count}} melding verwijderd",
     "removed_one": "Melding verwijderd",
     "unable_to_load": "Kan de meldingen niet laden"
   },

@@ -47,8 +47,8 @@ describe('app.config per variant', () => {
     expect(build('unit', 'internal').ios.bundleIdentifier).toBe('com.resgrid.unit');
   });
 
-  it('points expo-router at the variant route tree, with web async routes off', () => {
-    expect(build('ic').plugins[0]).toEqual(['expo-router', { root: './variants/ic/app', asyncRoutes: { web: false } }]);
+  it('points expo-router at the variant route tree, with web async routes and the sitemap off', () => {
+    expect(build('ic').plugins[0]).toEqual(['expo-router', { root: './variants/ic/app', asyncRoutes: { web: false }, sitemap: false }]);
   });
 
   it('turns on no experimental or beta Expo features', () => {

@@ -6,7 +6,7 @@ import { AvailabilityFilterChips } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import { type UnitInfoResultData } from '@resgrid/models';
 import { useRealtimeEvent } from '@resgrid/realtime';
-import { Badge, BadgeText, Button, FlatList, HStack, Input, InputField, InputIcon, InputSlot, Loading, RefreshControl, View, ZeroState } from '@resgrid/ui';
+import { Badge, BadgeText, Button, FlatList, HStack, Input, InputField, InputIcon, InputSlot, Loading, RefreshControl, useThemeColors, View, ZeroState } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { Filter, Search, Truck, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -28,6 +28,7 @@ export interface UnitsListScreenProps {
  * them, navigating units' live ETAs.
  */
 export default function UnitsListScreen({ onSelectUnit }: UnitsListScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const title = useTerm('module.units', t('units.title'));
   const filterOptions = useUnitsStore((state) => state.filterOptions);
@@ -82,7 +83,7 @@ export default function UnitsListScreen({ onSelectUnit }: UnitsListScreenProps) 
           ) : null}
         </Input>
         <Button variant="outline" className="h-10 bg-background-0" onPress={() => setIsFilterOpen(true)} testID="units-filter-button" accessibilityLabel={t('units.filter')}>
-          <Filter size={18} color="#6b7280" />
+          <Filter size={18} color={colors.token('typography-500')} />
           {selectedFilters.length > 0 ? (
             <Badge size="sm" action="info" className="ml-1">
               <BadgeText>{String(selectedFilters.length)}</BadgeText>

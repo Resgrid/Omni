@@ -790,6 +790,7 @@
     "someone": "Someone",
     "thread": "Thread",
     "thread_replies": "{{count}} replies",
+    "thread_replies_one": "{{count}} reply",
     "title": "Chat",
     "type_a_message": "Type a message",
     "unit": "Unit",
@@ -1279,6 +1280,7 @@
     "visibility": "Visibility",
     "website": "Website",
     "withheld": "{{count}} protected details are hidden.",
+    "withheld_one": "{{count}} protected detail is hidden.",
     "zip": "Zip Code",
     "action_hint": {
       "address": "Opens directions in your navigation app",
@@ -1453,6 +1455,7 @@
     "link_failed": "That link could not be opened.",
     "log": "Incident log",
     "log_count": "{{count}} entries",
+    "log_count_one": "{{count}} entry",
     "log_entry": "Log entry",
     "log_results": "{{shown}} of {{total}} entries",
     "map_marker": "Marker",
@@ -1628,6 +1631,7 @@
     "template_blank": "Blank board",
     "template_blank_description": "Add lanes as the incident grows.",
     "template_lane_count": "{{count}} lanes",
+    "template_lane_count_one": "{{count}} lane",
     "timer_interval": "Every",
     "timer_name": "Timer name",
     "timer_name_placeholder": "e.g. Air check, PAR",
@@ -2212,6 +2216,10 @@
       "title": "Approve sign-in?",
       "unknown_app": "Another Resgrid app"
     }
+  },
+  "not_found": {
+    "go_home": "Go to home screen",
+    "heading": "This screen doesn't exist"
   },
   "notes": {
     "actions": {
@@ -3585,6 +3593,12 @@
     "status_updated": "Status updated",
     "yes": "Yes"
   },
+  "unsaved_changes": {
+    "discard": "Discard",
+    "keep_editing": "Keep editing",
+    "message": "You have unsaved changes. Are you sure you want to discard them?",
+    "title": "Unsaved changes"
+  },
   "video_feeds": {
     "add_feed": "Add Feed",
     "added_by": "Added by",
@@ -3864,6 +3878,7 @@
     "clear_all_description": "Removes everything this app stored on this device, including map packs and changes not sent yet, and signs you out. Device preferences such as language and theme are kept.",
     "clear_all_message": "Everything this app stored on this device is removed and you are signed out.",
     "clear_all_message_unsent": "{{count}} changes have not been sent yet and will be lost. Everything this app stored on this device is removed and you are signed out.",
+    "clear_all_message_unsent_one": "{{count}} change has not been sent yet and will be lost. Everything this app stored on this device is removed and you are signed out.",
     "clear_all_title": "Clear all local data?",
     "clear_cached": "Clear cached data",
     "clear_cached_description": "Removes downloaded data and map packs; they download again when needed. You stay signed in and unsent changes are kept.",
@@ -3880,7 +3895,9 @@
     "discard_title": "Discard this change?",
     "discarded": "Change discarded",
     "failed_count": "{{count}} changes failed",
+    "failed_count_one": "{{count}} change failed",
     "held": "{{count}} changes from another account or server are kept on this device.",
+    "held_one": "{{count}} change from another account or server is kept on this device.",
     "last_error": "Last error: {{error}}",
     "last_hydration": "Last offline download",
     "last_maintenance": "Last cleanup",
@@ -3889,6 +3906,7 @@
     "no_pending": "No changes waiting to be sent.",
     "over_budget": "Using {{used}} of {{budget}}. The oldest cached data is removed first; unsent changes are never removed.",
     "pending_count": "{{count}} changes waiting",
+    "pending_count_one": "{{count}} change waiting",
     "pending_summary": "{{unsent}} waiting · {{failed}} failed · {{stuck}} stuck",
     "pending_title": "Pending changes",
     "report_failed": "Storage information could not be read. Pull down to try again.",
@@ -4704,6 +4722,7 @@
     "saved": "Progress saved",
     "saved_offline": "Saved on this device. It will be sent when you are back online.",
     "unsaved": "{{count}} counted values not saved yet",
+    "unsaved_one": "{{count}} counted value not saved yet",
     "assetStatus": {
       "0": "In service",
       "1": "Issued",
@@ -4722,6 +4741,7 @@
     "cannotCount": "Counting needs the Adjust Inventory permission at this unit.",
     "complete": "Complete",
     "completeBody": "{{count}} items differ from what was expected. Completing posts the differences.",
+    "completeBody_one": "{{count}} item differs from what was expected. Completing posts the difference.",
     "completeNoChanges": "Everything matches what was expected.",
     "completeTitle": "Complete count?",
     "completed": "Count completed.",
@@ -4735,6 +4755,7 @@
     },
     "counts": "Recent counts",
     "differences": "{{count}} differences",
+    "differences_one": "{{count}} difference",
     "disabled": "Inventory is turned off for your department.",
     "empty": "Nothing here.",
     "errors": {
@@ -4900,9 +4921,7 @@
     "delete": "Delete",
     "delete_failed": "The message could not be deleted. Please try again.",
     "deleted": "Deleted",
-    "discard": "Discard",
     "everyone": "Everyone",
-    "keep_editing": "Keep editing",
     "load_error": "Could not load messages",
     "not_found": "This message is no longer available.",
     "not_sent": "Not sent",
@@ -4976,6 +4995,7 @@
     "item": {
       "basemap": "Base map",
       "basemap_count": "{{count}} areas",
+      "basemap_count_one": "{{count}} area",
       "corridor": "Route corridor",
       "custom_map": "Custom map",
       "department_data": "Department data and icons",
@@ -5919,6 +5939,7 @@
       "empty_description": "No shift with a dispatcher roster runs on this day.",
       "count": "{{count}} of {{required}} dispatchers",
       "count_open": "{{count}} dispatchers",
+      "count_open_one": "{{count}} dispatcher",
       "below_required": "{{count}} more needed",
       "none": "No dispatchers on this roster yet.",
       "supervisor": "Supervisor",
@@ -7861,6 +7882,7 @@
     "not_allowed_description": "It shows the shift days ahead that are short of people, for the shifts you supervise.",
     "days_label": "Look ahead",
     "days": "{{count}} days",
+    "days_one": "{{count}} day",
     "range": "{{from}} to {{to}}",
     "tab_short": "Short days",
     "tab_alerts": "Open alerts",

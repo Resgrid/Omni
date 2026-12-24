@@ -1,5 +1,5 @@
 import { useBadgeCount } from '@resgrid/data';
-import { type AppBarExit, contentOnFill, CountBadge, Spinner, SYNC_NOTICE_DELAY_MS, Text, touchHitSlop, useSettledFlag, useThemeColors, withPressedStyle } from '@resgrid/ui';
+import { type AppBarExit, contentOnFill, CountBadge, leaveThrough, Spinner, SYNC_NOTICE_DELAY_MS, Text, touchHitSlop, useSettledFlag, useThemeColors, withPressedStyle } from '@resgrid/ui';
 import { type Href, usePathname, useRouter } from 'expo-router';
 import { ArrowLeft, Bell, Menu, RefreshCw, TriangleAlert, WifiOff } from 'lucide-react-native';
 import React, { useCallback } from 'react';
@@ -258,6 +258,9 @@ export interface ShellHeaderProps {
   nav: NavRegistry;
 }
 
+/** Like a native navigation bar, the title grows with the text size only as far as the bar holds a useful part of it. */
+const TITLE_MAX_SCALE = 1.4;
+
 export function ShellHeader({ nav }: ShellHeaderProps) {
   const shell = useShell();
   const router = useRouter();
@@ -276,15 +279,19 @@ export function ShellHeader({ nav }: ShellHeaderProps) {
   const leading: HeaderLeading = screenBack ? 'back' : ownLeading;
   const title = screenTitle?.title ?? (match ? label(match.entry) : tk('app.title', shell.variant.identity.name, { appName: shell.variant.identity.name }));
 
-  const goBack = useCallback(() => {
-    if (router.canGoBack()) {
-      router.back();
+  const goBack = useCallback(
+    () =>
+      leaveThrough(() => {
+        if (router.canGoBack()) {
+          router.back();
 
-      return;
-    }
+          return;
+        }
 
-    router.replace(href.home() ?? ('/' as Href));
-  }, [href, router]);
+        router.replace(href.home() ?? ('/' as Href));
+      }),
+    [href, router]
+  );
 
   // The Dispatch app bar: the panel-header surface with body text, a hairline and a soft shadow, in every app.
   const onColor = colors.text;
@@ -324,7 +331,7 @@ export function ShellHeader({ nav }: ShellHeaderProps) {
         )}
       </View>
       <View style={styles.titleBox}>
-        <Text style={StyleSheet.flatten([styles.title, { color: onColor }])} numberOfLines={1} accessibilityRole="header" testID="shell-header-title">
+        <Text style={StyleSheet.flatten([styles.title, { color: onColor }])} numberOfLines={1} maxFontSizeMultiplier={TITLE_MAX_SCALE} accessibilityRole="header" testID="shell-header-title">
           {title}
         </Text>
       </View>

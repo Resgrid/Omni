@@ -1,6 +1,18 @@
 import { useTranslation } from '@resgrid/i18n';
 import { ChatFlagReason, type ChatMessageResultData, ChatMessageType } from '@resgrid/models';
-import { Actionsheet, ActionsheetBackdrop, ActionsheetContent, ActionsheetDragIndicator, ActionsheetDragIndicatorWrapper, ActionsheetItem, ActionsheetItemText, HStack, Pressable, Text } from '@resgrid/ui';
+import {
+  Actionsheet,
+  ActionsheetBackdrop,
+  ActionsheetContent,
+  ActionsheetDragIndicator,
+  ActionsheetDragIndicatorWrapper,
+  ActionsheetItem,
+  ActionsheetItemText,
+  HStack,
+  Pressable,
+  Text,
+  useThemeColors,
+} from '@resgrid/ui';
 import { Copy, Flag, Pencil, Pin, PinOff, ShieldX, Trash2 } from 'lucide-react-native';
 import React, { useState } from 'react';
 
@@ -28,6 +40,7 @@ export interface MessageActionsSheetProps {
 
 /** Long-press actions on a message (IC baseline): quick reactions, copy, edit, delete, pin, report, moderator delete. */
 export function MessageActionsSheet({ message, isOpen, onClose, isOwn, isModerator, frozen = false, onReact, onCopy, onEdit, onDelete, onFlag, onTogglePin, onModeratorDelete }: MessageActionsSheetProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const [mode, setMode] = useState<'actions' | 'flag'>('actions');
 
@@ -84,13 +97,13 @@ export function MessageActionsSheet({ message, isOpen, onClose, isOwn, isModerat
             ) : null}
             {isCopyable && !isDeleted && onCopy ? (
               <ActionsheetItem onPress={act(() => onCopy(message))} testID="message-action-copy">
-                <Copy size={18} color="#6b7280" />
+                <Copy size={18} color={colors.token('typography-500')} />
                 <ActionsheetItemText>{t('chat.copy')}</ActionsheetItemText>
               </ActionsheetItem>
             ) : null}
             {isOwn && isText && !isDeleted && !frozen && onEdit ? (
               <ActionsheetItem onPress={act(() => onEdit(message))} testID="message-action-edit">
-                <Pencil size={18} color="#6b7280" />
+                <Pencil size={18} color={colors.token('typography-500')} />
                 <ActionsheetItemText>{t('chat.edit')}</ActionsheetItemText>
               </ActionsheetItem>
             ) : null}
@@ -102,13 +115,13 @@ export function MessageActionsSheet({ message, isOpen, onClose, isOwn, isModerat
             ) : null}
             {isModerator && onTogglePin ? (
               <ActionsheetItem onPress={act(() => onTogglePin(message, !isPinned))} testID="message-action-pin">
-                {isPinned ? <PinOff size={18} color="#6b7280" /> : <Pin size={18} color="#6b7280" />}
+                {isPinned ? <PinOff size={18} color={colors.token('typography-500')} /> : <Pin size={18} color={colors.token('typography-500')} />}
                 <ActionsheetItemText>{isPinned ? t('chat.unpin') : t('chat.pin')}</ActionsheetItemText>
               </ActionsheetItem>
             ) : null}
             {!isOwn && !isDeleted && onFlag ? (
               <ActionsheetItem onPress={() => setMode('flag')} testID="message-action-flag">
-                <Flag size={18} color="#6b7280" />
+                <Flag size={18} color={colors.token('typography-500')} />
                 <ActionsheetItemText>{t('chat.flag')}</ActionsheetItemText>
               </ActionsheetItem>
             ) : null}

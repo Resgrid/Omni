@@ -7,7 +7,7 @@ import { useCallDetailStore, useCallsStore, useContactsStore, usePoisStore, useR
 import type { NewCallFieldRuleData } from '@resgrid/models';
 import { useToastStore } from '@resgrid/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import React from 'react';
 import { Text } from 'react-native';
 
@@ -186,6 +186,42 @@ describe('CallFormScreen: create', () => {
     await fireEvent.press(screen.getByTestId('call-form-cancel'));
     expect(router.back).toHaveBeenCalledTimes(1);
     expect(router.replace).toHaveBeenCalledWith('/home');
+  });
+
+  it('asks before Cancel throws away what the dispatcher entered, never for what the form filled in itself', async () => {
+    jest.mocked(useFocusEffect).mockImplementation((effect) => React.useEffect(effect, [effect]));
+
+    try {
+      await render(<CallFormScreen mode="create" />);
+      await fireEvent.press(screen.getByTestId('call-form-cancel', hidden));
+      expect(router.back).toHaveBeenCalledTimes(1);
+
+      await fireEvent.changeText(screen.getByTestId('call-form-name'), 'Kitchen fire');
+      await fireEvent.press(screen.getByTestId('call-form-cancel', hidden));
+      expect(router.back).toHaveBeenCalledTimes(1);
+      await fireEvent.press(screen.getByTestId('unsaved-changes-cancel'));
+      expect(screen.getByTestId('call-form-name').props.value).toBe('Kitchen fire');
+
+      await fireEvent.press(screen.getByTestId('call-form-cancel', hidden));
+      await fireEvent.press(screen.getByTestId('unsaved-changes-confirm'));
+      expect(router.back).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.mocked(useFocusEffect).mockReset();
+    }
+  });
+
+  it('leaves without asking once the call is saved', async () => {
+    jest.mocked(useFocusEffect).mockImplementation((effect) => React.useEffect(effect, [effect]));
+
+    try {
+      await render(<CallFormScreen mode="create" />);
+      await fillBasics();
+      await fireEvent.press(screen.getByTestId('call-form-submit', hidden));
+      await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+      expect(screen.queryByTestId('unsaved-changes')).toBeNull();
+    } finally {
+      jest.mocked(useFocusEffect).mockReset();
+    }
   });
 
   it('creates a call with no one picked as dispatched to nobody, not everyone', async () => {

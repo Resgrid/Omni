@@ -3,7 +3,7 @@ import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { searchNotes, useNotesStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { NoteResultData } from '@resgrid/models';
-import { CHIP_HIT_SLOP, FlatList, Input, InputField, Loading, Pressable, RefreshControl, ScrollRow, Text, ZeroState } from '@resgrid/ui';
+import { CHIP_HIT_SLOP, FlatList, Loading, Pressable, RefreshControl, ScrollRow, SearchInput, Text, ZeroState } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { StickyNote } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -35,9 +35,7 @@ export default function NoteListScreen() {
   return (
     <View style={styles.screen} className="bg-background-50" testID="note-list-screen">
       <View style={styles.search}>
-        <Input variant="outline" size="md">
-          <InputField value={query} onChangeText={setQuery} placeholder={t('notes.search')} accessibilityLabel={`${title}: ${t('notes.search')}`} testID="note-search" />
-        </Input>
+        <SearchInput value={query} onChangeText={setQuery} placeholder={t('notes.search')} accessibilityLabel={`${title}: ${t('notes.search')}`} testID="note-search" />
         {categories.length > 0 ? (
           <ScrollRow style={styles.categories} testID="note-categories">
             {[null, ...categories].map((value) => {

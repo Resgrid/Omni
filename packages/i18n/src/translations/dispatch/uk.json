@@ -128,8 +128,7 @@
   },
   "common": {
     "creating": "Створення...",
-    "saving": "Збереження...",
-    "unsaved_changes": "Незбережені зміни"
+    "saving": "Збереження..."
   },
   "contacts": {
     "files": {

@@ -128,8 +128,7 @@
   },
   "common": {
     "creating": "Aanmaken...",
-    "saving": "Opslaan...",
-    "unsaved_changes": "Niet-opgeslagen wijzigingen"
+    "saving": "Opslaan..."
   },
   "contacts": {
     "files": {

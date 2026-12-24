@@ -91,6 +91,7 @@
     "remove_failed_count": "Nie udało się usunąć powiadomień",
     "remove_failed_one": "Nie udało się usunąć powiadomienia",
     "removed_count": "Usunięto powiadomienia: {{count}}",
+    "removed_count_one": "Usunięto powiadomienia: {{count}}",
     "removed_one": "Powiadomienie usunięte",
     "unable_to_load": "Nie można załadować powiadomień"
   },

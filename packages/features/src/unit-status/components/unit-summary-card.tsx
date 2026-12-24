@@ -3,7 +3,7 @@ import { useMapLock } from '@resgrid/features/map';
 import { openAudioStreamSheet, openVoiceChannelSheet } from '@resgrid/features/voice';
 import { useTranslation } from '@resgrid/i18n';
 import type { UnitInfoResultData, UnitResultData } from '@resgrid/models';
-import { HStack, Pressable, Text, TypeIcon, View } from '@resgrid/ui';
+import { HStack, Pressable, Text, TypeIcon, useThemeColors, View } from '@resgrid/ui';
 import { useAudioStreamStore, useLiveKitStore } from '@resgrid/voice';
 import { Lock, type LucideIcon, Mic, Phone, Radio, Truck, Unlock } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -69,6 +69,7 @@ function RoundButton({ icon: Icon, active, size, iconSize, hitSlop, label, onPre
  * sidebar's half-width one) instead of wrapping; only a card too narrow for even the smallest size wraps them.
  */
 export const UnitSummaryCard: React.FC<UnitSummaryCardProps> = ({ unit, unitInfo, buttonSize = 44, iconSize = 18, fill = false, testID = 'unit-summary-card' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const voice = useCapability('voice');
   const status = useCapability('status');
@@ -99,7 +100,7 @@ export const UnitSummaryCard: React.FC<UnitSummaryCardProps> = ({ unit, unitInfo
           iconUrl={unit?.TypeIconUrl ?? unitInfo?.TypeIconUrl ?? null}
           mapIcon={unit?.TypeMapIcon ?? unitInfo?.TypeMapIcon ?? null}
           size={22}
-          fallback={<Truck size={20} color="#6b7280" />}
+          fallback={<Truck size={20} color={colors.token('typography-500')} />}
           testID={`${testID}-type-icon`}
         />
         <Text className="flex-1 text-lg font-bold text-typography-900" numberOfLines={2} testID={`${testID}-name`}>

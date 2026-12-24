@@ -161,6 +161,7 @@
     "mfa",
     "navigation",
     "navigation_eta",
+    "not_found",
     "notes",
     "notifications",
     "offline_maps",
@@ -211,6 +212,7 @@
     "unit_routes",
     "unit_status",
     "units",
+    "unsaved_changes",
     "vacancies",
     "video_feeds",
     "voice_session",
@@ -238,7 +240,6 @@
     "map",
     "maps",
     "messages",
-    "not_found",
     "notifications",
     "onboarding",
     "personnel",
@@ -296,5 +297,5 @@
     "video_feeds",
     "weather_alerts"
   ],
-  "bigboard": ["configure", "errors", "maintenance", "notifications", "push_notifications", "scheduledCalls", "sso", "status", "unitAlerts", "weather_alerts"]
+  "bigboard": ["configure", "maintenance", "notifications", "push_notifications", "scheduledCalls", "sso", "status", "unitAlerts", "weather_alerts"]
 }

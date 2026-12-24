@@ -4,7 +4,7 @@ import { type CallNoteListItem, getDataLocationFix, searchCallNotes, useCallDeta
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import type { CallNoteResultData } from '@resgrid/models';
-import { Button, ButtonText, Card, Input, InputField, Text, Textarea, TextareaInput, useToast } from '@resgrid/ui';
+import { Button, ButtonText, Card, SearchInput, Text, Textarea, TextareaInput, useToast } from '@resgrid/ui';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -81,11 +81,7 @@ export const CallNotesPanel: React.FC<CallNotesPanelProps> = ({ callId, showSear
 
   return (
     <View style={styles.panel} testID="call-notes-panel">
-      {showSearch ? (
-        <Input variant="outline" size="sm" className="mb-2">
-          <InputField value={query} onChangeText={setQuery} placeholder={t('callNotes.searchPlaceholder')} accessibilityLabel={t('callNotes.searchPlaceholder')} testID="call-notes-search" />
-        </Input>
-      ) : null}
+      {showSearch ? <SearchInput size="sm" className="mb-2" value={query} onChangeText={setQuery} placeholder={t('callNotes.searchPlaceholder')} testID="call-notes-search" /> : null}
       {notes.length === 0 ? (
         <Text className="py-4 text-center text-typography-500">{isLoading ? t('common.loading') : query ? t('callNotes.noSearchResults') : t('callNotes.noNotes')}</Text>
       ) : (

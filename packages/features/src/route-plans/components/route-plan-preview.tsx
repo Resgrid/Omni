@@ -185,7 +185,7 @@ export const RoutePlanPreview: React.FC<RoutePlanPreviewProps> = ({ planId, rend
         <VStack className="rounded-xl bg-background-0 p-4">
           <HStack space="sm" className="mb-2 items-center">
             <View>
-              <Flag size={16} color="#6b7280" />
+              <Flag size={16} color={colors.token('typography-500')} />
             </View>
             <Text className="text-lg font-bold text-typography-900">{`${t('routes.stops')} (${stops.length})`}</Text>
           </HStack>

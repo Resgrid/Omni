@@ -1,5 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonText, FlatList, Input, InputField, Pressable, Spinner, Switch, Text, useReadableColor } from '@resgrid/ui';
+import { Button, ButtonText, FlatList, Pressable, SearchInput, Spinner, Switch, Text, useReadableColor } from '@resgrid/ui';
 import { Check } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -248,11 +248,7 @@ export function RecipientPickerModal<K extends string>({
         </View>
       ) : null}
       {header}
-      {offersLists ? (
-        <Input variant="outline" size="sm" className="mb-2">
-          <InputField value={query} onChangeText={setQuery} placeholder={t('common.search')} accessibilityLabel={t('common.search')} testID={`${testID}-search`} />
-        </Input>
-      ) : null}
+      {offersLists ? <SearchInput size="sm" className="mb-2" value={query} onChangeText={setQuery} placeholder={t('common.search')} testID={`${testID}-search`} /> : null}
       {!offersLists ? null : isLoading && !hasEntries ? (
         <View style={styles.status}>
           <Spinner size="small" testID={`${testID}-loading`} />

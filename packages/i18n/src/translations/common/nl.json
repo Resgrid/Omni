@@ -790,6 +790,7 @@
     "someone": "Iemand",
     "thread": "Thread",
     "thread_replies": "{{count}} antwoorden",
+    "thread_replies_one": "{{count}} antwoord",
     "title": "Chat",
     "type_a_message": "Typ een bericht",
     "unit": "Eenheid",
@@ -1279,6 +1280,7 @@
     "visibility": "Zichtbaarheid",
     "website": "Website",
     "withheld": "{{count}} beschermde gegevens zijn verborgen.",
+    "withheld_one": "{{count}} beschermd gegeven is verborgen.",
     "zip": "Postcode",
     "action_hint": {
       "address": "Opent de routebeschrijving in uw navigatieapp",
@@ -1453,6 +1455,7 @@
     "link_failed": "Die link kon niet worden geopend.",
     "log": "Incidentlogboek",
     "log_count": "{{count}} vermeldingen",
+    "log_count_one": "{{count}} vermelding",
     "log_entry": "Logboekvermelding",
     "log_results": "{{shown}} van {{total}} vermeldingen",
     "map_marker": "Marker",
@@ -1628,6 +1631,7 @@
     "template_blank": "Leeg bord",
     "template_blank_description": "Voeg sectoren toe naarmate het incident groeit.",
     "template_lane_count": "{{count}} sectoren",
+    "template_lane_count_one": "{{count}} sector",
     "timer_interval": "Om de",
     "timer_name": "Naam van timer",
     "timer_name_placeholder": "bv. Persluchtcontrole, PAR",
@@ -2212,6 +2216,10 @@
       "title": "Aanmelding goedkeuren?",
       "unknown_app": "Een andere Resgrid-app"
     }
+  },
+  "not_found": {
+    "go_home": "Naar het startscherm",
+    "heading": "Dit scherm bestaat niet"
   },
   "notes": {
     "actions": {
@@ -3585,6 +3593,12 @@
     "status_updated": "Status bijgewerkt",
     "yes": "Ja"
   },
+  "unsaved_changes": {
+    "discard": "Negeren",
+    "keep_editing": "Verder bewerken",
+    "message": "U hebt niet-opgeslagen wijzigingen. Weet u zeker dat u ze wilt negeren?",
+    "title": "Niet-opgeslagen wijzigingen"
+  },
   "video_feeds": {
     "add_feed": "Feed toevoegen",
     "added_by": "Toegevoegd door",
@@ -3864,6 +3878,7 @@
     "clear_all_description": "Verwijdert alles wat deze app op dit toestel heeft opgeslagen, inclusief kaartpakketten en nog niet verzonden wijzigingen, en meldt u af. Toestelvoorkeuren zoals taal en thema blijven behouden.",
     "clear_all_message": "Alles wat deze app op dit toestel heeft opgeslagen, wordt verwijderd en u wordt afgemeld.",
     "clear_all_message_unsent": "{{count}} wijzigingen zijn nog niet verzonden en gaan verloren. Alles wat deze app op dit toestel heeft opgeslagen, wordt verwijderd en u wordt afgemeld.",
+    "clear_all_message_unsent_one": "{{count}} wijziging is nog niet verzonden en gaat verloren. Alles wat deze app op dit toestel heeft opgeslagen, wordt verwijderd en u wordt afgemeld.",
     "clear_all_title": "Alle lokale gegevens wissen?",
     "clear_cached": "Gecachte gegevens wissen",
     "clear_cached_description": "Verwijdert gedownloade gegevens en kaartpakketten; ze worden opnieuw gedownload wanneer nodig. U blijft aangemeld en niet-verzonden wijzigingen blijven behouden.",
@@ -3880,7 +3895,9 @@
     "discard_title": "Deze wijziging negeren?",
     "discarded": "Wijziging genegeerd",
     "failed_count": "{{count}} wijzigingen mislukt",
+    "failed_count_one": "{{count}} wijziging mislukt",
     "held": "{{count}} wijzigingen van een ander account of een andere server worden op dit toestel bewaard.",
+    "held_one": "{{count}} wijziging van een ander account of een andere server wordt op dit toestel bewaard.",
     "last_error": "Laatste fout: {{error}}",
     "last_hydration": "Laatste offline download",
     "last_maintenance": "Laatste opschoning",
@@ -3889,6 +3906,7 @@
     "no_pending": "Geen wijzigingen die wachten op verzending.",
     "over_budget": "{{used}} van {{budget}} in gebruik. De oudste gecachte gegevens worden eerst verwijderd; niet-verzonden wijzigingen worden nooit verwijderd.",
     "pending_count": "{{count}} wijzigingen in wachtrij",
+    "pending_count_one": "{{count}} wijziging in wachtrij",
     "pending_summary": "{{unsent}} wachtend · {{failed}} mislukt · {{stuck}} vastgelopen",
     "pending_title": "Wachtende wijzigingen",
     "report_failed": "Opslaginformatie kon niet worden gelezen. Trek omlaag om opnieuw te proberen.",
@@ -4704,6 +4722,7 @@
     "saved": "Voortgang opgeslagen",
     "saved_offline": "Opgeslagen op dit toestel. Het wordt verzonden zodra u weer online bent.",
     "unsaved": "{{count}} getelde waarden nog niet opgeslagen",
+    "unsaved_one": "{{count}} getelde waarde nog niet opgeslagen",
     "assetStatus": {
       "0": "In dienst",
       "1": "Uitgegeven",
@@ -4722,6 +4741,7 @@
     "cannotCount": "Om te tellen hebt u bij deze eenheid de machtiging Voorraad aanpassen nodig.",
     "complete": "Voltooien",
     "completeBody": "{{count}} artikelen wijken af van wat verwacht werd. Bij het voltooien worden de verschillen geboekt.",
+    "completeBody_one": "{{count}} artikel wijkt af van wat verwacht werd. Bij het voltooien wordt het verschil geboekt.",
     "completeNoChanges": "Alles komt overeen met wat verwacht werd.",
     "completeTitle": "Telling voltooien?",
     "completed": "Telling voltooid.",
@@ -4735,6 +4755,7 @@
     },
     "counts": "Recente tellingen",
     "differences": "{{count}} verschillen",
+    "differences_one": "{{count}} verschil",
     "disabled": "Voorraad is uitgeschakeld voor uw organisatie.",
     "empty": "Niets hier.",
     "errors": {
@@ -4900,9 +4921,7 @@
     "delete": "Verwijderen",
     "delete_failed": "Het bericht kon niet worden verwijderd. Probeer het opnieuw.",
     "deleted": "Verwijderd",
-    "discard": "Negeren",
     "everyone": "Iedereen",
-    "keep_editing": "Verder bewerken",
     "load_error": "Berichten konden niet worden geladen",
     "not_found": "Dit bericht is niet meer beschikbaar.",
     "not_sent": "Niet verzonden",
@@ -4976,6 +4995,7 @@
     "item": {
       "basemap": "Basiskaart",
       "basemap_count": "{{count}} gebieden",
+      "basemap_count_one": "{{count}} gebied",
       "corridor": "Routecorridor",
       "custom_map": "Aangepaste kaart",
       "department_data": "Organisatiegegevens en pictogrammen",
@@ -5919,6 +5939,7 @@
       "empty_description": "Op deze dag loopt geen shift met een dispatcherrooster.",
       "count": "{{count}} van {{required}} dispatchers",
       "count_open": "{{count}} dispatchers",
+      "count_open_one": "{{count}} dispatcher",
       "below_required": "Nog {{count}} nodig",
       "none": "Nog geen dispatchers op dit rooster.",
       "supervisor": "Supervisor",
@@ -7861,6 +7882,7 @@
     "not_allowed_description": "Toont de komende shiftdagen met te weinig mensen, voor de shifts waarvan u supervisor bent.",
     "days_label": "Vooruitkijken",
     "days": "{{count}} dagen",
+    "days_one": "{{count}} dag",
     "range": "{{from}} tot {{to}}",
     "tab_short": "Onderbezette dagen",
     "tab_alerts": "Waarschuwingen openen",

@@ -108,6 +108,7 @@ const RequirementBlock: React.FC<Omit<AwaitingCallCardProps, 'onOpenCall'> & { r
 
 /** A call awaiting resources: number, name, priority, age and address, then each open requirement. */
 export const AwaitingCallCard: React.FC<AwaitingCallCardProps> = (props) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const { call, now, onOpenCall } = props;
   const age = minutesSinceUtc(call.LoggedOn, now);
@@ -142,7 +143,7 @@ export const AwaitingCallCard: React.FC<AwaitingCallCardProps> = (props) => {
         {address !== '' ? (
           <HStack space="xs" className="mt-1 items-center">
             <View>
-              <MapPin size={12} color="#6b7280" />
+              <MapPin size={12} color={colors.token('typography-500')} />
             </View>
             <Text className="flex-1 text-xs text-typography-500" numberOfLines={1}>
               {address ?? protectedLabel}

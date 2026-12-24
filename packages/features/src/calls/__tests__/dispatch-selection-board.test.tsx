@@ -149,15 +149,13 @@ describe('dispatch picker with the nearest-unit board (Dispatch)', () => {
   });
 
   describe('with external resources', () => {
-    // The nearest unit (Gavere), Fay and one group belong to another organization.
+    // The nearest unit (Gavere), Fay and the group belong to another organization. With everything shown that is ten list
+    // rows (headings included), all that the virtualized picker mounts before a scroll.
     // SAFETY: the picker reads only these fields of the new-call recipients.
     const mixed = {
       ...recipientRows,
       personnel: recipientRows.personnel.map((person) => ({ ...person, IsExternal: person.UserId === 'free' })),
-      groups: [
-        { GroupId: '10', Name: 'Gent' },
-        { GroupId: '20', Name: 'Partners', IsExternal: true },
-      ],
+      groups: [{ GroupId: '20', Name: 'Partners', IsExternal: true }],
       units: recipientRows.units.map((unitRow) => ({ ...unitRow, IsExternal: unitRow.UnitId === '1' })),
     } as never;
 

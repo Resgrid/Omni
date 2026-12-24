@@ -1,7 +1,7 @@
 import { useContactsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { ContactResultData } from '@resgrid/models';
-import { FlatList, Input, InputField, Pressable, Spinner, Text } from '@resgrid/ui';
+import { FlatList, Pressable, SearchInput, Spinner, Text } from '@resgrid/ui';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -78,9 +78,7 @@ export const CallContactPicker: React.FC<ContactPickerProps> = ({ isOpen, onClos
   return (
     <CallModalFrame isOpen={isOpen} onClose={onClose} title={t('calls.contact_picker.select')} scrollable={false} testID="call-contact-picker">
       <View style={styles.search}>
-        <Input variant="outline" size="sm">
-          <InputField value={query} onChangeText={setQuery} placeholder={t('calls.contact_picker.search_placeholder')} accessibilityLabel={t('calls.contact_picker.search_placeholder')} testID="call-contact-search" />
-        </Input>
+        <SearchInput size="sm" value={query} onChangeText={setQuery} placeholder={t('calls.contact_picker.search_placeholder')} testID="call-contact-search" />
       </View>
       {isLoading && contacts.length === 0 ? (
         <Spinner />

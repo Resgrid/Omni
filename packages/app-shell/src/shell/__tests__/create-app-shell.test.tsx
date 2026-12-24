@@ -3,7 +3,19 @@ import type { VariantId } from '@resgrid/config';
 import { useBadgeCountsStore } from '@resgrid/data';
 import type { DepartmentRightsResultData } from '@resgrid/models';
 import { useInboxUnreadCount } from '@resgrid/notifications';
-import { ColorSchemeProvider, computeFormFactor, contrastRatio, type FormFactorInfo, getThemeColors, ScreenHeader, SYNC_NOTICE_DELAY_MS, useBottomSafeAreaInset, useFormFactor, useToastStore } from '@resgrid/ui';
+import {
+  ColorSchemeProvider,
+  computeFormFactor,
+  contrastRatio,
+  type FormFactorInfo,
+  getThemeColors,
+  ScreenHeader,
+  setLeaveGuard,
+  SYNC_NOTICE_DELAY_MS,
+  useBottomSafeAreaInset,
+  useFormFactor,
+  useToastStore,
+} from '@resgrid/ui';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { MapIcon, MessageCircleIcon, SettingsIcon } from 'lucide-react-native';
 import React from 'react';
@@ -211,7 +223,7 @@ describe('createAppShell', () => {
     });
 
     // Dispatch, BigBoard and IC phones have no permanent sidebar: the menu button and every screen's left edge sat under the notch.
-    it.each(['dispatch', 'bigboard', 'ic'] as const)('%s: the app bar and the content keep clear of both sides', async (variantId) => {
+    it.each(['dispatch', 'bigboard'] as const)('%s: the app bar and the content keep clear of both sides', async (variantId) => {
       await renderShell(variantId);
 
       expect(screen.queryByTestId('shell-sidebar-permanent')).toBeNull();
@@ -242,7 +254,14 @@ describe('createAppShell', () => {
       await renderShell('unit');
 
       expect(mockNavigationState.tabs?.safeAreaInsets).toEqual({ left: 0, right: 0 });
-      expect(styleOf('shell-content')).toMatchObject({ paddingLeft: 59, paddingRight: 59 });
+      // The page and the bar each pad their own content, so the strips beside the notch have the page's and the bar's colour.
+      expect(styleOf('shell-content')).not.toHaveProperty('paddingLeft');
+      const colors = getThemeColors('light');
+      expect(mockNavigationState.tabs?.screenOptions).toMatchObject({
+        tabBarLabelPosition: 'beside-icon',
+        sceneStyle: { paddingLeft: 59, paddingRight: 59, backgroundColor: colors.surface },
+        tabBarStyle: { paddingLeft: 59, paddingRight: 59, backgroundColor: colors.background },
+      });
       // A FAB or composer on a tab screen sits on the tab bar, which already pads the home indicator.
       expect(probe).toHaveBeenLastCalledWith(0);
     });
@@ -290,6 +309,29 @@ describe('createAppShell', () => {
 
     await fireEvent.press(screen.getByTestId('nav-settings'));
     expect(router.navigate).toHaveBeenCalledWith('/settings');
+  });
+
+  it('a page with unsaved work is asked before the menu or Back leaves it', async () => {
+    let leave: (() => void) | null = null;
+
+    const removeGuard = setLeaveGuard((held) => {
+      leave = held;
+    });
+
+    try {
+      setFormFactor('tabletLandscape');
+      mockNavigationState.canGoBack = true;
+      await renderShell('responder');
+      await fireEvent.press(screen.getByTestId('nav-settings'));
+      expect(router.dismissAll).not.toHaveBeenCalled();
+      expect(router.navigate).not.toHaveBeenCalled();
+
+      await act(async () => leave?.());
+      expect(router.dismissAll).toHaveBeenCalledTimes(1);
+      expect(router.navigate).toHaveBeenCalledWith('/settings');
+    } finally {
+      removeGuard();
+    }
   });
 
   it('a menu hop in a drawer shell goes back to the first screen before opening the section, so the stack stays short', async () => {

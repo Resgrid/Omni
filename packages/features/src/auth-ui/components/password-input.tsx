@@ -59,8 +59,6 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
         className="pr-3"
         accessibilityRole="button"
         accessibilityLabel={visible ? t('login.hide_password') : t('login.show_password')}
-        accessibilityElementsHidden={false}
-        importantForAccessibility="yes"
         testID={`${testID}-toggle`}
       >
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

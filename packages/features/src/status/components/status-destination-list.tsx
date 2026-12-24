@@ -5,7 +5,7 @@ import { useNearestDestinations } from '@resgrid/features/pois/hooks/use-nearest
 import { collectCapabilityOptions, type DestinationOrigin, rankDestinations, type RankedDestination, requiredCapabilitiesDown, requiredCapabilitiesMissing } from '@resgrid/features/pois/lib/poi-availability';
 import { useTranslation } from '@resgrid/i18n';
 import type { NearestDestinationResultData, SuggestedDestinationsResultData } from '@resgrid/models';
-import { HStack, Pressable, Spinner, Text, TypeIcon, View, VStack } from '@resgrid/ui';
+import { HStack, Pressable, Spinner, Text, TypeIcon, useThemeColors, View, VStack } from '@resgrid/ui';
 import { Building2, Check, MapPinned, Phone, X } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 
@@ -83,17 +83,18 @@ const DestinationRow: React.FC<{
   /** Open Enhanced AI destination advice recommends this POI. */
   aiSuggested?: boolean;
 }> = ({ destination, isSelected, onPress, testID, label, badge = null, ranked = null, capabilityId = null, rules = null, aiSuggested = false }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
 
   const fallback =
     destination.type === 'call' ? (
-      <Phone size={18} color="#6b7280" />
+      <Phone size={18} color={colors.token('typography-500')} />
     ) : destination.type === 'poi' ? (
-      <MapPinned size={18} color="#6b7280" />
+      <MapPinned size={18} color={colors.token('typography-500')} />
     ) : destination.type === 'station' ? (
-      <Building2 size={18} color="#6b7280" />
+      <Building2 size={18} color={colors.token('typography-500')} />
     ) : (
-      <X size={18} color="#6b7280" />
+      <X size={18} color={colors.token('typography-500')} />
     );
 
   const iconUrl = destination.type === 'call' ? destination.call.TypeIconUrl : destination.type === 'poi' ? destination.poi.IconUrl : null;

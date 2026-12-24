@@ -5,6 +5,7 @@
   "coverage.not_allowed_description": "It shows the shift days ahead that are short of people, for the shifts you supervise.",
   "coverage.days_label": "Look ahead",
   "coverage.days": "{{count}} days",
+  "coverage.days_one": "{{count}} day",
   "coverage.range": "{{from}} to {{to}}",
   "coverage.tab_short": "Short days",
   "coverage.tab_alerts": "Open alerts",

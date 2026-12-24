@@ -218,7 +218,9 @@
     "people": "Personer",
     "recipients": "Mottagare",
     "recipients_count": "{{count}} mottagare",
+    "recipients_count_one": "{{count}} mottagare",
     "recipients_selected": "{{count}} mottagare valda",
+    "recipients_selected_one": "{{count}} mottagare vald",
     "respond_failed": "Det gick inte att svara på meddelandet",
     "respond_to_message": "Svara på meddelande",
     "responded": "Besvarad",
@@ -246,18 +248,11 @@
       "message": "Meddelande",
       "poll": "Omröstning"
     },
-    "unsaved_changes": "Osparade ändringar",
-    "unsaved_changes_message": "Du har osparade ändringar. Är du säker på att du vill kassera dem?",
     "validation": {
       "body_required": "Meddelandetext krävs",
       "recipients_required": "Minst en mottagare krävs",
       "subject_required": "Ämne krävs"
     }
-  },
-  "not_found": {
-    "go_home": "Gå till startskärmen!",
-    "message": "Den här skärmen finns inte.",
-    "title": "Hoppsan!"
   },
   "notifications": {
     "additionalInformation": "Ytterligare information",

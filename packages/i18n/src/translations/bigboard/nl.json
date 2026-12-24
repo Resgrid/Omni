@@ -40,11 +40,6 @@
     "yellow_threshold": "Drempel geel: {{value}} min",
     "zoom_level": "Zoomniveau: {{value}}"
   },
-  "errors": {
-    "go_home": "Naar het startscherm!",
-    "not_found_message": "Dit scherm bestaat niet.",
-    "not_found_title": "Oeps!"
-  },
   "maintenance": {
     "support_email": "support@resgrid.com"
   },

@@ -1,5 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
-import { Input, InputField, Pressable, Text } from '@resgrid/ui';
+import { Input, InputField, InputIcon, InputSlot, Text } from '@resgrid/ui';
 import { Search, X } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -22,9 +22,9 @@ export const CallFiltersBar: React.FC<CallFiltersBarProps> = ({ filters, onChang
   return (
     <View style={styles.container} testID={testID}>
       <Input variant="outline" size="md" className="mb-2">
-        <View style={styles.searchIcon}>
-          <Search size={18} color="#6B7280" />
-        </View>
+        <InputSlot className="pl-3">
+          <InputIcon as={Search} />
+        </InputSlot>
         <InputField
           value={filters.query}
           onChangeText={(query: string) => onChange({ ...filters, query })}
@@ -34,9 +34,9 @@ export const CallFiltersBar: React.FC<CallFiltersBarProps> = ({ filters, onChang
           testID={`${testID}-search`}
         />
         {filters.query ? (
-          <Pressable onPress={() => onChange({ ...filters, query: '' })} accessibilityRole="button" accessibilityLabel={t('common.clear_search')} className="justify-center px-2" testID={`${testID}-clear`}>
-            <X size={18} color="#6B7280" />
-          </Pressable>
+          <InputSlot className="pr-3" onPress={() => onChange({ ...filters, query: '' })} accessibilityRole="button" accessibilityLabel={t('common.clear_search')} testID={`${testID}-clear`}>
+            <InputIcon as={X} />
+          </InputSlot>
         ) : null}
       </Input>
       {priorities.length > 1 ? (
@@ -61,5 +61,4 @@ export const CallFiltersBar: React.FC<CallFiltersBarProps> = ({ filters, onChang
 
 const styles = StyleSheet.create({
   container: { paddingHorizontal: 12, paddingTop: 8 },
-  searchIcon: { justifyContent: 'center', paddingLeft: 10 },
 });

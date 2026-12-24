@@ -218,7 +218,9 @@
     "people": "Personen",
     "recipients": "Empfänger",
     "recipients_count": "{{count}} Empfänger",
+    "recipients_count_one": "{{count}} Empfänger",
     "recipients_selected": "{{count}} Empfänger ausgewählt",
+    "recipients_selected_one": "{{count}} Empfänger ausgewählt",
     "respond_failed": "Auf Nachricht konnte nicht geantwortet werden",
     "respond_to_message": "Auf Nachricht antworten",
     "responded": "Beantwortet",
@@ -246,18 +248,11 @@
       "message": "Nachricht",
       "poll": "Umfrage"
     },
-    "unsaved_changes": "Nicht gespeicherte Änderungen",
-    "unsaved_changes_message": "Sie haben nicht gespeicherte Änderungen. Sind Sie sicher, dass Sie diese verwerfen möchten?",
     "validation": {
       "body_required": "Nachrichtentext ist erforderlich",
       "recipients_required": "Mindestens ein Empfänger ist erforderlich",
       "subject_required": "Betreff ist erforderlich"
     }
-  },
-  "not_found": {
-    "go_home": "Zur Startseite!",
-    "message": "Diese Seite existiert nicht.",
-    "title": "Hoppla!"
   },
   "notifications": {
     "additionalInformation": "Zusätzliche Informationen",

@@ -1,7 +1,7 @@
 import { useSecurity } from '@resgrid/auth';
 import { useTranslation } from '@resgrid/i18n';
 import { builtInName } from '@resgrid/i18n/built-in-names';
-import { HStack, Pressable, ScrollView, Spinner, Text, TypeIcon, View, VStack } from '@resgrid/ui';
+import { HStack, Pressable, ScrollView, Spinner, Text, TypeIcon, useThemeColors, View, VStack } from '@resgrid/ui';
 import { BellOff, ChevronDown, ChevronRight, CircleCheck, ExternalLink, TriangleAlert } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -29,6 +29,7 @@ export interface UnitAlertListProps {
  */
 export const UnitAlertList: React.FC<UnitAlertListProps> = ({ isEditMode = false, onOpenUnit, hideExternal = false }) => {
   const { t } = useTranslation();
+  const mutedColor = useThemeColors().token('typography-500');
   const isDark = useColorScheme().colorScheme === 'dark';
   const { canUserCreateCalls } = useSecurity();
   const { annotated, units, thresholds, noteRequirement, configLoaded, thresholdsUnsupported, isLoading, hasError } = useUnitAlerts({ hideExternal });
@@ -114,7 +115,7 @@ export const UnitAlertList: React.FC<UnitAlertListProps> = ({ isEditMode = false
             testID={`unit-alert-open-${unit.UnitId}`}
           >
             <View>
-              <ExternalLink size={12} color="#6b7280" />
+              <ExternalLink size={12} color={mutedColor} />
             </View>
           </Pressable>
         ) : null}
@@ -150,7 +151,7 @@ export const UnitAlertList: React.FC<UnitAlertListProps> = ({ isEditMode = false
             <VStack space="xs">
               <Pressable onPress={() => setShowMuted((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded: showMuted }} testID="unit-alerts-muted-toggle">
                 <HStack space="xs" className="items-center px-1 py-1">
-                  <View>{showMuted ? <ChevronDown size={14} color="#6b7280" /> : <ChevronRight size={14} color="#6b7280" />}</View>
+                  <View>{showMuted ? <ChevronDown size={14} color={mutedColor} /> : <ChevronRight size={14} color={mutedColor} />}</View>
                   <Text className="text-xs font-semibold text-typography-600">{t('unitAlerts.mutedSection', { count: muted.length })}</Text>
                 </HStack>
               </Pressable>

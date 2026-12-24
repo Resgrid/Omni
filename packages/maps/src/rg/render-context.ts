@@ -1,6 +1,5 @@
 import { createContext, useContext } from 'react';
 
-import { styleHasGlyphs } from '../lib/offline-style-sources';
 import type { MapStyle } from '../types';
 
 export interface MapRenderContextValue {
@@ -16,8 +15,8 @@ export interface MapRenderContextValue {
    */
   belowLabelsLayerId?: string | null;
   /**
-   * Native: false for a style document without a font source (`glyphs`), which the raster fallback has none of. MapLibre then
-   * asks a blank address for every label and draws none, so symbol layers leave their text out. Web draws it with a local font.
+   * Native: false while the style is not known to have a label font (`useStyleDrawsText`). MapLibre then draws no symbol that
+   * carries text, so symbol layers leave it out and keep their icons. Web draws the text with a local font.
    */
   hasGlyphs?: boolean;
 }
@@ -31,9 +30,6 @@ export const useStyleRevision = (): number => useContext(MapRenderContext).style
 export const useBelowLabelsLayerId = (): string | null => useContext(MapRenderContext).belowLabelsLayerId ?? null;
 
 export const useHasGlyphs = (): boolean => useContext(MapRenderContext).hasGlyphs !== false;
-
-/** Whether a style can draw text: a URL is taken to, a document needs its `glyphs`. */
-export const styleDrawsText = (style: MapStyle | null | undefined): boolean => typeof style === 'string' || styleHasGlyphs(style);
 
 /** The id of a style document's first symbol layer (labels), or null for a URL or a style without labels. */
 export const firstSymbolLayerId = (style: MapStyle | null | undefined): string | null => {

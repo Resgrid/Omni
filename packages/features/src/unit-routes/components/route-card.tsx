@@ -52,7 +52,7 @@ export const RouteCard: React.FC<RouteCardProps> = React.memo(({ route, isActive
           <VStack className="flex-1" space="xs">
             <HStack space="sm" className="items-center">
               <View>
-                <Navigation size={16} color="#6b7280" />
+                <Navigation size={16} color={colors.token('typography-500')} />
               </View>
               <Text className="flex-1 text-lg font-bold text-typography-900" numberOfLines={1}>
                 {route.Name}

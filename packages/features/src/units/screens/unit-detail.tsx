@@ -69,12 +69,14 @@ export default function UnitDetailScreen({ unitId: unitIdProp, renderMap }: Unit
   const hasPosition = !!unit.Latitude && !!unit.Longitude;
   const crew = unit.Roles.filter((role) => !!role.UserId);
 
+  const hasDetails = !!(unit.PlateNumber || unit.Vin || unit.FourWheelDrive || unit.SpecialPermit);
+
   return (
     <View className="flex-1 bg-background-50" testID="unit-detail-screen">
       <ScreenHeader title={unit.Name} onBack={back} />
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
         <Box className="mx-4 mt-4 items-center rounded-xl border border-outline-200 bg-background-0 p-5">
-          <TypeIcon iconUrl={unit.TypeIconUrl ?? null} mapIcon={unit.TypeMapIcon ?? null} size={48} fallback={<Truck size={40} color="#6b7280" />} />
+          <TypeIcon iconUrl={unit.TypeIconUrl ?? null} mapIcon={unit.TypeMapIcon ?? null} size={48} fallback={<Truck size={40} color={colors.token('typography-500')} />} />
           <Heading size="lg" className="mt-3 text-typography-900">
             {unit.Name}
           </Heading>
@@ -111,15 +113,17 @@ export default function UnitDetailScreen({ unitId: unitIdProp, renderMap }: Unit
           {crew.length === 0 ? <Text className="text-sm text-typography-500">{t('units.no_crew')}</Text> : crew.map((role) => <Row key={`${role.RoleId}-${role.UserId}`} label={role.RoleName} value={role.Name} />)}
         </Box>
 
-        <Box className="mx-4 mt-4 rounded-xl border border-outline-200 bg-background-0 p-4">
-          <Heading size="sm" className="mb-2 text-typography-900">
-            {t('units.details')}
-          </Heading>
-          <Row label={t('units.plate_number')} value={unit.PlateNumber} />
-          <Row label={t('units.vin')} value={unit.Vin} />
-          <Row label={t('units.four_wheel_drive')} value={unit.FourWheelDrive ? t('units.yes') : null} />
-          <Row label={t('units.special_permit')} value={unit.SpecialPermit ? t('units.yes') : null} />
-        </Box>
+        {hasDetails ? (
+          <Box className="mx-4 mt-4 rounded-xl border border-outline-200 bg-background-0 p-4" testID="unit-detail-info">
+            <Heading size="sm" className="mb-2 text-typography-900">
+              {t('units.details')}
+            </Heading>
+            <Row label={t('units.plate_number')} value={unit.PlateNumber} />
+            <Row label={t('units.vin')} value={unit.Vin} />
+            <Row label={t('units.four_wheel_drive')} value={unit.FourWheelDrive ? t('units.yes') : null} />
+            <Row label={t('units.special_permit')} value={unit.SpecialPermit ? t('units.yes') : null} />
+          </Box>
+        ) : null}
 
         {hasPosition && renderMap ? <VStack className="mx-4 mt-4 h-56 overflow-hidden rounded-xl">{renderMap(unit)}</VStack> : null}
       </ScrollView>

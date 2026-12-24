@@ -128,8 +128,7 @@
   },
   "common": {
     "creating": "جاري الإنشاء...",
-    "saving": "جاري الحفظ...",
-    "unsaved_changes": "تغييرات غير محفوظة"
+    "saving": "جاري الحفظ..."
   },
   "contacts": {
     "files": {

@@ -3,7 +3,7 @@ import { type ShiftActionOutcome, useShiftsStore } from '@resgrid/data';
 import { LaborRuleGatePanel, useLaborRuleGate } from '@resgrid/features/labor-rules';
 import { useTranslation } from '@resgrid/i18n';
 import { type ShiftDayGroupNeedsResultData, ShiftDayMyStatus, type ShiftDayResultData, type ShiftDayRosterResultData, type ShiftPersonOptionResultData } from '@resgrid/models';
-import { Badge, BadgeText, Box, Button, ButtonSpinner, ButtonText, HStack, Input, InputField, Spinner, Text, Textarea, TextareaInput, useThemeColors, VStack, ZeroState } from '@resgrid/ui';
+import { Badge, BadgeText, Box, Button, ButtonSpinner, ButtonText, HStack, SearchInput, Spinner, Text, Textarea, TextareaInput, useThemeColors, VStack, ZeroState } from '@resgrid/ui';
 import { AlertCircle, CheckCircle, Clock, History, Repeat, Truck, UserMinus, UserPlus } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -676,15 +676,13 @@ export const ShiftDayDetails: React.FC<ShiftDayDetailsProps> = ({ shiftDayId, fa
       <Text size="sm" className="font-medium text-typography-700">
         {t('shifts.add_panel.person')}
       </Text>
-      <Input variant="outline" size="md">
-        <InputField
-          value={personSearch}
-          onChangeText={setPersonSearch}
-          placeholder={t('shifts.add_panel.search_placeholder')}
-          accessibilityLabel={t('shifts.add_panel.search_placeholder')}
-          testID="shift-day-add-search"
-        />
-      </Input>
+      <SearchInput
+        value={personSearch}
+        onChangeText={setPersonSearch}
+        placeholder={t('shifts.add_panel.search_placeholder')}
+
+        testID="shift-day-add-search"
+      />
       {isOptionsLoading ? (
         loadingRow('add-options-loading')
       ) : filteredPersonnel.length === 0 ? (

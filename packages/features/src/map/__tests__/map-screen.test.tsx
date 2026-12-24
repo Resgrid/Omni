@@ -5,16 +5,19 @@ import type { VariantId } from '@resgrid/config';
 import { useCustomMapsStore, useMapMarkersStore } from '@resgrid/data';
 import { NavigationHandoffProvider } from '@resgrid/features/contacts';
 import { StatusProvider } from '@resgrid/features/status';
+import type { CameraRef } from '@resgrid/maps';
 import type { GetMapLayersData } from '@resgrid/models';
 import { emitRealtimeEvent } from '@resgrid/realtime';
 import { useToastStore } from '@resgrid/ui';
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import React from 'react';
+import React, { createRef } from 'react';
 import { Dimensions, Linking } from 'react-native';
 
 import { activateVariant, hidden, setRights } from '../../calls/__tests__/test-utils';
+import { useHomeFrame } from '../hooks/use-home-frame';
 import { useMapViewStore } from '../hooks/use-map-view-store';
+import type { CameraTarget } from '../lib/map-camera';
 import MapScreen, { type MapScreenLinks } from '../screens/map-screen';
 import { facilityMapsState } from './facility-fixtures';
 import { pin } from './fixtures';
@@ -476,6 +479,32 @@ describe('MapScreen by capability', () => {
     await fireEvent(screen.getByTestId('map-screen-map'), 'cameraChanged', { isUserInteraction: true });
     await fireEvent.press(screen.getByTestId('map-screen-recenter-button'));
     expect(mockCamera.setCamera).toHaveBeenLastCalledWith({ centerCoordinate: [-105, 40], zoomLevel: 12, animationDuration: 800 });
+  });
+});
+
+describe('MapScreen opening position', () => {
+  it('opens on the department even when its centre arrives before the map can move', async () => {
+    useMapMarkersStore.setState({ centerLatitude: null, centerLongitude: null, zoomLevel: null });
+    await renderMap();
+    await act(async () => useMapMarkersStore.setState({ centerLatitude: 40, centerLongitude: -105, zoomLevel: 12 }));
+
+    // The camera mounts once the style has loaded, with this; a move made before that has nothing to act on.
+    expect(screen.getByTestId('mock-camera')).toHaveTextContent('-105,40@12');
+    expect(mockCamera.setCamera).toHaveBeenLastCalledWith({ centerCoordinate: [-105, 40], zoomLevel: 12, animationDuration: 600 });
+  });
+
+  it('frames a centre that arrived behind another screen once the map is back, and only then', async () => {
+    const setCamera = jest.fn();
+    const camera = createRef<CameraRef>();
+    camera.current = { setCamera, flyTo: jest.fn(), moveTo: jest.fn(), zoomTo: jest.fn(), fitBounds: jest.fn() };
+    const target: CameraTarget = { centerCoordinate: [-105, 40], zoomLevel: 12 };
+    const view = await renderHook(({ isFocused, homeKey }: { isFocused: boolean; homeKey: string }) => useHomeFrame(camera, homeKey, target, isFocused), { initialProps: { isFocused: false, homeKey: 'a' } });
+    expect(setCamera).not.toHaveBeenCalled();
+
+    await view.rerender({ isFocused: true, homeKey: 'a' });
+    await view.rerender({ isFocused: false, homeKey: 'a' });
+    await view.rerender({ isFocused: true, homeKey: 'a' });
+    expect(setCamera).toHaveBeenCalledTimes(1);
   });
 });
 

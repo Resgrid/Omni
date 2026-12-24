@@ -49,6 +49,7 @@ import { type MapPinAction, MapPinPanel } from '../components/map-pin-details';
 import { useActiveRouteOverlay } from '../hooks/use-active-route-overlay';
 import { type DepartmentMapLayer, useDepartmentLayers } from '../hooks/use-department-layers';
 import { facilitySheetSection, useDrawnFacilityFeature, useFacilityFocus, useFacilityMaps } from '../hooks/use-facility-maps';
+import { useHomeFrame } from '../hooks/use-home-frame';
 import { useLiveMapPins } from '../hooks/use-live-map-pins';
 import { useMapLockStore } from '../hooks/use-map-lock';
 import { useMapViewStore } from '../hooks/use-map-view-store';
@@ -267,11 +268,9 @@ export default function MapScreen({ links = NO_LINKS, realtime = true }: MapScre
     [live.centerLatitude, live.centerLongitude, live.zoomLevel, providerCenter]
   );
 
-  const home = resolveHomeTarget({ focusPin, ownLocation: ownPosition, preferOwnLocation: isFieldDevice, department });
-  const [initialCamera] = useState(() => home.target);
+  const home = useMemo(() => resolveHomeTarget({ focusPin, ownLocation: ownPosition, preferOwnLocation: isFieldDevice, department }), [department, focusPin, isFieldDevice, ownPosition]);
   const [isFollowing, setIsFollowing] = useState(() => isFieldDevice && focus === null);
   const [hasUserMoved, setHasUserMoved] = useState(false);
-  const hasUserMovedRef = useRef(false);
   const followZoomAppliedRef = useRef(false);
 
   // Unit: the speed-adaptive follow-the-unit camera (navigation tilt), until the crew pans the map (or always, while the
@@ -285,7 +284,6 @@ export default function MapScreen({ links = NO_LINKS, realtime = true }: MapScre
   // Locking goes back to following the unit, so unlocking later leaves the map where the lock kept it.
   useEffect(() => {
     if (!isMapLocked) return;
-    hasUserMovedRef.current = false;
     setHasUserMoved(false);
     setIsFollowing(true);
   }, [isMapLocked]);
@@ -306,29 +304,22 @@ export default function MapScreen({ links = NO_LINKS, realtime = true }: MapScre
   const focusKey = focus ? `${focus.kind}:${focus.id}` : '';
   useEffect(() => {
     if (!focusKey) return;
-    hasUserMovedRef.current = false;
     setHasUserMoved(false);
     setIsFollowing(false);
   }, [focusKey]);
 
   const homeKey = `${home.reason}|${home.target.centerCoordinate.join(',')}|${home.target.zoomLevel}`;
-  useEffect(() => {
-    // Own position: the follow camera owns it. Before the first fix a field device frames the department.
-    if (hasUserMovedRef.current || !isFocused || (isFollowing && home.reason === 'own-location')) return;
-    cameraRef.current?.setCamera({ ...home.target, animationDuration: 600 });
-    // homeKey captures home; following/focus changes re-run through their own effects.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [homeKey]);
+  // Own position: the follow camera owns it. Before the first fix a field device frames the department.
+  const isCameraDriven = hasUserMoved || (isFollowing && home.reason === 'own-location');
+  useHomeFrame(cameraRef, homeKey, isCameraDriven ? null : home.target, isFocused);
 
   const handleCameraChanged = useCallback((event: MapCameraChangedEvent) => {
     if (!event.isUserInteraction) return;
-    hasUserMovedRef.current = true;
     setHasUserMoved(true);
     setIsFollowing(false);
   }, []);
 
   const recenter = useCallback(() => {
-    hasUserMovedRef.current = false;
     setHasUserMoved(false);
 
     if (home.reason === 'own-location') {
@@ -343,7 +334,6 @@ export default function MapScreen({ links = NO_LINKS, realtime = true }: MapScre
     const target = pinTarget(pin);
 
     if (!target) return;
-    hasUserMovedRef.current = true;
     setHasUserMoved(true);
     setIsFollowing(false);
     cameraRef.current?.setCamera({ ...target, animationDuration: 800 });
@@ -351,7 +341,6 @@ export default function MapScreen({ links = NO_LINKS, realtime = true }: MapScre
 
   // A facility map switched on (or a floor chosen) is framed, as a move of the member's: following stops, recentre shows.
   const facilityFramed = useCallback(() => {
-    hasUserMovedRef.current = true;
     setHasUserMoved(true);
     setIsFollowing(false);
   }, []);
@@ -576,7 +565,8 @@ export default function MapScreen({ links = NO_LINKS, realtime = true }: MapScre
         testID="map-screen-map"
         unavailableFallback={<MapUnavailable label={t('maps.unavailable')} />}
       >
-        <Camera ref={cameraRef} defaultSettings={initialCamera} />
+        {/* Read once, when the camera mounts: that is after the map style has loaded, and the centre may have arrived before it. */}
+        <Camera ref={cameraRef} defaultSettings={home.target} />
         <FacilityMapsOverlay layers={facility.layers} selectedFeatureId={selectedFeature?.facilityFeatureId ?? null} onFeaturePress={handleFacilityPress} />
         <TrafficLayer visible={isTrafficOn} idPrefix="map-screen-traffic" />
         <DepartmentLayers layers={departmentLayers} enabled={mapsCapability.layers} layerIdPrefix="map-layer" offlineIdPrefix={OFFLINE_LAYERS_ID_PREFIX} onFeaturePress={handleFeaturePress} />

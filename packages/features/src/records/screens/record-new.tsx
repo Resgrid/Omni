@@ -11,6 +11,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { RecordForm } from '../components/record-form';
+import { withRecordsGate } from '../components/records-gate';
 import { ContentFrame, Notice } from '../components/records-layout';
 import { useRecordsContext } from '../hooks/use-records-context';
 import { useDefinitionDisplayName } from '../lib/definition-name';
@@ -31,7 +32,7 @@ const firstParam = (value: string | string[] | undefined): string | undefined =>
  * source of what may be started here — nothing is inferred locally. The context is the one the Records home or a
  * quick-create button set on the store (else the app's records context).
  */
-export default function RecordNewScreen({ draftId: draftProp, showHeader = true }: RecordNewScreenProps) {
+function RecordNewScreen({ draftId: draftProp, showHeader = true }: RecordNewScreenProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const params = useLocalSearchParams<{ draft?: string | string[] }>();
@@ -338,3 +339,5 @@ const styles = StyleSheet.create({
   badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 4 },
   actions: { marginTop: 16 },
 });
+
+export default withRecordsGate(RecordNewScreen);

@@ -1,4 +1,4 @@
-import { FlatList, Pressable, Text, View } from '@resgrid/ui';
+import { FlatList, Pressable, readableOnSurface, Text, useResolvedColorScheme, View } from '@resgrid/ui';
 import React, { type ReactNode, useCallback } from 'react';
 import { type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 
@@ -90,16 +90,20 @@ export interface CellTextProps {
   bold?: boolean;
 }
 
-/** One line of cell text at the widget's font size. */
-export const CellText: React.FC<CellTextProps> = ({ children, fontSize, color, muted = false, bold = false }) => (
-  <Text
-    className={color ? (bold ? 'font-semibold' : undefined) : muted ? 'text-typography-500' : bold ? 'font-semibold text-typography-900' : 'text-typography-800'}
-    style={color ? { fontSize, color } : { fontSize }}
-    numberOfLines={1}
-  >
-    {children}
-  </Text>
-);
+/** One line of cell text at the widget's font size; a department's colour is adjusted until it reads on the widget. */
+export const CellText: React.FC<CellTextProps> = ({ children, fontSize, color, muted = false, bold = false }) => {
+  const scheme = useResolvedColorScheme();
+
+  return (
+    <Text
+      className={color ? (bold ? 'font-semibold' : undefined) : muted ? 'text-typography-500' : bold ? 'font-semibold text-typography-900' : 'text-typography-800'}
+      style={color ? { fontSize, color: readableOnSurface(color, scheme) } : { fontSize }}
+      numberOfLines={1}
+    >
+      {children}
+    </Text>
+  );
+};
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },

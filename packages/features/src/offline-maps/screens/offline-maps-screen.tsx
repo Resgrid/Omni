@@ -187,9 +187,6 @@ const Content: React.FC<{ controller: OfflineMapsController; state: OfflineMapsS
   return (
     <>
       <ScrollView className="flex-1 bg-background-50" contentContainerStyle={{ padding: 16 }} refreshControl={<RefreshControl refreshing={busy === 'refresh'} onRefresh={refresh} />} testID="offline-maps-screen">
-        <Heading size="xl" className="mb-2" accessibilityRole="header">
-          {t('offline_maps.title')}
-        </Heading>
         <Text className="mb-4 text-typography-600">{t('offline_maps.description')}</Text>
         <StatusCard state={state} />
         <Actions state={state} busy={busy} onDownload={download} onStop={() => controller.cancel()} onRefresh={refresh} onDelete={() => setConfirmDelete(true)} />
@@ -264,16 +261,7 @@ export function OfflineMapsScreen() {
 
   return (
     <VStack className={`w-full flex-1 self-center bg-background-50 ${isPhone ? '' : 'max-w-3xl'}`}>
-      {body ? (
-        <VStack className="p-4">
-          <Heading size="xl" className="mb-4" accessibilityRole="header">
-            {t('offline_maps.title')}
-          </Heading>
-          {body}
-        </VStack>
-      ) : controller && state ? (
-        <Content controller={controller} state={state} />
-      ) : null}
+      {body ? <VStack className="p-4">{body}</VStack> : controller && state ? <Content controller={controller} state={state} /> : null}
     </VStack>
   );
 }

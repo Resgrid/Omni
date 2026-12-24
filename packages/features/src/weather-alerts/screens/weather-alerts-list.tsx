@@ -3,7 +3,7 @@ import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { sortWeatherAlerts, useWeatherAlertsStore, type WeatherAlertSort } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { type WeatherAlertResultData } from '@resgrid/models';
-import { Button, ButtonText, FlatList, HStack, Input, InputField, InputIcon, InputSlot, Loading, Pressable, RefreshControl, Text, View, ZeroState } from '@resgrid/ui';
+import { Button, ButtonText, FlatList, HStack, Input, InputField, InputIcon, InputSlot, Loading, Pressable, RefreshControl, Text, useThemeColors, View, ZeroState } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { CloudSun, Search, Settings2, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -25,6 +25,7 @@ const SORTS: { id: WeatherAlertSort; key: string }[] = [
  * updates, and — only where the variant has `capabilities.weatherAlerts.admin` (Dispatch) — the settings entry.
  */
 export default function WeatherAlertsListScreen() {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const { admin } = useCapability('weatherAlerts');
   const alerts = useWeatherAlertsStore((state) => state.alerts);
@@ -92,7 +93,7 @@ export default function WeatherAlertsListScreen() {
               testID="weather-alerts-settings-button"
               accessibilityLabel={t('weather_alerts.settings_title')}
             >
-              <Settings2 size={18} color="#6b7280" />
+              <Settings2 size={18} color={colors.token('typography-500')} />
             </Button>
           ) : null}
         </HStack>

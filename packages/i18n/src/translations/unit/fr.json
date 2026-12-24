@@ -91,6 +91,7 @@
     "remove_failed_count": "Échec de la suppression des notifications",
     "remove_failed_one": "Échec de la suppression de la notification",
     "removed_count": "{{count}} notifications supprimées",
+    "removed_count_one": "{{count}} notification supprimée",
     "removed_one": "Notification supprimée",
     "unable_to_load": "Impossible de charger les notifications"
   },

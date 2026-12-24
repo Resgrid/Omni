@@ -396,8 +396,8 @@ function DeploymentWorkspace({ id, overrides, showHeader }: { id: string; overri
         isOpen={workspace.isDiscardAsked}
         title={t('operations.time.discardTitle')}
         message={t('operations.time.discardBody')}
-        confirmLabel={t('messages.discard')}
-        cancelLabel={t('messages.keep_editing')}
+        confirmLabel={t('unsaved_changes.discard')}
+        cancelLabel={t('unsaved_changes.keep_editing')}
         onConfirm={workspace.confirmDiscard}
         onCancel={workspace.cancelDiscard}
         destructive
