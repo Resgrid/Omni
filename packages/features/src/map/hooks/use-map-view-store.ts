@@ -11,6 +11,8 @@ import type { ToggleableMarkerKind } from '../lib/map-markers';
 export interface MapViewState {
   hiddenKinds: Partial<Record<ToggleableMarkerKind, boolean>>;
   hiddenPoiTypes: Record<string, boolean>;
+  /** Other organizations' units, members and stations on the maps of the console and wall board apps (off until asked for). */
+  showExternal: boolean;
   /** Department layer id → on/off chosen by the member (absent: the layer's `IsOnByDefault`). */
   layerToggles: Record<string, boolean>;
   /**
@@ -20,6 +22,7 @@ export interface MapViewState {
   facilityMaps: Record<string, string | null>;
   toggleKind: (kind: ToggleableMarkerKind) => void;
   togglePoiType: (layerId: string) => void;
+  toggleShowExternal: () => void;
   setLayer: (layerId: string, isOn: boolean) => void;
   /** Switches a facility map on (its default level) or off. */
   toggleFacilityMap: (key: string) => void;
@@ -31,10 +34,12 @@ export interface MapViewState {
 export const useMapViewStore = create<MapViewState>()((set) => ({
   hiddenKinds: {},
   hiddenPoiTypes: {},
+  showExternal: false,
   layerToggles: {},
   facilityMaps: {},
   toggleKind: (kind) => set((state) => ({ hiddenKinds: { ...state.hiddenKinds, [kind]: state.hiddenKinds[kind] !== true } })),
   togglePoiType: (layerId) => set((state) => ({ hiddenPoiTypes: { ...state.hiddenPoiTypes, [layerId]: state.hiddenPoiTypes[layerId] !== true } })),
+  toggleShowExternal: () => set((state) => ({ showExternal: !state.showExternal })),
   setLayer: (layerId, isOn) => set((state) => ({ layerToggles: { ...state.layerToggles, [layerId]: isOn } })),
   toggleFacilityMap: (key) =>
     set((state) => {
@@ -47,5 +52,5 @@ export const useMapViewStore = create<MapViewState>()((set) => ({
       return { facilityMaps: { ...state.facilityMaps, [key]: null } };
     }),
   setFacilityLevel: (key, levelId) => set((state) => ({ facilityMaps: { ...state.facilityMaps, [key]: levelId } })),
-  reset: () => set({ hiddenKinds: {}, hiddenPoiTypes: {}, layerToggles: {}, facilityMaps: {} }),
+  reset: () => set({ hiddenKinds: {}, hiddenPoiTypes: {}, showExternal: false, layerToggles: {}, facilityMaps: {} }),
 }));

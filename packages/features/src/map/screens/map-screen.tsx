@@ -1,5 +1,6 @@
 import { useSecurity, useTerm } from '@resgrid/auth';
 import { useCapability, useHasModule } from '@resgrid/config';
+import { hasExternal, isExternal } from '@resgrid/core/utils/external-resources';
 import { useNavigationHandoff } from '@resgrid/features/contacts';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useNavigationEtaPins } from '@resgrid/features/navigation-eta';
@@ -84,6 +85,7 @@ type MapFeatureSelection = LayerFeatureSelection & { facilityFeatureId?: string 
 const NO_LINKS: MapScreenLinks = {};
 const LAYER_ID_PREFIX = 'layer:';
 const KIND_ID_PREFIX = 'kind:';
+const EXTERNAL_ID = 'external';
 const OFFLINE_LAYERS_ID_PREFIX = 'map-screen-offline-layers';
 const PHASE_BADGE_TONE: Record<Exclude<LayerEventPhase, 'none'>, 'primary' | 'outline' | 'muted'> = { active: 'primary', upcoming: 'outline', ended: 'muted' };
 
@@ -147,6 +149,7 @@ export default function MapScreen({ links = NO_LINKS, realtime = true }: MapScre
   const live = useLiveMapPins(realtime);
   const hiddenKinds = useMapViewStore((state) => state.hiddenKinds);
   const hiddenPoiTypes = useMapViewStore((state) => state.hiddenPoiTypes);
+  const showExternal = useMapViewStore((state) => state.showExternal);
   const { layers: departmentLayers, toggleLayer } = useDepartmentLayers(mapsCapability.layers);
   // The department's custom and indoor maps the member switched on (Layers sheet), drawn under the layers and pins.
   const facility = useFacilityMaps(mapsCapability.layers);
@@ -161,14 +164,25 @@ export default function MapScreen({ links = NO_LINKS, realtime = true }: MapScre
   // Pins this member may see at all (members only with CanViewPII) — the base for focus and banners, so a link can never
   // surface a person's name — and the subset the layer toggles leave on, which the map draws.
   const permittedPins = useMemo(() => filterMarkers(live.pins, { hiddenKinds: {}, hiddenPoiTypes: {}, canViewPersonnel: canUserViewPII }), [canUserViewPII, live.pins]);
-  const visiblePins = useMemo(() => filterMarkers(permittedPins, { hiddenKinds, hiddenPoiTypes, canViewPersonnel: canUserViewPII }), [canUserViewPII, hiddenKinds, hiddenPoiTypes, permittedPins]);
-  // What the pin layer draws: navigating units carry their live ETA under their label (selection stays on visiblePins).
-  const drawnPins = useNavigationEtaPins(visiblePins);
-
   const focus = parseMapFocus(params);
   const focusKind = focus?.kind ?? null;
   const focusId = focus?.id ?? null;
   const focusPin = useMemo(() => findFocusPin(permittedPins, focusKind && focusId ? { kind: focusKind, id: focusId } : null), [focusId, focusKind, permittedPins]);
+  // A dispatcher's or wall board's map is about the department's own resources: another organization's are a Layers toggle
+  // there, off until asked for. Crews and incident commanders keep seeing everyone. The pin a link asks for is always drawn.
+  const hasConsole = useHasModule('dispatch-console');
+  const hasBoard = useHasModule('dashboard');
+  const isOverviewMap = hasConsole || hasBoard;
+  const offersExternal = isOverviewMap && hasExternal(permittedPins);
+  const hidesExternal = offersExternal && !showExternal;
+
+  const visiblePins = useMemo(
+    () => filterMarkers(permittedPins, { hiddenKinds, hiddenPoiTypes, canViewPersonnel: canUserViewPII }).filter((pin) => !hidesExternal || !isExternal(pin) || pin === focusPin),
+    [canUserViewPII, focusPin, hiddenKinds, hiddenPoiTypes, hidesExternal, permittedPins]
+  );
+
+  // What the pin layer draws: navigating units carry their live ETA under their label (selection stays on visiblePins).
+  const drawnPins = useNavigationEtaPins(visiblePins);
   const activeCallPin = useMemo(() => findEntityPin(permittedPins, 'call', activeCallId), [activeCallId, permittedPins]);
   const highlights = useMemo(() => highlightTargets(visiblePins, { activeCallId, activeUnitId: isUnitDevice ? activeUnitId : null }), [activeCallId, activeUnitId, isUnitDevice, visiblePins]);
   const highlightColors = useMemo(() => ({ activeCall: mapColors.danger, activeUnit: mapColors.primary }), [mapColors.danger, mapColors.primary]);
@@ -487,6 +501,7 @@ export default function MapScreen({ links = NO_LINKS, realtime = true }: MapScre
   const layerItems = useMemo<MapLayerToggleItem[]>(
     () => [
       ...kinds.map((kind) => ({ Id: `${KIND_ID_PREFIX}${kind}`, Name: kindLabels[kind] })),
+      ...(offersExternal ? [{ Id: EXTERNAL_ID, Name: t('map.layer_external') }] : []),
       ...poiLayers.map((layer) => ({ Id: layer.id, Name: layer.name, Color: layer.color || null })),
       ...departmentLayers.map((layer) => {
         const phase = eventPhaseAt(layer.details?.event, layersOpenedAt);
@@ -502,7 +517,7 @@ export default function MapScreen({ links = NO_LINKS, realtime = true }: MapScre
         };
       }),
     ],
-    [departmentLayers, departmentTimeZone, i18n.language, kindLabels, kinds, layersOpenedAt, poiLayers, t]
+    [departmentLayers, departmentTimeZone, i18n.language, kindLabels, kinds, layersOpenedAt, offersExternal, poiLayers, t]
   );
 
   const layerToggles = useMemo<Record<string, boolean>>(() => {
@@ -510,12 +525,14 @@ export default function MapScreen({ links = NO_LINKS, realtime = true }: MapScre
 
     for (const kind of kinds) toggles[`${KIND_ID_PREFIX}${kind}`] = hiddenKinds[kind] !== true;
 
+    toggles[EXTERNAL_ID] = showExternal;
+
     for (const layer of poiLayers) toggles[layer.id] = hiddenPoiTypes[layer.id] !== true;
 
     for (const layer of departmentLayers) toggles[`${LAYER_ID_PREFIX}${layer.id}`] = layer.isOn;
 
     return toggles;
-  }, [departmentLayers, hiddenKinds, hiddenPoiTypes, kinds, poiLayers]);
+  }, [departmentLayers, hiddenKinds, hiddenPoiTypes, kinds, poiLayers, showExternal]);
 
   const handleToggleLayer = useCallback(
     (id: string) => {
@@ -523,6 +540,8 @@ export default function MapScreen({ links = NO_LINKS, realtime = true }: MapScre
         useMapViewStore.getState().toggleKind(id.slice(KIND_ID_PREFIX.length) as ToggleableMarkerKind);
       } else if (id.startsWith(LAYER_ID_PREFIX)) {
         toggleLayer(id.slice(LAYER_ID_PREFIX.length));
+      } else if (id === EXTERNAL_ID) {
+        useMapViewStore.getState().toggleShowExternal();
       } else {
         useMapViewStore.getState().togglePoiType(id);
       }

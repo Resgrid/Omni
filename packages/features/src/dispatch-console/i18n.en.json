@@ -1,4 +1,5 @@
 {
+  "dispatch.show_external": "Show external",
   "dispatch_console.add_resources": "Add resources",
   "dispatch_console.add_resources_choose": "Choose personnel, groups, roles or units",
   "dispatch_console.add_resources_dispatch": "Dispatch added resources",

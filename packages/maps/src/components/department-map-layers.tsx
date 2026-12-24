@@ -163,6 +163,10 @@ export interface GeoJsonMapLayerProps {
   fillOpacity?: number;
   /** Name labels under point shapes (vendors, stops). */
   showLabels?: boolean;
+  /** Draw the shapes below this layer (a `MapLayerAnchor`), also when they load after what is above it. */
+  belowLayerID?: string;
+  /** The same for the name labels, which can go above content the shapes go under. */
+  labelsBelowLayerID?: string;
   /** A shape was tapped: the topmost feature, and every feature under the tap (shapes can overlap). */
   onFeaturePress?: (feature: GeoJSON.Feature, features: readonly GeoJSON.Feature[]) => void;
 }
@@ -175,7 +179,7 @@ const POINT_HITBOX = { width: 24, height: 24 };
  * labels. Each shape draws in its own colour when it has a readable one (`withResolvedFeatureColors`), else the layer's,
  * else the theme's.
  */
-export const GeoJsonMapLayer: React.FC<GeoJsonMapLayerProps> = ({ id, data, color, fillOpacity = 0.15, showLabels = false, onFeaturePress }) => {
+export const GeoJsonMapLayer: React.FC<GeoJsonMapLayerProps> = ({ id, data, color, fillOpacity = 0.15, showLabels = false, belowLayerID, labelsBelowLayerID, onFeaturePress }) => {
   const { colors } = useMapTheme();
   const base = toMapColor(color) ?? colors.primary;
   const colored = useMemo(() => withResolvedFeatureColors(data, base), [data, base]);
@@ -187,12 +191,18 @@ export const GeoJsonMapLayer: React.FC<GeoJsonMapLayerProps> = ({ id, data, colo
       hitbox={onFeaturePress ? POINT_HITBOX : undefined}
       onPress={onFeaturePress ? (event: SourcePressEvent) => (event.features[0] ? onFeaturePress(event.features[0], event.features) : undefined) : undefined}
     >
-      <FillLayer id={`${id}-fill`} filter={['==', ['geometry-type'], 'Polygon']} style={{ fillColor: FEATURE_COLOR, fillOpacity }} />
-      <LineLayer id={`${id}-line`} filter={['!=', ['geometry-type'], 'Point']} style={{ lineColor: FEATURE_COLOR, lineWidth: 2 }} />
-      <CircleLayer id={`${id}-points`} filter={['==', ['geometry-type'], 'Point']} style={{ circleRadius: 6, circleColor: FEATURE_COLOR, circleStrokeColor: colors.background, circleStrokeWidth: 1.5 }} />
+      <FillLayer id={`${id}-fill`} belowLayerID={belowLayerID} filter={['==', ['geometry-type'], 'Polygon']} style={{ fillColor: FEATURE_COLOR, fillOpacity }} />
+      <LineLayer id={`${id}-line`} belowLayerID={belowLayerID} filter={['!=', ['geometry-type'], 'Point']} style={{ lineColor: FEATURE_COLOR, lineWidth: 2 }} />
+      <CircleLayer
+        id={`${id}-points`}
+        belowLayerID={belowLayerID}
+        filter={['==', ['geometry-type'], 'Point']}
+        style={{ circleRadius: 6, circleColor: FEATURE_COLOR, circleStrokeColor: colors.background, circleStrokeWidth: 1.5 }}
+      />
       {showLabels ? (
         <SymbolLayer
           id={`${id}-labels`}
+          belowLayerID={labelsBelowLayerID}
           filter={['==', ['geometry-type'], 'Point']}
           style={{
             textField: ['to-string', ['coalesce', ['get', 'name'], ['get', 'Name'], '']],

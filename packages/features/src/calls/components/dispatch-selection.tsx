@@ -1,4 +1,5 @@
 import { useCapability } from '@resgrid/config';
+import { hasExternal, isExternal } from '@resgrid/core/utils/external-resources';
 import { boardKeyFor, personnelFullName, useDispatchBoardStore } from '@resgrid/data';
 import { isStaffingOnDuty, isStatusAvailable } from '@resgrid/features/status/lib/base-types';
 import { useTranslation } from '@resgrid/i18n';
@@ -85,7 +86,8 @@ const fromPickerSelection = (value: RecipientPickerSelection<Section>): Dispatch
  * switch. In the Dispatch app (`capabilities.calls.nearestBoard`) and once the call has a location, it is the nearest-unit
  * board as well: rows closest first by response time (Core ranks to the second), "Nearest #n" on the closest available,
  * distance and ETA, status and staffing in the department's colours, crew, stale or hidden positions, and "Run card" on
- * what the run card proposes. A department can hide each list (`lists`); with all four hidden only All Call is left.
+ * what the run card proposes. There, other organizations' (external) personnel, units and groups are listed only once
+ * picked, proposed by the run card, or with "Show external" on. A department can hide each list (`lists`); with all four hidden only All Call is left.
  */
 export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
   isOpen,
@@ -111,6 +113,8 @@ export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
   const fetchNearestBoard = useDispatchBoardStore((state) => state.fetchNearestBoard);
   const [sort, setSort] = useState<RecipientSort>('closest');
   const [availableOnly, setAvailableOnly] = useState(false);
+  const [showExternal, setShowExternal] = useState(false);
+  const offersExternal = boardEnabled && (hasExternal(recipients.units) || hasExternal(recipients.personnel) || hasExternal(recipients.groups));
 
   const latitude = callLocation?.latitude ?? null;
   const longitude = callLocation?.longitude ?? null;
@@ -128,8 +132,8 @@ export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
 
     if (!boardEnabled) return shown.map((key) => ({ key, label: t(SECTION_KEYS[key]), entries: entries[key] }));
 
-    const personRanks = rankBoardPersonnel(currentBoard);
-    const unitRanks = rankBoardUnits(currentBoard);
+    const personRanks = rankBoardPersonnel(currentBoard, showExternal);
+    const unitRanks = rankBoardUnits(currentBoard, showExternal);
     const runCardUsers = new Set(recommended?.users ?? []);
     const runCardUnits = new Set(recommended?.units ?? []);
 
@@ -164,7 +168,7 @@ export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
         ].filter((chip) => !!chip.label),
         note: entry ? noteFor(positionNote(entry)) : null,
         muted: !available,
-        hiddenUnlessPicked: availableOnly && !available,
+        hiddenUnlessPicked: (availableOnly && !available) || (!showExternal && isExternal(person) && !runCardUsers.has(person.UserId)),
       };
     });
 
@@ -192,14 +196,16 @@ export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
         chips: entry?.StatusText ? [{ label: entry.StatusText, color: entry.StatusColor }] : [],
         note: entry ? noteFor(positionNote(entry)) : null,
         muted: !available,
-        hiddenUnlessPicked: availableOnly && !available,
+        hiddenUnlessPicked: (availableOnly && !available) || (!showExternal && isExternal(unit) && !runCardUnits.has(unit.UnitId)),
       };
     });
 
-    const byKey: Record<Section, RecipientPickerEntry[]> = { ...entries, users: people, units };
+    const externalGroups = new Set(recipients.groups.filter(isExternal).map((group) => group.GroupId));
+    const groups = entries.groups.map((entry) => ({ ...entry, hiddenUnlessPicked: !showExternal && externalGroups.has(entry.id) }));
+    const byKey: Record<Section, RecipientPickerEntry[]> = { ...entries, users: people, groups, units };
 
     return shown.map((key) => ({ key, label: t(SECTION_KEYS[key]), entries: byKey[key] }));
-  }, [recipients, t, lists, boardEnabled, currentBoard, recommended, sort, availableOnly]);
+  }, [recipients, t, lists, boardEnabled, currentBoard, recommended, sort, availableOnly, showExternal]);
 
   const selection = useMemo(() => toPickerSelection(value), [value]);
 
@@ -229,6 +235,14 @@ export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
           </Text>
           <Switch value={availableOnly} onValueChange={setAvailableOnly} accessibilityLabel={t('calls.dispatch_board.available_only')} testID="dispatch-selection-available-only" />
         </View>
+        {offersExternal ? (
+          <View style={styles.filter}>
+            <Text size="sm" className="mr-2 text-typography-700">
+              {t('calls.dispatch_board.show_external')}
+            </Text>
+            <Switch value={showExternal} onValueChange={setShowExternal} accessibilityLabel={t('calls.dispatch_board.show_external')} testID="dispatch-selection-show-external" />
+          </View>
+        ) : null}
       </View>
       {hint ? (
         <Text size="xs" className="text-typography-500" testID="dispatch-selection-hint">

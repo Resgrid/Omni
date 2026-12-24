@@ -187,7 +187,14 @@ export interface ScheduledCallsWidgetSettings {
   colorDefaultHex: string;
 }
 
+/** What the whole board shows, whichever widget's settings it is changed in. */
+export interface BoardWideSettings {
+  /** Other organizations' units, personnel and stations, in the lists, counts, timers and map (off: the department's own). */
+  showExternal: boolean;
+}
+
 export interface WidgetSettings {
+  board: BoardWideSettings;
   personnel: PersonnelWidgetSettings;
   units: UnitsWidgetSettings;
   calls: CallsWidgetSettings;
@@ -206,6 +213,7 @@ export interface WidgetSettings {
 export type WidgetSettingsSection = keyof WidgetSettings;
 
 export const DEFAULT_WIDGET_SETTINGS: Readonly<WidgetSettings> = {
+  board: { showExternal: false },
   personnel: {
     showGroup: true,
     showStaffing: true,
@@ -343,6 +351,8 @@ export function normalizeWidgetSettings(raw: unknown): WidgetSettings {
   const source = isRecord(raw) ? raw : {};
   const section = (name: WidgetSettingsSection): Raw => (isRecord(source[name]) ? (source[name] as Raw) : {});
 
+  const board = mergeScalars(d.board, section('board'));
+
   const personnel = mergeScalars(d.personnel, section('personnel'));
   personnel.fontSize = fontSize(personnel.fontSize, d.personnel.fontSize);
   personnel.hideGroups = stringList(section('personnel').hideGroups);
@@ -424,7 +434,7 @@ export function normalizeWidgetSettings(raw: unknown): WidgetSettings {
     if (!HEX.test(scheduledCalls[key])) scheduledCalls[key] = d.scheduledCalls[key];
   }
 
-  return { personnel, units, calls, map, weather, notes, time, personnelStatusSummary, personnelStaffingSummary, unitsSummary, callsSummary, weatherAlerts, scheduledCalls };
+  return { board, personnel, units, calls, map, weather, notes, time, personnelStatusSummary, personnelStaffingSummary, unitsSummary, callsSummary, weatherAlerts, scheduledCalls };
 }
 
 /** Legacy BigBoard AsyncStorage stores whose column orders were the only values the widgets honoured. */

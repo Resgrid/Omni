@@ -18,6 +18,7 @@ import {
   type WriteResult,
 } from '@resgrid/data';
 import { useDepartmentConfigStore } from '@resgrid/features/department-config';
+import { NoteResultData } from '@resgrid/models';
 import { emitRealtimeEvent } from '@resgrid/realtime';
 import { useToastStore } from '@resgrid/ui';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
@@ -27,6 +28,7 @@ import { Dimensions } from 'react-native';
 
 import { activateVariant, hidden, makeCall, setRights } from '../../calls/__tests__/test-utils';
 import { ActivityPanel } from '../components/activity-panel';
+import { NotesPanel } from '../components/notes-panel';
 import { useConsoleStore } from '../hooks/use-console-store';
 import { useDashboardViewStore } from '../hooks/use-dashboard-view-store';
 import DispatchConsoleScreen from '../screens/dispatch-console';
@@ -749,5 +751,26 @@ describe('DispatchConsoleScreen unit status timers', () => {
 
     await act(() => useUnitsStore.setState({ unitInfos: [timed('1', 400), timed('2', 600), timed('3', 150)] }));
     expect(timerLines()).toEqual([expect.objectContaining({ type: 'unit', action: 'dispatch_console.unit_timer_alert', description: 'E1 · unitAlerts.inStatusFor:Responding,6m', metadata: { unitId: '1' } })]);
+  });
+});
+
+describe('NotesPanel', () => {
+  it('offers delete only on the notes the member may delete, and removes a note after confirming', async () => {
+    const deleteNote = jest.fn(async (_noteId: string) => true);
+    useNotesStore.setState({
+      notes: [
+        Object.assign(new NoteResultData(), { NoteId: 'n1', Title: 'Hydrant out', CanDelete: true }),
+        Object.assign(new NoteResultData(), { NoteId: 'n2', Title: 'Gate code', CanDelete: false }),
+        Object.assign(new NoteResultData(), { NoteId: 'n3', Title: 'Older server' }),
+      ],
+      deleteNote,
+    });
+    await render(<NotesPanel callId={null} />);
+    expect(screen.queryByTestId('note-delete-n2')).toBeNull();
+    expect(screen.queryByTestId('note-delete-n3')).toBeNull();
+    await fireEvent.press(screen.getByTestId('note-delete-n1'));
+    expect(deleteNote).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('note-delete-confirm-confirm', hidden));
+    expect(deleteNote).toHaveBeenCalledWith('n1');
   });
 });

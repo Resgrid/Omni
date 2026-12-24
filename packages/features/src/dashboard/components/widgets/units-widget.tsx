@@ -31,7 +31,8 @@ export const UnitsWidget: React.FC<WidgetProps> = ({ isEditMode, onRemove, onCon
   const title = useWidgetTitle(WidgetTypes.UNITS);
   const isDark = useColorScheme().colorScheme === 'dark';
   const { canUserCreateCalls } = useSecurity();
-  const { annotated, units, thresholds, noteRequirement, isLoading, hasError } = useUnitAlerts();
+  const { showExternal } = useWidgetSettings('board');
+  const { annotated, units, thresholds, noteRequirement, isLoading, hasError } = useUnitAlerts({ hideExternal: !showExternal });
   const settings = useWidgetSettings('units');
   const now = useNow(60000, settings.showTimestamp);
   const stale = useStale(units.length > 0, hasError);

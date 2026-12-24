@@ -1,4 +1,5 @@
 import { useNow } from '@resgrid/core/lifecycle/use-now';
+import { ownUnlessShown } from '@resgrid/core/utils/external-resources';
 import { usePersonnelStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { PersonnelInfoResultData } from '@resgrid/models';
@@ -27,9 +28,10 @@ export const PersonnelWidget: React.FC<WidgetProps> = ({ isEditMode, onRemove, o
   const isLoading = usePersonnelStore((state) => state.loading.personnel === true);
   const hasError = usePersonnelStore((state) => !!state.errors.personnel);
   const settings = useWidgetSettings('personnel');
+  const { showExternal } = useWidgetSettings('board');
   const now = useNow(60000, settings.showTimestamp);
   const stale = useStale(personnel.length > 0, hasError);
-  const rows = useMemo(() => selectPersonnelRows(personnel, settings), [personnel, settings]);
+  const rows = useMemo(() => selectPersonnelRows(ownUnlessShown(personnel, showExternal), settings), [personnel, settings, showExternal]);
   const { fontSize } = settings;
 
   const columns = useMemo<TableColumn<PersonnelInfoResultData>[]>(() => {

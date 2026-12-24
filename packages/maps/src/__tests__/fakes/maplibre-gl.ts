@@ -84,7 +84,9 @@ export class FakeMap extends Emitter {
   addLayer(spec: any, beforeId?: string): void {
     if (spec.source && !this.sources.has(spec.source)) throw new Error(`Source ${spec.source} missing`);
     mockCalls.addLayer.push({ id: spec.id, spec, beforeId });
-    this.layers.push(spec);
+    const index = beforeId ? this.layers.findIndex((layer) => layer.id === beforeId) : -1;
+    // As the renderer does: under the named layer, else on top.
+    this.layers.splice(index >= 0 ? index : this.layers.length, 0, spec);
   }
   getLayer(id: string): any {
     return this.layers.find((layer) => layer.id === id);

@@ -1,4 +1,5 @@
 import { useNow } from '@resgrid/core/lifecycle/use-now';
+import { ownUnlessShown } from '@resgrid/core/utils/external-resources';
 import { useUnitsStore, useUnitStatusAlertsStore } from '@resgrid/data';
 import { useDepartmentConfigStore } from '@resgrid/features/department-config';
 import type { UnitStatusThresholdData } from '@resgrid/models';
@@ -36,14 +37,20 @@ export function useUnitAlertThresholds(): UnitAlertsThresholds {
 export interface UnitAlertsView extends UnitAlertsThresholds {
   /** Every unit with its alert and acknowledgement, in server order (sort with `compareAnnotatedUnits`). */
   annotated: AnnotatedUnit[];
-  units: BoardUnit[];
+  units: readonly BoardUnit[];
   isLoading: boolean;
   hasError: boolean;
 }
 
+export interface UnitAlertsOptions {
+  /** Leaves out other organizations' units: nobody here contacts them about their status. */
+  hideExternal?: boolean;
+}
+
 /** The department's units annotated with time-in-status alerts and acknowledgements, evaluated against one instant. */
-export function useUnitAlerts(): UnitAlertsView {
-  const units = useUnitsStore((state) => state.unitInfos);
+export function useUnitAlerts({ hideExternal = false }: UnitAlertsOptions = {}): UnitAlertsView {
+  const allUnits = useUnitsStore((state) => state.unitInfos);
+  const units = useMemo(() => ownUnlessShown(allUnits, !hideExternal), [allUnits, hideExternal]);
   const isLoading = useUnitsStore((state) => state.loading.unitInfos === true);
   const hasError = useUnitsStore((state) => !!state.errors.unitInfos);
   const acknowledgements = useUnitStatusAlertsStore((state) => state.acknowledgements);

@@ -1,3 +1,4 @@
+import { ownUnlessShown } from '@resgrid/core/utils/external-resources';
 import { useUnitsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { View } from '@resgrid/ui';
@@ -24,7 +25,8 @@ export const UnitsSummaryWidget: React.FC<WidgetProps> = ({ isEditMode, onRemove
   const isLoading = useUnitsStore((state) => state.loading.unitInfos === true);
   const hasError = useUnitsStore((state) => !!state.errors.unitInfos);
   const settings = useWidgetSettings('unitsSummary');
-  const summary = useMemo(() => summarizeUnits(units), [units]);
+  const { showExternal } = useWidgetSettings('board');
+  const summary = useMemo(() => summarizeUnits(ownUnlessShown(units, showExternal)), [showExternal, units]);
   const stale = useStale(units.length > 0, hasError);
 
   return (

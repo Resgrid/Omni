@@ -3,12 +3,13 @@ import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 import { useNotesStore } from '@resgrid/data';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
-import { HtmlRenderer, Loading, ScreenHeader, ScrollView, Text, View, ZeroState } from '@resgrid/ui';
+import { HtmlRenderer, Loading, Pressable, ScreenHeader, ScrollView, Text, useThemeColors, View, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
-import { StickyNote } from 'lucide-react-native';
+import { StickyNote, Trash2 } from 'lucide-react-native';
 import React, { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { canDeleteNote, useDeleteNote } from '../hooks/use-delete-note';
 import { noteRoutes } from '../routes';
 
 export interface NoteDetailScreenProps {
@@ -21,6 +22,7 @@ export interface NoteDetailScreenProps {
  */
 export default function NoteDetailScreen({ noteId: noteIdProp }: NoteDetailScreenProps) {
   const { t } = useTranslation();
+  const colors = useThemeColors();
   const timeZone = useDepartmentTimeZone();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const rawId = noteIdProp ?? (Array.isArray(params.id) ? params.id[0] : params.id);
@@ -28,19 +30,20 @@ export default function NoteDetailScreen({ noteId: noteIdProp }: NoteDetailScree
   const note = useNotesStore((state) => (noteId ? state.notes.find((item) => item.NoteId === noteId) : undefined));
   const isLoading = useNotesStore((state) => state.loading.notes === true);
   const hasNote = note !== undefined;
+  const back = () => (router.canGoBack() ? router.back() : router.replace(noteRoutes.noteList()));
+  const deletion = useDeleteNote(back);
+  const isRemoving = noteId !== null && deletion.removingId === noteId;
 
   // Opened from a link, or before the list loaded on this device: there is no single-note read, so load the list.
   useEffect(() => {
-    if (noteId && !hasNote) void useNotesStore.getState().fetchNotes();
-  }, [noteId, hasNote]);
-
-  const back = () => (router.canGoBack() ? router.back() : router.replace(noteRoutes.noteList()));
+    if (noteId && !hasNote && !isRemoving) void useNotesStore.getState().fetchNotes();
+  }, [noteId, hasNote, isRemoving]);
 
   if (!note) {
     return (
       <View className="flex-1 bg-background-50" testID="note-detail-screen">
         <ScreenHeader title={t('notes.details.title')} onBack={back} />
-        {isLoading && noteId ? (
+        {(isLoading && noteId) || isRemoving ? (
           <Loading />
         ) : (
           <ZeroState icon={StickyNote} heading={t('notes.not_found')} onRetry={noteId ? () => useNotesStore.getState().fetchNotes({ bypassCache: true }) : undefined} testID="note-detail-missing" />
@@ -54,7 +57,19 @@ export default function NoteDetailScreen({ noteId: noteIdProp }: NoteDetailScree
 
   return (
     <View className="flex-1 bg-background-50" testID="note-detail-screen">
-      <ScreenHeader title={note.Title} onBack={back} />
+      <ScreenHeader
+        title={note.Title}
+        onBack={back}
+        right={
+          canDeleteNote(note) ? (
+            <Pressable onPress={() => deletion.requestDelete(note)} accessibilityRole="button" accessibilityLabel={t('notes.delete_note')} hitSlop={8} className="p-2.5" testID="note-detail-delete">
+              <View>
+                <Trash2 size={20} color={colors.error} />
+              </View>
+            </Pressable>
+          ) : undefined
+        }
+      />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View className="rounded-xl border border-outline-200 bg-background-0 p-4">
           <Text className="text-lg font-bold text-typography-900" accessibilityRole="header">
@@ -78,6 +93,7 @@ export default function NoteDetailScreen({ noteId: noteIdProp }: NoteDetailScree
           ) : null}
         </View>
       </ScrollView>
+      {deletion.dialog}
     </View>
   );
 }

@@ -11,8 +11,8 @@ export interface MapLayersControlProps {
   /** The department layers the map draws (`useDepartmentLayers`). */
   departmentLayers: readonly DepartmentMapLayer[];
   onToggleLayer: (layerId: string) => void;
-  /** The facility maps the map draws (`useFacilityMaps`). */
-  facility: FacilityMapsState;
+  /** The facility maps the map draws (`useFacilityMaps`); omit on a map that chooses them elsewhere (the location picker). */
+  facility?: FacilityMapsState;
   side?: 'left' | 'right';
   bottomOffset?: number;
   testID?: string;
@@ -31,7 +31,7 @@ export const MapLayersControl: React.FC<MapLayersControlProps> = ({ departmentLa
   return (
     <>
       <MapLayersButton side={side} bottomOffset={bottomOffset} onPress={() => setIsOpen(true)} testID={`${testID}-button`} />
-      <MapLayersSheet isOpen={isOpen} onClose={() => setIsOpen(false)} layers={layers} toggles={toggles} onToggle={onToggleLayer} facilityMaps={facilitySheetSection(facility, t)} />
+      <MapLayersSheet isOpen={isOpen} onClose={() => setIsOpen(false)} layers={layers} toggles={toggles} onToggle={onToggleLayer} facilityMaps={facility ? facilitySheetSection(facility, t) : undefined} />
     </>
   );
 };

@@ -16,6 +16,7 @@ import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useConsoleStore } from '../hooks/use-console-store';
+import { useDashboardViewStore } from '../hooks/use-dashboard-view-store';
 import type { ActivityLogEntry, ConsoleTab, RadioLogEntry } from '../lib/console-types';
 import { ActionsPanel, type ConsoleActionHandlers } from './actions-panel';
 import { PanelFrame } from './panel-frame';
@@ -140,7 +141,8 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ selectedCall, call
   const radioLog = useConsoleStore((state) => state.radioLog);
   const statusesByCall = useCheckInTimersStore((state) => state.statusesByCall);
   const weatherAlerts = useWeatherAlertsStore((state) => state.alerts);
-  const { annotated } = useUnitAlerts();
+  const showExternal = useDashboardViewStore((state) => state.showExternal);
+  const { annotated } = useUnitAlerts({ hideExternal: !showExternal });
   const unitTimers = useMemo(() => summarizeUnitAlerts(annotated), [annotated]);
   const callId = selectedCall?.CallId ?? null;
 
@@ -204,7 +206,7 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ selectedCall, call
       case 'unit-timers':
         return (
           <View style={styles.timers} testID="console-unit-timers">
-            <UnitAlertList onOpenUnit={handlers.onViewUnit} />
+            <UnitAlertList onOpenUnit={handlers.onViewUnit} hideExternal={!showExternal} />
           </View>
         );
       case 'weather':

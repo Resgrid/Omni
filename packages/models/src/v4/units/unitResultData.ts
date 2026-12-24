@@ -9,6 +9,8 @@ export class UnitResultData {
   public CustomStatusSetId: string = '';
   public GroupId: string = '';
   public GroupName: string = '';
+  /** Belongs to another organization (its group, or one above it, is external); see core `external-resources`. Undefined from older servers. */
+  public IsExternal?: boolean;
   public Vin: string = '';
   public PlateNumber: string = '';
   public FourWheelDrive: boolean = false;

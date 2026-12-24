@@ -612,6 +612,7 @@
       "ranked_from_location": "مرتبة حسب زمن الاستجابة إلى موقع البلاغ.",
       "run_card_pick": "خطة الاستجابة",
       "set_location_to_rank": "حدد موقع البلاغ لمعرفة الأقرب.",
+      "show_external": "إظهار الخارجية",
       "sort_closest": "الأقرب",
       "sort_name": "الاسم"
     },
@@ -1863,6 +1864,7 @@
     "call_set_as_current": "تم تعيين المكالمة كمكالمة حالية",
     "failed_to_open_maps": "فشل في فتح تطبيق الخرائط",
     "failed_to_set_current_call": "فشل في تعيين المكالمة كمكالمة حالية",
+    "layer_external": "الموارد الخارجية",
     "no_location_for_routing": "لا توجد بيانات موقع متاحة للتوجيه",
     "pin_address": "العنوان",
     "pin_color": "لون الدبوس",
@@ -2200,7 +2202,10 @@
     "title": "الملاحظات",
     "all_categories": "All",
     "open_hint": "Opens the note",
-    "not_found": "لم يتم العثور على الملاحظة"
+    "not_found": "لم يتم العثور على الملاحظة",
+    "delete_note": "حذف الملاحظة",
+    "delete_success": "تم حذف الملاحظة",
+    "delete_error": "تعذر حذف الملاحظة. يرجى المحاولة مرة أخرى."
   },
   "notifications": {
     "inbox_unavailable": "صندوق وارد الإشعارات غير متاح هنا.",
@@ -4189,6 +4194,8 @@
     "descending": "تنازلي",
     "dispatched": "تم الإرسال",
     "display_options": "خيارات العرض",
+    "external_resources": "الموارد الخارجية",
+    "external_resources_hint": "وحدات وأفراد ومحطات المنظمات الأخرى. ينطبق على كل عناصر هذه اللوحة.",
     "filter_clear": "مسح ({{count}})",
     "filter_groups": "المجموعات",
     "filter_help_select": "حدد المجموعات أو الوحدات لعرض المكالمات المجدولة التي تتضمنها فقط. اتركه فارغًا لعرض الكل.",
@@ -4216,6 +4223,7 @@
     "severity_levels": "مستويات الخطورة",
     "show_area": "عرض المنطقة",
     "show_calls": "عرض المكالمات",
+    "show_external": "إظهار الموارد الخارجية",
     "show_linked_calls": "عرض المكالمات المرتبطة",
     "show_expiry": "عرض وقت الانتهاء",
     "show_headline": "عرض العنوان",
@@ -4535,6 +4543,7 @@
     "search_calls_placeholder": "بحث عن مكالمات...",
     "select_items_for_actions": "حدد مكالمة أو وحدة أو موظف لتفعيل الإجراءات السياقية",
     "set_status": "تعيين الحالة",
+    "show_external": "إظهار الخارجية",
     "showing_all_data": "عرض جميع البيانات",
     "signalr_connected": "متصل",
     "signalr_update": "تحديث في الوقت الفعلي",

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import React from 'react';
 import { Pressable, Text } from 'react-native';
 
+import { GeoJsonMapLayer } from '../components/department-map-layers';
 import { FullScreenLocationPicker, useLocationPickerContext } from '../components/full-screen-location-picker';
 import { LocationPicker } from '../components/location-picker';
 import { MapLayersSheet } from '../components/map-controls';
@@ -310,5 +311,50 @@ describe('facility maps', () => {
     } finally {
       now.mockRestore();
     }
+  });
+
+  it('draws shapes in the location picker that leave every tap to the map, and floats controls over it', async () => {
+    const onLocationChange = jest.fn();
+
+    const square: GeoJSON.FeatureCollection = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [4, 51],
+                [5, 51],
+                [5, 52],
+                [4, 51],
+              ],
+            ],
+          },
+          properties: {},
+        },
+      ],
+    };
+
+    await renderWithProvider(
+      <FullScreenLocationPicker
+        isOpen={true}
+        initialLocation={{ latitude: 51.2, longitude: 4.4 }}
+        onLocationSelected={jest.fn()}
+        onLocationChange={onLocationChange}
+        onClose={jest.fn()}
+        overlay={<GeoJsonMapLayer id="dept" data={square} belowLayerID="anchor" />}
+        controls={<Text testID="layers-control">layers</Text>}
+        reverseGeocode={false}
+      />
+    );
+    expect(screen.getByTestId('layers-control')).toBeTruthy();
+    // The native map gives a tap to a source only when it has a press handler.
+    expect(screen.getByTestId('mlrn-source-dept-source').props.onPress).toBeUndefined();
+    expect(screen.getByTestId('mlrn-layer-dept-fill').props.beforeId).toBe('anchor');
+
+    await act(() => screen.getByTestId('full-screen-location-picker-map').props.onPress({ nativeEvent: { lngLat: [4.6, 51.4], point: [1, 1] } }));
+    expect(onLocationChange).toHaveBeenLastCalledWith({ latitude: 51.4, longitude: 4.6 });
   });
 });

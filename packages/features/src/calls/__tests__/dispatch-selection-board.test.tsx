@@ -11,8 +11,7 @@ import { activateVariant, hidden, setRights } from './test-utils';
 
 const CALL = { latitude: 51.05, longitude: 3.72 };
 
-// SAFETY: the picker reads only these fields of the new-call recipients.
-const recipients = {
+const recipientRows = {
   personnel: [
     { UserId: 'busy', FirstName: 'Bo', LastName: 'Busy', GroupName: 'Gent', Status: 'Responding', StatusBaseType: 2, Roles: [] },
     { UserId: 'free', FirstName: 'Fay', LastName: 'Free', GroupName: 'Gent', Status: 'Available', StatusBaseType: 0, Roles: ['Medic'] },
@@ -25,7 +24,10 @@ const recipients = {
     { UnitId: '1', Name: 'ZW Gavere', Type: 'ZW 112', GroupName: 'Gavere' },
     { UnitId: '9', Name: 'Out of scope', Type: 'ZW 112', GroupName: 'Elsewhere' },
   ],
-} as never;
+};
+
+// SAFETY: the picker reads only these fields of the new-call recipients.
+const recipients = recipientRows as never;
 
 const unit = (overrides: Partial<NearestUnitResult>): NearestUnitResult => ({
   UnitId: 1,
@@ -144,5 +146,57 @@ describe('dispatch picker with the nearest-unit board (Dispatch)', () => {
     expect(mockFetchNearestBoard).not.toHaveBeenCalled();
     expect(screen.queryByTestId('dispatch-selection-board', hidden)).toBeNull();
     expect(screen.queryByTestId('dispatch-option-units-1-metric', hidden)).toBeNull();
+  });
+
+  describe('with external resources', () => {
+    // The nearest unit (Gavere), Fay and one group belong to another organization.
+    // SAFETY: the picker reads only these fields of the new-call recipients.
+    const mixed = {
+      ...recipientRows,
+      personnel: recipientRows.personnel.map((person) => ({ ...person, IsExternal: person.UserId === 'free' })),
+      groups: [
+        { GroupId: '10', Name: 'Gent' },
+        { GroupId: '20', Name: 'Partners', IsExternal: true },
+      ],
+      units: recipientRows.units.map((unitRow) => ({ ...unitRow, IsExternal: unitRow.UnitId === '1' })),
+    } as never;
+
+    beforeEach(() => useDispatchBoardStore.setState({ board: { ...board, Units: board.Units.map((row) => ({ ...row, IsExternal: row.UnitId === 1 })) } }));
+
+    it('lists the own ones, with "Nearest #1" on the closest of those, until external ones are shown', async () => {
+      await open({ recipients: mixed });
+
+      expect(rowOrder('units')).toEqual(['4', '7', '9']);
+      expect(rowOrder('users')).toEqual(['busy']);
+      expect(screen.queryByTestId('dispatch-option-groups-20', hidden)).toBeNull();
+      expect(screen.getByTestId('dispatch-option-units-4-badge-nearest', hidden)).toBeTruthy();
+
+      await fireEvent(screen.getByTestId('dispatch-selection-show-external', hidden), 'valueChange', true);
+
+      expect(rowOrder('units')).toEqual(['1', '4', '7', '9']);
+      expect(rowOrder('users')).toHaveLength(2);
+      expect(screen.getByTestId('dispatch-option-groups-20', hidden)).toBeTruthy();
+    });
+
+    it('lists an external unit the run card proposes, and one already picked', async () => {
+      const { unmount } = await open({ recipients: mixed, recommended: { units: ['1'], users: [] } });
+
+      expect(screen.getByTestId('dispatch-option-units-1-badge-runCard', hidden)).toBeTruthy();
+      await unmount();
+
+      await open({ recipients: mixed, value: { ...EMPTY_DISPATCH_SELECTION, units: ['1'] } });
+      expect(rowOrder('units')).toContain('1');
+    });
+
+    it('has no switch without external resources, and lists everyone in apps without the board', async () => {
+      const { unmount } = await open();
+
+      expect(screen.queryByTestId('dispatch-selection-show-external', hidden)).toBeNull();
+      await unmount();
+
+      activateVariant('responder');
+      await open({ recipients: mixed });
+      expect(rowOrder('units')).toHaveLength(4);
+    });
   });
 });

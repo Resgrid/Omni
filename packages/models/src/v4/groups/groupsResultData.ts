@@ -14,4 +14,6 @@ export class GroupResultData {
   /** The boundary's colour (hex) as the department set it up. */
   public GeofenceColor?: string | null = null;
   public ParentGroupId?: string | null;
+  /** Another organization's group, set on it or on a group above it; undefined from older servers. */
+  public IsExternal?: boolean;
 }

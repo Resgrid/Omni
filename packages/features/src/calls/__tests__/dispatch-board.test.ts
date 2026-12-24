@@ -71,6 +71,32 @@ describe('dispatch board helpers', () => {
     expect(ranks.get('4')?.index).toBe(3);
   });
 
+  it('gives a hidden external unit no nearest rank, so the closest own one is number 1', () => {
+    const units = board([unit({ UnitId: 1, DistanceMeters: 500, IsExternal: true }), unit({ UnitId: 2, DistanceMeters: 800 })]);
+    const own = rankBoardUnits(units, false);
+
+    expect(own.get('1')?.nearestRank).toBeNull();
+    expect(own.get('2')?.nearestRank).toBe(1);
+    expect(rankBoardUnits(units, true).get('1')?.nearestRank).toBe(1);
+  });
+
+  it("leaves other organizations' units, people and boundaries off the call location map", () => {
+    const overlay = buildDispatchMapOverlay(
+      board(
+        [unit({ UnitId: 1, Latitude: 39.51, Longitude: -119.79, DistanceMeters: 500, IsExternal: true }), unit({ UnitId: 2, Latitude: 39.52, Longitude: -119.79, DistanceMeters: 800 })],
+        [person({ UserId: 'partner', IsExternal: true })]
+      ),
+      [
+        { GroupId: '1', Name: 'Own', Geofence: SOUTH, GeofenceColor: null },
+        { GroupId: '2', Name: 'Partner', Geofence: SOUTH, GeofenceColor: null, IsExternal: true },
+      ]
+    );
+
+    expect(overlay?.unitCount).toBe(1);
+    expect(overlay?.personCount).toBe(0);
+    expect(overlay?.boundaries.features).toHaveLength(1);
+  });
+
   it('orders the rows the board lists first, in its order, then the rest by name', () => {
     const ranks = rankBoardUnits(board([unit({ UnitId: 2, DistanceMeters: 100 }), unit({ UnitId: 1, DistanceMeters: 900, IsAvailable: false })]));
 

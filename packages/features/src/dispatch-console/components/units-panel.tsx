@@ -74,6 +74,7 @@ export const UnitsPanel: React.FC<UnitsPanelProps> = ({ callFilter, onSelectUnit
   const units = useUnitsStore((state) => state.unitInfos);
   const isLoading = useUnitsStore((state) => state.loading.unitInfos === true);
   const availableOnly = useDashboardViewStore((state) => state.availableOnly);
+  const showExternal = useDashboardViewStore((state) => state.showExternal);
   const selectedUnitId = useConsoleStore((state) => state.selectedUnitId);
   const isSelectionMode = useConsoleStore((state) => state.isSelectionMode);
   const selectedUnitIds = useConsoleStore((state) => state.selectedUnitIds);
@@ -83,7 +84,7 @@ export const UnitsPanel: React.FC<UnitsPanelProps> = ({ callFilter, onSelectUnit
   const callsById = useMemo(() => indexCallsById(calls), [calls]);
   const [query, setQuery] = usePanelQuery('units');
 
-  const visible = useMemo(() => filterConsoleUnits(units, { query, availableOnly, callFilter }), [availableOnly, callFilter, query, units]);
+  const visible = useMemo(() => filterConsoleUnits(units, { query, availableOnly, showExternal, callFilter }), [availableOnly, callFilter, query, showExternal, units]);
   const selectedSet = useMemo(() => new Set(selectedUnitIds), [selectedUnitIds]);
   const availableCount = useMemo(() => visible.filter(isUnitAvailable).length, [visible]);
   const visibleIds = useMemo(() => visible.map((unit) => unit.UnitId), [visible]);

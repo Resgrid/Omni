@@ -38,6 +38,8 @@ export interface FullScreenLocationPickerProps {
   onLocationSelected: (location: PickedLocation) => void;
   onClose: () => void;
   overlay?: ReactNode;
+  /** Floating buttons over the map, clear of the footer (the department layers' button and sheet). */
+  controls?: ReactNode;
   /** Above the address in the footer (the call form's facility map chooser); rendered inside the picker's context. */
   toolbar?: ReactNode;
   /** Shown instead of the address (a picked room's name). */
@@ -60,6 +62,7 @@ export const FullScreenLocationPicker: React.FC<FullScreenLocationPickerProps> =
   onLocationSelected,
   onClose,
   overlay,
+  controls,
   toolbar,
   selectionLabel = null,
   onLocationChange,
@@ -142,21 +145,24 @@ export const FullScreenLocationPicker: React.FC<FullScreenLocationPickerProps> =
     <MapModal visible={isOpen} onRequestClose={onClose} animationType="slide" presentationStyle="fullScreen" statusBarTranslucent={true} testID="full-screen-location-picker">
       <LocationPickerContext.Provider value={context}>
         <View style={StyleSheet.flatten([styles.container, { backgroundColor: colors.background }])}>
-          <MapView style={styles.map} onPress={handlePress} compassEnabled={true} testID="full-screen-location-picker-map">
-            <Camera
-              ref={cameraRef}
-              defaultSettings={{ centerCoordinate: location ? [location.longitude, location.latitude] : [center.longitude, center.latitude], zoomLevel: location ? 15 : center.zoomLevel }}
-              centerCoordinate={location ? [location.longitude, location.latitude] : undefined}
-              animationMode="easeTo"
-              animationDuration={600}
-            />
-            {overlay}
-            {location ? (
-              <MarkerView id="picked-location" coordinate={[location.longitude, location.latitude]} anchor={{ x: 0.5, y: 1 }}>
-                <PickerPin />
-              </MarkerView>
-            ) : null}
-          </MapView>
+          <View style={styles.map}>
+            <MapView style={styles.map} onPress={handlePress} compassEnabled={true} testID="full-screen-location-picker-map">
+              <Camera
+                ref={cameraRef}
+                defaultSettings={{ centerCoordinate: location ? [location.longitude, location.latitude] : [center.longitude, center.latitude], zoomLevel: location ? 15 : center.zoomLevel }}
+                centerCoordinate={location ? [location.longitude, location.latitude] : undefined}
+                animationMode="easeTo"
+                animationDuration={600}
+              />
+              {overlay}
+              {location ? (
+                <MarkerView id="picked-location" coordinate={[location.longitude, location.latitude]} anchor={{ x: 0.5, y: 1 }}>
+                  <PickerPin />
+                </MarkerView>
+              ) : null}
+            </MapView>
+            {controls}
+          </View>
           <View style={StyleSheet.flatten([styles.header, { paddingTop: insets.top + 8, backgroundColor: colors.background }])}>
             <SheetHeader title={title ?? t('calls.select_location')} onClose={onClose} closeLabel={t('common.close')} testID="full-screen-location-picker" />
           </View>

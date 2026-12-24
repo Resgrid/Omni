@@ -138,6 +138,32 @@ describe('MapScreen pins and live refresh', () => {
     expect(markedPin()).toContain('pii:false');
   });
 
+  it("leaves other organizations' pins off a dispatcher's map until the Layers sheet shows them", async () => {
+    useMapMarkersStore.setState({ markers: [...PINS, pin('u8', 1, { Title: 'Partner 8', IsExternal: true }), pin('s9', 2, { Title: 'Partner post', IsExternal: true })] });
+    const { unmount } = await renderMap();
+
+    expect(screen.getByTestId('pin-u7')).toBeTruthy();
+    expect(screen.queryByTestId('pin-u8')).toBeNull();
+    expect(screen.queryByTestId('pin-s9')).toBeNull();
+
+    await act(() => useMapViewStore.getState().toggleShowExternal());
+    expect(screen.getByTestId('pin-u8')).toBeTruthy();
+    await act(() => useMapViewStore.getState().toggleShowExternal());
+    await unmount();
+
+    // A link to one external unit draws that one; crews and incident commanders see everyone.
+    jest.mocked(useLocalSearchParams).mockReturnValue({ unitId: '8' });
+    const focused = await renderMap();
+
+    expect(screen.getByTestId('pin-u8')).toBeTruthy();
+    expect(screen.queryByTestId('pin-s9')).toBeNull();
+    await focused.unmount();
+
+    jest.mocked(useLocalSearchParams).mockReturnValue({});
+    await renderMap({ variant: 'ic' });
+    expect(screen.getByTestId('pin-u8')).toBeTruthy();
+  });
+
   it('opens on the department centre from the map data on a console', async () => {
     await renderMap();
     expect(screen.getByTestId('mock-camera')).toHaveTextContent('-105,40@12');

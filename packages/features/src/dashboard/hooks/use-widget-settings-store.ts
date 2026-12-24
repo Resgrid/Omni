@@ -17,6 +17,7 @@ export const WIDGET_SETTINGS_STORE_NAME = 'widget-settings';
 const SETTINGS_VERSION = 1;
 
 const pickSettings = (state: WidgetSettings): WidgetSettings => ({
+  board: state.board,
   personnel: state.personnel,
   units: state.units,
   calls: state.calls,

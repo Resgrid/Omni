@@ -23,6 +23,8 @@ export interface NearestUnitResult {
   UnitType?: string | null;
   DepartmentGroupId?: number | null;
   GroupName?: string | null;
+  /** Another organization's resource; undefined from older servers. */
+  IsExternal?: boolean;
   StatusText?: string | null;
   /** The status's colour as the department set it up (hex); null when it has none. */
   StatusColor?: string | null;
@@ -56,6 +58,8 @@ export interface NearestPersonnelResult {
   Name: string;
   DepartmentGroupId?: number | null;
   GroupName?: string | null;
+  /** Another organization's resource; undefined from older servers. */
+  IsExternal?: boolean;
   /** The unit the person is assigned to right now. */
   UnitId?: number | null;
   UnitName?: string | null;

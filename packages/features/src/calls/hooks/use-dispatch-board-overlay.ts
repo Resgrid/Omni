@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react';
 
 import { buildDispatchMapOverlay, type DispatchMapOverlay } from '../lib/dispatch-board';
 
-type BoundaryGroup = { GroupId: string; Name: string; Geofence?: string | null; GeofenceColor?: string | null };
+type BoundaryGroup = { GroupId: string; Name: string; Geofence?: string | null; GeofenceColor?: string | null; IsExternal?: boolean };
 
 /**
  * The nearest-unit board as map data for a call location (Dispatch baseline `useDispatchMapOverlay`): the available
