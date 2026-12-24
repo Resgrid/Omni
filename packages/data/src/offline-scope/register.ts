@@ -1,6 +1,7 @@
 import type { VariantManifest } from '@resgrid/config';
 import { type HydrationStep, type OutboxHandler, registerOutboxHandler } from '@resgrid/offline';
 
+import { announcementAcknowledgeHandler } from '../announcements';
 import { useCalendarStore } from '../calendar/calendar-store';
 import { callCreateHandler } from '../calls/call-create-handler';
 import { callFileUploadHandler, callNoteAddHandler } from '../calls/call-write-handlers';
@@ -70,6 +71,8 @@ const HANDLERS: Record<DataOutboxType, OutboxHandler[]> = {
   'tasks.write': [taskCreateHandler, taskStepHandler, taskCommentHandler] as OutboxHandler[],
   // Workforce Pro shift log entries (encrypted, ordered per log). SAFETY: as above.
   'shiftLogs.entry.add': [shiftLogEntryHandler as OutboxHandler],
+  // Closing a department announcement, in every app. SAFETY: as above.
+  'announcements.acknowledge': [announcementAcknowledgeHandler as OutboxHandler],
   ic: incidentCommandHandlers as unknown as OutboxHandler[],
 };
 

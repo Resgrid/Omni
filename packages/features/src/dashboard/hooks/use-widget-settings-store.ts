@@ -60,5 +60,11 @@ export const useWidgetSettingsStore = create<WidgetSettingsState>()(
 
 registerDashboardStore(WIDGET_SETTINGS_STORE_NAME, useWidgetSettingsStore);
 
+/** Switches a department layer on or off on the board's map. */
+export const setBoardLayer = (layerId: string, isOn: boolean): void => {
+  const { map, updateSettings } = useWidgetSettingsStore.getState();
+  updateSettings('map', { layerToggles: { ...map.layerToggles, [layerId]: isOn } });
+};
+
 /** One widget type's settings (stable reference until that section changes). */
 export const useWidgetSettings = <S extends WidgetSettingsSection>(section: S): WidgetSettings[S] => useWidgetSettingsStore((state) => state[section]);

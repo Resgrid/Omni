@@ -13,6 +13,7 @@ export const icResources: NamespaceResources = {
     es: () => import('../translations/ic/es.json'),
     fr: () => import('../translations/ic/fr.json'),
     it: () => import('../translations/ic/it.json'),
+    nl: () => import('../translations/ic/nl.json'),
     pl: () => import('../translations/ic/pl.json'),
     sv: () => import('../translations/ic/sv.json'),
     uk: () => import('../translations/ic/uk.json'),

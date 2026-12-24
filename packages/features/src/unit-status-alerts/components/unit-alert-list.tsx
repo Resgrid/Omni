@@ -1,5 +1,6 @@
 import { useSecurity } from '@resgrid/auth';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { HStack, Pressable, ScrollView, Spinner, Text, TypeIcon, View, VStack } from '@resgrid/ui';
 import { BellOff, ChevronDown, ChevronRight, CircleCheck, ExternalLink, TriangleAlert } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
@@ -50,7 +51,7 @@ export const UnitAlertList: React.FC<UnitAlertListProps> = ({ isEditMode = false
     const isMuted = acknowledgementState === 'muted';
     const isAcknowledged = acknowledgementState === 'acknowledged';
     const colors = annotatedColors(alert.level, acknowledgementState, isDark);
-    const detail = [unit.CurrentStatus || t('common.unknown'), unit.GroupName].filter((part) => !!part).join(' · ');
+    const detail = [builtInName(unit.CurrentStatus) || t('common.unknown'), unit.GroupName].filter((part) => !!part).join(' · ');
     const seenBy = acknowledgement?.AcknowledgedByName ? t('unitAlerts.acknowledgedBy', { name: acknowledgement.AcknowledgedByName }) : t('unitAlerts.acknowledged');
     const Icon = isMuted ? BellOff : isAcknowledged ? CircleCheck : TriangleAlert;
 

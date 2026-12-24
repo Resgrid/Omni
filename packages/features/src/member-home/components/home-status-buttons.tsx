@@ -1,6 +1,7 @@
 import { usePersonnelStore } from '@resgrid/data';
 import { getOfferedStatuses, HoldToConfirmButton, readableColors, toOptionId } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import type { StatusesResultData } from '@resgrid/models';
 import { Button, Loading, Pressable, Text, touchHitSlop, useToast, VStack } from '@resgrid/ui';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -30,12 +31,12 @@ const StatusButton: React.FC<StatusButtonProps> = React.memo(({ status, isCurren
   const { t } = useTranslation();
   const { backgroundColor, textColor } = readableColors(status.BColor);
   const id = toOptionId(status.Id);
-  const accessibilityLabel = isCurrent ? `${status.Text}, ${t('status.current')}` : status.Text;
+  const accessibilityLabel = isCurrent ? `${builtInName(status.Text)}, ${t('status.current')}` : builtInName(status.Text);
 
   // Plain Text: the hold button is not a gluestack Button, so ButtonText has no style context there.
   const label = (
     <Text className="text-lg font-semibold" style={StyleSheet.flatten([styles.label, { color: textColor }])}>
-      {status.Text}
+      {builtInName(status.Text)}
     </Text>
   );
 

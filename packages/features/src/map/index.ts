@@ -30,9 +30,9 @@ export { ActiveRouteOverlay, type ActiveRouteOverlayProps, activeRouteShapes } f
 export { MapHighlights, type MapHighlightsProps } from './components/map-highlights';
 export { type MapPinAction, MapPinDetails, type MapPinDetailsProps, MapPinPanel, type MapPinPanelProps } from './components/map-pin-details';
 export { type ActiveRouteOverlayData, useActiveRouteOverlay } from './hooks/use-active-route-overlay';
-export { ACTIVE_LAYERS_REFRESH_MS, type DepartmentMapLayer, useDepartmentLayers } from './hooks/use-department-layers';
+export { ACTIVE_LAYERS_REFRESH_MS, type DepartmentLayerChoices, type DepartmentMapLayer, useDepartmentLayers } from './hooks/use-department-layers';
 export { type LiveMapPins, MAP_REFRESH_EVENTS, useLiveMapPins } from './hooks/use-live-map-pins';
-export { type MapViewState, useMapViewStore } from './hooks/use-map-view-store';
+export { MAP_VIEW_STORE_NAME, type MapViewState, useMapViewStore } from './hooks/use-map-view-store';
 export { MAP_TRAFFIC_STORE_NAME, type MapTrafficPreferenceState, TRAFFIC_SURFACES, useMapTrafficPreferenceStore, useTrafficPreference } from './hooks/use-traffic-preference';
 export { toFeatureCollection } from './lib/layer-geojson';
 export * from './lib/map-camera';

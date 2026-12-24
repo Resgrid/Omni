@@ -7,6 +7,10 @@
       "website": "Aktywuj, aby otworzyć stronę"
     }
   },
+  "announcements": {
+    "label": "Ogłoszenie",
+    "continue": "Dotknij, aby kontynuować"
+  },
   "app": {
     "title": "{{appName}}",
     "realtime_offline_title": "Live updates paused",
@@ -100,6 +104,32 @@
     "unmute": "Wyłącz wyciszenie",
     "volumeDown": "Głośność -",
     "volumeUp": "Głośność +"
+  },
+  "built_in": {
+    "available": "Dostępny",
+    "standing_by": "W gotowości",
+    "not_responding": "Nie reaguje",
+    "responding": "W drodze",
+    "on_scene": "Na miejscu",
+    "available_station": "Dostępny na stacji",
+    "responding_to_station": "W drodze na stację",
+    "responding_to_scene": "W drodze na miejsce zdarzenia",
+    "delayed": "Opóźniony",
+    "unavailable": "Niedostępny",
+    "committed": "Zaangażowany",
+    "on_shift": "Na zmianie",
+    "on_unit": "W jednostce",
+    "out_of_service": "Wyłączony z eksploatacji",
+    "staging": "Oczekuje",
+    "returning": "Wraca",
+    "cancelled": "Anulowany",
+    "released": "Zwolniony",
+    "manual": "Ręczny",
+    "enroute": "W trasie",
+    "low": "Niski",
+    "medium": "Średni",
+    "high": "Wysoki",
+    "emergency": "Alarmowy"
   },
   "callImages": {
     "add": "Dodaj zdjęcie",
@@ -3248,6 +3278,7 @@
     "contact_us": "Skontaktuj się z nami",
     "current_unit": "Bieżąca jednostka",
     "custom": "Niestandardowy",
+    "dutch": "Niderlandzki",
     "english": "Angielski",
     "enter_password": "Wpisz hasło",
     "enter_server_url": "Wpisz URL API Resgrid (np. https://api.resgrid.com)",

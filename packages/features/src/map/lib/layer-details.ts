@@ -13,7 +13,7 @@ export type LayerEventPhase = 'none' | 'upcoming' | 'active' | 'ended';
 /** The GetMayLayers fields the map reads (the store keeps them without the geometry). */
 export type MapLayerDetailsSource = Pick<
   GetMapLayersData,
-  'Id' | 'Name' | 'Color' | 'IsOnByDefault' | 'Description' | 'EventStartsOnUtc' | 'EventEndsOnUtc' | 'EventPhase' | 'Organizer' | 'ContactName' | 'ContactPhone' | 'ContactEmail' | 'SourceFileName'
+  'Id' | 'Name' | 'Color' | 'IsOnByDefault' | 'IsOnForCallMaps' | 'Description' | 'EventStartsOnUtc' | 'EventEndsOnUtc' | 'EventPhase' | 'Organizer' | 'ContactName' | 'ContactPhone' | 'ContactEmail' | 'SourceFileName'
 >;
 
 export interface LayerEvent {
@@ -40,6 +40,8 @@ export interface MergedDepartmentLayer {
   name: string;
   color: string;
   isOnByDefault: boolean;
+  /** Whether the call form's map starts with it on (the department's "Layers on call maps"; older servers: as by default). */
+  isOnForCallMaps: boolean;
   details: LayerDetails | null;
 }
 
@@ -110,19 +112,24 @@ export const mergeDepartmentLayers = (activeLayers: readonly ActiveLayerResultDa
     if (!layer.Id || seen.has(layer.Id)) continue;
     seen.add(layer.Id);
     const summary = active.get(layer.Id);
+    const isOnByDefault = layer.IsOnByDefault === true || summary?.IsOnByDefault === true;
 
     merged.push({
       id: layer.Id,
       name: layer.Name || summary?.Name || layer.Id,
       color: layer.Color || summary?.Color || '',
-      isOnByDefault: layer.IsOnByDefault === true || summary?.IsOnByDefault === true,
+      isOnByDefault,
+      // The summary is the fresher of the two: it is read past the cache whenever a map opens.
+      isOnForCallMaps: summary?.IsOnForCallMaps ?? layer.IsOnForCallMaps ?? isOnByDefault,
       details: toLayerDetails(layer),
     });
   }
 
   for (const layer of active.values()) {
     if (seen.has(layer.Id)) continue;
-    merged.push({ id: layer.Id, name: layer.Name || layer.Id, color: layer.Color || '', isOnByDefault: layer.IsOnByDefault === true, details: null });
+    const isOnByDefault = layer.IsOnByDefault === true;
+
+    merged.push({ id: layer.Id, name: layer.Name || layer.Id, color: layer.Color || '', isOnByDefault, isOnForCallMaps: layer.IsOnForCallMaps ?? isOnByDefault, details: null });
   }
 
   return merged;

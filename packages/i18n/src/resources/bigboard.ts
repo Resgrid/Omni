@@ -13,6 +13,7 @@ export const bigboardResources: NamespaceResources = {
     es: () => import('../translations/bigboard/es.json'),
     fr: () => import('../translations/bigboard/fr.json'),
     it: () => import('../translations/bigboard/it.json'),
+    nl: () => import('../translations/bigboard/nl.json'),
     pl: () => import('../translations/bigboard/pl.json'),
     sv: () => import('../translations/bigboard/sv.json'),
     uk: () => import('../translations/bigboard/uk.json'),

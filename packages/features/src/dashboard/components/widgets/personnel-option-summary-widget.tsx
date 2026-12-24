@@ -1,6 +1,7 @@
 import { ownUnlessShown } from '@resgrid/core/utils/external-resources';
 import { usePersonnelStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { ScrollView } from '@resgrid/ui';
 import React, { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
@@ -48,7 +49,7 @@ const PersonnelOptionSummaryWidget: React.FC<OptionSummaryProps> = ({ kind, isEd
           {counts.map(({ option, count }) => (
             <SummaryRow
               key={String(option.Id)}
-              label={option.Text}
+              label={builtInName(option.Text)}
               value={count}
               fontSize={settings.fontSize}
               color={settings.showColors && option.BColor ? normalizeColor(option.BColor) : undefined}

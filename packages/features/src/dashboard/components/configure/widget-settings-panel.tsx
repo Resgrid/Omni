@@ -1,13 +1,15 @@
 import { hasExternal } from '@resgrid/core/utils/external-resources';
-import { useCallsStore, useMessagesStore, usePersonnelStore, useUnitsStore } from '@resgrid/data';
+import { useCallsStore, useMapMarkersStore, useMessagesStore, usePersonnelStore, useUnitsStore } from '@resgrid/data';
+import { useDepartmentLayers } from '@resgrid/features/map/hooks/use-department-layers';
 import { useFacilityMapLayers, useFacilityMapListings } from '@resgrid/features/map/hooks/use-facility-maps';
 import { facilityMapKey, parseFacilityMapKey } from '@resgrid/features/map/lib/facility-maps';
+import { poiTypeLayers } from '@resgrid/features/map/lib/map-markers';
 import { useTranslation } from '@resgrid/i18n';
 import { Button, ButtonText, Text } from '@resgrid/ui';
 import React, { useEffect, useMemo } from 'react';
 
 import { useMapWidgetViewStore } from '../../hooks/use-map-widget-view-store';
-import { useWidgetSettingsStore } from '../../hooks/use-widget-settings-store';
+import { setBoardLayer, useWidgetSettingsStore } from '../../hooks/use-widget-settings-store';
 import { CALLS_COLUMN_LABEL_KEYS, PERSONNEL_COLUMN_LABEL_KEYS, SCHEDULED_CALLS_COLUMN_LABEL_KEYS, UNITS_COLUMN_LABEL_KEYS } from '../../lib/column-labels';
 import { FONT_SIZE_MAX, FONT_SIZE_MIN, type MapWidgetViewMode, type WidgetSettings, type WidgetSettingsSection } from '../../lib/widget-settings';
 import type { WidgetType } from '../../lib/widget-types';
@@ -161,6 +163,48 @@ const CallsPanel: React.FC = () => {
 
 const NO_FACILITY = '';
 
+/** One switch per POI type the department's pins carry, while POIs are shown at all. */
+const PoiTypeSwitches: React.FC = () => {
+  const [settings, update] = useSection('map');
+  const markers = useMapMarkersStore((state) => state.markers);
+  const types = useMemo(() => poiTypeLayers(markers), [markers]);
+
+  // The board's map keeps the pins fresh; a board configured before its map was ever shown has none yet.
+  useEffect(() => {
+    if (markers.length === 0) void useMapMarkersStore.getState().fetchMarkers();
+  }, [markers.length]);
+
+  if (!settings.showPois) return null;
+
+  return types.map((type) => (
+    <SettingSwitch
+      key={type.id}
+      label={type.name}
+      value={!settings.hiddenPoiTypes.includes(type.id)}
+      onChange={(isShown) => update({ hiddenPoiTypes: isShown ? settings.hiddenPoiTypes.filter((id) => id !== type.id) : [...settings.hiddenPoiTypes, type.id] })}
+      testID={`setting-map-${type.id}`}
+    />
+  ));
+};
+
+/** One switch per department map layer (drawn or imported under Mapping); none when the department has no layers. */
+const MapLayerSwitches: React.FC = () => {
+  const { t } = useTranslation();
+  const [{ layerToggles }] = useSection('map');
+  const choices = useMemo(() => ({ toggles: layerToggles, setLayer: setBoardLayer }), [layerToggles]);
+  const { layers, toggleLayer } = useDepartmentLayers(true, choices);
+
+  if (layers.length === 0) return null;
+
+  return (
+    <SettingsSection title={t('maps.map_layers')} testID="configure-map-layers">
+      {layers.map((layer) => (
+        <SettingSwitch key={layer.id} label={layer.name} value={layer.isOn} onChange={() => toggleLayer(layer.id)} testID={`setting-map-layer-${layer.id}`} />
+      ))}
+    </SettingsSection>
+  );
+};
+
 const MapPanel: React.FC = () => {
   const { t } = useTranslation();
   const [settings, update] = useSection('map');
@@ -221,7 +265,11 @@ const MapPanel: React.FC = () => {
         <SettingSwitch label={t('configure.show_units')} value={settings.showUnits} onChange={(showUnits) => update({ showUnits })} testID="setting-map-showUnits" />
         <SettingSwitch label={t('configure.show_stations')} value={settings.showStations} onChange={(showStations) => update({ showStations })} testID="setting-map-showStations" />
         <SettingSwitch label={t('configure.show_personnel')} value={settings.showPersonnel} onChange={(showPersonnel) => update({ showPersonnel })} testID="setting-map-showPersonnel" />
+        <SettingSwitch label={t('map.layer_hydrants')} value={settings.showHydrants} onChange={(showHydrants) => update({ showHydrants })} testID="setting-map-showHydrants" />
+        <SettingSwitch label={t('map.layer_pois')} value={settings.showPois} onChange={(showPois) => update({ showPois })} testID="setting-map-showPois" />
+        <PoiTypeSwitches />
       </SettingsSection>
+      <MapLayerSwitches />
       {settings.viewMode === 'fixed' ? (
         <SettingsSection title={t('configure.map_center')} description={t('dashboard.center_hint')}>
           <NumberStepper label={t('dashboard.zoom_level')} value={settings.zoomLevel} min={1} max={20} onChange={(zoomLevel) => update({ zoomLevel })} testID="setting-map-zoomLevel" />

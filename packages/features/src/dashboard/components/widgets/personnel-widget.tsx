@@ -2,6 +2,7 @@ import { useNow } from '@resgrid/core/lifecycle/use-now';
 import { ownUnlessShown } from '@resgrid/core/utils/external-resources';
 import { usePersonnelStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import type { PersonnelInfoResultData } from '@resgrid/models';
 import { HStack, TypeIcon } from '@resgrid/ui';
 import React, { useMemo } from 'react';
@@ -59,12 +60,12 @@ export const PersonnelWidget: React.FC<WidgetProps> = ({ isEditMode, onRemove, o
       ),
       staffing: (person) => (
         <CellText fontSize={fontSize} color={normalizeColor(person.StaffingColor)}>
-          {person.Staffing || t('common.unknown')}
+          {builtInName(person.Staffing) || t('common.unknown')}
         </CellText>
       ),
       status: (person) => (
         <CellText fontSize={fontSize} color={normalizeColor(person.StatusColor)}>
-          {person.Status || t('common.unknown')}
+          {builtInName(person.Status) || t('common.unknown')}
         </CellText>
       ),
       roles: (person) => (

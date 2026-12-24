@@ -2,6 +2,7 @@ import { awaitingDismissKey, awaitingDispatchKey } from '@resgrid/data';
 import { callDisplayName, revealedCallText } from '@resgrid/features/calls';
 import { formatResponseSeconds, minutesSinceUtc, ResponseCodeChip } from '@resgrid/features/runcards';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import type { AwaitingResourceRequirementData, AwaitingResourcesCallData, DispatchResponseCodeData } from '@resgrid/models';
 import { Button, ButtonSpinner, ButtonText, HStack, Pressable, Text, useThemeColors, VStack } from '@resgrid/ui';
 import { MapPin, Send } from 'lucide-react-native';
@@ -130,7 +131,7 @@ export const AwaitingCallCard: React.FC<AwaitingCallCardProps> = (props) => {
               {call.PriorityName ? (
                 <HStack space="xs" className="items-center">
                   <View style={StyleSheet.flatten([styles.dot, { backgroundColor: priorityColor }])} />
-                  <Text className="text-xs text-typography-600">{call.PriorityName}</Text>
+                  <Text className="text-xs text-typography-600">{builtInName(call.PriorityName)}</Text>
                 </HStack>
               ) : null}
               {age !== null ? <Text className="text-xs text-typography-500">{t('awaiting_resources.call_age', { minutes: age })}</Text> : null}

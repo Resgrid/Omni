@@ -1,4 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { type PersonnelInfoResultData, type UnitRoleResultData } from '@resgrid/models';
 import { HStack, Pressable, Text, useThemeColors, View, VStack } from '@resgrid/ui';
 import { ChevronRightIcon, UserIcon, UserXIcon } from 'lucide-react-native';
@@ -42,7 +43,7 @@ export const RoleAssignmentItem: React.FC<RoleAssignmentItemProps> = ({ seat, as
                 <Text className="text-base font-medium text-typography-900" testID={`role-assignment-${seat.UnitRoleId}-name`}>
                   {name}
                 </Text>
-                <Text className="text-xs text-typography-500">{[assignedUser.GroupName, assignedUser.Status, assignedUser.Staffing].filter((part) => !!part).join(' • ')}</Text>
+                <Text className="text-xs text-typography-500">{[assignedUser.GroupName, builtInName(assignedUser.Status), builtInName(assignedUser.Staffing)].filter((part) => !!part).join(' • ')}</Text>
               </>
             ) : (
               <Text className="text-base text-typography-400" testID={`role-assignment-${seat.UnitRoleId}-name`}>

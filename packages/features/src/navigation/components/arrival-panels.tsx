@@ -1,6 +1,7 @@
 import { selectUnitById, toDataError, useRoutesStore, useUnitsStore } from '@resgrid/data';
 import { ActionBaseTypes, getUnitStatusOptions, UnitStatusSheet } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import type { StatusesResultData, UnitTypeStatusResultData } from '@resgrid/models';
 import { isRouteStartLeg, navigationSession, useNavigationStore } from '@resgrid/navigation';
 import { Button, ButtonText, HStack, Text, useToast, View, VStack } from '@resgrid/ui';
@@ -66,7 +67,7 @@ export const CallArrivalPanel: React.FC<CallArrivalPanelProps> = ({ unitId, offe
       <Text className="text-xl font-bold">{t('navigation.arrival.title')}</Text>
       {onScene ? (
         <Button className="mt-3" style={panelStyle.button} onPress={() => setSheetOpen(true)} testID="navigation-arrival-on-scene">
-          <ButtonText>{t('navigation.arrival.set_status', { status: onScene.Text })}</ButtonText>
+          <ButtonText>{t('navigation.arrival.set_status', { status: builtInName(onScene.Text) })}</ButtonText>
         </Button>
       ) : null}
       <NotYetAndEnd onNotYet={() => useNavigationStore.getState().resumeAfterArrival()} onEnd={onEnd} testID="navigation-arrival-call" />

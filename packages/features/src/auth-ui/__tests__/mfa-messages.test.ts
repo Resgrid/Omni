@@ -5,7 +5,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { z } from 'zod';
 
-// The English common namespace, as shipped (the other nine languages are kept in key parity by the i18n tests).
+// The English common namespace, as shipped (the other ten languages are kept in key parity by the i18n tests).
 const englishSchema = z.object({ mfa: z.object({ errors: z.record(z.string(), z.string()) }) });
 const english = englishSchema.parse(JSON.parse(readFileSync(join(__dirname, '..', '..', '..', '..', 'i18n', 'src', 'translations', 'common', 'en.json'), 'utf8')));
 

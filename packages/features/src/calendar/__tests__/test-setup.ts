@@ -18,7 +18,7 @@ jest.mock('@sentry/react-native', () => ({
 
 // Not hoisted (doMock), so it replaces the shared setup's i18n stand-in: same key-echoing `t`, plus the language API.
 jest.doMock('@resgrid/i18n', () => {
-  const mockLanguages = ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'pl', 'sv', 'uk'];
+  const mockLanguages = ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'uk'];
   const mockT = (key: string, options?: Record<string, unknown>) => {
     if (options && typeof options.defaultValue === 'string' && !key.includes('.')) return options.defaultValue;
     const values = options ? Object.entries(options).filter(([name]) => name !== 'defaultValue') : [];

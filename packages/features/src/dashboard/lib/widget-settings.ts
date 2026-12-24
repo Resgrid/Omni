@@ -12,6 +12,7 @@
  *   the old switch when a board has no mode yet.
  */
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
+import { z } from 'zod';
 
 export const FONT_SIZE_MIN = 8;
 export const FONT_SIZE_MAX = 30;
@@ -95,6 +96,12 @@ export interface MapWidgetSettings {
   showStations: boolean;
   showUnits: boolean;
   showPersonnel: boolean;
+  showHydrants: boolean;
+  showPois: boolean;
+  /** POI types not drawn while POIs are (`poiTypeLayerId`); a type added later shows. */
+  hiddenPoiTypes: string[];
+  /** Department layer id → on/off on this board (absent: as the department set it). */
+  layerToggles: Record<string, boolean>;
   /** 0/0 = the department's map centre. */
   latitude: number;
   longitude: number;
@@ -252,6 +259,10 @@ export const DEFAULT_WIDGET_SETTINGS: Readonly<WidgetSettings> = {
     showStations: true,
     showUnits: true,
     showPersonnel: true,
+    showHydrants: true,
+    showPois: true,
+    hiddenPoiTypes: [],
+    layerToggles: {},
     latitude: 0,
     longitude: 0,
   },
@@ -322,6 +333,12 @@ const stringList = (value: unknown): string[] => (Array.isArray(value) ? Array.f
 const numberList = (value: unknown): number[] =>
   Array.isArray(value) ? Array.from(new Set(value.map((entry) => (typeof entry === 'string' ? Number(entry) : entry)).filter((entry): entry is number => typeof entry === 'number' && Number.isFinite(entry)))) : [];
 
+/** Id → on/off; an entry that is not a boolean is dropped, the others are kept. */
+const LayerTogglesSchema = z
+  .record(z.string(), z.boolean().nullable().catch(null))
+  .catch({})
+  .transform((entries) => Object.fromEntries(Object.entries(entries).filter((entry): entry is [string, boolean] => entry[1] !== null)));
+
 /** A column order containing every known column exactly once (unknown ones dropped, missing ones appended). */
 export function normalizeColumnOrder<K extends string>(value: unknown, all: readonly K[]): K[] {
   const seen = new Set<K>();
@@ -372,6 +389,8 @@ export function normalizeWidgetSettings(raw: unknown): WidgetSettings {
   // Older Omni boards used one toggle for both call types.
   map.showLinkedCalls = mapRaw.showLinkedCalls === true || (mapRaw.showLinkedCalls !== false && map.showCalls);
   map.zoomLevel = clampNumber(map.zoomLevel, 1, 20, d.map.zoomLevel);
+  map.hiddenPoiTypes = stringList(mapRaw.hiddenPoiTypes);
+  map.layerToggles = LayerTogglesSchema.parse(mapRaw.layerToggles);
   map.latitude = coordinate(section('map').latitude, 90);
   map.longitude = coordinate(section('map').longitude, 180);
   // Ids go into request paths: anything that is not a plain id is dropped.

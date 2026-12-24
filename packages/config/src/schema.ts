@@ -251,6 +251,12 @@ export const capabilitiesSchema = z.object({
    * applicable, complete), offered to members who may edit the call. Responder, Unit, IC and Dispatch; never BigBoard.
    */
   protocols: z.object({ acknowledgments: z.boolean(), stepThrough: z.boolean() }),
+  /**
+   * Department announcements (`/Announcements/*`, Core M0511) come up full screen in every app until the member taps to continue.
+   * `autoCloseSeconds`: on a wall display, where nobody may be there to tap, the screen closes by itself after this long and
+   * nobody is recorded as having read it. Null everywhere else.
+   */
+  announcements: z.object({ autoCloseSeconds: z.number().int().positive().nullable() }),
   platform: z.object({ webEdition: z.boolean(), electron: z.boolean(), onboarding: z.boolean(), maintenanceMode: z.boolean() }),
 });
 

@@ -2,6 +2,7 @@ import { personnelFullName } from '@resgrid/data';
 import { UnitNavigationEtaChip } from '@resgrid/features/navigation-eta';
 import { alertColors, type UnitAlertAcknowledgementState, UnitAlertBadge, type UnitStatusAlertLevel } from '@resgrid/features/unit-status-alerts';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import type { PersonnelInfoResultData, UnitInfoResultData } from '@resgrid/models';
 import { Badge, BadgeText, contentOnFill, HStack, Pressable, Text, TypeIcon, useReadableColor, useThemeColors, VStack } from '@resgrid/ui';
 import type { LucideIcon } from 'lucide-react-native';
@@ -254,7 +255,7 @@ export const ConsoleUnitRow: React.FC<ConsoleUnitRowProps> = React.memo(
               <UnitNavigationEtaChip unitId={unit.UnitId} testID={`console-unit-${unit.UnitId}-eta`} />
             </VStack>
             <VStack space="xs" className="max-w-[140px] items-end">
-              <StatusLine text={unit.CurrentStatus || t('common.unknown')} color={unit.CurrentStatusColor} testID={`console-unit-${unit.UnitId}-status`} />
+              <StatusLine text={builtInName(unit.CurrentStatus) || t('common.unknown')} color={unit.CurrentStatusColor} testID={`console-unit-${unit.UnitId}-status`} />
               <UnitAlertBadge level={timerLevel} acknowledgementState={timerAcknowledgement} secondsInStatus={timerSeconds} testID={`console-unit-${unit.UnitId}-timer`} />
               {hasPosition ? (
                 <HStack space="xs" className="items-center">
@@ -352,13 +353,13 @@ export const ConsolePersonnelRow: React.FC<ConsolePersonnelRowProps> = React.mem
             {person.StatusDestinationName?.trim() ? <DestinationLine name={person.StatusDestinationName} /> : null}
           </VStack>
           <VStack space="xs" className="max-w-[140px] items-end">
-            <StatusLine text={person.Status || t('common.unknown')} color={person.StatusColor} testID={`console-person-${person.UserId}-status`} />
+            <StatusLine text={builtInName(person.Status) || t('common.unknown')} color={person.StatusColor} testID={`console-person-${person.UserId}-status`} />
             <HStack space="xs" className="items-center">
               <View>
                 <Circle size={6} color={staffingColor} fill={staffingColor} />
               </View>
               <Text className="text-xs text-typography-500" numberOfLines={1}>
-                {person.Staffing || t('common.unknown')}
+                {builtInName(person.Staffing) || t('common.unknown')}
               </Text>
             </HStack>
           </VStack>

@@ -7,6 +7,10 @@
       "website": "Aktivieren, um die Website zu öffnen"
     }
   },
+  "announcements": {
+    "label": "Ankündigung",
+    "continue": "Zum Fortfahren tippen"
+  },
   "app": {
     "title": "{{appName}}",
     "realtime_offline_title": "Live updates paused",
@@ -100,6 +104,32 @@
     "unmute": "Ton an",
     "volumeDown": "Lautstärke -",
     "volumeUp": "Lautstärke +"
+  },
+  "built_in": {
+    "available": "Verfügbar",
+    "standing_by": "In Bereitschaft",
+    "not_responding": "Nicht auf Anfahrt",
+    "responding": "Auf Anfahrt",
+    "on_scene": "Am Einsatzort",
+    "available_station": "Auf der Wache verfügbar",
+    "responding_to_station": "Auf Anfahrt zur Wache",
+    "responding_to_scene": "Auf Anfahrt zum Einsatzort",
+    "delayed": "Verzögert",
+    "unavailable": "Nicht verfügbar",
+    "committed": "Gebunden",
+    "on_shift": "Im Dienst",
+    "on_unit": "Auf Einheit",
+    "out_of_service": "Außer Betrieb",
+    "staging": "Bereitstellung",
+    "returning": "Rückfahrt",
+    "cancelled": "Abgebrochen",
+    "released": "Freigegeben",
+    "manual": "Manuell",
+    "enroute": "Unterwegs",
+    "low": "Niedrig",
+    "medium": "Mittel",
+    "high": "Hoch",
+    "emergency": "Notfall"
   },
   "callImages": {
     "add": "Bild hinzufügen",
@@ -3248,6 +3278,7 @@
     "contact_us": "Kontaktieren Sie uns",
     "current_unit": "Aktuelle Einheit",
     "custom": "Benutzerdefiniert",
+    "dutch": "Niederländisch",
     "english": "Englisch",
     "enter_password": "Passwort eingeben",
     "enter_server_url": "Resgrid API URL eingeben (z. B. https://api.resgrid.com)",

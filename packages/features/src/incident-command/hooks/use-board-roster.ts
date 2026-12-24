@@ -1,5 +1,6 @@
 import { type CommandBoardState, personnelFullName, usePersonnelStore, useUnitsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { type ResourceAssignment, ResourceAssignmentKind } from '@resgrid/models';
 import { useCallback, useEffect, useMemo } from 'react';
 
@@ -96,7 +97,7 @@ export function useBoardRoster(entry: CommandBoardState | null | undefined): Boa
         id: unit.UnitId,
         name: unit.Name,
         detail: [unit.Type, unit.GroupName].filter(Boolean).join(' • '),
-        statusLabel: status?.State || undefined,
+        statusLabel: builtInName(status?.State) || undefined,
         typeIconUrl: unit.TypeIconUrl ?? null,
         typeMapIcon: unit.TypeMapIcon ?? null,
         assignedNodeId: placed(ResourceAssignmentKind.RealUnit, unit.UnitId),
@@ -106,7 +107,7 @@ export function useBoardRoster(entry: CommandBoardState | null | undefined): Boa
       kind: ResourceAssignmentKind.RealPersonnel,
       id: person.UserId,
       name: personnelFullName(person),
-      detail: [person.GroupName, person.Status].filter(Boolean).join(' • '),
+      detail: [person.GroupName, builtInName(person.Status)].filter(Boolean).join(' • '),
       assignedNodeId: placed(ResourceAssignmentKind.RealPersonnel, person.UserId),
     }));
     const adHocUnits = (entry?.adHocUnits ?? []).map<AssignableResource>((unit) => ({

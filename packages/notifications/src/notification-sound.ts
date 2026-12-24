@@ -53,6 +53,7 @@ export const KIND_SOUNDS: Readonly<Record<NotificationKind | 'unknown', Notifica
   recall: 'modernnotification',
   shiftDay: 'modernnotification',
   bidTurn: 'modernnotification',
+  announcement: 'modernnotification',
   unknown: 'modernnotification',
 };
 

@@ -71,9 +71,9 @@ describe('per-variant offline scope (plan §8.5)', () => {
     expect(registry.has('calls.file.upload')).toBe(true);
   });
 
-  it('BigBoard: read-only working set, no write handlers', () => {
+  it('BigBoard: read-only working set; its one write is closing an announcement', () => {
     const scope = resolveDataOfflineScope(manifest('bigboard'));
-    expect(scope.handlers).toEqual([]);
+    expect(scope.handlers).toEqual(['announcements.acknowledge']);
     expect(scope.hydration).toEqual(['data.calls', 'data.units', 'data.personnel', 'data.weather-alerts']);
   });
 

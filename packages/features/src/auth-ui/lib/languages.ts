@@ -12,6 +12,7 @@ export const LANGUAGE_AUTONYMS: Readonly<Record<Language, string>> = {
   el: 'Ελληνικά',
   fr: 'Français',
   it: 'Italiano',
+  nl: 'Nederlands',
   pl: 'Polski',
   uk: 'Українська',
   ar: 'العربية',
@@ -26,13 +27,14 @@ export const LANGUAGE_LABEL_KEYS: Readonly<Record<Language, string>> = {
   el: 'settings.greek',
   fr: 'settings.french',
   it: 'settings.italian',
+  nl: 'settings.dutch',
   pl: 'settings.polish',
   uk: 'settings.ukrainian',
   ar: 'settings.arabic',
 };
 
 /** Display order of the legacy pickers (English first, Arabic last). */
-export const LANGUAGE_ORDER: readonly Language[] = (['en', 'es', 'sv', 'de', 'el', 'fr', 'it', 'pl', 'uk', 'ar'] as const).filter((language) => (SUPPORTED_LANGUAGES as readonly string[]).includes(language));
+export const LANGUAGE_ORDER: readonly Language[] = (['en', 'es', 'sv', 'de', 'el', 'fr', 'it', 'nl', 'pl', 'uk', 'ar'] as const).filter((language) => (SUPPORTED_LANGUAGES as readonly string[]).includes(language));
 
 export interface LanguagePreference {
   language: Language;

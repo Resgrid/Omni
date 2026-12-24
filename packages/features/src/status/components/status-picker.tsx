@@ -7,6 +7,7 @@ import { adviceRecommendedPoiId } from '@resgrid/features/pois/lib/ai-destinatio
 import { configuredDestinationSuggestionMode } from '@resgrid/features/pois/lib/destination-suggestion-mode';
 import { availabilityLabelKey, type DestinationOrigin, poiAvailabilityStatus, requiredCapabilitiesDown, requiredCapabilitiesMissing, toDestinationOrigin } from '@resgrid/features/pois/lib/poi-availability';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { type CallResultData, CustomStateDetailTypes, DestinationSuggestionModes, PoiAvailabilityStatuses, type PoiResultData } from '@resgrid/models';
 import { Button, ButtonText, CustomBottomSheet, getBottomSheetHeight, HStack, Pressable, ScrollView, Spinner, Text, Textarea, TextareaInput, useThemeColors, useToast, VStack } from '@resgrid/ui';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -538,7 +539,7 @@ export const StatusPicker: React.FC<StatusPickerProps> = ({
 
   const title =
     currentStep === 'destination'
-      ? t('status.select_destination', { status: selectedStatus?.Text ?? '' })
+      ? t('status.select_destination', { status: builtInName(selectedStatus?.Text ?? '') })
       : currentStep === 'note'
         ? t('status.add_note')
         : currentStep === 'confirm'
@@ -671,7 +672,7 @@ export const StatusPicker: React.FC<StatusPickerProps> = ({
         {/* A fixed call shows from the first step, so the crew sees which call the status is for before picking one. */}
         {!isStaffingTab && (selectedStatus || fixedCall) && (currentStep !== 'select' || fixedCall) ? (
           <VStack className="rounded-lg bg-background-50 p-3" testID={`${testID}-summary`}>
-            {selectedStatus ? <Text className="text-sm text-typography-700">{`${t('status.selected_status')}: ${selectedStatus.Text}`}</Text> : null}
+            {selectedStatus ? <Text className="text-sm text-typography-700">{`${t('status.selected_status')}: ${builtInName(selectedStatus.Text)}`}</Text> : null}
             <Text className="text-sm text-typography-700">{`${t('status.selected_destination')}: ${summaryDestination.type === 'none' ? t('status.no_destination') : destinationLabel(summaryDestination, t('data_protection.protected_value'))}`}</Text>
             {isHoldingForSuggestion ? (
               <HStack space="xs" className="mt-1 items-center" testID={`${testID}-awaiting-suggestion`} accessibilityLiveRegion="polite">

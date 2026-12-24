@@ -1,6 +1,7 @@
 import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import type { DispatchedEventResultData } from '@resgrid/models';
 import { Text } from '@resgrid/ui';
 import React from 'react';
@@ -38,7 +39,7 @@ export const CallActivityPanel: React.FC<CallActivityPanelProps> = ({ activity }
           <View key={`${event.Id}-${event.Timestamp}-${index}`} style={StyleSheet.flatten([styles.row, { borderLeftColor: event.StatusColor || '#3B82F6' }])}>
             <View style={styles.titleRow}>
               <Text className="font-semibold" style={event.StatusColor ? { color: event.StatusColor } : undefined}>
-                {event.StatusText}
+                {builtInName(event.StatusText)}
               </Text>
               {link ? (
                 <View style={styles.link} accessible accessibilityLabel={t(`call_detail.activity_link.${link}_hint`)} testID={`activity-link-${link}`}>

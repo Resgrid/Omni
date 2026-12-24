@@ -1,5 +1,6 @@
 import { isNoteRequired, readableColors, type StatusOption } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { Button, ButtonSpinner, ButtonText, CustomBottomSheet, HStack, Text, Textarea, TextareaInput, VStack } from '@resgrid/ui';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -51,7 +52,7 @@ export const StaffingNoteSheet: React.FC<StaffingNoteSheetProps> = ({ isOpen, st
         </Text>
         {staffing ? (
           <View style={StyleSheet.flatten([styles.chip, { backgroundColor: colors.backgroundColor }])} testID={`${testID}-selected`}>
-            <Text style={StyleSheet.flatten([styles.chipText, { color: colors.textColor }])}>{staffing.Text}</Text>
+            <Text style={StyleSheet.flatten([styles.chipText, { color: colors.textColor }])}>{builtInName(staffing.Text)}</Text>
           </View>
         ) : null}
         <Text className="text-sm text-typography-600">{required ? t('staffing.note_required') : t('staffing.note_optional')}</Text>

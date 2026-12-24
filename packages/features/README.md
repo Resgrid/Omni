@@ -15,7 +15,7 @@ Conventions:
   cycle). dependency-cruiser enforces this (`features-cross-domain-public-modules`, omni-plan §5.1).
 - **Strings:** use `t('<namespace-free key>')`. Declare every new key with its English text in the
   feature's `src/<domain>/i18n.en.json` (flat `{ "calls.close_title": "Close call" }`). The i18n
-  workstream merges these into `@resgrid/i18n` (all ten languages) with
+  workstream merges these into `@resgrid/i18n` (all eleven languages) with
   `npx tsx packages/i18n/scripts/add-keys.ts --features`. Never edit translation JSON files directly
   from a feature.
 - Screens are app-agnostic: specialise with `useCapability()`, `useFormFactor()` and props; the

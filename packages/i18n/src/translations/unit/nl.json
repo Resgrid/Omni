@@ -1,0 +1,122 @@
+{
+  "app": {
+    "initialization_failed": "Kan de appgegevens niet laden. Controleer uw verbinding en probeer opnieuw."
+  },
+  "callImages": {
+    "not_signed_in": "U moet aangemeld zijn om afbeeldingen te uploaden"
+  },
+  "calls": {
+    "directions_to_destination": "Routebeschrijving naar bestemming",
+    "errors": {
+      "load_failed": "Interventies laden mislukt"
+    },
+    "files": {
+      "sharing_unavailable": "Delen is niet beschikbaar op dit toestel"
+    },
+    "view_on_map": "Op kaart bekijken"
+  },
+  "chat": {
+    "chatting_as": "Chatting as {{name}}"
+  },
+  "common": {
+    "no_unit": "Geen eenheid",
+    "unknown_error": "Onbekende fout"
+  },
+  "contacts": {
+    "unknown_company": "Unknown Company",
+    "unknown_person": "Unknown Person"
+  },
+  "incident_command": {
+    "error": "Failed to load incident command information",
+    "no_active_command": "No incident command is active for this call",
+    "objective_status": {
+      "complete": "Complete",
+      "in_progress": "In Progress",
+      "pending": "Pending"
+    },
+    "progress": "{{percent}}% complete",
+    "quantity_fulfilled": "{{fulfilled}} of {{requested}} fulfilled"
+  },
+  "map": {
+    "legend": {
+      "built_in_unit_statuses": "Ingebouwde eenheidsstatussen",
+      "button": "Kaartlegende",
+      "calls": "Interventies",
+      "error": "Kan de kaartlegende niet laden.",
+      "hydrant": "Hydrant",
+      "list_separator": ", ",
+      "loading": "Kaartlegende laden…",
+      "name_list": "{{label}}: {{names}}",
+      "no_call_type": "Interventies zonder type",
+      "no_role_icon": "Leden zonder rolpictogram",
+      "no_unit_type": "Eenheden zonder type",
+      "other": "Posten en interessepunten",
+      "other_note": "Deze pictogrammen veranderen niet met de status.",
+      "other_with_hydrants": "Posten, hydranten en interessepunten",
+      "personnel": "Personeel",
+      "personnel_note": "Een lid toont het pictogram van de eerste rol die het heeft, in rolvolgorde, die er een heeft. Een lid Op eenheid krijgt de kleur van de status van zijn eenheid.",
+      "priorities": "Prioriteiten",
+      "priority_colors": "Prioriteitskleuren",
+      "priority_unknown": "Geen betekenis",
+      "station": "Post",
+      "status_colors": "Statuskleuren",
+      "statuses": "Statussen: {{name}}",
+      "style": {
+        "available": "Beschikbaar",
+        "delayed": "Met pauze",
+        "dispatched": "Gealarmeerd",
+        "emergency": "Dringend",
+        "high": "Hoog",
+        "low": "Laag",
+        "medium": "Gemiddeld",
+        "onscene": "Ter plaatse",
+        "responding": "Onderweg",
+        "returning": "Op terugweg",
+        "staging": "In wachtpositie en stand-by",
+        "transporting": "Transport",
+        "unavailable": "Niet beschikbaar",
+        "unknown": "Geen betekenis of geen status"
+      },
+      "title": "Legende van kaartpictogrammen",
+      "units": "Eenheden"
+    },
+    "lock_map": "Kaart vastzetten op eenheid",
+    "unlock_map": "Kaart losmaken"
+  },
+  "notifications": {
+    "confirm_delete_message_count": "Weet u zeker dat u {{count}} meldingen wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
+    "delete_selected": "Geselecteerde meldingen verwijderen",
+    "enter_selection_mode": "Meldingen selecteren",
+    "open": "Meldingen openen",
+    "remove_failed_count": "Meldingen verwijderen mislukt",
+    "remove_failed_one": "Melding verwijderen mislukt",
+    "removed_count": "{{count}} meldingen verwijderd",
+    "removed_one": "Melding verwijderd",
+    "unable_to_load": "Kan de meldingen niet laden"
+  },
+  "roles": {
+    "assignedElsewhere": "In een andere functie",
+    "clearAssignment": "De huidige toewijzing wissen",
+    "noUsersFound": "Geen gebruikers gevonden",
+    "searchUsers": "Zoeken op naam of groep...",
+    "selectUserDescription": "Kies een persoon om deze functie in te vullen",
+    "selectUserForRole": "Toewijzen: {{role}}",
+    "selectUserLabel": "{{name}} selecteren",
+    "tapToAssign": "Tik om een gebruiker toe te wijzen aan {{role}}",
+    "title": "Functietoewijzingen eenheid"
+  },
+  "routes": {
+    "traffic_heavy": "Heavy traffic",
+    "traffic_light": "Light traffic",
+    "traffic_moderate": "Moderate traffic",
+    "traffic_no_data": "No traffic data",
+    "traffic_severe": "Severe traffic"
+  },
+  "settings": {
+    "realtime_geolocation_warning": "Deze functie stuurt de locatie van deze eenheid naar uw organisatie terwijl de app open is, en maakt verbinding met de realtime-locatiehub om de posities van andere eenheden te ontvangen. Hiervoor is een actieve netwerkverbinding nodig."
+  },
+  "status": {
+    "current_status": "Huidige status",
+    "hold_to_set_instructions": "Houd een status 2 seconden ingedrukt om deze in te stellen"
+  }
+}

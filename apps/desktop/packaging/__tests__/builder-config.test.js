@@ -70,7 +70,7 @@ describe('createBuilderConfig', () => {
     expect(runtimeDependencyNames().sort()).toEqual(['@eneris/push-receiver', 'electron-updater']);
     expect(config.asar).toBe(true);
     expect(config.npmRebuild).toBe(false);
-    expect(config.electronLanguages).toEqual(expect.arrayContaining(['en-US', 'ar', 'de', 'el', 'es', 'fr', 'it', 'pl', 'sv', 'uk']));
+    expect(config.electronLanguages).toEqual(expect.arrayContaining(['en-US', 'ar', 'de', 'el', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'uk']));
   });
 
   it.each(['responder', 'unit', 'ic', 'dispatch', 'bigboard'])('%s: per-variant icons (.ico on Windows, the macOS-grid desktop icon on macOS and Linux)', (variant) => {

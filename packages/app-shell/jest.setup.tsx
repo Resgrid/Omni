@@ -93,7 +93,7 @@ jest.mock('@resgrid/i18n', () => {
     loadLanguage: jest.fn(() => Promise.resolve(true)),
     getCurrentLanguage: () => 'en',
     detectDeviceRegion: () => null,
-    isSupportedLanguage: (value: unknown) => typeof value === 'string' && ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'pl', 'sv', 'uk'].includes(value),
+    isSupportedLanguage: (value: unknown) => typeof value === 'string' && ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'uk'].includes(value),
     LEGACY_LANGUAGE_STORAGE_KEY: 'local',
   };
 });

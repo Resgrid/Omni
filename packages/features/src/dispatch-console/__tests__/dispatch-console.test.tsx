@@ -38,6 +38,8 @@ jest.mock('@resgrid/maps', () => {
   const mockReact = require('react');
 
   return {
+    ...jest.requireActual('@resgrid/maps/lib/pin-ids'),
+    ...jest.requireActual('@resgrid/maps/lib/poi'),
     MapView: ({ children, testID }: { children?: unknown; testID?: string }) => mockReact.createElement(View, { testID }, children),
     Camera: () => null,
     MapPins: ({ pins }: { pins: unknown[] }) => mockReact.createElement(View, { testID: `map-pins-${pins.length}` }),

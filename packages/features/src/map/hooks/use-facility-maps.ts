@@ -188,7 +188,7 @@ export interface FacilityMapsState {
 }
 
 /**
- * The facility maps a map with a Layers sheet shows: the department's list, the ones switched on this session (shared by
+ * The facility maps a map with a Layers sheet shows: the department's list, the ones switched on on this device (shared by
  * the Map screen, the Dispatch console and the IC maps through `useMapViewStore`) and what they draw.
  */
 export function useFacilityMaps(enabled: boolean): FacilityMapsState {

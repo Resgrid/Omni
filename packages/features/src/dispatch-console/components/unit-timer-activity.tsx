@@ -1,6 +1,7 @@
 import { isExternal } from '@resgrid/core/utils/external-resources';
 import { formatElapsed, type UnitStatusAlertLevel, useUnitAlerts } from '@resgrid/features/unit-status-alerts';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import type React from 'react';
 import { useEffect, useRef } from 'react';
 
@@ -45,7 +46,7 @@ export const UnitTimerActivity: React.FC = () => {
       useConsoleStore.getState().addActivity({
         type: 'unit',
         action: t(alert.level === 'alert' ? 'dispatch_console.unit_timer_alert' : 'dispatch_console.unit_timer_warning'),
-        description: `${unit.Name} · ${t('unitAlerts.inStatusFor', { status: unit.CurrentStatus || t('common.unknown'), elapsed: formatElapsed(alert.secondsInStatus) })}`,
+        description: `${unit.Name} · ${t('unitAlerts.inStatusFor', { status: builtInName(unit.CurrentStatus) || t('common.unknown'), elapsed: formatElapsed(alert.secondsInStatus) })}`,
         metadata: { unitId: unit.UnitId },
       });
     }

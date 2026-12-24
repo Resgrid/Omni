@@ -155,7 +155,7 @@ describe('@resgrid/i18n', () => {
         .mockRejectedValueOnce(new Error('offline'))
         .mockRejectedValueOnce(new Error('offline'))
         .mockResolvedValue({ default: { greeting: 'Hallo' } });
-      const loaders = Object.fromEntries(['ar', 'de', 'el', 'es', 'fr', 'it', 'pl', 'sv', 'uk'].map((lang) => [lang, lang === 'de' ? de : jest.fn().mockResolvedValue({ default: {} })]));
+      const loaders = Object.fromEntries(['ar', 'de', 'el', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'uk'].map((lang) => [lang, lang === 'de' ? de : jest.fn().mockResolvedValue({ default: {} })]));
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
       const i18n = i18nModule.initI18n({ language: 'en', variantResources: { en: { greeting: 'Hello' }, loaders } as never });
 
@@ -176,7 +176,7 @@ describe('@resgrid/i18n', () => {
         .fn()
         .mockRejectedValueOnce(new Error('offline'))
         .mockResolvedValue({ default: { greeting: 'Hallo' } });
-      const loaders = Object.fromEntries(['ar', 'de', 'el', 'es', 'fr', 'it', 'pl', 'sv', 'uk'].map((lang) => [lang, lang === 'de' ? de : jest.fn().mockResolvedValue({ default: {} })]));
+      const loaders = Object.fromEntries(['ar', 'de', 'el', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'uk'].map((lang) => [lang, lang === 'de' ? de : jest.fn().mockResolvedValue({ default: {} })]));
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
       const i18n = i18nModule.initI18n({ language: 'de', variantResources: { en: { greeting: 'Hello' }, loaders } as never });
       await new Promise((resolve) => setImmediate(resolve));
@@ -193,7 +193,7 @@ describe('@resgrid/i18n', () => {
       const { i18nModule } = load('unit');
       let resolveDe!: (module: { default: Record<string, string> }) => void;
       const de = jest.fn(() => new Promise<{ default: Record<string, string> }>((resolve) => (resolveDe = resolve)));
-      const loaders = Object.fromEntries(['ar', 'de', 'el', 'es', 'fr', 'it', 'pl', 'sv', 'uk'].map((lang) => [lang, lang === 'de' ? de : jest.fn().mockResolvedValue({ default: { greeting: 'Bonjour' } })]));
+      const loaders = Object.fromEntries(['ar', 'de', 'el', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'uk'].map((lang) => [lang, lang === 'de' ? de : jest.fn().mockResolvedValue({ default: { greeting: 'Bonjour' } })]));
       const i18n = i18nModule.initI18n({ language: 'en', variantResources: { en: { greeting: 'Hello' }, loaders } as never });
 
       const first = i18nModule.setLanguage('de');

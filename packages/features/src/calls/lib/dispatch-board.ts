@@ -1,5 +1,6 @@
 import { parseUtcMs } from '@resgrid/core/utils/dates';
 import { isExternal, ownUnlessShown } from '@resgrid/core/utils/external-resources';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { EtaSource, type NearestPersonnelResult, type NearestUnitBoard, type NearestUnitResult, UnitPositionSource } from '@resgrid/models';
 import { z } from 'zod';
 
@@ -273,7 +274,7 @@ export function buildDispatchMapOverlay(
   for (const unit of ownUnlessShown(board?.Units ?? [], false)) {
     if (!unit.IsAvailable || !usable(unit.Latitude, unit.Longitude)) continue;
     const coordinates: [number, number] = [Number(unit.Longitude), Number(unit.Latitude)];
-    const detail = [unit.StatusText, formatDistanceEta(unit.DistanceMeters, unitResponseSeconds(unit), unit.EtaSource)].filter(Boolean).join(' · ');
+    const detail = [builtInName(unit.StatusText), formatDistanceEta(unit.DistanceMeters, unitResponseSeconds(unit), unit.EtaSource)].filter(Boolean).join(' · ');
 
     points.push({ type: 'Feature', geometry: { type: 'Point', coordinates }, properties: { id: `u${unit.UnitId}`, kind: 'unit', name: unit.Name, color: hexOr(unit.StatusColor, UNIT_MARKER_COLOR), detail } });
 
@@ -283,7 +284,7 @@ export function buildDispatchMapOverlay(
   for (const person of ownUnlessShown(board?.Personnel ?? [], false)) {
     if (!person.IsAvailable || !usable(person.Latitude, person.Longitude)) continue;
     const coordinates: [number, number] = [Number(person.Longitude), Number(person.Latitude)];
-    const detail = [person.StatusText, formatDistanceEta(person.DistanceMeters, person.EtaSeconds, person.EtaSource)].filter(Boolean).join(' · ');
+    const detail = [builtInName(person.StatusText), formatDistanceEta(person.DistanceMeters, person.EtaSeconds, person.EtaSource)].filter(Boolean).join(' · ');
 
     points.push({ type: 'Feature', geometry: { type: 'Point', coordinates }, properties: { id: `p${person.UserId}`, kind: 'person', name: person.Name, color: hexOr(person.StatusColor, PERSON_MARKER_COLOR), detail } });
 

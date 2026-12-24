@@ -2,6 +2,7 @@ import { useActiveVariant } from '@resgrid/config';
 import { useStatusContext } from '@resgrid/features/status';
 import { useUnitStatusTimer } from '@resgrid/features/unit-status-alerts';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { HStack, Pressable, Text } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
 import { ChevronRight, CircleCheck, Timer } from 'lucide-react-native';
@@ -27,7 +28,7 @@ const ActiveUnitTimerBanner: React.FC<{ unitId: string; onPress?: () => void }> 
 
   // Only close to or past the timer, and not once dispatch muted it (dispatch knows; the console card still shows it).
   if (!timer.hasTimer || !timer.unit || timer.acknowledgementState === 'muted' || (timer.alert.level === 'none' && !timer.approaching)) return null;
-  const text = unitTimerText(t, timer, timer.unit.CurrentStatus || t('common.unknown'));
+  const text = unitTimerText(t, timer, builtInName(timer.unit.CurrentStatus) || t('common.unknown'));
   const colors = timerToneColors(text.tone, isDark);
   const label = [text.headline, text.detail].filter((part) => !!part).join('. ');
   // SAFETY: `/console` is declared by every app with the unit status module, which is the only place this renders.

@@ -79,7 +79,7 @@ test.describe('code splitting', () => {
   // A static import anywhere would pull these back into the entry bundle; Metro then emits no chunk for them.
   test('maplibre-gl, LiveKit and the other languages are chunks of their own', async ({ page, manifest }) => {
     const names = exportedScripts(manifest.id).map((file) => path.basename(file));
-    for (const chunk of ['maplibre-gl', 'livekit-client', 'ar', 'de', 'el', 'es', 'fr', 'it', 'pl', 'sv', 'uk']) {
+    for (const chunk of ['maplibre-gl', 'livekit-client', 'ar', 'de', 'el', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'uk']) {
       expect(names.filter((name) => new RegExp(`^${chunk}-[0-9a-f]+\\.js$`).test(name)).length, `${chunk} chunk`).toBeGreaterThan(0);
     }
     const heavyChunk = /\/(maplibre-gl|livekit-client)-[0-9a-f]+\.js$/;

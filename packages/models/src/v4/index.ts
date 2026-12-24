@@ -2,6 +2,9 @@
 export * from './aiDestinations';
 
 // Enhanced AI destination advice (AiDestinations, M0323) sits above; the domains stay alphabetical across this break.
+export * from './announcements';
+
+// Department announcements (M0511) sit above; the domains stay alphabetical across this break.
 export * from './auth';
 export * from './autofills';
 

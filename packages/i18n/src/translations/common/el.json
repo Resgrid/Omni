@@ -7,6 +7,10 @@
       "website": "Ενεργοποιήστε για άνοιγμα του ιστότοπου"
     }
   },
+  "announcements": {
+    "label": "Ανακοίνωση",
+    "continue": "Πατήστε για συνέχεια"
+  },
   "app": {
     "title": "{{appName}}",
     "realtime_offline_title": "Live updates paused",
@@ -100,6 +104,32 @@
     "unmute": "Κατάργηση σίγασης",
     "volumeDown": "Ένταση -",
     "volumeUp": "Ένταση +"
+  },
+  "built_in": {
+    "available": "Διαθέσιμος",
+    "standing_by": "Σε αναμονή",
+    "not_responding": "Δεν ανταποκρίνεται",
+    "responding": "Ανταποκρίνεται",
+    "on_scene": "Στο σημείο",
+    "available_station": "Διαθέσιμος στον σταθμό",
+    "responding_to_station": "Ανταποκρίνεται προς τον σταθμό",
+    "responding_to_scene": "Ανταποκρίνεται προς το σημείο",
+    "delayed": "Σε καθυστέρηση",
+    "unavailable": "Μη διαθέσιμος",
+    "committed": "Δεσμευμένος",
+    "on_shift": "Σε βάρδια",
+    "on_unit": "Σε μονάδα",
+    "out_of_service": "Εκτός λειτουργίας",
+    "staging": "Χώρος αναμονής",
+    "returning": "Επιστρέφει",
+    "cancelled": "Ακυρώθηκε",
+    "released": "Αποδεσμεύτηκε",
+    "manual": "Χειροκίνητο",
+    "enroute": "Καθ' οδόν",
+    "low": "Χαμηλή",
+    "medium": "Μεσαία",
+    "high": "Υψηλή",
+    "emergency": "Έκτακτη ανάγκη"
   },
   "callImages": {
     "add": "Προσθήκη Εικόνας",
@@ -3248,6 +3278,7 @@
     "contact_us": "Επικοινωνήστε Μαζί Μας",
     "current_unit": "Τρέχουσα Μονάδα",
     "custom": "Προσαρμοσμένο",
+    "dutch": "Ολλανδικά",
     "english": "Αγγλικά",
     "enter_password": "Εισαγάγετε τον κωδικό πρόσβασής σας",
     "enter_server_url": "Εισαγάγετε τη διεύθυνση URL του Resgrid API (π.χ., https://api.resgrid.com)",

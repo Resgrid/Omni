@@ -5,6 +5,8 @@
 // RNTL registers its Jest matchers when it is imported (v14 has no extend-expect entry).
 import '@testing-library/react-native';
 
+import type { FlatListProps } from 'react-native';
+
 // react-aria (pulled in by gluestack) probes window.screen at import time; the RN test window has none.
 const mockGlobalWindow = globalThis as unknown as { window?: { screen?: object } };
 
@@ -56,9 +58,11 @@ jest.mock('expo-image', () => {
 });
 
 jest.mock('@shopify/flash-list', () => {
+  const mockReact = require('react');
   const { FlatList } = require('react-native');
 
-  return { FlashList: FlatList };
+  // React Native's list mounts ten rows until it is laid out, which never happens here: mount them all.
+  return { FlashList: (props: FlatListProps<object>) => mockReact.createElement(FlatList, { initialNumToRender: Number.MAX_SAFE_INTEGER, ...props }) };
 });
 
 jest.mock('expo-router', () => {

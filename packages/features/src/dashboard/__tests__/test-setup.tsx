@@ -43,6 +43,8 @@ jest.mock('@resgrid/maps', () => {
   return {
     __esModule: true,
     ...jest.requireActual('@resgrid/maps/lib/pixel-frame'),
+    ...jest.requireActual('@resgrid/maps/lib/pin-ids'),
+    ...jest.requireActual('@resgrid/maps/lib/poi'),
     computeBounds: jest.requireActual('@resgrid/maps/lib/camera').computeBounds,
     mockMapRouting: routing,
     useMapRouting: () => routing,

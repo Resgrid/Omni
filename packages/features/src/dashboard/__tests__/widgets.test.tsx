@@ -10,6 +10,7 @@ import { StyleSheet } from 'react-native';
 
 import { facilityMapsState } from '../../map/__tests__/facility-fixtures';
 import { pin } from '../../map/__tests__/fixtures';
+import { useMapViewStore } from '../../map/hooks/use-map-view-store';
 import { WIDGET_COMPONENTS, WidgetRenderer } from '../components/widget-renderer';
 import { CallsSummaryWidget } from '../components/widgets/calls-summary-widget';
 import { CallsWidget } from '../components/widgets/calls-widget';
@@ -304,6 +305,23 @@ describe('MapWidget', () => {
     expect(screen.getByTestId('mock-dashboard-offline-layers')).toBeTruthy();
     expect(mocks.fetchActiveLayers).toHaveBeenCalled();
     expect(mocks.fetchMapLayers).toHaveBeenCalled();
+  });
+
+  it('draws the layers the board switched on and off, whatever the member chose on the Map screen', async () => {
+    const outlines = { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [3.7, 51.05] }, properties: {} }] };
+    const layer = { LayerSource: 'maplayer', Type: 0, Color: '#ff0000', IsSearchable: false };
+    useCustomMapsStore.setState({
+      activeLayers: [
+        { ...layer, Id: 'hydrants', Name: 'County hydrants', IsOnByDefault: true },
+        { ...layer, Id: 'districts', Name: 'Districts', IsOnByDefault: false },
+      ],
+      layerGeoJSON: { hydrants: outlines, districts: outlines },
+    });
+    useMapViewStore.getState().setLayer('hydrants', true);
+    useWidgetSettingsStore.getState().updateSettings('map', { layerToggles: { hydrants: false, districts: true } });
+    await render(<MapWidget {...props} />);
+    expect(screen.queryByTestId('mock-dashboard-layer-hydrants')).toBeNull();
+    expect(screen.getByTestId('mock-dashboard-layer-districts')).toBeTruthy();
   });
 
   it('hides layer labels with the pin labels', async () => {

@@ -1,5 +1,6 @@
 import { formatElapsed, useUnitStatusTimer } from '@resgrid/features/unit-status-alerts';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { hasStatusTimerNotifications, useExactAlarmAccess } from '@resgrid/notifications';
 import { HStack, Pressable, Text, View, VStack } from '@resgrid/ui';
 import { AlarmClock, BellOff, CircleCheck, Timer } from 'lucide-react-native';
@@ -28,7 +29,7 @@ export const StatusTimerCard: React.FC<StatusTimerCardProps> = ({ unitId, testID
   const exactAlarms = useExactAlarmAccess(hasStatusTimerNotifications());
 
   if (!timer.hasTimer || !timer.unit) return null;
-  const text = unitTimerText(t, timer, timer.unit.CurrentStatus || t('common.unknown'));
+  const text = unitTimerText(t, timer, builtInName(timer.unit.CurrentStatus) || t('common.unknown'));
   const colors = timerToneColors(text.tone, isDark);
   const { acknowledgement, acknowledgementState } = timer;
   const seenBy = acknowledgement?.AcknowledgedByName ? t('unitAlerts.acknowledgedBy', { name: acknowledgement.AcknowledgedByName }) : t('unitAlerts.acknowledged');

@@ -3,6 +3,7 @@ import { hasExternal, isExternal } from '@resgrid/core/utils/external-resources'
 import { boardKeyFor, personnelFullName, useDispatchBoardStore } from '@resgrid/data';
 import { isStaffingOnDuty, isStatusAvailable } from '@resgrid/features/status/lib/base-types';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import type { NearestPersonnelResult, NearestUnitResult, PersonnelInfoResultData, UnitResultData } from '@resgrid/models';
 import { Switch, Text } from '@resgrid/ui';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -163,8 +164,8 @@ export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
         badges: badgesFor(rank?.nearestRank, runCardUsers.has(person.UserId)),
         metric: entry ? formatDistanceEta(entry.DistanceMeters, entry.EtaSeconds, entry.EtaSource) : null,
         chips: [
-          { label: entry?.StatusText || person.Status, color: entry?.StatusColor || person.StatusColor },
-          { label: entry?.StaffingText || person.Staffing, color: entry?.StaffingColor || person.StaffingColor },
+          { label: builtInName(entry?.StatusText || person.Status), color: entry?.StatusColor || person.StatusColor },
+          { label: builtInName(entry?.StaffingText || person.Staffing), color: entry?.StaffingColor || person.StaffingColor },
         ].filter((chip) => !!chip.label),
         note: entry ? noteFor(positionNote(entry)) : null,
         muted: !available,
@@ -193,7 +194,7 @@ export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
         badges: badgesFor(rank?.nearestRank, runCardUnits.has(unit.UnitId)),
         // A unit shows the time it is ranked on: turnout plus travel.
         metric: entry ? formatDistanceEta(entry.DistanceMeters, unitResponseSeconds(entry), entry.EtaSource) : null,
-        chips: entry?.StatusText ? [{ label: entry.StatusText, color: entry.StatusColor }] : [],
+        chips: entry?.StatusText ? [{ label: builtInName(entry.StatusText), color: entry.StatusColor }] : [],
         note: entry ? noteFor(positionNote(entry)) : null,
         muted: !available,
         hiddenUnlessPicked: (availableOnly && !available) || (!showExternal && isExternal(unit) && !runCardUnits.has(unit.UnitId)),

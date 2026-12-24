@@ -13,6 +13,7 @@ export const dispatchResources: NamespaceResources = {
     es: () => import('../translations/dispatch/es.json'),
     fr: () => import('../translations/dispatch/fr.json'),
     it: () => import('../translations/dispatch/it.json'),
+    nl: () => import('../translations/dispatch/nl.json'),
     pl: () => import('../translations/dispatch/pl.json'),
     sv: () => import('../translations/dispatch/sv.json'),
     uk: () => import('../translations/dispatch/uk.json'),

@@ -13,6 +13,7 @@ export const commonResources: NamespaceResources = {
     es: () => import('../translations/common/es.json'),
     fr: () => import('../translations/common/fr.json'),
     it: () => import('../translations/common/it.json'),
+    nl: () => import('../translations/common/nl.json'),
     pl: () => import('../translations/common/pl.json'),
     sv: () => import('../translations/common/sv.json'),
     uk: () => import('../translations/common/uk.json'),

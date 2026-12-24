@@ -2,6 +2,7 @@ import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { type UnitAlertAcknowledgementOutcome, useUnitsStore, useUnitStatusAlertsStore } from '@resgrid/data';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { UnitStatusAlertAcknowledgementMode, type UnitStatusAlertAcknowledgementResultData } from '@resgrid/models';
 import { Button, ButtonText, CustomBottomSheet, HStack, showToast, Text, Textarea, TextareaInput, View, VStack } from '@resgrid/ui';
 import { BellOff, CircleCheck } from 'lucide-react-native';
@@ -153,7 +154,7 @@ export const UnitAlertAcknowledgeSheet: React.FC<UnitAlertAcknowledgeSheetProps>
           <VStack space="xs">
             <Text className="text-base font-semibold text-typography-900">{unit.Name}</Text>
             <Text className="text-sm font-semibold" style={{ color: levelColor }}>
-              {t('unitAlerts.inStatusFor', { status: unit.CurrentStatus || t('common.unknown'), elapsed: formatElapsed(alert.secondsInStatus) })}
+              {t('unitAlerts.inStatusFor', { status: builtInName(unit.CurrentStatus) || t('common.unknown'), elapsed: formatElapsed(alert.secondsInStatus) })}
             </Text>
           </VStack>
 

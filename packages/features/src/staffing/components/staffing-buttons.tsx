@@ -1,6 +1,7 @@
 import { usePersonnelStore } from '@resgrid/data';
 import { isNoteRequired, readableColors, type StatusOption, toOptionId } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { type StatusesResultData } from '@resgrid/models';
 import { Button, ButtonSpinner, Loading, Text, VStack } from '@resgrid/ui';
 import React, { useCallback, useState } from 'react';
@@ -49,7 +50,7 @@ const StaffingButton: React.FC<StaffingButtonProps> = React.memo(({ staffing, is
         onLongPress={noteRequired ? undefined : handleLongPress}
         isDisabled={isDisabled}
         accessibilityRole="button"
-        accessibilityLabel={isCurrent ? `${staffing.Text}, ${t('status.current')}` : staffing.Text}
+        accessibilityLabel={isCurrent ? `${builtInName(staffing.Text)}, ${t('status.current')}` : builtInName(staffing.Text)}
         accessibilityHint={noteRequired ? t('home.staffing.note_required_hint') : t('home.staffing.quick_set_hint')}
         accessibilityState={{ disabled: isDisabled, busy: isSubmitting }}
         accessibilityActions={noteRequired ? [{ name: 'activate' }] : [{ name: 'activate' }, { name: 'longpress', label: t('home.staffing.add_note_action') }]}
@@ -59,7 +60,7 @@ const StaffingButton: React.FC<StaffingButtonProps> = React.memo(({ staffing, is
         {isSubmitting ? <ButtonSpinner color={textColor} testID={`staffing-button-spinner-${id}`} /> : null}
         {/* The same label as the home Status buttons, so the two tabs read alike. */}
         <Text className="text-lg font-semibold" style={StyleSheet.flatten([styles.label, { color: textColor }])} testID={`staffing-button-text-${id}`}>
-          {staffing.Text}
+          {builtInName(staffing.Text)}
         </Text>
       </Button>
     </View>

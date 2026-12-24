@@ -13,6 +13,7 @@ export const unitResources: NamespaceResources = {
     es: () => import('../translations/unit/es.json'),
     fr: () => import('../translations/unit/fr.json'),
     it: () => import('../translations/unit/it.json'),
+    nl: () => import('../translations/unit/nl.json'),
     pl: () => import('../translations/unit/pl.json'),
     sv: () => import('../translations/unit/sv.json'),
     uk: () => import('../translations/unit/uk.json'),

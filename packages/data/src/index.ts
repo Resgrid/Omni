@@ -176,6 +176,9 @@ export {
   useAiDestinationAdviceStore,
 } from './ai-destinations/ai-destination-advice-store';
 
+// Department announcements (Core M0511): what the member still has to close, and closing it (offline too)
+export { ANNOUNCEMENT_ACKNOWLEDGE_EVENT, announcementAcknowledgeHandler, type AnnouncementAcknowledgePayload, type AnnouncementsState, selectCurrentAnnouncement, useAnnouncementsStore } from './announcements';
+
 // Reference and department data
 export { CalendarAttendingType, type CalendarState, useCalendarStore } from './calendar/calendar-store';
 export { type CertificationsState, useCertificationsStore } from './certifications/certifications-store';

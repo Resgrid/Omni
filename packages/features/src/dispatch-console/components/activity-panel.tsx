@@ -7,6 +7,7 @@ import { ResponseCodeChip } from '@resgrid/features/runcards';
 import { summarizeUnitAlerts, UnitAlertList, useUnitAlerts } from '@resgrid/features/unit-status-alerts';
 import { WeatherAlertCard, weatherAlertsRoutes } from '@resgrid/features/weather-alerts';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import type { CallResultData, CheckInTimerStatusResultData, DispatchedEventResultData, WeatherAlertResultData } from '@resgrid/models';
 import { FlatList, HStack, Pressable, Text, useReadableColor, useThemeColors, VStack } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
@@ -73,7 +74,7 @@ const CallActivityRow: React.FC<{ event: DispatchedEventResultData }> = React.me
     <View style={StyleSheet.flatten([styles.timelineRow, { borderLeftColor: readable.mark(event.StatusColor, '#3b82f6') }])}>
       <HStack space="xs" className="items-center">
         <Text className="flex-1 text-xs font-semibold text-typography-800" style={event.StatusColor ? { color: readable.text(event.StatusColor) } : undefined} numberOfLines={1}>
-          {event.StatusText}
+          {builtInName(event.StatusText)}
         </Text>
         <ResponseCodeChip code={event.ResponseCode} name={event.ResponseCodeName} color={event.ResponseCodeColor} />
       </HStack>

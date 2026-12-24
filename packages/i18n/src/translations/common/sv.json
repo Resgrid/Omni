@@ -7,6 +7,10 @@
       "website": "Aktivera för att öppna webbplats"
     }
   },
+  "announcements": {
+    "label": "Meddelande till alla",
+    "continue": "Tryck för att fortsätta"
+  },
   "app": {
     "title": "{{appName}}",
     "realtime_offline_title": "Live updates paused",
@@ -100,6 +104,32 @@
     "unmute": "Ljud på",
     "volumeDown": "Volym -",
     "volumeUp": "Volym +"
+  },
+  "built_in": {
+    "available": "Tillgänglig",
+    "standing_by": "I beredskap",
+    "not_responding": "Rycker inte ut",
+    "responding": "Rycker ut",
+    "on_scene": "På plats",
+    "available_station": "Tillgänglig på stationen",
+    "responding_to_station": "På väg till stationen",
+    "responding_to_scene": "På väg till platsen",
+    "delayed": "Försenad",
+    "unavailable": "Otillgänglig",
+    "committed": "Upptagen",
+    "on_shift": "I tjänst",
+    "on_unit": "På enhet",
+    "out_of_service": "Ur drift",
+    "staging": "Uppställd",
+    "returning": "Återvänder",
+    "cancelled": "Avbruten",
+    "released": "Frigjord",
+    "manual": "Manuell",
+    "enroute": "På väg",
+    "low": "Låg",
+    "medium": "Medel",
+    "high": "Hög",
+    "emergency": "Akut"
   },
   "callImages": {
     "add": "Lägg till bild",
@@ -3248,6 +3278,7 @@
     "contact_us": "Kontakta oss",
     "current_unit": "Aktuell enhet",
     "custom": "Anpassad",
+    "dutch": "Nederländska",
     "english": "Engelska",
     "enter_password": "Ange ditt lösenord",
     "enter_server_url": "Ange Resgrid API URL (t.ex. https://api.resgrid.com)",

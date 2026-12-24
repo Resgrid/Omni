@@ -1,4 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import type { DispatchRecommendationResultData, UnitRecommendationData } from '@resgrid/models';
 import { Badge, BadgeText, Button, ButtonSpinner, ButtonText, HStack, Pressable, Spinner, Text, useThemeColors, VStack } from '@resgrid/ui';
 import { AlertTriangle, Check, ChevronDown, ChevronUp, ClipboardList, MoveRight, RefreshCw } from 'lucide-react-native';
@@ -96,7 +97,7 @@ const UnitStatusBadge: React.FC<{ unit: UnitRecommendationData; testID: string }
   return (
     <View style={StyleSheet.flatten([styles.statusBadge, colors ? { backgroundColor: colors.backgroundColor } : null])} className={colors ? undefined : 'border-outline-300'} testID={testID}>
       <Text className={colors ? 'text-xs font-medium' : 'text-xs font-medium text-typography-500'} style={colors ? { color: colors.color } : undefined}>
-        {unit.CurrentStatusText}
+        {builtInName(unit.CurrentStatusText)}
       </Text>
     </View>
   );

@@ -2509,7 +2509,7 @@
   },
   "packages/features/src/map/hooks/use-department-layers.ts": {
     "anti-slop/no-known-value-widening": 1,
-    "anti-slop/require-readable-spacing": 3
+    "anti-slop/require-readable-spacing": 2
   },
   "packages/features/src/map/hooks/use-live-map-pins.ts": {
     "anti-slop/require-readable-spacing": 1
@@ -2546,7 +2546,7 @@
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/features/src/map/screens/map-screen.tsx": {
-    "anti-slop/require-safety-comment-for-type-assertion": 3
+    "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/features/src/member-home/__tests__/member-home.test.tsx": {
     "anti-slop/no-chained-type-assertions": 3,

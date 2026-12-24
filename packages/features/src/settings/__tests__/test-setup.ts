@@ -103,9 +103,9 @@ jest.mock('@resgrid/i18n', () => {
   const mockI18n = { language: 'en', exists: () => true };
 
   return {
-    SUPPORTED_LANGUAGES: ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'pl', 'sv', 'uk'],
+    SUPPORTED_LANGUAGES: ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'uk'],
     LEGACY_LANGUAGE_STORAGE_KEY: 'local',
-    isSupportedLanguage: (value: unknown) => typeof value === 'string' && ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'pl', 'sv', 'uk'].includes(value),
+    isSupportedLanguage: (value: unknown) => typeof value === 'string' && ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'uk'].includes(value),
     useTranslation: () => ({ t: mockFormat, i18n: mockI18n }),
     translate: mockFormat,
     getCurrentLanguage: () => mockI18n.language,

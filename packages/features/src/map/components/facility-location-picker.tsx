@@ -80,14 +80,18 @@ const useMapKeyOfLevel = (floorId: string | null | undefined): string | null => 
  * The call form's map picker with the department's facility maps: choose a custom or indoor map (and a floor or layer),
  * see it over the map and tap a room or region — the pin goes to its centre, the footer names it, and confirming hands the
  * form the point, the room's name (for a blank address) and the indoor location. A tap elsewhere is an ordinary point.
- * The department's map layers (`maps.layers`; imported KML/KMZ too) are drawn beneath, with a Layers button to switch them
- * (the same session choice as the Map screen). They take no presses, so a tap on a shape still moves the pin.
+ * The department's map layers (`maps.layers`; imported KML/KMZ too) are drawn beneath, with a Layers button to switch them.
+ * Which ones start on is the department's setting for call maps (Core's "Layers on call maps"), so the map is not buried
+ * under a county's hydrants; a switch lasts until the picker closes. They take no presses, so a tap on a shape still moves the pin.
  * Every app's call form uses it (the app layer registers it as the calls `LocationPicker`).
  */
 export const FacilityLocationPicker: React.FC<FacilityLocationPickerProps> = ({ isOpen, onClose, initial, onSelect, facilityMaps = false, initialIndoor = null, overlay }) => {
   const { t } = useTranslation();
   const { layers: hasLayers } = useMapCapabilities();
-  const { layers: departmentLayers, toggleLayer } = useDepartmentLayers(isOpen && hasLayers);
+  const [layerToggles, setLayerToggles] = useState<Record<string, boolean>>({});
+  const setLayer = useCallback((layerId: string, isOn: boolean) => setLayerToggles((current) => ({ ...current, [layerId]: isOn })), []);
+  const layerChoices = useMemo(() => ({ toggles: layerToggles, setLayer, isCallMap: true }), [layerToggles, setLayer]);
+  const { layers: departmentLayers, toggleLayer } = useDepartmentLayers(isOpen && hasLayers, layerChoices);
   const listings = useFacilityMapListings(isOpen && facilityMaps);
   const initialMapKey = useMapKeyOfLevel(isOpen && facilityMaps ? initialIndoor?.floorId : null);
   const [chosen, setChosen] = useState<FacilitySelection | null>(null);
@@ -101,6 +105,7 @@ export const FacilityLocationPicker: React.FC<FacilityLocationPickerProps> = ({ 
       appliedInitial.current = false;
       setChosen(null);
       setPicked(null);
+      setLayerToggles({});
 
       return;
     }

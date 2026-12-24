@@ -65,6 +65,8 @@ export function resolveNotificationRoute(target: NotificationTarget, href: HrefB
       return href.unitConsole();
     case 'notification':
     case 'communicationTest':
+    // The announcement comes up full screen wherever the member lands (features/announcements).
+    case 'announcement':
       return null;
     default:
       return null;

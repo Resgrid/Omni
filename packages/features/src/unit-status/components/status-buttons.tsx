@@ -1,5 +1,6 @@
 import { getOfferedStatuses, HoldToConfirmButton, readableColors, type StatusOption, toOptionId } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { Pressable, Text, useToast, View } from '@resgrid/ui';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -48,10 +49,10 @@ export const StatusButtons: React.FC<StatusButtonsProps> = ({ statuses, currentS
           const id = toOptionId(status.Id);
           const isCurrent = id === currentStatusId;
           const { backgroundColor, textColor } = readableColors(status.BColor, '#ffffff');
-          const accessibilityLabel = isCurrent ? `${status.Text}, ${t('status.current')}` : status.Text;
+          const accessibilityLabel = isCurrent ? `${builtInName(status.Text)}, ${t('status.current')}` : builtInName(status.Text);
           const label = (
             <Text className={metrics.labelClassName} style={StyleSheet.flatten([styles.label, { color: textColor }])} numberOfLines={2}>
-              {status.Text}
+              {builtInName(status.Text)}
             </Text>
           );
           return (

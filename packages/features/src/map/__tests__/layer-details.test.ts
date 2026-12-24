@@ -157,6 +157,21 @@ describe('merging the layer lists', () => {
     expect(merged[2]).toMatchObject({ name: 'Hydrant zones', color: '#123456', isOnByDefault: true, details: null });
   });
 
+  it('takes the call map choice from either list, else (an older server) the default', () => {
+    const merged = mergeDepartmentLayers(
+      [active({ Id: 'hidden', IsOnForCallMaps: false }), active({ Id: 'older' })],
+      [source({ Id: 'hidden', IsOnByDefault: true, IsOnForCallMaps: true }), source({ Id: 'shown', IsOnForCallMaps: true }), source({ Id: 'off' })]
+    );
+
+    // The summary list is re-read past the cache, so it wins over a full list read earlier.
+    expect(merged.map((layer) => [layer.id, layer.isOnByDefault, layer.isOnForCallMaps])).toEqual([
+      ['hidden', true, false],
+      ['shown', false, true],
+      ['off', false, false],
+      ['older', true, true],
+    ]);
+  });
+
   it('works with the active list alone (the full list has not loaded) and skips blank ids', () => {
     expect(mergeDepartmentLayers([active({ Id: '' }), active({ Id: 'L1', Name: '' })], []).map((layer) => [layer.id, layer.name])).toEqual([['L1', 'L1']]);
   });

@@ -159,6 +159,8 @@ describe('resolveNotificationRoute (deep links)', () => {
     expect(resolveNotificationRoute({ kind: 'recall', id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90' }, getHrefBuilders())).toBeNull();
     expect(resolveNotificationRoute({ kind: 'shiftDay', id: '123' }, getHrefBuilders())).toBeNull();
     expect(resolveNotificationRoute({ kind: 'bidTurn', id: '6f1c2a9e-0d4b-4e3a-9b7c-2f5d8e1a4c30' }, getHrefBuilders())).toBeNull();
+    // Announcements have no screen of their own: they come up full screen wherever the member lands.
+    expect(resolveNotificationRoute({ kind: 'announcement', id: '41' }, getHrefBuilders())).toBeNull();
   });
 });
 

@@ -1,0 +1,121 @@
+{
+  "configure": {
+    "calls_summary_widget": "Widget interventieoverzicht",
+    "calls_widget": "Widget interventies",
+    "dispatch_scroll_off": "Uit (handmatig)",
+    "dispatch_scroll_speed": "Scrollsnelheid alarmeringen: {{speed}}",
+    "filter_help": "Voer door komma's gescheiden ID's in om te filteren. Leeg laten om alles te tonen.",
+    "filter_placeholder": "e.g. {{example}}",
+    "font_size": "Lettergrootte: {{value}}pt",
+    "font_size_max": "30pt",
+    "font_size_min": "4pt",
+    "gray_description": "Grijs = meer dan {{value}} min verwijderd",
+    "green_threshold": "Drempel groen: {{value}} min",
+    "group_station_ids": "ID's van groepen/posten",
+    "height_grid_units": "Hoogte (rastereenheden): {{value}}",
+    "logged_by": "Geregistreerd door",
+    "map_widget": "Widget kaart",
+    "max_alerts": "Max. waarschuwingen in widget: {{value}}",
+    "not_responding_text_placeholder": "Tekst niet onderweg",
+    "notes_widget": "Widget notities",
+    "personnel_ids": "Personeels-ID's",
+    "personnel_staffing_widget": "Widget personeelsbeschikbaarheid",
+    "personnel_status_widget": "Widget personeelsstatus",
+    "personnel_widget": "Widget personeel",
+    "red_threshold": "Drempel rood: {{value}} min",
+    "responding_text_placeholder": "Tekst onderweg",
+    "role_ids": "Rol-ID's",
+    "scheduled_calls_widget": "Widget geplande interventies",
+    "speed_max": "200px/s",
+    "speed_off": "Uit",
+    "time_widget": "Widget tijd",
+    "unavailable_text_placeholder": "Tekst niet beschikbaar",
+    "unit_alerts_widget": "Eenheidswaarschuwingen",
+    "unit_ids": "Eenheid-ID's",
+    "units_summary_widget": "Widget eenhedenoverzicht",
+    "units_widget": "Widget eenheden",
+    "weather_alerts_widget": "Widget weerwaarschuwingen",
+    "weather_widget": "Widget weer",
+    "width_grid_units": "Breedte (rastereenheden): {{value}}",
+    "yellow_threshold": "Drempel geel: {{value}} min",
+    "zoom_level": "Zoomniveau: {{value}}"
+  },
+  "errors": {
+    "go_home": "Naar het startscherm!",
+    "not_found_message": "Dit scherm bestaat niet.",
+    "not_found_title": "Oeps!"
+  },
+  "maintenance": {
+    "support_email": "support@resgrid.com"
+  },
+  "notifications": {
+    "bulk_delete_error": "Meldingen verwijderen mislukt",
+    "bulk_delete_success": "{{count}} melding(en) verwijderd",
+    "count_selected": "{{count}} geselecteerd",
+    "delete_confirmation": "Weet u zeker dat u {{count}} melding(en) wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
+    "delete_success": "Melding verwijderd"
+  },
+  "push_notifications": {
+    "active_unit_label": "Actieve eenheid:",
+    "not_registered": "Niet geregistreerd",
+    "registered": "Geregistreerd",
+    "send_test": "Testmelding verzenden",
+    "status_label": "Status:",
+    "status_title": "Status pushmeldingen",
+    "token_label": "Pushtoken:",
+    "unit_id_label": "Eenheid-ID:"
+  },
+  "scheduledCalls": {
+    "activatesIn": "Activeert over",
+    "scheduledTime": "Gepland tijdstip",
+    "title": "Geplande interventies"
+  },
+  "sso": {
+    "button": "Aanmelden met SSO",
+    "continue": "Doorgaan",
+    "department_id": "Organisatie-id",
+    "error_fetching_config": "SSO-configuratie ophalen mislukt. Controleer uw gebruikersnaam en probeer het opnieuw.",
+    "error_login_failed": "SSO-aanmelding mislukt. Probeer het opnieuw.",
+    "error_no_token": "Geen verificatietoken ontvangen van de identiteitsprovider.",
+    "error_not_configured": "SSO is niet geconfigureerd voor dit account.",
+    "error_oidc_missing_config": "OIDC-aanmelding is niet beschikbaar: authority of client-ID ontbreekt in de configuratie.",
+    "error_title": "SSO-fout",
+    "loading_config": "SSO-configuratie opzoeken...",
+    "login_with_sso": "Aanmelden met SSO",
+    "processing": "Bezig met verwerken...",
+    "username": "Gebruikersnaam",
+    "username_placeholder": "Voer uw gebruikersnaam in"
+  },
+  "status": {
+    "fetch_destination_error": "Bestemmingen laden mislukt. Probeer het opnieuw."
+  },
+  "unitAlerts": {
+    "title": "Eenheidswaarschuwingen"
+  },
+  "weather_alerts": {
+    "category": {
+      "cbrne": "CBRNE",
+      "rescue": "Redding",
+      "security": "Beveiliging"
+    },
+    "detail": {
+      "affectedArea": "Getroffen gebied",
+      "details": "Details"
+    },
+    "loadingDetail": "Details van de waarschuwing laden...",
+    "notEnabled": "Weerwaarschuwingen niet ingeschakeld",
+    "sort": {
+      "expiresSoonest": "Verloopt eerst",
+      "label": "Sorteren:"
+    },
+    "status": {
+      "actual": "Werkelijk",
+      "draft": "Ontwerp",
+      "exercise": "Oefening",
+      "system": "Systeem",
+      "test": "Test",
+      "unknown": "Onbekend"
+    },
+    "tryChangingFilter": "Probeer uw filter te wijzigen"
+  }
+}

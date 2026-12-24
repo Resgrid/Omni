@@ -21,8 +21,8 @@ const REPO_ROOT = path.resolve(DESKTOP_DIR, '..', '..');
 const APP_STAGE_DIR = path.join(DESKTOP_DIR, 'out', 'app');
 const MODULES_STAGE_DIR = path.join(DESKTOP_DIR, 'out', 'runtime-modules');
 
-// Chromium UI locales kept in the installer: the app's ten languages (resgrid-i18n), plus regional English/Spanish.
-const ELECTRON_LANGUAGES = ['en-US', 'en-GB', 'ar', 'de', 'el', 'es', 'es-419', 'fr', 'it', 'pl', 'sv', 'uk'];
+// Chromium UI locales kept in the installer: the app's eleven languages (resgrid-i18n), plus regional English/Spanish.
+const ELECTRON_LANGUAGES = ['en-US', 'en-GB', 'ar', 'de', 'el', 'es', 'es-419', 'fr', 'it', 'nl', 'pl', 'sv', 'uk'];
 
 const has = (env, ...names) => names.every((name) => typeof env[name] === 'string' && env[name].trim() !== '');
 

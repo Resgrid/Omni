@@ -21,7 +21,7 @@ export interface MapOverlays {
 
 /**
  * The department layers and the facility maps for a map that draws them with `DepartmentLayers` and
- * `FacilityMapsOverlay` and offers them with `MapOverlayControls`; the toggles are the Map screen's session toggles.
+ * `FacilityMapsOverlay` and offers them with `MapOverlayControls`; the toggles are the Map screen's.
  * With the map's camera, a facility map switched on (or a floor chosen) is framed.
  */
 export function useMapOverlays(cameraRef?: RefObject<CameraRef | null>): MapOverlays {

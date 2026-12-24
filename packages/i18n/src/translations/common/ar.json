@@ -7,6 +7,10 @@
       "website": "تفعيل لفتح الموقع الإلكتروني"
     }
   },
+  "announcements": {
+    "label": "إعلان",
+    "continue": "انقر للمتابعة"
+  },
   "app": {
     "title": "{{appName}}",
     "realtime_offline_title": "Live updates paused",
@@ -100,6 +104,32 @@
     "unmute": "إلغاء الكتم",
     "volumeDown": "مستوى الصوت -",
     "volumeUp": "مستوى الصوت +"
+  },
+  "built_in": {
+    "available": "متاح",
+    "standing_by": "في الانتظار",
+    "not_responding": "غير مستجيب",
+    "responding": "يستجيب",
+    "on_scene": "في الموقع",
+    "available_station": "متاح في المحطة",
+    "responding_to_station": "مستجيب إلى المحطة",
+    "responding_to_scene": "مستجيب إلى الموقع",
+    "delayed": "متأخر",
+    "unavailable": "غير متاح",
+    "committed": "ملتزم",
+    "on_shift": "في المناوبة",
+    "on_unit": "على متن الوحدة",
+    "out_of_service": "خارج الخدمة",
+    "staging": "في مرحلة التجميع",
+    "returning": "عائد",
+    "cancelled": "ملغى",
+    "released": "مُسرَّح",
+    "manual": "يدوي",
+    "enroute": "في الطريق",
+    "low": "منخفضة",
+    "medium": "متوسطة",
+    "high": "عالية",
+    "emergency": "طارئة"
   },
   "callImages": {
     "add": "إضافة صورة",
@@ -3248,6 +3278,7 @@
     "contact_us": "اتصل بنا",
     "current_unit": "الوحدة الحالية",
     "custom": "مخصص",
+    "dutch": "الهولندية",
     "english": "إنجليزي",
     "enter_password": "أدخل كلمة المرور الخاصة بك",
     "enter_server_url": "أدخل عنوان URL لواجهة برمجة تطبيقات Resgrid (مثال: https://api.resgrid.com)",

@@ -1,5 +1,6 @@
 import { type EndpointDefinition } from './core';
 import { aiDestinationsEndpoints } from './endpoints/ai-destinations/ai-destinations';
+import { announcementsEndpoints } from './endpoints/announcements/announcements';
 import { authDiscoveryEndpoints } from './endpoints/auth-discovery/auth-discovery';
 import { availabilityEndpoints } from './endpoints/availability/availability';
 import { awaitingResourcesEndpoints } from './endpoints/awaiting-resources/awaiting-resources';
@@ -72,6 +73,7 @@ import { workOrdersEndpoints } from './endpoints/work-orders/work-orders';
 /** Every endpoint definition in the package, grouped by domain. The contract test checks each one against Swagger. */
 export const endpointDomains = {
   'ai-destinations': aiDestinationsEndpoints,
+  announcements: announcementsEndpoints,
   'auth-discovery': authDiscoveryEndpoints,
   availability: availabilityEndpoints,
   'awaiting-resources': awaitingResourcesEndpoints,

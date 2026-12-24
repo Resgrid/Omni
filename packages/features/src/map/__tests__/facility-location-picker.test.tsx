@@ -241,6 +241,30 @@ describe('FacilityLocationPicker department layers', () => {
     expect(onSelect).toHaveBeenCalledWith({ latitude: 35.5, longitude: -106.1, address: 'street address' });
   });
 
+  it('starts with the layers the department shows on call maps; a switch lasts until the picker closes', async () => {
+    useCustomMapsStore.setState({
+      activeLayers: [
+        { ...activeLayer, IsOnForCallMaps: false },
+        { ...activeLayer, Id: 'L2', IsOnByDefault: false, IsOnForCallMaps: true },
+      ],
+      layerGeoJSON: { L1: ZONES, L2: ZONES },
+    });
+    // The Map screen's own choices do not reach the call form.
+    useMapViewStore.getState().setLayer('L1', true);
+    const { rerender } = await render(<FacilityLocationPicker isOpen onClose={jest.fn()} onSelect={jest.fn()} />);
+    expect(screen.queryByTestId('mock-location-picker-layer-L1')).toBeNull();
+    expect(screen.getByTestId('mock-location-picker-layer-L2')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('location-picker-layers-button'));
+    await fireEvent.press(screen.getByTestId('mock-toggle-L1'));
+    expect(screen.getByTestId('mock-location-picker-layer-L1')).toBeTruthy();
+    expect(useMapViewStore.getState().layerToggles).toEqual({ L1: true });
+
+    await rerender(<FacilityLocationPicker isOpen={false} onClose={jest.fn()} onSelect={jest.fn()} />);
+    await rerender(<FacilityLocationPicker isOpen onClose={jest.fn()} onSelect={jest.fn()} />);
+    expect(screen.queryByTestId('mock-location-picker-layer-L1')).toBeNull();
+  });
+
   it('leaves a facility room its own tap while the layers are drawn', async () => {
     const onSelect = await renderPicker();
     await fireEvent.press(screen.getByTestId('facility-picker-map-indoor:bldg-a'));

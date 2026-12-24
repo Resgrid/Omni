@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 
 import * as api from '@resgrid/api';
 import { defaultResetRegistry } from '@resgrid/offline';
@@ -221,7 +221,7 @@ const readsWithoutFlightKey = (path: string): string[] => {
     if (callText(source, match.index + match[0].length).includes('flightKey')) return [];
     const [, name, parameters] = [...source.slice(0, match.index).matchAll(METHOD)].at(-1) ?? [];
 
-    return name && parameters?.trim() && parameters.trim() !== 'options' ? [`${relative(DATA_SRC, path)}: ${name}`] : [];
+    return name && parameters?.trim() && parameters.trim() !== 'options' ? [`${relative(DATA_SRC, path).split(sep).join('/')}: ${name}`] : [];
   });
 
   return [...new Set(found)];

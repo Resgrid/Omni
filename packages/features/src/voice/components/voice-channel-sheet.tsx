@@ -7,6 +7,8 @@ import { Mic, MicOff, PhoneOff, Settings } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { audioDeviceName } from '../lib/device-name';
+
 export interface VoiceChannelSheetProps {
   testID?: string;
 }
@@ -28,8 +30,8 @@ export const VoiceChannelSheet: React.FC<VoiceChannelSheetProps> = ({ testID = '
   const channels = useLiveKitStore((state) => state.availableRooms);
   const isLoadingChannels = useLiveKitStore((state) => state.isLoadingSettings);
   const isTalking = useLiveKitStore((state) => state.isTalking);
-  const microphone = useBluetoothAudioStore((state) => state.selectedAudioDevices.microphone?.name ?? null);
-  const speaker = useBluetoothAudioStore((state) => state.selectedAudioDevices.speaker?.name ?? null);
+  const microphone = useBluetoothAudioStore((state) => state.selectedAudioDevices.microphone);
+  const speaker = useBluetoothAudioStore((state) => state.selectedAudioDevices.speaker);
   const ptt = usePtt('ui');
   const [joiningId, setJoiningId] = useState<string | null>(null);
 
@@ -115,11 +117,11 @@ export const VoiceChannelSheet: React.FC<VoiceChannelSheetProps> = ({ testID = '
               <HStack space="md">
                 <VStack className="flex-1">
                   <Text className="text-xs text-typography-500">{t('livekit.microphone')}</Text>
-                  <Text className="text-sm text-typography-900">{microphone ?? t('common.unknown')}</Text>
+                  <Text className="text-sm text-typography-900">{microphone ? audioDeviceName(microphone, t) : t('common.unknown')}</Text>
                 </VStack>
                 <VStack className="flex-1">
                   <Text className="text-xs text-typography-500">{t('livekit.speaker')}</Text>
-                  <Text className="text-sm text-typography-900">{speaker ?? t('common.unknown')}</Text>
+                  <Text className="text-sm text-typography-900">{speaker ? audioDeviceName(speaker, t) : t('common.unknown')}</Text>
                 </VStack>
               </HStack>
             </VStack>

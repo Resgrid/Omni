@@ -1,6 +1,7 @@
 import { useCapability } from '@resgrid/config';
 import { logger } from '@resgrid/core';
 import { OptionSheet } from '@resgrid/features/auth-ui';
+import { audioDeviceName } from '@resgrid/features/voice/lib/device-name';
 import { useTranslation } from '@resgrid/i18n';
 import { Button, ButtonText, CustomBottomSheet, Heading, HStack, Pressable, Spinner, Text, useToast, VStack } from '@resgrid/ui';
 import { type AudioDeviceInfo, BluetoothState, getBluetoothAudioService, getVoiceCapabilities, setHeadsetButtonPttEnabled, SYSTEM_AUDIO_DEVICE, useBluetoothAudioStore } from '@resgrid/voice';
@@ -140,7 +141,7 @@ export const VoiceSection: React.FC = () => {
 
   const microphones = audioDevices.filter((device) => device.isAvailable && device.type !== 'speaker');
   const speakers = audioDevices.filter((device) => device.isAvailable && device.type !== 'microphone');
-  const toOptions = (list: AudioDeviceInfo[]) => list.map((device) => ({ value: device.id, label: device.name }));
+  const toOptions = (list: AudioDeviceInfo[]) => list.map((device) => ({ value: device.id, label: audioDeviceName(device, t) }));
   const pick = (list: AudioDeviceInfo[], apply: (device: AudioDeviceInfo | null) => void) => (id: string) => apply(list.find((device) => device.id === id) ?? null);
   const bluetoothStatus = preferred ? (connected?.id === preferred.id ? t('bluetooth.connected') : t('bluetooth.not_connected')) : null;
 
@@ -159,13 +160,13 @@ export const VoiceSection: React.FC = () => {
         <>
           <SettingsRow
             label={t('settings.audio_device_selection.microphone')}
-            value={selected.microphone?.name ?? t('settings.audio_device_selection.none_selected')}
+            value={selected.microphone ? audioDeviceName(selected.microphone, t) : t('settings.audio_device_selection.none_selected')}
             onPress={() => setAudioPicker('microphone')}
             testID="settings-microphone"
           />
           <SettingsRow
             label={t('settings.audio_device_selection.speaker')}
-            value={selected.speaker?.name ?? t('settings.audio_device_selection.none_selected')}
+            value={selected.speaker ? audioDeviceName(selected.speaker, t) : t('settings.audio_device_selection.none_selected')}
             onPress={() => setAudioPicker('speaker')}
             testID="settings-speaker"
           />

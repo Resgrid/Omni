@@ -124,6 +124,10 @@ describe('parseEventCode', () => {
     expect(parseEventCode('SH123').kind).toBe('unknown');
   });
 
+  it('reads a department announcement (NDA:) as one, never as an ordinary notification or a call', () => {
+    expect(parseEventCode('NDA:41')).toMatchObject({ kind: 'announcement', prefix: 'nda', id: '41', target: { kind: 'announcement', id: '41' }, category: 'notifications', critical: false });
+  });
+
   it('routes Workforce Pro bid pushes (BT:) to the round by its Guid, lowercased', () => {
     const roundId = '6f1c2a9e-0d4b-4e3a-9b7c-2f5d8e1a4c30';
     expect(parseEventCode(`BT:${roundId}`)).toMatchObject({ kind: 'bidTurn', prefix: 'bt', id: roundId, target: { kind: 'bidTurn', id: roundId }, category: 'notifications', critical: false });

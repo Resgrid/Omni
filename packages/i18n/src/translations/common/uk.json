@@ -7,6 +7,10 @@
       "website": "Активувати для відкриття веб-сайту"
     }
   },
+  "announcements": {
+    "label": "Оголошення",
+    "continue": "Торкніться, щоб продовжити"
+  },
   "app": {
     "title": "{{appName}}",
     "realtime_offline_title": "Live updates paused",
@@ -100,6 +104,32 @@
     "unmute": "Увімкнути звук",
     "volumeDown": "Гучність -",
     "volumeUp": "Гучність +"
+  },
+  "built_in": {
+    "available": "Доступний",
+    "standing_by": "В очікуванні",
+    "not_responding": "Не реагує",
+    "responding": "Реагує",
+    "on_scene": "На місці",
+    "available_station": "Доступний на станції",
+    "responding_to_station": "Реагує на станцію",
+    "responding_to_scene": "Реагує на місце події",
+    "delayed": "Із затримкою",
+    "unavailable": "Недоступний",
+    "committed": "Зайнятий",
+    "on_shift": "На зміні",
+    "on_unit": "У підрозділі",
+    "out_of_service": "Поза експлуатацією",
+    "staging": "У зоні збору",
+    "returning": "Повертається",
+    "cancelled": "Скасовано",
+    "released": "Звільнено",
+    "manual": "Вручну",
+    "enroute": "У дорозі",
+    "low": "Низький",
+    "medium": "Середній",
+    "high": "Високий",
+    "emergency": "Екстрений"
   },
   "callImages": {
     "add": "Додати зображення",
@@ -3248,6 +3278,7 @@
     "contact_us": "Зв'яжіться з нами",
     "current_unit": "Поточний підрозділ",
     "custom": "Власний",
+    "dutch": "Нідерландська",
     "english": "Англійська",
     "enter_password": "Введіть пароль",
     "enter_server_url": "Введіть URL API Resgrid (напр. https://api.resgrid.com)",

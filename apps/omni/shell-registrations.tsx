@@ -21,6 +21,7 @@ import {
 } from '@resgrid/app-shell';
 import { getActiveVariant } from '@resgrid/config';
 import { configureAppUpdates } from '@resgrid/core';
+import { AnnouncementHost } from '@resgrid/features/announcements';
 import { PendingApprovalWatcher } from '@resgrid/features/approve-sign-in';
 import { AccessDeniedScreen, LoginScreen, MaintenanceScreen, OnboardingScreen, PersonalLockScreen, RecoveryCodesSheet, SharedDeviceLockScreen } from '@resgrid/features/auth-ui';
 import { AwaitingResourcesBanner, AwaitingResourcesHost, awaitingResourcesRoutes, registerAwaitingResourcesCallDetailTab } from '@resgrid/features/awaiting-resources';
@@ -153,6 +154,9 @@ registerShellOverlay('recovery-codes', RecoveryCodesSheet);
 registerShellOverlay('step-up-prompt', StepUpPromptHost);
 
 registerShellOverlay('startup-release-notes', ShellStartupReleaseNotes);
+
+// Department announcements the member has not closed, full screen in every app (below pushes, and never over an open call).
+registerShellOverlay('announcements', AnnouncementHost);
 
 // Opens the approve screen when a sign-in request is waiting (inert without capabilities.push.approveSignIns).
 registerShellOverlay('pending-approval', PendingApprovalWatcher);

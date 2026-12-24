@@ -1,5 +1,5 @@
-/** The ten shipped languages (resgrid-i18n skill). Every namespace has all of them, in key parity. */
-export const SUPPORTED_LANGUAGES = ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'pl', 'sv', 'uk'] as const;
+/** The eleven shipped languages (resgrid-i18n skill). Every namespace has all of them, in key parity. */
+export const SUPPORTED_LANGUAGES = ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'uk'] as const;
 export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 
 export const FALLBACK_LANGUAGE: Language = 'en';

@@ -1,5 +1,6 @@
 import { readableColors } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { HStack, Text, View } from '@resgrid/ui';
 import { CloudOff } from 'lucide-react-native';
 import React from 'react';
@@ -23,7 +24,7 @@ const NO_COLOR = '';
  */
 export const CurrentStatusTile: React.FC<CurrentStatusTileProps> = ({ status, testID = 'unit-status-tile' }) => {
   const { t } = useTranslation();
-  const display = status?.pendingText || status?.text || t('common.unknown');
+  const display = builtInName(status?.pendingText || status?.text) || t('common.unknown');
   const isPending = status ? status.isPending || !!status.pendingText : false;
   // An unreadable colour falls back to NO_COLOR as well.
   const { backgroundColor, textColor } = readableColors(status?.color, NO_COLOR);

@@ -1,5 +1,6 @@
 import { safeFormatTimestamp } from '@resgrid/core/utils/dates';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { Card, HStack, Pressable, Text, useReadableColor, useThemeColors, VStack } from '@resgrid/ui';
 import type { LucideIcon } from 'lucide-react-native';
 import { CloudOff } from 'lucide-react-native';
@@ -46,7 +47,7 @@ export const MemberStateCard: React.FC<MemberStateCardProps> = ({ title, icon: I
 
   const displayColor = labelColor(color);
   const updated = timestamp ? safeFormatTimestamp(timestamp, 'h:mm tt') : '';
-  const shown = pendingText || text || unknownText;
+  const shown = builtInName(pendingText || text) || unknownText;
 
   const body = (
     <Card className="bg-background-50 p-2" style={StyleSheet.flatten([styles.card, { borderLeftColor: readable.mark(displayColor) }])} testID={testID}>

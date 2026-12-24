@@ -108,6 +108,16 @@ describe('normalizeWidgetSettings', () => {
     expect(normalizeWidgetSettings({ map: { customMapId: '../x', customMapKind: 'space', customMapLayerId: 'floor-2' } }).map).toMatchObject({ customMapId: '', customMapKind: 'custom', customMapLayerId: '' });
   });
 
+  it('shows every layer until the board switches one off, and drops unreadable layer choices', () => {
+    expect(normalizeWidgetSettings({ map: { showCalls: true } }).map).toMatchObject({ showHydrants: true, showPois: true, hiddenPoiTypes: [], layerToggles: {} });
+    expect(normalizeWidgetSettings({ map: { showHydrants: false, hiddenPoiTypes: ['poi:9', null, 'poi:9'], layerToggles: { county: false, districts: true, broken: 'off' } } }).map).toMatchObject({
+      showHydrants: false,
+      hiddenPoiTypes: ['poi:9'],
+      layerToggles: { county: false, districts: true },
+    });
+    expect(normalizeWidgetSettings({ map: { layerToggles: ['county'] } }).map.layerToggles).toEqual({});
+  });
+
   it('completes column orders', () => {
     expect(normalizeColumnOrder(['dispatched', 'id'], CALLS_COLUMNS)).toEqual(['dispatched', 'id', 'name', 'address', 'timestamp', 'priority']);
     expect(normalizeColumnOrder('nope', PERSONNEL_COLUMNS)).toEqual([...PERSONNEL_COLUMNS]);

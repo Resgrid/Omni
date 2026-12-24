@@ -1,4 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { HStack, Pressable, Text, View } from '@resgrid/ui';
 import { Check } from 'lucide-react-native';
 import React, { useCallback } from 'react';
@@ -38,7 +39,7 @@ export const StatusOptionRow: React.FC<StatusOptionRowProps> = React.memo(({ opt
   const { backgroundColor, textColor } = readableColors(option.BColor);
   const handleSelect = useCallback(() => onSelect(option), [onSelect, option]);
   const handleHold = useCallback(() => onHold?.(option), [onHold, option]);
-  const label = isCurrent ? `${option.Text}, ${t('status.current')}` : option.Text;
+  const label = isCurrent ? `${builtInName(option.Text)}, ${t('status.current')}` : builtInName(option.Text);
 
   if (isHoldMode && onHold) {
     return (
@@ -56,7 +57,7 @@ export const StatusOptionRow: React.FC<StatusOptionRowProps> = React.memo(({ opt
         >
           <HStack space="sm" className="items-center">
             <Text className="flex-1 font-bold" style={{ color: textColor }}>
-              {option.Text}
+              {builtInName(option.Text)}
             </Text>
             {isCurrent ? <CurrentPill /> : null}
           </HStack>
@@ -79,7 +80,7 @@ export const StatusOptionRow: React.FC<StatusOptionRowProps> = React.memo(({ opt
       <HStack space="sm" className="items-center">
         <View style={StyleSheet.flatten([styles.checkbox, { borderColor: textColor, backgroundColor: isSelected ? textColor : 'transparent' }])}>{isSelected ? <Check size={12} color={backgroundColor} /> : null}</View>
         <Text className="flex-1 font-bold" style={{ color: textColor }}>
-          {option.Text}
+          {builtInName(option.Text)}
         </Text>
         {isCurrent ? <CurrentPill /> : null}
       </HStack>
