@@ -1,6 +1,6 @@
 import { useTranslation } from '@resgrid/i18n';
 import { builtInName } from '@resgrid/i18n/built-in-names';
-import type { DispatchRecommendationResultData, UnitRecommendationData } from '@resgrid/models';
+import type { DispatchRecommendationResultData, PersonnelRecommendationData, UnitRecommendationData } from '@resgrid/models';
 import { Badge, BadgeText, Button, ButtonSpinner, ButtonText, HStack, Pressable, Spinner, Text, useThemeColors, VStack } from '@resgrid/ui';
 import { AlertTriangle, Check, ChevronDown, ChevronUp, ClipboardList, MoveRight, RefreshCw } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
@@ -100,6 +100,26 @@ const UnitStatusBadge: React.FC<{ unit: UnitRecommendationData; testID: string }
         {builtInName(unit.CurrentStatusText)}
       </Text>
     </View>
+  );
+};
+
+/**
+ * Why a unit or person is proposed and what to watch for. It sits in the column beside the name, which is capped at half
+ * the row, so a long note wraps instead of squeezing the name on a phone.
+ */
+const ProposalNotes: React.FC<{ resource: UnitRecommendationData | PersonnelRecommendationData; testID: string }> = ({ resource, testID }) => {
+  const { t } = useTranslation();
+
+  return (
+    <>
+      <Text className="text-right text-xs text-typography-500">{t(selectionReasonKey(resource.SelectionReason))}</Text>
+      {resource.LocationIsStale ? <Text className="text-right text-xs text-warning-700">{t('run_cards.stale_location')}</Text> : null}
+      {resource.NotPaged ? (
+        <Text className="text-right text-xs text-warning-700" testID={`${testID}-not-paged`}>
+          {t('run_cards.not_paged')}
+        </Text>
+      ) : null}
+    </>
   );
 };
 
@@ -256,15 +276,9 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
                         ) : null}
                         {details.length > 0 ? <Text className="text-xs text-typography-500">{details.join(' · ')}</Text> : null}
                       </VStack>
-                      <VStack space="xs" className="items-end">
+                      <VStack space="xs" className="max-w-[50%] shrink items-end">
                         {showConditions && conditions ? <UnitResponseCodePicker unit={unit} conditions={conditions} testID={`${testID}-unit-${unit.UnitId}`} /> : null}
-                        <Text className="text-xs text-typography-500">{t(selectionReasonKey(unit.SelectionReason))}</Text>
-                        {unit.LocationIsStale ? <Text className="text-xs text-warning-700">{t('run_cards.stale_location')}</Text> : null}
-                        {unit.NotPaged ? (
-                          <Text className="text-xs text-warning-700" testID={`${testID}-unit-${unit.UnitId}-not-paged`}>
-                            {t('run_cards.not_paged')}
-                          </Text>
-                        ) : null}
+                        <ProposalNotes resource={unit} testID={`${testID}-unit-${unit.UnitId}`} />
                       </VStack>
                     </HStack>
                   </View>
@@ -291,16 +305,10 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
                         ) : null}
                         {details.length > 0 ? <Text className="text-xs text-typography-500">{details.join(' · ')}</Text> : null}
                       </VStack>
-                      <VStack space="xs" className="items-end">
+                      <VStack space="xs" className="max-w-[50%] shrink items-end">
                         {/* Codes are posted per unit only, so a person's proposed code is shown, not picked. */}
                         {showConditions ? <ResponseCodeChip code={person.ResponseCode} name={person.ResponseCodeName} color={person.ResponseCodeColor} testID={`${testID}-person-${person.UserId}-code`} /> : null}
-                        <Text className="text-xs text-typography-500">{t(selectionReasonKey(person.SelectionReason))}</Text>
-                        {person.LocationIsStale ? <Text className="text-xs text-warning-700">{t('run_cards.stale_location')}</Text> : null}
-                        {person.NotPaged ? (
-                          <Text className="text-xs text-warning-700" testID={`${testID}-person-${person.UserId}-not-paged`}>
-                            {t('run_cards.not_paged')}
-                          </Text>
-                        ) : null}
+                        <ProposalNotes resource={person} testID={`${testID}-person-${person.UserId}`} />
                       </VStack>
                     </HStack>
                   </View>

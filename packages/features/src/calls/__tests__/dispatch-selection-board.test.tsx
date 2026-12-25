@@ -192,7 +192,7 @@ describe('dispatch picker with the nearest-unit board (Dispatch)', () => {
 
       const picker = (pagesExternal: boolean) => (
         <ExternalPagingProvider pagesExternal={pagesExternal}>
-          <DispatchSelectionModal isOpen onClose={jest.fn()} onConfirm={jest.fn()} recipients={mixed} value={{ ...EMPTY_DISPATCH_SELECTION, units: ['1'], users: ['free'] }} callLocation={CALL} />
+          <DispatchSelectionModal isOpen onClose={jest.fn()} onConfirm={jest.fn()} recipients={mixed} value={{ ...EMPTY_DISPATCH_SELECTION, units: ['1'], users: ['free'], groups: ['20'] }} callLocation={CALL} />
         </ExternalPagingProvider>
       );
 
@@ -200,10 +200,12 @@ describe('dispatch picker with the nearest-unit board (Dispatch)', () => {
 
       expect(screen.getByTestId('dispatch-option-units-1-badge-notPaged', hidden)).toBeTruthy();
       expect(screen.getByTestId('dispatch-option-users-free-badge-notPaged', hidden)).toBeTruthy();
+      expect(screen.getByTestId('dispatch-option-groups-20-badge-notPaged', hidden)).toBeTruthy();
       expect(screen.queryByTestId('dispatch-option-units-4-badge-notPaged', hidden)).toBeNull();
 
       await rerender(picker(true));
       expect(screen.queryByTestId('dispatch-option-units-1-badge-notPaged', hidden)).toBeNull();
+      expect(screen.queryByTestId('dispatch-option-groups-20-badge-notPaged', hidden)).toBeNull();
     });
 
     it('has no switch without external resources, and lists everyone in apps without the board', async () => {

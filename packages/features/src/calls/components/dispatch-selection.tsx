@@ -89,8 +89,9 @@ const fromPickerSelection = (value: RecipientPickerSelection<Section>): Dispatch
  * board as well: rows closest first by response time (Core ranks to the second), "Nearest #n" on the closest available,
  * distance and ETA, status and staffing in the department's colours, crew, stale or hidden positions, and "Run card" on
  * what the run card proposes. There, other organizations' (external) personnel, units and groups are listed only once
- * picked, proposed by the run card, or with "Show external" on. In every app those units and people say "Not paged" when the
- * department does not page external resources: someone has to request them from their organization. A department can hide each list (`lists`); with all four hidden only All Call is left.
+ * picked, proposed by the run card, or with "Show external" on. In every app those units, people and groups say "Not paged" when
+ * the department does not page external resources: someone has to request them from their organization. A department can
+ * hide each list (`lists`); with all four hidden only All Call is left.
  */
 export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
   isOpen,
@@ -139,6 +140,7 @@ export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
     if (!boardEnabled) {
       const badges: Partial<Record<Section, Map<string, RecipientPickerBadge[]>>> = {
         users: new Map(recipients.personnel.map((person) => [person.UserId, notPagedBadge(person)])),
+        groups: new Map(recipients.groups.map((group) => [group.GroupId, notPagedBadge(group)])),
         units: new Map(recipients.units.map((unit) => [unit.UnitId, notPagedBadge(unit)])),
       };
 
@@ -213,8 +215,7 @@ export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
       };
     });
 
-    const externalGroups = new Set(recipients.groups.filter(isExternal).map((group) => group.GroupId));
-    const groups = entries.groups.map((entry) => ({ ...entry, hiddenUnlessPicked: !showExternal && externalGroups.has(entry.id) }));
+    const groups = recipients.groups.map((group): RecipientPickerEntry => ({ id: group.GroupId, name: group.Name, badges: notPagedBadge(group), hiddenUnlessPicked: !showExternal && isExternal(group) }));
     const byKey: Record<Section, RecipientPickerEntry[]> = { ...entries, users: people, groups, units };
 
     return shown.map((key) => ({ key, label: t(SECTION_KEYS[key]), entries: byKey[key] }));

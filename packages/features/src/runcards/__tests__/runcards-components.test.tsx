@@ -87,9 +87,11 @@ describe('RecommendationPanel', () => {
     ];
 
     const Shortfalls = [{ IsUnitRequirement: true, RequirementId: 4, TypeOrRoleName: 'Engine', AlarmLevel: 1, RequiredCount: 1, FilledCount: 0, Reason: 9 }];
-    await render(<RecommendationPanel {...base} recommendation={recommendation({ Units: units, Shortfalls })} />);
+    const Personnel = [{ UserId: 'u9', Name: 'Ann', SelectionReason: 1, IsExternal: true, NotPaged: true }];
+    await render(<RecommendationPanel {...base} recommendation={recommendation({ Units: units, Personnel, Shortfalls })} />);
 
     expect(screen.getByTestId('run-card-recommendation-panel-unit-1-not-paged')).toBeTruthy();
+    expect(screen.getByTestId('run-card-recommendation-panel-person-u9-not-paged')).toBeTruthy();
     expect(screen.queryByTestId('run-card-recommendation-panel-unit-2-not-paged')).toBeNull();
     expect(shortfallReasonKey(9)).toBe('run_cards.shortfall.external_not_paged');
   });
