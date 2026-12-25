@@ -1,3 +1,4 @@
+import { useAuthStore } from '@resgrid/auth';
 import { useCapability } from '@resgrid/config';
 import {
   refreshBadgeCountsIfStale,
@@ -129,11 +130,15 @@ export default function MemberHomeScreen({ dueChecks, onClearActiveCall }: Membe
   // Read on focus through getState: depending on the calls array would re-run on every refetch while focused.
   useFocusEffect(refreshCallSummaries);
 
+  // Anyone's change pings every phone in the department, and the ping does not say whose it was: only the member's own
+  // status, staffing and roster row are read again, never the whole roster.
   const refreshOwn = useCallback(() => {
+    const { userId } = useAuthStore.getState();
     const own = usePersonnelStatusStore.getState();
     void own.fetchCurrentStatus({ bypassCache: true });
     void own.fetchCurrentStaffing({ bypassCache: true });
-    void usePersonnelStore.getState().fetchPersonnel({ bypassCache: true });
+
+    if (userId) void usePersonnelStore.getState().fetchPerson(userId);
   }, []);
 
   useRealtimeEvent('personnelStatusUpdated', refreshOwn);

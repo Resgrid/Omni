@@ -1,10 +1,12 @@
-import { getMapDataAndMarkers } from '@resgrid/api';
+import { getMapDataAndMarkers, isProtectedRead, markProtectedRead } from '@resgrid/api';
 import type { MapDataAndMarkersData, MapMakerInfoData } from '@resgrid/models';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import { unwrapItem } from '../core/envelope';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
+import { concealMarker } from '../core/protected-fields';
+import { concealList, registerProtectedStore } from '../core/protected-rows';
 import { registerDataStoreReset } from '../core/reset';
 import { getDataApiContext } from '../core/runtime';
 import { createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
@@ -34,6 +36,7 @@ const initialData = (): MapMarkersData => ({ ...emptySliceMeta<MarkersSlice>(), 
 const toNumber = (value: number | string | null | undefined): number | null => {
   if (value === null || value === undefined || value === '') return null;
   const parsed = typeof value === 'number' ? value : Number(value);
+
   return Number.isFinite(parsed) ? parsed : null;
 };
 
@@ -46,8 +49,9 @@ const applyMapData = (data: MapDataAndMarkersData | null, state: MapMarkersData)
   const latitude = toNumber(data.CenterLat);
   const longitude = toNumber(data.CenterLon);
   const hasCenter = latitude !== null && longitude !== null && !(latitude === 0 && longitude === 0);
+
   return {
-    markers: usableMarkers(data.MapMakerInfos ?? []),
+    markers: isProtectedRead(data) ? usableMarkers(data.MapMakerInfos ?? []).map(markProtectedRead) : usableMarkers(data.MapMakerInfos ?? []),
     centerLatitude: hasCenter ? latitude : state.centerLatitude,
     centerLongitude: hasCenter ? longitude : state.centerLongitude,
     zoomLevel: toNumber(data.ZoomLevel) ?? state.zoomLevel,
@@ -80,10 +84,13 @@ export function migrateMapMarkersStorage(persisted: PersistedMapMarkersV0 | null
 
 let runner: SliceRunner<MarkersSlice, MapMarkersState>;
 
+const concealMarkers = concealList(concealMarker);
+
 export const useMapMarkersStore = create<MapMarkersState>()(
   persist(
     (set) => {
       runner = createSliceRunner<MarkersSlice, MapMarkersState>('map-markers', set);
+
       return {
         ...initialData(),
         fetchMarkers: async (options) => {
@@ -95,12 +102,15 @@ export const useMapMarkersStore = create<MapMarkersState>()(
       // Frozen name. Version 1: markers fetched with `fullSizeIcons` (128 px uploads); see migrateMapMarkersStorage.
       name: 'omni-map-markers-storage',
       version: 1,
-      partialize: (state) => ({ markers: state.markers, centerLatitude: state.centerLatitude, centerLongitude: state.centerLongitude, zoomLevel: state.zoomLevel, fetchedAt: state.fetchedAt }),
+      partialize: (state) => ({ markers: concealMarkers(state.markers), centerLatitude: state.centerLatitude, centerLongitude: state.centerLongitude, zoomLevel: state.zoomLevel, fetchedAt: state.fetchedAt }),
       // SAFETY: zustand hands over whatever JSON this name held; version 0 is the PersistedMapMarkersV0 shape and every field is optional.
       migrate: (persisted, version) => migrateMapMarkersStorage(persisted as PersistedMapMarkersV0 | null, version),
     })
   )
 );
 
+registerProtectedStore<MapMarkersState>(useMapMarkersStore, (state) => ({ markers: concealMarkers(state.markers) }));
+
 registerPersistedStore('omni-map-markers-storage', useMapMarkersStore);
+
 registerDataStoreReset<MapMarkersState>('map-markers', useMapMarkersStore, initialData, () => runner.invalidate());

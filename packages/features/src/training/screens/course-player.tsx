@@ -437,12 +437,12 @@ export default function CoursePlayerScreen({ enrollmentId: enrollmentIdProp }: C
           <HStack space="sm" className="mt-3">
             {isAssessment && !attempt && !completed && !lesson.IsLocked ? (
               <Button className="flex-1" onPress={() => void startAttempt()} isDisabled={isBusy} testID="course-attempt-start">
-                {isBusy ? <ButtonSpinner color={colors.textInverse} /> : <ButtonText>{t('training.start_assessment')}</ButtonText>}
+                {isBusy ? <ButtonSpinner /> : <ButtonText>{t('training.start_assessment')}</ButtonText>}
               </Button>
             ) : null}
             {!isAssessment && !isSurvey && isPlayableLesson(lesson) && !completed && !lesson.IsLocked ? (
               <Button className="flex-1" onPress={() => void complete()} isDisabled={isBusy || (needsFile && upload.length === 0)} testID="course-lesson-complete">
-                {isBusy ? <ButtonSpinner color={colors.textInverse} /> : <ButtonText>{t('training.mark_complete')}</ButtonText>}
+                {isBusy ? <ButtonSpinner /> : <ButtonText>{t('training.mark_complete')}</ButtonText>}
               </Button>
             ) : null}
           </HStack>

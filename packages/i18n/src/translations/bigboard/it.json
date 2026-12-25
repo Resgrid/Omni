@@ -40,11 +40,6 @@
     "yellow_threshold": "Soglia gialla: {{value}} min",
     "zoom_level": "Livello di zoom: {{value}}"
   },
-  "errors": {
-    "go_home": "Vai alla schermata principale!",
-    "not_found_message": "Questa schermata non esiste.",
-    "not_found_title": "Ops!"
-  },
   "maintenance": {
     "support_email": "support@resgrid.com"
   },

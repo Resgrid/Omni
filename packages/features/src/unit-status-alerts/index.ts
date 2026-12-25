@@ -10,7 +10,7 @@
 import { UnitAlertAcknowledgeSheet, type UnitAlertAcknowledgeSheetProps } from './components/unit-alert-acknowledge-sheet';
 import { UnitAlertBadge, type UnitAlertBadgeProps } from './components/unit-alert-badge';
 import { UnitAlertList, type UnitAlertListProps } from './components/unit-alert-list';
-import { UNIT_ALERT_REEVALUATE_MS, type UnitAlertsThresholds, type UnitAlertsView, useUnitAlerts, useUnitAlertsByUnit, useUnitAlertThresholds } from './hooks/use-unit-alerts';
+import { UNIT_ALERT_REEVALUATE_MS, type UnitAlertsOptions, type UnitAlertsThresholds, type UnitAlertsView, useUnitAlerts, useUnitAlertsByUnit, useUnitAlertThresholds } from './hooks/use-unit-alerts';
 import { getUnitAlertsSyncHolders, retainUnitAlertsSync, type UnitAlertsSyncOptions, useIsUnitAlertsEnabled, useUnitAlertsSync } from './hooks/use-unit-alerts-sync';
 import { UNIT_TIMER_TICK_MS, type UnitStatusTimerScheduleView, type UnitStatusTimerView, useUnitStatusTimer, useUnitStatusTimerSchedule } from './hooks/use-unit-status-timer';
 
@@ -29,6 +29,7 @@ export {
   type UnitAlertBadgeProps,
   UnitAlertList,
   type UnitAlertListProps,
+  type UnitAlertsOptions,
   type UnitAlertsSyncOptions,
   type UnitAlertsThresholds,
   type UnitAlertsView,

@@ -3,9 +3,11 @@ import { useContactsStore } from '@resgrid/data';
 import { ProtectedLabel } from '@resgrid/features/data-protection';
 import { useTranslation } from '@resgrid/i18n';
 import { type ContactHazardData, type ContactPreplanData } from '@resgrid/models';
-import { HStack, Spinner, Text, VStack } from '@resgrid/ui';
+import { HStack, Spinner, Text, VStack, ZeroState } from '@resgrid/ui';
 import { AlertTriangle } from 'lucide-react-native';
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect } from 'react';
+
+import { SavedCopyNotice } from './saved-copy-notice';
 
 const SEVERITY_CLASSES: Record<number, string> = { 0: 'border-info-300 bg-info-50', 1: 'border-warning-300 bg-warning-50', 2: 'border-error-300 bg-error-50' };
 
@@ -42,16 +44,29 @@ export const ContactPreplanPanel: React.FC<{ contactId: string }> = ({ contactId
   const { t } = useTranslation();
   const preplan: ContactPreplanData | null | undefined = useContactsStore((state) => state.preplansByContact[contactId]);
   const isLoading = useContactsStore((state) => state.loading.preplan === true);
+  const hasFailed = useContactsStore((state) => !!state.errors.preplan) && !isLoading;
+  const refresh = useCallback(() => useContactsStore.getState().fetchPreplan(contactId, { bypassCache: true }), [contactId]);
 
   useEffect(() => {
     void useContactsStore.getState().fetchPreplan(contactId);
   }, [contactId]);
 
-  if (preplan === undefined && isLoading) return <Spinner testID="contact-preplan-loading" />;
-  if (!preplan) return <Text className="py-4 text-center text-typography-500">{t('contacts.preplan.none')}</Text>;
+  // "No pre-plan" is only said when the server said it: a failed read is shown as one.
+  if (preplan === undefined) return hasFailed ? <ZeroState isError onRetry={refresh} viewClassName="p-4" testID="contact-preplan-error" /> : <Spinner testID="contact-preplan-loading" />;
+  const savedCopy = hasFailed ? <SavedCopyNotice onRetry={refresh} testID="contact-preplan-saved-copy" /> : null;
+
+  if (!preplan) {
+    return (
+      <VStack space="md">
+        {savedCopy}
+        <Text className="py-4 text-center text-typography-500">{t('contacts.preplan.none')}</Text>
+      </VStack>
+    );
+  }
 
   return (
     <VStack space="md" testID="contact-preplan-panel">
+      {savedCopy}
       {preplan.IsReviewOverdue ? (
         <Text className="rounded-lg bg-warning-50 p-2 text-sm text-warning-700" testID="contact-preplan-overdue">
           {t('contacts.preplan.review_overdue')}
@@ -104,7 +119,7 @@ export const ContactPreplanPanel: React.FC<{ contactId: string }> = ({ contactId
         <Field label={t('contacts.preplan.secondary_contact')} value={preplan.SecondaryContactName} />
         <Field label={t('contacts.preplan.secondary_contact_phone')} value={preplan.SecondaryContactPhone} />
       </Section>
-      <Text className="text-xs text-typography-400">{`${t('contacts.preplan.last_reviewed')}: ${preplan.LastReviewedOnUtc ? safeFormatDate(preplan.LastReviewedOnUtc, 'MMM d, yyyy') : t('contacts.preplan.never_reviewed')}`}</Text>
+      <Text className="text-xs text-typography-400">{`${t('contacts.preplan.last_reviewed')}: ${preplan.LastReviewedOnUtc ? safeFormatDate(preplan.LastReviewedOnUtc, 'MMM d, yyyy', '--', { utc: true }) : t('contacts.preplan.never_reviewed')}`}</Text>
     </VStack>
   );
 };

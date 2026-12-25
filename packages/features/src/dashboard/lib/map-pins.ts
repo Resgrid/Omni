@@ -1,23 +1,33 @@
+import { ownUnlessShown } from '@resgrid/core/utils/external-resources';
+import { markerKindOf, poiTypeLayerId } from '@resgrid/features/map/lib/map-markers';
 import type { MapMakerInfoData } from '@resgrid/models';
 
 import type { MapWidgetSettings } from './widget-settings';
 
-/** Core pin types (`MapMakerInfoData.Type`). */
-export const PIN_TYPE = { Call: 0, Unit: 1, Station: 2, Personnel: 3 } as const;
-
-/** The pins the map widget draws: the pin kinds the board turned off are dropped (BigBoard ignored these settings). */
-export function filterMapPins(pins: readonly MapMakerInfoData[], settings: Pick<MapWidgetSettings, 'showCalls' | 'showLinkedCalls' | 'showUnits' | 'showStations' | 'showPersonnel'>): MapMakerInfoData[] {
-  return pins.filter((pin) => {
+/**
+ * The pins the map widget draws: the pin kinds and POI types the board turned off are dropped (BigBoard ignored these
+ * settings; without the hydrant and POI ones a county's hydrants bury everything else), and other organizations' units, people and stations unless the board shows them.
+ */
+export function filterMapPins(
+  pins: readonly MapMakerInfoData[],
+  settings: Pick<MapWidgetSettings, 'showCalls' | 'showLinkedCalls' | 'showUnits' | 'showStations' | 'showPersonnel' | 'showHydrants' | 'showPois' | 'hiddenPoiTypes'>,
+  showExternal: boolean = true
+): MapMakerInfoData[] {
+  return ownUnlessShown(pins, showExternal).filter((pin) => {
     if (!Number.isFinite(pin.Latitude) || !Number.isFinite(pin.Longitude) || (pin.Latitude === 0 && pin.Longitude === 0)) return false;
-    switch (pin.Type) {
-      case PIN_TYPE.Call:
+    switch (markerKindOf(pin)) {
+      case 'call':
         return pin.IsLinkedCall === true ? settings.showLinkedCalls : settings.showCalls;
-      case PIN_TYPE.Unit:
+      case 'unit':
         return settings.showUnits;
-      case PIN_TYPE.Station:
+      case 'station':
         return settings.showStations;
-      case PIN_TYPE.Personnel:
+      case 'personnel':
         return settings.showPersonnel;
+      case 'hydrant':
+        return settings.showHydrants;
+      case 'poi':
+        return settings.showPois && (pin.PoiTypeId == null || !settings.hiddenPoiTypes.includes(poiTypeLayerId(pin.PoiTypeId)));
       default:
         return true;
     }

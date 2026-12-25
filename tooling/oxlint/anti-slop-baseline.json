@@ -172,8 +172,7 @@
   },
   "apps/omni/__tests__/variant-uniformity.test.ts": {
     "anti-slop/no-array-filter-map": 1,
-    "anti-slop/require-readable-spacing": 4,
-    "anti-slop/require-safety-comment-for-type-assertion": 2
+    "anti-slop/require-readable-spacing": 4
   },
   "apps/omni/app.config.ts": {
     "anti-slop/require-readable-spacing": 1
@@ -217,8 +216,7 @@
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "apps/omni/feature-providers.tsx": {
-    "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/require-readable-spacing": 9
+    "anti-slop/no-runtime-typeof": 1
   },
   "apps/omni/map-config-refresh.ts": {
     "anti-slop/require-readable-spacing": 9
@@ -357,7 +355,7 @@
   "packages/api/src/core/http-client.ts": {
     "anti-slop/no-unknown-parameters": 1,
     "anti-slop/no-unsafe-dictionary-type": 1,
-    "anti-slop/require-readable-spacing": 17,
+    "anti-slop/require-readable-spacing": 16,
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/api/src/core/index.ts": {
@@ -450,7 +448,6 @@
     "anti-slop/no-runtime-typeof": 2,
     "anti-slop/no-unknown-parameters": 4,
     "anti-slop/no-unsafe-dictionary-type": 1,
-    "anti-slop/require-readable-spacing": 18,
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/app-shell/src/__tests__/helpers/variants.ts": {
@@ -509,7 +506,6 @@
     "anti-slop/require-safety-comment-for-type-assertion": 6
   },
   "packages/app-shell/src/init/__tests__/startup-steps.test.ts": {
-    "anti-slop/require-readable-spacing": 2,
     "anti-slop/require-safety-comment-for-type-assertion": 3
   },
   "packages/app-shell/src/init/create-app-init.ts": {
@@ -531,12 +527,10 @@
   },
   "packages/app-shell/src/nav/feature-nav.ts": {
     "anti-slop/no-conditional-empty-object-spread": 7,
-    "anti-slop/no-runtime-typeof": 2,
-    "anti-slop/require-readable-spacing": 11
+    "anti-slop/no-runtime-typeof": 2
   },
   "packages/app-shell/src/nav/filter.ts": {
-    "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/require-readable-spacing": 5
+    "anti-slop/no-runtime-typeof": 1
   },
   "packages/app-shell/src/nav/index.ts": {
     "anti-slop/require-readable-spacing": 3
@@ -545,14 +539,7 @@
     "anti-slop/require-readable-spacing": 3
   },
   "packages/app-shell/src/providers/__tests__/root-providers.test.tsx": {
-    "anti-slop/require-readable-spacing": 3,
     "anti-slop/require-safety-comment-for-type-assertion": 1
-  },
-  "packages/app-shell/src/providers/push-modal-host.tsx": {
-    "anti-slop/require-readable-spacing": 2
-  },
-  "packages/app-shell/src/providers/root-providers.tsx": {
-    "anti-slop/require-readable-spacing": 1
   },
   "packages/app-shell/src/root-layout.tsx": {
     "anti-slop/require-readable-spacing": 2
@@ -819,14 +806,10 @@
   "packages/auth/src/data-protection/grant-store.ts": {
     "anti-slop/no-runtime-typeof": 1,
     "anti-slop/no-unknown-parameters": 1,
-    "anti-slop/require-readable-spacing": 39,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/auth/src/data-protection/redacted.ts": {
     "anti-slop/require-readable-spacing": 1
-  },
-  "packages/auth/src/data-protection/use-protected-grant-refresh.ts": {
-    "anti-slop/require-readable-spacing": 5
   },
   "packages/auth/src/errors/http-shape.ts": {
     "anti-slop/no-runtime-typeof": 5,
@@ -852,7 +835,7 @@
     "anti-slop/require-readable-spacing": 1
   },
   "packages/auth/src/index.ts": {
-    "anti-slop/require-readable-spacing": 45
+    "anti-slop/require-readable-spacing": 44
   },
   "packages/auth/src/init-auth.ts": {
     "anti-slop/require-readable-spacing": 5
@@ -1006,7 +989,6 @@
   },
   "packages/auth/src/sso/saml.ts": {
     "anti-slop/no-runtime-typeof": 2,
-    "anti-slop/require-readable-spacing": 31,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/auth/src/sso/sso-browser.ts": {
@@ -1215,7 +1197,7 @@
     "anti-slop/no-known-value-widening": 1,
     "anti-slop/no-runtime-typeof": 2,
     "anti-slop/no-unsafe-dictionary-type": 1,
-    "anti-slop/require-readable-spacing": 15
+    "anti-slop/require-readable-spacing": 14
   },
   "packages/core/src/sentry/sentry.ts": {
     "anti-slop/no-conditional-empty-object-spread": 4,
@@ -1273,8 +1255,7 @@
     "anti-slop/no-unknown-parameters": 1,
     "anti-slop/no-unknown-returns": 1,
     "anti-slop/no-unsafe-dictionary-type": 3,
-    "anti-slop/require-readable-spacing": 3,
-    "anti-slop/require-safety-comment-for-type-assertion": 47
+    "anti-slop/require-safety-comment-for-type-assertion": 46
   },
   "packages/data/src/awaiting-resources/__tests__/awaiting-resources-store.test.ts": {
     "anti-slop/require-safety-comment-for-type-assertion": 10
@@ -1302,15 +1283,11 @@
   },
   "packages/data/src/calendar/calendar-store.ts": {
     "anti-slop/no-chained-type-assertions": 1,
-    "anti-slop/require-readable-spacing": 8,
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/data/src/call-queues/__tests__/call-queues.test.ts": {
     "anti-slop/require-readable-spacing": 2,
     "anti-slop/require-safety-comment-for-type-assertion": 9
-  },
-  "packages/data/src/call-queues/archived-calls-store.ts": {
-    "anti-slop/require-readable-spacing": 3
   },
   "packages/data/src/call-queues/call-queue-actions-store.ts": {
     "anti-slop/no-conditional-empty-object-spread": 2,
@@ -1323,7 +1300,6 @@
   "packages/data/src/calls/__tests__/call-detail-and-timers.test.ts": {
     "anti-slop/no-unknown-parameters": 1,
     "anti-slop/no-unsafe-dictionary-type": 1,
-    "anti-slop/require-readable-spacing": 2,
     "anti-slop/require-safety-comment-for-type-assertion": 19
   },
   "packages/data/src/calls/__tests__/calls-store.test.ts": {
@@ -1344,16 +1320,14 @@
     "anti-slop/no-known-value-widening": 2,
     "anti-slop/no-runtime-typeof": 3,
     "anti-slop/no-unknown-parameters": 1,
-    "anti-slop/require-readable-spacing": 38,
+    "anti-slop/require-readable-spacing": 35,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/data/src/calls/check-in-timers-store.ts": {
     "anti-slop/no-known-value-widening": 1,
-    "anti-slop/require-readable-spacing": 26,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/data/src/certifications/certifications-store.ts": {
-    "anti-slop/require-readable-spacing": 13,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/data/src/chat/__tests__/chat-store.test.ts": {
@@ -1374,18 +1348,13 @@
     "anti-slop/no-unsafe-dictionary-type": 2,
     "anti-slop/require-safety-comment-for-type-assertion": 6
   },
-  "packages/data/src/configure.ts": {
-    "anti-slop/require-readable-spacing": 1
-  },
   "packages/data/src/contacts/contacts-store.ts": {
-    "anti-slop/no-known-value-widening": 1,
-    "anti-slop/no-unsafe-dictionary-type": 2,
-    "anti-slop/require-readable-spacing": 4,
-    "anti-slop/require-safety-comment-for-type-assertion": 3
+    "anti-slop/no-unsafe-dictionary-type": 1,
+    "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/data/src/core/envelope.ts": {
     "anti-slop/no-unknown-parameters": 1,
-    "anti-slop/require-readable-spacing": 7,
+    "anti-slop/require-readable-spacing": 5,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/data/src/core/errors.ts": {
@@ -1394,7 +1363,7 @@
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/data/src/core/keyed-flight.ts": {
-    "anti-slop/require-readable-spacing": 11,
+    "anti-slop/require-readable-spacing": 10,
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/data/src/core/outbox.ts": {
@@ -1417,8 +1386,7 @@
   },
   "packages/data/src/core/status-fields.ts": {
     "anti-slop/no-known-value-widening": 1,
-    "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/require-readable-spacing": 3
+    "anti-slop/no-runtime-typeof": 1
   },
   "packages/data/src/incident-command/__tests__/command-store.test.ts": {
     "anti-slop/no-chained-type-assertions": 1,
@@ -1443,7 +1411,6 @@
     "anti-slop/no-known-value-widening": 2,
     "anti-slop/no-runtime-typeof": 1,
     "anti-slop/no-unsafe-dictionary-type": 5,
-    "anti-slop/require-readable-spacing": 26,
     "anti-slop/require-safety-comment-for-type-assertion": 11
   },
   "packages/data/src/incident-command/command-support-store.ts": {
@@ -1473,8 +1440,7 @@
     "anti-slop/require-safety-comment-for-type-assertion": 4
   },
   "packages/data/src/map-markers/map-markers-store.ts": {
-    "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/require-readable-spacing": 4
+    "anti-slop/no-runtime-typeof": 1
   },
   "packages/data/src/mapping/custom-maps-store.ts": {
     "anti-slop/no-unknown-returns": 2,
@@ -1517,15 +1483,11 @@
   },
   "packages/data/src/operations/operations-store.ts": {
     "anti-slop/no-conditional-empty-object-spread": 1,
-    "anti-slop/require-readable-spacing": 11,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/data/src/personnel/__tests__/personnel.test.ts": {
     "anti-slop/require-readable-spacing": 1,
     "anti-slop/require-safety-comment-for-type-assertion": 9
-  },
-  "packages/data/src/personnel/personnel-status-store.ts": {
-    "anti-slop/require-readable-spacing": 12
   },
   "packages/data/src/personnel/personnel-store.ts": {
     "anti-slop/require-readable-spacing": 2
@@ -1540,7 +1502,6 @@
   },
   "packages/data/src/records/records-store.ts": {
     "anti-slop/no-conditional-empty-object-spread": 1,
-    "anti-slop/require-readable-spacing": 30,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/data/src/routes/__tests__/routes-store-history.test.ts": {
@@ -1590,25 +1551,17 @@
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/data/src/units/__tests__/units.test.ts": {
-    "anti-slop/require-readable-spacing": 1,
     "anti-slop/require-safety-comment-for-type-assertion": 10
-  },
-  "packages/data/src/units/unit-roles-store.ts": {
-    "anti-slop/require-readable-spacing": 2
   },
   "packages/data/src/units/unit-status-store.ts": {
     "anti-slop/require-readable-spacing": 9
   },
   "packages/data/src/units/units-store.ts": {
     "anti-slop/no-chained-type-assertions": 1,
-    "anti-slop/require-readable-spacing": 2,
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/data/src/weather-alerts/__tests__/weather-alerts.test.ts": {
     "anti-slop/require-safety-comment-for-type-assertion": 7
-  },
-  "packages/data/src/weather-alerts/weather-alerts-store.ts": {
-    "anti-slop/require-readable-spacing": 19
   },
   "packages/data/src/work-orders/__tests__/work-orders-store.test.ts": {
     "anti-slop/no-chained-type-assertions": 1,
@@ -1721,7 +1674,6 @@
   "packages/features/src/auth-ui/screens/account-security-screen.tsx": {
     "anti-slop/no-known-value-widening": 1,
     "anti-slop/no-unknown-returns": 1,
-    "anti-slop/require-readable-spacing": 14,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/features/src/auth-ui/screens/approve-sign-in-screen.tsx": {
@@ -1779,24 +1731,14 @@
     "anti-slop/no-unsafe-dictionary-type": 1,
     "anti-slop/require-readable-spacing": 6
   },
-  "packages/features/src/calendar/components/month-calendar.tsx": {
-    "anti-slop/require-readable-spacing": 6
-  },
   "packages/features/src/calendar/index.ts": {
     "anti-slop/require-readable-spacing": 6
   },
   "packages/features/src/calendar/lib/calendar-dates.ts": {
-    "anti-slop/no-known-value-widening": 1,
-    "anti-slop/require-readable-spacing": 13
-  },
-  "packages/features/src/calendar/screens/calendar.tsx": {
-    "anti-slop/require-readable-spacing": 12
+    "anti-slop/no-known-value-widening": 1
   },
   "packages/features/src/call-queues/__tests__/call-queues.test.tsx": {
     "anti-slop/require-safety-comment-for-type-assertion": 4
-  },
-  "packages/features/src/call-queues/components/queue-controls.tsx": {
-    "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/call-queues/components/queue-table.tsx": {
     "anti-slop/require-safety-comment-for-type-assertion": 1
@@ -1836,13 +1778,10 @@
   },
   "packages/features/src/calls/__tests__/test-setup.tsx": {
     "anti-slop/no-chained-type-assertions": 1,
-    "anti-slop/no-known-value-widening": 1,
     "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/no-unknown-parameters": 7,
-    "anti-slop/no-unknown-returns": 1,
+    "anti-slop/no-unknown-parameters": 2,
     "anti-slop/no-unsafe-dictionary-type": 2,
-    "anti-slop/require-readable-spacing": 11,
-    "anti-slop/require-safety-comment-for-type-assertion": 3
+    "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/features/src/calls/__tests__/test-utils.tsx": {
     "anti-slop/no-known-value-widening": 1,
@@ -1868,9 +1807,6 @@
     "anti-slop/require-readable-spacing": 5,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
-  "packages/features/src/calls/components/close-call-sheet.tsx": {
-    "anti-slop/require-readable-spacing": 4
-  },
   "packages/features/src/calls/components/detail/call-activity-panel.tsx": {
     "anti-slop/require-readable-spacing": 5
   },
@@ -1883,27 +1819,15 @@
   "packages/features/src/calls/components/detail/detail-row.tsx": {
     "anti-slop/require-readable-spacing": 2
   },
-  "packages/features/src/calls/components/detail/protected-reveal-bar.tsx": {
-    "anti-slop/require-readable-spacing": 2
-  },
   "packages/features/src/calls/components/detail/site-info-panel.tsx": {
     "anti-slop/no-known-value-widening": 1,
     "anti-slop/require-readable-spacing": 5
   },
-  "packages/features/src/calls/components/dispatch-ticker.tsx": {
-    "anti-slop/require-readable-spacing": 3
-  },
   "packages/features/src/calls/components/offline-call-banner.tsx": {
-    "anti-slop/require-readable-spacing": 1
-  },
-  "packages/features/src/calls/components/option-chips.tsx": {
     "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/calls/components/queued-call-badge.tsx": {
     "anti-slop/require-readable-spacing": 1
-  },
-  "packages/features/src/calls/components/synced-call-notices.tsx": {
-    "anti-slop/require-readable-spacing": 3
   },
   "packages/features/src/calls/detail-tabs/built-in-tabs.tsx": {
     "anti-slop/no-array-filter-map": 1
@@ -1927,9 +1851,6 @@
   },
   "packages/features/src/calls/hooks/use-connectivity.ts": {
     "anti-slop/require-readable-spacing": 1
-  },
-  "packages/features/src/calls/index.ts": {
-    "anti-slop/require-readable-spacing": 28
   },
   "packages/features/src/calls/lib/call-colors.ts": {
     "anti-slop/require-readable-spacing": 12
@@ -1995,11 +1916,7 @@
     "anti-slop/require-readable-spacing": 2
   },
   "packages/features/src/certifications/screens/certification-detail.tsx": {
-    "anti-slop/no-unsafe-dictionary-type": 1,
-    "anti-slop/require-readable-spacing": 28
-  },
-  "packages/features/src/certifications/screens/certification-edit.tsx": {
-    "anti-slop/require-readable-spacing": 20
+    "anti-slop/no-unsafe-dictionary-type": 1
   },
   "packages/features/src/certifications/screens/certifications-list.tsx": {
     "anti-slop/require-readable-spacing": 1
@@ -2013,15 +1930,9 @@
     "anti-slop/require-readable-spacing": 4,
     "anti-slop/require-safety-comment-for-type-assertion": 7
   },
-  "packages/features/src/chat/components/channel-list-item.tsx": {
-    "anti-slop/require-readable-spacing": 1
-  },
   "packages/features/src/chat/components/chat-gate.tsx": {
     "anti-slop/require-readable-spacing": 3,
     "anti-slop/require-safety-comment-for-type-assertion": 1
-  },
-  "packages/features/src/chat/components/chat-image.tsx": {
-    "anti-slop/require-readable-spacing": 2
   },
   "packages/features/src/chat/components/gif-picker-sheet.tsx": {
     "anti-slop/require-readable-spacing": 4
@@ -2034,10 +1945,7 @@
     "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/chat/components/new-conversation-sheet.tsx": {
-    "anti-slop/require-readable-spacing": 5
-  },
-  "packages/features/src/chat/components/typing-dots.tsx": {
-    "anti-slop/require-readable-spacing": 3
+    "anti-slop/require-readable-spacing": 4
   },
   "packages/features/src/chat/hooks/use-active-chat-channel.ts": {
     "anti-slop/require-readable-spacing": 2
@@ -2066,11 +1974,10 @@
   "packages/features/src/chat/screens/chat-conversation.tsx": {
     "anti-slop/no-conditional-empty-object-spread": 2,
     "anti-slop/no-unknown-returns": 1,
-    "anti-slop/require-readable-spacing": 7
+    "anti-slop/require-readable-spacing": 5
   },
   "packages/features/src/chat/screens/chatbot.tsx": {
-    "anti-slop/no-unknown-returns": 1,
-    "anti-slop/require-readable-spacing": 4
+    "anti-slop/no-unknown-returns": 1
   },
   "packages/features/src/check-in/components/check-in-history-list.tsx": {
     "anti-slop/require-readable-spacing": 2
@@ -2080,9 +1987,6 @@
   },
   "packages/features/src/check-in/components/check-in-tab.tsx": {
     "anti-slop/require-readable-spacing": 9
-  },
-  "packages/features/src/check-in/components/check-in-timer-card.tsx": {
-    "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/check-in/components/par-list.tsx": {
     "anti-slop/require-readable-spacing": 3
@@ -2105,16 +2009,10 @@
     "anti-slop/no-unknown-parameters": 1,
     "anti-slop/require-readable-spacing": 4
   },
-  "packages/features/src/checklists/components/checklist-list-controls.tsx": {
-    "anti-slop/require-readable-spacing": 3
-  },
   "packages/features/src/checklists/components/checklist-rows.tsx": {
     "anti-slop/require-readable-spacing": 3
   },
   "packages/features/src/checklists/components/checklist-tab-panel.tsx": {
-    "anti-slop/require-readable-spacing": 1
-  },
-  "packages/features/src/checklists/components/due-checks-card.tsx": {
     "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/checklists/hooks/use-checklists.ts": {
@@ -2128,9 +2026,6 @@
     "anti-slop/no-array-filter-map": 1,
     "anti-slop/no-known-value-widening": 1,
     "anti-slop/require-readable-spacing": 18
-  },
-  "packages/features/src/checklists/lib/checklist-form.ts": {
-    "anti-slop/require-readable-spacing": 14
   },
   "packages/features/src/checklists/lib/checklists-api.ts": {
     "anti-slop/require-readable-spacing": 2
@@ -2147,15 +2042,8 @@
   "packages/features/src/contacts/components/contact-field.tsx": {
     "anti-slop/require-readable-spacing": 5
   },
-  "packages/features/src/contacts/components/contact-files-panel.tsx": {
-    "anti-slop/require-readable-spacing": 4
-  },
-  "packages/features/src/contacts/components/contact-notes-list.tsx": {
-    "anti-slop/require-readable-spacing": 3
-  },
   "packages/features/src/contacts/components/contact-preplan-panel.tsx": {
-    "anti-slop/no-known-value-widening": 1,
-    "anti-slop/require-readable-spacing": 1
+    "anti-slop/no-known-value-widening": 1
   },
   "packages/features/src/contacts/index.ts": {
     "anti-slop/require-readable-spacing": 10
@@ -2167,9 +2055,6 @@
   },
   "packages/features/src/contacts/navigation-handoff.tsx": {
     "anti-slop/require-readable-spacing": 7
-  },
-  "packages/features/src/contacts/screens/contacts-list.tsx": {
-    "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/custom-maps/__tests__/custom-maps.test.tsx": {
     "anti-slop/require-readable-spacing": 1,
@@ -2197,15 +2082,9 @@
   "packages/features/src/custom-maps/screens/custom-map.tsx": {
     "anti-slop/require-readable-spacing": 9
   },
-  "packages/features/src/custom-maps/screens/indoor-map.tsx": {
-    "anti-slop/require-readable-spacing": 3
-  },
   "packages/features/src/custom-maps/screens/maps-home.tsx": {
     "anti-slop/no-runtime-typeof": 1,
     "anti-slop/require-readable-spacing": 2
-  },
-  "packages/features/src/custom-maps/screens/maps-search.tsx": {
-    "anti-slop/require-readable-spacing": 5
   },
   "packages/features/src/dashboard/__tests__/board-data.test.ts": {
     "anti-slop/require-readable-spacing": 3,
@@ -2235,13 +2114,10 @@
   },
   "packages/features/src/dashboard/__tests__/test-setup.tsx": {
     "anti-slop/no-chained-type-assertions": 1,
-    "anti-slop/no-known-value-widening": 1,
-    "anti-slop/no-runtime-typeof": 2,
-    "anti-slop/no-unknown-parameters": 10,
-    "anti-slop/no-unknown-returns": 2,
-    "anti-slop/no-unsafe-dictionary-type": 4,
-    "anti-slop/require-readable-spacing": 13,
-    "anti-slop/require-safety-comment-for-type-assertion": 3
+    "anti-slop/no-runtime-typeof": 1,
+    "anti-slop/no-unknown-parameters": 2,
+    "anti-slop/no-unsafe-dictionary-type": 3,
+    "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/features/src/dashboard/__tests__/unit-alerts.test.tsx": {
     "anti-slop/require-readable-spacing": 2,
@@ -2258,7 +2134,6 @@
     "anti-slop/require-readable-spacing": 2
   },
   "packages/features/src/dashboard/components/configure/setting-controls.tsx": {
-    "anti-slop/require-readable-spacing": 13,
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/features/src/dashboard/components/configure/widget-settings-panel.tsx": {
@@ -2266,9 +2141,6 @@
   },
   "packages/features/src/dashboard/components/dashboard-grid.tsx": {
     "anti-slop/require-readable-spacing": 2
-  },
-  "packages/features/src/dashboard/components/widget-container.tsx": {
-    "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/dashboard/components/widget-renderer.tsx": {
     "anti-slop/require-readable-spacing": 1
@@ -2290,7 +2162,7 @@
     "anti-slop/require-readable-spacing": 16
   },
   "packages/features/src/dashboard/hooks/use-dashboard-data.ts": {
-    "anti-slop/require-readable-spacing": 7,
+    "anti-slop/require-readable-spacing": 6,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/features/src/dashboard/hooks/use-dashboard-store.ts": {
@@ -2375,15 +2247,8 @@
   "packages/features/src/dashboard/routes.ts": {
     "anti-slop/require-readable-spacing": 1
   },
-  "packages/features/src/dashboard/screens/configure-dashboard.tsx": {
-    "anti-slop/require-readable-spacing": 1
-  },
-  "packages/features/src/data-protection/__tests__/data-protection.test.tsx": {
-    "anti-slop/require-readable-spacing": 2
-  },
   "packages/features/src/data-protection/components/protected-reveal-bar.tsx": {
-    "anti-slop/no-unknown-parameters": 1,
-    "anti-slop/require-readable-spacing": 1
+    "anti-slop/no-unknown-parameters": 1
   },
   "packages/features/src/data-protection/components/protected-text.tsx": {
     "anti-slop/require-readable-spacing": 3
@@ -2391,9 +2256,6 @@
   "packages/features/src/data-protection/components/step-up-prompt.tsx": {
     "anti-slop/no-known-value-widening": 1,
     "anti-slop/require-readable-spacing": 9
-  },
-  "packages/features/src/data-protection/hooks/use-protected-reveal.ts": {
-    "anti-slop/require-readable-spacing": 5
   },
   "packages/features/src/data-protection/index.ts": {
     "anti-slop/require-readable-spacing": 6
@@ -2467,9 +2329,6 @@
     "anti-slop/require-readable-spacing": 2,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
-  "packages/features/src/incident-command/components/incident-command-tab.tsx": {
-    "anti-slop/require-readable-spacing": 6
-  },
   "packages/features/src/incident-command/components/needs-section.tsx": {
     "anti-slop/require-readable-spacing": 1
   },
@@ -2497,12 +2356,6 @@
     "anti-slop/require-readable-spacing": 2,
     "anti-slop/require-safety-comment-for-type-assertion": 3
   },
-  "packages/features/src/incident-command/components/sheets/assistant-sheet.tsx": {
-    "anti-slop/require-readable-spacing": 1
-  },
-  "packages/features/src/incident-command/components/sheets/choice-chips.tsx": {
-    "anti-slop/require-readable-spacing": 1
-  },
   "packages/features/src/incident-command/components/sheets/command-sheets.tsx": {
     "anti-slop/require-safety-comment-for-type-assertion": 4
   },
@@ -2519,9 +2372,6 @@
     "anti-slop/no-known-value-widening": 1,
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
-  "packages/features/src/incident-command/components/sheets/person-picker.tsx": {
-    "anti-slop/require-readable-spacing": 3
-  },
   "packages/features/src/incident-command/components/sheets/resource-sheet.tsx": {
     "anti-slop/require-readable-spacing": 1
   },
@@ -2530,9 +2380,6 @@
   },
   "packages/features/src/incident-command/components/timers-section.tsx": {
     "anti-slop/require-readable-spacing": 1
-  },
-  "packages/features/src/incident-command/components/voice-section.tsx": {
-    "anti-slop/require-readable-spacing": 8
   },
   "packages/features/src/incident-command/components/work-time-light.tsx": {
     "anti-slop/require-readable-spacing": 2
@@ -2604,34 +2451,22 @@
     "anti-slop/require-safety-comment-for-type-assertion": 3
   },
   "packages/features/src/incident-command/screens/incidents-list.tsx": {
-    "anti-slop/require-readable-spacing": 7,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/features/src/incident-command/screens/resource-map.tsx": {
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/features/src/inventory/__tests__/inventory.test.tsx": {
-    "anti-slop/require-readable-spacing": 1,
     "anti-slop/require-safety-comment-for-type-assertion": 2
-  },
-  "packages/features/src/inventory/components/count-line-row.tsx": {
-    "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/inventory/lib/count.ts": {
     "anti-slop/no-array-filter-map": 1,
     "anti-slop/no-known-value-widening": 1,
     "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/require-readable-spacing": 16,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/features/src/inventory/routes.ts": {
     "anti-slop/require-readable-spacing": 2
-  },
-  "packages/features/src/inventory/screens/inventory-count.tsx": {
-    "anti-slop/require-readable-spacing": 18
-  },
-  "packages/features/src/inventory/screens/inventory-home.tsx": {
-    "anti-slop/require-readable-spacing": 12
   },
   "packages/features/src/map/__tests__/fixtures.ts": {
     "anti-slop/require-safety-comment-for-type-assertion": 1
@@ -2669,7 +2504,7 @@
   },
   "packages/features/src/map/hooks/use-department-layers.ts": {
     "anti-slop/no-known-value-widening": 1,
-    "anti-slop/require-readable-spacing": 3
+    "anti-slop/require-readable-spacing": 2
   },
   "packages/features/src/map/hooks/use-live-map-pins.ts": {
     "anti-slop/require-readable-spacing": 1
@@ -2706,15 +2541,12 @@
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/features/src/map/screens/map-screen.tsx": {
-    "anti-slop/require-safety-comment-for-type-assertion": 3
+    "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/features/src/member-home/__tests__/member-home.test.tsx": {
     "anti-slop/no-chained-type-assertions": 3,
     "anti-slop/no-unsafe-dictionary-type": 1,
     "anti-slop/require-safety-comment-for-type-assertion": 11
-  },
-  "packages/features/src/member-home/components/home-status-buttons.tsx": {
-    "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/member-home/hook-points.ts": {
     "anti-slop/require-readable-spacing": 3,
@@ -2786,9 +2618,6 @@
   "packages/features/src/notes/index.ts": {
     "anti-slop/require-readable-spacing": 4
   },
-  "packages/features/src/notes/screens/note-list.tsx": {
-    "anti-slop/require-readable-spacing": 1
-  },
   "packages/features/src/notifications/__tests__/notifications.test.tsx": {
     "anti-slop/no-object-parameters": 1,
     "anti-slop/no-unknown-parameters": 2,
@@ -2832,32 +2661,10 @@
     "anti-slop/require-readable-spacing": 8
   },
   "packages/features/src/operations/__tests__/operations.test.tsx": {
-    "anti-slop/require-readable-spacing": 3,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/features/src/operations/components/deployment-card.tsx": {
     "anti-slop/require-readable-spacing": 3
-  },
-  "packages/features/src/operations/components/expenses-panel.tsx": {
-    "anti-slop/require-readable-spacing": 13
-  },
-  "packages/features/src/operations/components/mars-panel.tsx": {
-    "anti-slop/require-readable-spacing": 1
-  },
-  "packages/features/src/operations/components/operations-layout.tsx": {
-    "anti-slop/require-readable-spacing": 2
-  },
-  "packages/features/src/operations/components/scope-picker.tsx": {
-    "anti-slop/require-readable-spacing": 12
-  },
-  "packages/features/src/operations/components/time-report-editor.tsx": {
-    "anti-slop/require-readable-spacing": 9
-  },
-  "packages/features/src/operations/components/usage-form.tsx": {
-    "anti-slop/require-readable-spacing": 4
-  },
-  "packages/features/src/operations/hooks/use-time-workspace.ts": {
-    "anti-slop/require-readable-spacing": 16
   },
   "packages/features/src/operations/index.ts": {
     "anti-slop/require-readable-spacing": 9
@@ -2868,9 +2675,6 @@
   "packages/features/src/operations/lib/time.ts": {
     "anti-slop/no-known-value-widening": 1,
     "anti-slop/require-readable-spacing": 34
-  },
-  "packages/features/src/operations/screens/operations-deployment.tsx": {
-    "anti-slop/require-readable-spacing": 21
   },
   "packages/features/src/operations/screens/operations-list.tsx": {
     "anti-slop/require-readable-spacing": 3
@@ -2891,18 +2695,12 @@
   "packages/features/src/pois/components/poi-card.tsx": {
     "anti-slop/require-readable-spacing": 1
   },
-  "packages/features/src/pois/components/poi-filter-bar.tsx": {
-    "anti-slop/require-readable-spacing": 1
-  },
   "packages/features/src/pois/index.ts": {
     "anti-slop/require-readable-spacing": 10
   },
   "packages/features/src/pois/lib/poi-filters.ts": {
     "anti-slop/no-runtime-typeof": 1,
     "anti-slop/require-readable-spacing": 7
-  },
-  "packages/features/src/pois/screens/poi-detail.tsx": {
-    "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/protocols/__tests__/protocols.test.tsx": {
     "anti-slop/require-safety-comment-for-type-assertion": 1
@@ -2912,29 +2710,16 @@
     "anti-slop/require-safety-comment-for-type-assertion": 7
   },
   "packages/features/src/records/__tests__/records-screens.test.tsx": {
-    "anti-slop/require-readable-spacing": 6,
     "anti-slop/require-safety-comment-for-type-assertion": 16
   },
   "packages/features/src/records/components/call-records-tab.tsx": {
     "anti-slop/require-readable-spacing": 4
   },
-  "packages/features/src/records/components/deployment-items.tsx": {
-    "anti-slop/require-readable-spacing": 6
-  },
   "packages/features/src/records/components/record-attachments.tsx": {
     "anti-slop/require-readable-spacing": 3,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
-  "packages/features/src/records/components/record-field.tsx": {
-    "anti-slop/require-readable-spacing": 3
-  },
-  "packages/features/src/records/components/record-form.tsx": {
-    "anti-slop/require-readable-spacing": 6
-  },
   "packages/features/src/records/components/records-layout.tsx": {
-    "anti-slop/require-readable-spacing": 1
-  },
-  "packages/features/src/records/components/records-quick-create.tsx": {
     "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/records/hooks/use-department-reconciliation.ts": {
@@ -2970,26 +2755,14 @@
   "packages/features/src/records/runtime.ts": {
     "anti-slop/require-readable-spacing": 7
   },
-  "packages/features/src/records/screens/record-connector-detail.tsx": {
-    "anti-slop/require-readable-spacing": 3
-  },
   "packages/features/src/records/screens/record-deployment-detail.tsx": {
     "anti-slop/require-safety-comment-for-type-assertion": 2
-  },
-  "packages/features/src/records/screens/record-detail.tsx": {
-    "anti-slop/require-readable-spacing": 16
-  },
-  "packages/features/src/records/screens/records-home.tsx": {
-    "anti-slop/require-readable-spacing": 3
   },
   "packages/features/src/roles/__tests__/unit-roles.test.tsx": {
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/features/src/roles/components/role-user-selection-modal.tsx": {
     "anti-slop/require-readable-spacing": 3
-  },
-  "packages/features/src/roles/components/unit-roles-sheet.tsx": {
-    "anti-slop/require-readable-spacing": 5
   },
   "packages/features/src/roles/index.ts": {
     "anti-slop/require-readable-spacing": 6
@@ -3015,15 +2788,8 @@
   "packages/features/src/runcards/components/escalate-alarm-button.tsx": {
     "anti-slop/require-readable-spacing": 5
   },
-  "packages/features/src/runcards/components/recommendation-panel.tsx": {
-    "anti-slop/require-readable-spacing": 3
-  },
   "packages/features/src/runcards/components/run-card-call-section.tsx": {
-    "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/require-readable-spacing": 1
-  },
-  "packages/features/src/runcards/components/run-card-decision-section.tsx": {
-    "anti-slop/require-readable-spacing": 3
+    "anti-slop/no-runtime-typeof": 1
   },
   "packages/features/src/runcards/components/run-card-recommendation.tsx": {
     "anti-slop/require-readable-spacing": 2
@@ -3069,11 +2835,9 @@
   },
   "packages/features/src/settings/__tests__/test-setup.ts": {
     "anti-slop/no-chained-type-assertions": 1,
-    "anti-slop/no-known-value-widening": 1,
     "anti-slop/no-runtime-typeof": 3,
-    "anti-slop/no-unknown-parameters": 9,
+    "anti-slop/no-unknown-parameters": 5,
     "anti-slop/no-unsafe-dictionary-type": 3,
-    "anti-slop/require-readable-spacing": 23,
     "anti-slop/require-safety-comment-for-type-assertion": 3
   },
   "packages/features/src/settings/__tests__/variant.ts": {
@@ -3082,9 +2846,6 @@
     "anti-slop/no-unsafe-dictionary-type": 1,
     "anti-slop/require-readable-spacing": 3,
     "anti-slop/require-safety-comment-for-type-assertion": 5
-  },
-  "packages/features/src/settings/components/settings-row.tsx": {
-    "anti-slop/require-readable-spacing": 3
   },
   "packages/features/src/settings/hooks/use-storage-sync.ts": {
     "anti-slop/no-runtime-typeof": 2,
@@ -3219,16 +2980,10 @@
   },
   "packages/features/src/status/__tests__/test-setup.tsx": {
     "anti-slop/no-chained-type-assertions": 1,
-    "anti-slop/no-known-value-widening": 1,
     "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/no-unknown-parameters": 7,
-    "anti-slop/no-unknown-returns": 1,
+    "anti-slop/no-unknown-parameters": 2,
     "anti-slop/no-unsafe-dictionary-type": 2,
-    "anti-slop/require-readable-spacing": 11,
     "anti-slop/require-safety-comment-for-type-assertion": 2
-  },
-  "packages/features/src/status/components/availability-filter-chips.tsx": {
-    "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/status/components/hold-to-confirm-button.tsx": {
     "anti-slop/require-readable-spacing": 6
@@ -3282,8 +3037,7 @@
     "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/unit-routes/components/stop-card.tsx": {
-    "anti-slop/no-known-value-widening": 1,
-    "anti-slop/require-readable-spacing": 1
+    "anti-slop/no-known-value-widening": 1
   },
   "packages/features/src/unit-routes/hooks/use-stop-actions.ts": {
     "anti-slop/require-readable-spacing": 2
@@ -3325,14 +3079,8 @@
   "packages/features/src/unit-routes/screens/route-instance.tsx": {
     "anti-slop/no-unsafe-dictionary-type": 1
   },
-  "packages/features/src/unit-routes/screens/route-poi.tsx": {
-    "anti-slop/require-readable-spacing": 4
-  },
   "packages/features/src/unit-routes/screens/route-stop-contact.tsx": {
     "anti-slop/require-readable-spacing": 4
-  },
-  "packages/features/src/unit-routes/screens/route-stop.tsx": {
-    "anti-slop/require-readable-spacing": 3
   },
   "packages/features/src/unit-routes/screens/routes-home.tsx": {
     "anti-slop/require-readable-spacing": 1
@@ -3342,12 +3090,9 @@
   },
   "packages/features/src/unit-status/__tests__/test-setup.tsx": {
     "anti-slop/no-chained-type-assertions": 1,
-    "anti-slop/no-known-value-widening": 1,
     "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/no-unknown-parameters": 7,
-    "anti-slop/no-unknown-returns": 1,
+    "anti-slop/no-unknown-parameters": 2,
     "anti-slop/no-unsafe-dictionary-type": 3,
-    "anti-slop/require-readable-spacing": 12,
     "anti-slop/require-safety-comment-for-type-assertion": 3
   },
   "packages/features/src/unit-status/__tests__/unit-status-console.test.tsx": {
@@ -3365,9 +3110,6 @@
   },
   "packages/features/src/unit-status/components/quick-actions.tsx": {
     "anti-slop/require-safety-comment-for-type-assertion": 1
-  },
-  "packages/features/src/unit-status/components/shared-session-card.tsx": {
-    "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/unit-status/components/status-buttons.tsx": {
     "anti-slop/require-readable-spacing": 2
@@ -3389,25 +3131,14 @@
   "packages/features/src/units/components/filter-options-sheet.tsx": {
     "anti-slop/require-readable-spacing": 3
   },
-  "packages/features/src/units/components/unit-card.tsx": {
-    "anti-slop/require-readable-spacing": 1
-  },
   "packages/features/src/units/index.ts": {
     "anti-slop/require-readable-spacing": 7
   },
   "packages/features/src/units/lib/unit-filters.ts": {
     "anti-slop/require-readable-spacing": 3
   },
-  "packages/features/src/video-feeds/__tests__/video-feeds.test.tsx": {
-    "anti-slop/require-readable-spacing": 2
-  },
   "packages/features/src/video-feeds/components/video-feed-card.tsx": {
-    "anti-slop/no-known-value-widening": 1,
-    "anti-slop/require-readable-spacing": 3
-  },
-  "packages/features/src/video-feeds/components/video-feed-form-sheet.tsx": {
-    "anti-slop/no-known-value-widening": 1,
-    "anti-slop/require-readable-spacing": 6
+    "anti-slop/no-known-value-widening": 1
   },
   "packages/features/src/video-feeds/components/video-feed-player.tsx": {
     "anti-slop/require-readable-spacing": 2
@@ -3419,9 +3150,6 @@
   "packages/features/src/video-feeds/components/video-feed-surface.web.tsx": {
     "anti-slop/require-readable-spacing": 2
   },
-  "packages/features/src/video-feeds/components/video-feeds-tab.tsx": {
-    "anti-slop/require-readable-spacing": 1
-  },
   "packages/features/src/video-feeds/index.ts": {
     "anti-slop/require-readable-spacing": 4
   },
@@ -3430,7 +3158,6 @@
     "anti-slop/require-readable-spacing": 6
   },
   "packages/features/src/weather-alerts/__tests__/weather-alerts.test.tsx": {
-    "anti-slop/require-readable-spacing": 1,
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/features/src/weather-alerts/components/severity-filter-tabs.tsx": {
@@ -3441,12 +3168,6 @@
   },
   "packages/features/src/weather-alerts/components/weather-alert-card.tsx": {
     "anti-slop/require-readable-spacing": 2
-  },
-  "packages/features/src/weather-alerts/components/weather-alert-source-sheet.tsx": {
-    "anti-slop/require-readable-spacing": 7
-  },
-  "packages/features/src/weather-alerts/components/weather-alert-zone-sheet.tsx": {
-    "anti-slop/require-readable-spacing": 7
   },
   "packages/features/src/weather-alerts/index.ts": {
     "anti-slop/require-readable-spacing": 11
@@ -3459,20 +3180,14 @@
     "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/weather-alerts/screens/weather-alert-settings.tsx": {
-    "anti-slop/no-known-value-widening": 1,
-    "anti-slop/require-readable-spacing": 5
+    "anti-slop/no-known-value-widening": 1
   },
   "packages/features/src/weather-alerts/screens/weather-alerts-list.tsx": {
-    "anti-slop/no-known-value-widening": 1,
-    "anti-slop/require-readable-spacing": 3
+    "anti-slop/no-known-value-widening": 1
   },
   "packages/features/src/work-orders/__tests__/work-orders.test.tsx": {
     "anti-slop/no-known-value-widening": 1,
-    "anti-slop/require-readable-spacing": 5,
     "anti-slop/require-safety-comment-for-type-assertion": 11
-  },
-  "packages/features/src/work-orders/components/choice-chips.tsx": {
-    "anti-slop/require-readable-spacing": 1
   },
   "packages/features/src/work-orders/components/work-order-files.tsx": {
     "anti-slop/require-readable-spacing": 2
@@ -3495,12 +3210,6 @@
   },
   "packages/features/src/work-orders/lib/work-order-filters.ts": {
     "anti-slop/require-readable-spacing": 4
-  },
-  "packages/features/src/work-orders/lib/work-order-rules.ts": {
-    "anti-slop/require-readable-spacing": 17
-  },
-  "packages/features/src/work-orders/screens/work-order-report.tsx": {
-    "anti-slop/require-readable-spacing": 10
   },
   "packages/i18n/scripts/add-keys.ts": {
     "anti-slop/no-array-filter-map": 1,
@@ -3583,7 +3292,6 @@
   },
   "packages/location/src/__tests__/helpers.ts": {
     "anti-slop/no-chained-type-assertions": 1,
-    "anti-slop/require-readable-spacing": 9,
     "anti-slop/require-safety-comment-for-type-assertion": 3
   },
   "packages/location/src/__tests__/offline-queue.test.ts": {
@@ -3668,8 +3376,7 @@
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/location/src/outbox-handlers.ts": {
-    "anti-slop/no-unknown-parameters": 1,
-    "anti-slop/require-readable-spacing": 11
+    "anti-slop/no-unknown-parameters": 1
   },
   "packages/location/src/payload.ts": {
     "anti-slop/no-runtime-typeof": 2
@@ -3777,8 +3484,7 @@
     "anti-slop/require-safety-comment-for-type-assertion": 4
   },
   "packages/maps/src/__tests__/rg-map.native.test.tsx": {
-    "anti-slop/no-shape-in-symbol-names": 11,
-    "anti-slop/require-readable-spacing": 2
+    "anti-slop/no-shape-in-symbol-names": 11
   },
   "packages/maps/src/__tests__/rg-map.web.test.tsx": {
     "anti-slop/no-shape-in-symbol-names": 5,
@@ -3901,7 +3607,7 @@
     "anti-slop/require-safety-comment-for-type-assertion": 5
   },
   "packages/maps/src/lib/pin-features.ts": {
-    "anti-slop/require-readable-spacing": 13
+    "anti-slop/require-readable-spacing": 12
   },
   "packages/maps/src/lib/pin-ids.ts": {
     "anti-slop/no-known-value-widening": 1,
@@ -4141,7 +3847,7 @@
   },
   "packages/maps/src/provider/map-provider.tsx": {
     "anti-slop/no-unknown-parameters": 1,
-    "anti-slop/require-readable-spacing": 10
+    "anti-slop/require-readable-spacing": 9
   },
   "packages/maps/src/provider/mapbox-compat.ts": {
     "anti-slop/no-chained-type-assertions": 1,
@@ -4203,10 +3909,7 @@
     "anti-slop/require-readable-spacing": 5
   },
   "packages/maps/src/rg/render-context.ts": {
-    "anti-slop/no-runtime-typeof": 3,
-    "anti-slop/no-unknown-parameters": 1,
-    "anti-slop/require-readable-spacing": 3,
-    "anti-slop/require-safety-comment-for-type-assertion": 4
+    "anti-slop/no-runtime-typeof": 1
   },
   "packages/maps/src/rg/renderer-setup.web.ts": {
     "anti-slop/require-readable-spacing": 1
@@ -4215,7 +3918,7 @@
     "anti-slop/no-chained-type-assertions": 2,
     "anti-slop/no-runtime-typeof": 4,
     "anti-slop/no-shape-in-symbol-names": 7,
-    "anti-slop/require-readable-spacing": 24,
+    "anti-slop/require-readable-spacing": 2,
     "anti-slop/require-safety-comment-for-type-assertion": 4
   },
   "packages/maps/src/rg/rg-map.web.tsx": {
@@ -4225,7 +3928,6 @@
     "anti-slop/no-shape-in-symbol-names": 13,
     "anti-slop/no-unknown-parameters": 3,
     "anti-slop/no-unsafe-dictionary-type": 1,
-    "anti-slop/require-readable-spacing": 111,
     "anti-slop/require-safety-comment-for-type-assertion": 13
   },
   "packages/maps/src/rg/route-layer.tsx": {
@@ -4471,7 +4173,6 @@
   },
   "packages/navigation/src/__tests__/navigation-store.test.ts": {
     "anti-slop/no-unknown-parameters": 1,
-    "anti-slop/require-readable-spacing": 3,
     "anti-slop/require-safety-comment-for-type-assertion": 6
   },
   "packages/navigation/src/__tests__/progress-reports.test.ts": {
@@ -4492,11 +4193,7 @@
     "anti-slop/require-readable-spacing": 11
   },
   "packages/navigation/src/components/navigation-session-view.tsx": {
-    "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/require-readable-spacing": 2
-  },
-  "packages/navigation/src/components/trip-bar.tsx": {
-    "anti-slop/require-readable-spacing": 1
+    "anti-slop/no-runtime-typeof": 1
   },
   "packages/navigation/src/components/use-distance-text.ts": {
     "anti-slop/require-readable-spacing": 2
@@ -4845,7 +4542,7 @@
   },
   "packages/offline/src/kv/web-backend.ts": {
     "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/require-readable-spacing": 22,
+    "anti-slop/require-readable-spacing": 21,
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/offline/src/kv/zustand-storage.ts": {
@@ -4881,7 +4578,6 @@
     "anti-slop/require-readable-spacing": 22
   },
   "packages/offline/src/outbox/__tests__/outbox.test.ts": {
-    "anti-slop/require-readable-spacing": 8,
     "anti-slop/require-safety-comment-for-type-assertion": 5
   },
   "packages/offline/src/outbox/cipher.ts": {
@@ -4893,7 +4589,6 @@
     "anti-slop/no-runtime-typeof": 6,
     "anti-slop/no-shape-in-symbol-names": 21,
     "anti-slop/no-unknown-parameters": 5,
-    "anti-slop/require-readable-spacing": 12,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/offline/src/outbox/outbox.ts": {
@@ -4902,7 +4597,6 @@
     "anti-slop/no-runtime-typeof": 3,
     "anti-slop/no-unknown-parameters": 3,
     "anti-slop/no-unknown-returns": 2,
-    "anti-slop/require-readable-spacing": 106,
     "anti-slop/require-safety-comment-for-type-assertion": 10
   },
   "packages/offline/src/outbox/registry.ts": {
@@ -4958,9 +4652,6 @@
     "anti-slop/no-unknown-returns": 1,
     "anti-slop/require-safety-comment-for-type-assertion": 3
   },
-  "packages/realtime/src/__tests__/helpers/realtime-test-env.ts": {
-    "anti-slop/require-readable-spacing": 5
-  },
   "packages/realtime/src/__tests__/hooks.test.tsx": {
     "anti-slop/no-known-value-widening": 2,
     "anti-slop/no-runtime-typeof": 1,
@@ -4970,17 +4661,8 @@
   "packages/realtime/src/__tests__/lifecycle.test.ts": {
     "anti-slop/require-readable-spacing": 2
   },
-  "packages/realtime/src/__tests__/realtime-store.test.ts": {
-    "anti-slop/require-readable-spacing": 2
-  },
   "packages/realtime/src/__tests__/refetch.test.ts": {
     "anti-slop/require-readable-spacing": 11
-  },
-  "packages/realtime/src/__tests__/watchdog.test.ts": {
-    "anti-slop/require-readable-spacing": 2
-  },
-  "packages/realtime/src/constants.ts": {
-    "anti-slop/require-readable-spacing": 9
   },
   "packages/realtime/src/event-bus.ts": {
     "anti-slop/no-chained-type-assertions": 1,
@@ -5031,7 +4713,6 @@
   },
   "packages/realtime/src/realtime-store.ts": {
     "anti-slop/no-unknown-parameters": 9,
-    "anti-slop/require-readable-spacing": 55,
     "anti-slop/require-safety-comment-for-type-assertion": 6
   },
   "packages/realtime/src/refetch.ts": {
@@ -5082,11 +4763,7 @@
     "anti-slop/require-readable-spacing": 7
   },
   "packages/ui/src/badge/index.tsx": {
-    "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/require-readable-spacing": 7
-  },
-  "packages/ui/src/bottom-sheet.tsx": {
-    "anti-slop/require-readable-spacing": 2
+    "anti-slop/no-runtime-typeof": 1
   },
   "packages/ui/src/box/index.tsx": {
     "anti-slop/require-readable-spacing": 1
@@ -5096,8 +4773,7 @@
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/ui/src/button/index.tsx": {
-    "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/require-readable-spacing": 7
+    "anti-slop/no-runtime-typeof": 1
   },
   "packages/ui/src/card/index.web.tsx": {
     "anti-slop/require-readable-spacing": 1,
@@ -5145,9 +4821,6 @@
   },
   "packages/ui/src/flat-list/__tests__/flat-list.test.tsx": {
     "anti-slop/no-unsafe-dictionary-type": 2,
-    "anti-slop/require-readable-spacing": 1
-  },
-  "packages/ui/src/flat-list/index.tsx": {
     "anti-slop/require-readable-spacing": 1
   },
   "packages/ui/src/form-control/index.tsx": {
@@ -5217,7 +4890,7 @@
     "anti-slop/require-readable-spacing": 1
   },
   "packages/ui/src/index.ts": {
-    "anti-slop/require-readable-spacing": 64
+    "anti-slop/require-readable-spacing": 63
   },
   "packages/ui/src/input-accessory-view/index.tsx": {
     "anti-slop/require-readable-spacing": 1
@@ -5308,12 +4981,8 @@
   "packages/ui/src/shared-tabs.tsx": {
     "anti-slop/no-runtime-typeof": 1
   },
-  "packages/ui/src/side-drawer.tsx": {
-    "anti-slop/require-readable-spacing": 3
-  },
   "packages/ui/src/skeleton/index.tsx": {
     "anti-slop/no-chained-type-assertions": 1,
-    "anti-slop/require-readable-spacing": 3,
     "anti-slop/require-safety-comment-for-type-assertion": 2
   },
   "packages/ui/src/skeleton/index.web.tsx": {
@@ -5373,15 +5042,8 @@
   "packages/ui/src/toast/index.ts": {
     "anti-slop/require-readable-spacing": 4
   },
-  "packages/ui/src/toast/primitive.tsx": {
-    "anti-slop/require-readable-spacing": 8,
-    "anti-slop/require-safety-comment-for-type-assertion": 1
-  },
   "packages/ui/src/toast/store.ts": {
     "anti-slop/require-readable-spacing": 7
-  },
-  "packages/ui/src/toast/toast-container.tsx": {
-    "anti-slop/require-readable-spacing": 2
   },
   "packages/ui/src/tooltip/index.tsx": {
     "anti-slop/no-chained-type-assertions": 1,

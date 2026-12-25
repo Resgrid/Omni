@@ -13,6 +13,7 @@ export const responderResources: NamespaceResources = {
     es: () => import('../translations/responder/es.json'),
     fr: () => import('../translations/responder/fr.json'),
     it: () => import('../translations/responder/it.json'),
+    nl: () => import('../translations/responder/nl.json'),
     pl: () => import('../translations/responder/pl.json'),
     sv: () => import('../translations/responder/sv.json'),
     uk: () => import('../translations/responder/uk.json'),

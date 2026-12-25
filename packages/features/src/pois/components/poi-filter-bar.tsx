@@ -1,6 +1,6 @@
 import { useTranslation } from '@resgrid/i18n';
 import { type PoiTypeResultData } from '@resgrid/models';
-import { HStack, Pressable, ScrollRow, Text } from '@resgrid/ui';
+import { CHIP_HIT_SLOP, HStack, Pressable, ScrollRow, Text } from '@resgrid/ui';
 import React from 'react';
 
 import { type PoiListFilter } from '../lib/poi-filters';
@@ -14,7 +14,14 @@ export interface PoiFilterBarProps {
 }
 
 const Chip: React.FC<{ label: string; selected: boolean; onPress: () => void; testID: string }> = ({ label, selected, onPress, testID }) => (
-  <Pressable testID={testID} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }} className={`rounded-full px-3 py-1.5 ${selected ? 'bg-primary-500' : 'bg-background-100'}`}>
+  <Pressable
+    testID={testID}
+    onPress={onPress}
+    accessibilityRole="button"
+    accessibilityState={{ selected }}
+    hitSlop={CHIP_HIT_SLOP}
+    className={`rounded-full px-3 py-1.5 ${selected ? 'bg-primary-500' : 'bg-background-100'}`}
+  >
     <Text className={`text-sm ${selected ? 'text-typography-0' : 'text-typography-700'}`}>{label}</Text>
   </Pressable>
 );
@@ -22,6 +29,7 @@ const Chip: React.FC<{ label: string; selected: boolean; onPress: () => void; te
 /** POI type chips, a destination-only toggle and capability chips (Dispatch POI filters). */
 export const PoiFilterBar: React.FC<PoiFilterBarProps> = ({ filter, onChange, poiTypes, capabilities }) => {
   const { t } = useTranslation();
+
   const toggleCapability = (capability: string) =>
     onChange({ ...filter, capabilities: filter.capabilities.includes(capability) ? filter.capabilities.filter((value) => value !== capability) : [...filter.capabilities, capability] });
 

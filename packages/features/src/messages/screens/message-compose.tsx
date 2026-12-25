@@ -1,11 +1,13 @@
 import { useSecurity } from '@resgrid/auth';
 import { useMessagesStore } from '@resgrid/data';
+import { goBackOr, useUnsavedChanges } from '@resgrid/features/auth-ui';
 import { emptyRecipientSelection, RecipientPickerModal, summarizeRecipientSelection } from '@resgrid/features/calls';
 import { useTranslation } from '@resgrid/i18n';
 import {
   Button,
   ButtonSpinner,
   ButtonText,
+  CHIP_HIT_SLOP,
   HStack,
   Input,
   InputField,
@@ -21,9 +23,8 @@ import {
   VStack,
   ZeroState,
 } from '@resgrid/ui';
-import { usePreventRemove, useRouter } from 'expo-router';
 import { ChevronRight, Users } from 'lucide-react-native';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View as RNView } from 'react-native';
 
 import { COMPOSABLE_MESSAGE_TYPES, getMessageTypeKey, isEveryoneRecipient, messageRecipientCount, type MessageRecipientSelection, MessageType, recipientSections, toMessageRecipients } from '../lib/message-format';
@@ -43,7 +44,6 @@ interface FormErrors {
  */
 export default function MessageComposeScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
   const colors = useThemeColors();
   const toast = useToast();
   const { rights, canUserCreateMessages } = useSecurity();
@@ -56,10 +56,7 @@ export default function MessageComposeScreen() {
   const [selection, setSelection] = useState<MessageRecipientSelection>(emptyRecipientSelection);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [isSending, setIsSending] = useState(false);
-  /** The navigation a draft held back (back button, gesture), replayed on Discard. */
-  const blockedLeave = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     void useMessagesStore.getState().fetchRecipients({ includeUnits: false });
@@ -75,52 +72,9 @@ export default function MessageComposeScreen() {
   const recipientCount = messageRecipientCount(selection);
   const isDirty = subject.trim() !== '' || body.trim() !== '' || recipientCount > 0 || type !== MessageType.Normal;
 
-  const disablePrevention = usePreventRemove(isDirty, ({ repeat }) => {
-    blockedLeave.current = repeat;
-    setConfirmDiscard(true);
-  });
+  const unsaved = useUnsavedChanges(isDirty);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace(messageRoutes.list()));
-
-  const clear = () => {
-    setSubject('');
-    setBody('');
-    setType(MessageType.Normal);
-    setSelection(emptyRecipientSelection());
-    setErrors({});
-    setConfirmDiscard(false);
-  };
-
-  /** Leaves without asking again: after Discard, or once the message is sent or queued. */
-  const leave = () => {
-    const replay = blockedLeave.current;
-    blockedLeave.current = null;
-    clear();
-
-    if (replay) {
-      replay();
-
-      return;
-    }
-
-    disablePrevention();
-    back();
-  };
-
-  const cancel = () => {
-    if (isDirty) {
-      setConfirmDiscard(true);
-
-      return;
-    }
-
-    back();
-  };
-
-  const keepEditing = () => {
-    blockedLeave.current = null;
-    setConfirmDiscard(false);
-  };
+  const back = () => goBackOr(messageRoutes.list());
 
   const pickRecipients = (next: MessageRecipientSelection) => {
     setSelection(next);
@@ -156,8 +110,8 @@ export default function MessageComposeScreen() {
     }
 
     toast.success(result.outcome === 'sent' ? t('messages.send_success') : t('messages.queued_offline'));
-    blockedLeave.current = null;
-    leave();
+    unsaved.release();
+    back();
   };
 
   const header = <ScreenHeader title={t('messages.compose_new_message')} onBack={back} testID="message-compose-header" />;
@@ -175,22 +129,7 @@ export default function MessageComposeScreen() {
     <View className="flex-1 bg-background-0" testID="message-compose-screen">
       {header}
 
-      {confirmDiscard ? (
-        <VStack space="sm" className="border-b border-outline-200 bg-background-warning p-4" testID="compose-discard-confirm">
-          <Text className="font-semibold text-typography-900">{t('messages.unsaved_changes')}</Text>
-          <Text size="sm" className="text-typography-700">
-            {t('messages.unsaved_changes_message')}
-          </Text>
-          <HStack space="sm">
-            <Button size="sm" variant="outline" action="secondary" onPress={keepEditing} testID="compose-keep-editing">
-              <ButtonText>{t('messages.keep_editing')}</ButtonText>
-            </Button>
-            <Button size="sm" action="negative" onPress={leave} testID="compose-discard">
-              <ButtonText>{t('messages.discard')}</ButtonText>
-            </Button>
-          </HStack>
-        </VStack>
-      ) : null}
+      {unsaved.dialog}
 
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <VStack space="lg">
@@ -209,6 +148,7 @@ export default function MessageComposeScreen() {
                     accessibilityRole="radio"
                     accessibilityState={{ checked: isSelected }}
                     testID={`compose-type-${value}`}
+                    hitSlop={CHIP_HIT_SLOP}
                     className={`rounded-full border px-3 py-1.5 ${isSelected ? 'border-primary-600 bg-primary-100' : 'border-outline-300 bg-background-0'}`}
                   >
                     <Text size="sm" className={isSelected ? 'font-semibold text-primary-800' : 'text-typography-700'}>
@@ -292,7 +232,7 @@ export default function MessageComposeScreen() {
           </VStack>
 
           <HStack space="sm" className="pt-2">
-            <Button variant="outline" action="secondary" className="flex-1" onPress={cancel} isDisabled={isSending} testID="compose-cancel">
+            <Button variant="outline" action="secondary" className="flex-1" onPress={back} isDisabled={isSending} testID="compose-cancel">
               <ButtonText>{t('common.cancel')}</ButtonText>
             </Button>
             <Button className="flex-1" onPress={() => void send()} isDisabled={isSending} testID="compose-send">

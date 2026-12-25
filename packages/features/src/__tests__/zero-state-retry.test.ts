@@ -9,6 +9,7 @@ import ts from 'typescript';
 const FEATURES = path.resolve(__dirname, '..');
 
 const NO_REFETCH = {
+  'auth-ui/screens/not-found-screen.tsx#not-found': 'the link has no page in this app',
   'awaiting-resources/screens/awaiting-resources.tsx#awaiting-resources-disabled': 'the department has not turned the feature on',
   'callback-lists/screens/callback-list-detail.tsx#callback-list-detail-invalid': 'the route carries no list id',
   'calls/screens/call-detail.tsx#call-detail-invalid': 'the route carries no call id',
@@ -53,6 +54,7 @@ const NO_REFETCH = {
   'operations/screens/operations-list.tsx#operations-disabled': 'the department has not turned the feature on',
   'recall/components/recall-gate.tsx#recall-gate-not-allowed': 'the person may not start recalls',
   'recall/screens/recall-console.tsx#recall-console-invalid': 'the route carries no recall id',
+  'records/components/records-gate.tsx#records-disabled': 'the department has not turned the feature on',
   'records/screens/record-connector-detail.tsx#connector-forbidden': 'administrators only',
   'records/screens/record-connector-detail.tsx#connector-invalid': 'the route carries no connector id',
   'records/screens/record-connectors.tsx#connectors-forbidden': 'administrators only',

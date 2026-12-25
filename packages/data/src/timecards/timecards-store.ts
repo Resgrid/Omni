@@ -354,7 +354,7 @@ export const useTimecardsStore = create<TimecardsState>()((set, get) => {
             availability: 'available' as const,
           };
         },
-        { flightKey: `mine:${wanted ?? ''}`, trailing: options?.bypassCache === true }
+        { flightKey: `mine:${wanted ?? ''}`, raceKey: 'mine', trailing: options?.bypassCache === true }
       );
 
       if (result.ok) return result.value;
@@ -411,7 +411,7 @@ export const useTimecardsStore = create<TimecardsState>()((set, get) => {
         'board',
         async () => unwrapItem(await getTimecardBoard(ctx(), params)),
         (board) => ({ board, boardQuery: wanted }),
-        { flightKey: `board:${wanted.payCalendarId ?? ''}|${wanted.date ?? ''}`, trailing: options?.bypassCache === true }
+        { flightKey: `board:${wanted.payCalendarId ?? ''}|${wanted.date ?? ''}`, raceKey: 'board', trailing: options?.bypassCache === true }
       );
 
       if (!result.ok && !result.stale) markUnavailable(result.error);

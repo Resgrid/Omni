@@ -4,5 +4,7 @@
   "operations.time.rejected": "The server refused these entries. Review them in Pending sync.",
   "operations.time.saved": "Entries saved.",
   "operations.sign.customerSignedOnPaper": "Agency signer: {{name}} (signed on paper)",
-  "operations.sign.customerHint": "The agency signer signs on the Resgrid website, or on a paper copy you record here."
+  "operations.sign.customerHint": "The agency signer signs on the Resgrid website, or on a paper copy you record here.",
+  "operations.time.discardTitle": "Discard unsaved entries?",
+  "operations.time.discardBody": "The time entries you changed here have not been saved. Opening another day or report discards them."
 }

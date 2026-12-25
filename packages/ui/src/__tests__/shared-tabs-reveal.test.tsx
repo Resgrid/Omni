@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
-import { ScrollView, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { SharedTabs, type TabItem } from '../shared-tabs';
 
@@ -76,5 +76,22 @@ describe('SharedTabs brings the selected tab into view', () => {
     await view.rerender(<SharedTabs tabs={tabs} activeIndex={5} />);
 
     expect(scrollTo).toHaveBeenLastCalledWith({ x: 400, animated: true });
+  });
+});
+
+describe('SharedTabs panel height', () => {
+  const flexOf = (testID: string): number | undefined => StyleSheet.flatten(screen.getByTestId(testID).props.style)?.flex;
+
+  it('sizes the panel to its content in a scrolling page, so it cannot collapse out of the card around it', async () => {
+    await render(<SharedTabs tabs={tabs} />);
+
+    expect(flexOf('shared-tab-content-info')).toBeUndefined();
+    expect(screen.getByTestId('shared-tabs-content').props.className ?? '').not.toContain('flex-1');
+  });
+
+  it('fills a bounded screen when asked to, so its list scrolls itself', async () => {
+    await render(<SharedTabs tabs={tabs} className="flex-1" />);
+
+    expect(flexOf('shared-tab-content-info')).toBe(1);
   });
 });

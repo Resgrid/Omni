@@ -67,7 +67,7 @@ export default function MemberInventoryHome() {
   const nameOf = (issuance: InventoryIssuance) => itemName(issuance.ItemId ? itemsById.get(issuance.ItemId) : undefined, t('inventory.unnamedItem'));
 
   return (
-    <View style={styles.screen} className="bg-background-0" testID="inventory-home-screen">
+    <View style={styles.screen} className="bg-background-50" testID="inventory-home-screen">
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
         <VStack space="md" className="w-full max-w-3xl self-center">
           <Text className="text-xl font-bold text-typography-900" accessibilityRole="header" testID="inventory-heading">

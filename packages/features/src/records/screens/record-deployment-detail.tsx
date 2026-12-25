@@ -2,6 +2,7 @@ import { useSecurity } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 import { useRecordDeploymentsStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { Badge, BadgeText, Button, ButtonText, Divider, Heading, Loading, RefreshControl, ScreenHeader, Text, ZeroState } from '@resgrid/ui';
@@ -12,10 +13,11 @@ import React, { useCallback, useEffect, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { DeploymentFillItem, ReconciliationListItem } from '../components/deployment-items';
+import { withRecordsGate } from '../components/records-gate';
 import { ContentFrame, DetailRow, EmptyRow, Notice, RecordsSection } from '../components/records-layout';
 import { useDepartmentReconciliation } from '../hooks/use-department-reconciliation';
 import { deploymentStatusAction, formatWhen, isConnectorOwned, reconciliationFor, reconciliationKey, statusKey } from '../lib/deployment-format';
-import { recordDetail } from '../routes';
+import { recordDetail, recordRoutes } from '../routes';
 
 export interface RecordDeploymentDetailScreenProps {
   /** Defaults to the `id` route param. */
@@ -31,7 +33,7 @@ const isHttpsUrl = (value: string | null | undefined): value is string => !!valu
  * administrator — where the source and the department's record disagree. Fills are moved by a coordinator on the
  * web; nothing on this screen changes one.
  */
-export default function RecordDeploymentDetailScreen({ orderId: idProp, showHeader = true }: RecordDeploymentDetailScreenProps) {
+function RecordDeploymentDetailScreen({ orderId: idProp, showHeader = true }: RecordDeploymentDetailScreenProps) {
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const router = useRouter();
@@ -62,7 +64,7 @@ export default function RecordDeploymentDetailScreen({ orderId: idProp, showHead
 
   return (
     <View style={styles.screen} className="bg-background-0" testID="record-deployment-screen">
-      {showHeader ? <ScreenHeader title={deployment?.OrderNumber ?? t('records.deployments')} onBack={() => router.back()} /> : null}
+      {showHeader ? <ScreenHeader title={deployment?.OrderNumber ?? t('records.deployments')} onBack={() => goBackOr(recordRoutes.recordDeployments())} /> : null}
       <ScrollView refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refresh} />} contentContainerStyle={styles.content}>
         <ContentFrame>
           {error && !deployment ? (
@@ -172,3 +174,5 @@ const styles = StyleSheet.create({
   badges: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, paddingVertical: 12 },
 });
+
+export default withRecordsGate(RecordDeploymentDetailScreen);

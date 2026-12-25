@@ -6,7 +6,7 @@ import { FileList } from '@resgrid/features/protocols/components/file-list';
 import { QuizForm, type QuizSubmission } from '@resgrid/features/protocols/components/quiz-form';
 import { useTranslation } from '@resgrid/i18n';
 import type { TrainingQuizSubmissionData } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, HtmlRenderer, Loading, ScreenHeader, ScrollView, showToast, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, HtmlRenderer, Loading, ScreenHeader, ScrollView, showToast, Text, View, VStack, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { GraduationCap } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -37,7 +37,6 @@ const Card: React.FC<{ title?: string; children: React.ReactNode; testID?: strin
  */
 export default function TrainingDetailScreen({ trainingId: trainingIdProp }: TrainingDetailScreenProps) {
   const { t } = useTranslation();
-  const colors = useThemeColors();
   const timeZone = useDepartmentTimeZone();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const trainingId = trainingIdProp ?? parseTrainingRouteId(params.id);
@@ -137,12 +136,12 @@ export default function TrainingDetailScreen({ trainingId: trainingIdProp }: Tra
         ) : null}
         {!assignment && training.AllowSelfEnroll ? (
           <Button onPress={() => void run(() => useTrainingStore.getState().selfEnroll(training.TrainingId), 'training.enrolled')} isDisabled={isBusy} testID="training-detail-enroll">
-            {isBusy ? <ButtonSpinner color={colors.textInverse} /> : <ButtonText>{t('training.enroll')}</ButtonText>}
+            {isBusy ? <ButtonSpinner /> : <ButtonText>{t('training.enroll')}</ButtonText>}
           </Button>
         ) : null}
         {canConfirm ? (
           <Button onPress={() => void run(() => useTrainingStore.getState().acknowledgeTraining(training.TrainingId), 'training.confirmed')} isDisabled={isBusy} testID="training-detail-confirm">
-            {isBusy ? <ButtonSpinner color={colors.textInverse} /> : <ButtonText>{t('training.confirm_read')}</ButtonText>}
+            {isBusy ? <ButtonSpinner /> : <ButtonText>{t('training.confirm_read')}</ButtonText>}
           </Button>
         ) : null}
         {result ? (

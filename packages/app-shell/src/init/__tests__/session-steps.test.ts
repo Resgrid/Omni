@@ -1,5 +1,5 @@
 import { getConfig } from '@resgrid/api';
-import { enforceAppAccess, loadSessionGates } from '@resgrid/auth';
+import { enforceAppAccess, loadSessionGates, useAuthStore } from '@resgrid/auth';
 import { refreshDataWorkingSet } from '@resgrid/data';
 import { useRealtimeStore } from '@resgrid/realtime';
 import { initializeVoice } from '@resgrid/voice';
@@ -9,6 +9,7 @@ import { resetShellRuntimeForTests, setShellRuntime } from '../../runtime/runtim
 import { getShellState, resetShellSessionState, resetShellStateForTests, setShellState } from '../../runtime/shell-state';
 import { createAppInit } from '../create-app-init';
 import { createSessionSteps } from '../default-steps';
+import { CONFIG_RETRY_BASE_MS, resetDepartmentConfigForTests } from '../department-config';
 
 jest.mock('@resgrid/auth', () => ({
   ...jest.requireActual('@resgrid/auth'),
@@ -129,6 +130,24 @@ describe('session (signed-in) steps', () => {
     const status = await session().run();
     expect(status.state).toBe('ready');
     expect(getShellState().departmentConfig).toBeNull();
+  });
+
+  it('loads the config again after a sign-in without it, so live updates and the inbox come back by themselves', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+    const signedOut = useAuthStore.getState();
+    useAuthStore.setState({ status: 'signedIn', accessToken: 'token', refreshToken: 'refresh', userId: 'user-1' });
+
+    try {
+      jest.mocked(getConfig).mockRejectedValueOnce(new Error('timeout'));
+      await session().run();
+      expect(getShellState().departmentConfig).toBeNull();
+      await jest.advanceTimersByTimeAsync(CONFIG_RETRY_BASE_MS * 2);
+      expect(getShellState().departmentConfig?.EventingUrl).toBe('https://events.example.com/');
+    } finally {
+      resetDepartmentConfigForTests();
+      useAuthStore.setState(signedOut, true);
+      jest.useRealTimers();
+    }
   });
 
   it('a sign-out drops the ending session’s sync counts and keeps the connection state', () => {

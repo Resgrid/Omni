@@ -218,7 +218,9 @@
     "people": "Особи",
     "recipients": "Одержувачі",
     "recipients_count": "{{count}} одержувачів",
+    "recipients_count_one": "{{count}} одержувач",
     "recipients_selected": "Вибрано {{count}} одержувачів",
+    "recipients_selected_one": "Вибрано {{count}} одержувача",
     "respond_failed": "Не вдалося відповісти на повідомлення",
     "respond_to_message": "Відповісти на повідомлення",
     "responded": "Відповідь надіслано",
@@ -246,18 +248,11 @@
       "message": "Повідомлення",
       "poll": "Опитування"
     },
-    "unsaved_changes": "Незбережені зміни",
-    "unsaved_changes_message": "У вас є незбережені зміни. Ви впевнені, що хочете їх відхилити?",
     "validation": {
       "body_required": "Текст повідомлення є обов'язковим",
       "recipients_required": "Потрібен принаймні один одержувач",
       "subject_required": "Тема є обов'язковою"
     }
-  },
-  "not_found": {
-    "go_home": "Перейти на головний екран!",
-    "message": "Цей екран не існує.",
-    "title": "Ой!"
   },
   "notifications": {
     "additionalInformation": "Додаткова інформація",

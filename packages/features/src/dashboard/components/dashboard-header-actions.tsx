@@ -1,6 +1,6 @@
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonText, HStack, Pressable, Text, View } from '@resgrid/ui';
+import { Button, ButtonText, HStack, Pressable, Text, useFormFactor, useThemeColors, View } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { Plus, Settings } from 'lucide-react-native';
 import React, { useCallback } from 'react';
@@ -21,7 +21,9 @@ export interface DashboardHeaderActionsProps {
  * a shell that prefers them in the app bar can place this component there and hide the toolbar.
  */
 export const DashboardHeaderActions: React.FC<DashboardHeaderActionsProps> = ({ onConfigure, numColumns }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
+  const { formFactor } = useFormFactor();
   const isEditMode = useDashboardViewStore((state) => state.isEditMode);
   const toggleEditMode = useDashboardViewStore((state) => state.toggleEditMode);
   const setShowAddMenu = useDashboardViewStore((state) => state.setShowAddMenu);
@@ -30,7 +32,8 @@ export const DashboardHeaderActions: React.FC<DashboardHeaderActionsProps> = ({ 
 
   return (
     <HStack space="sm" className="items-center" testID="dashboard-header-actions">
-      {isEditMode && numColumns ? (
+      {/* A phone's app bar has no room for it beside the title. */}
+      {isEditMode && numColumns && formFactor !== 'phone' ? (
         <View className="rounded bg-background-100 px-2 py-1">
           <Text className="text-xs text-typography-700" testID="dashboard-grid-info">
             {t('dashboard.grid_info', { columns: numColumns, count: widgetCount })}
@@ -41,10 +44,10 @@ export const DashboardHeaderActions: React.FC<DashboardHeaderActionsProps> = ({ 
         <ButtonText>{isEditMode ? t('common.done') : t('common.edit')}</ButtonText>
       </Button>
       <Pressable onPress={handleConfigure} className="rounded p-2" hitSlop={6} accessibilityRole="button" accessibilityLabel={t('dashboard.configure_title')} testID="dashboard-configure-button">
-        <Settings size={20} color="#6b7280" />
+        <Settings size={20} color={colors.token('typography-500')} />
       </Pressable>
       <Pressable onPress={() => setShowAddMenu(true)} className="rounded p-2" hitSlop={6} accessibilityRole="button" accessibilityLabel={t('dashboard.add_widget')} testID="dashboard-add-button">
-        <Plus size={20} color="#6b7280" />
+        <Plus size={20} color={colors.token('typography-500')} />
       </Pressable>
     </HStack>
   );

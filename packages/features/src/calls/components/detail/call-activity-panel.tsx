@@ -1,10 +1,13 @@
 import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import type { DispatchedEventResultData } from '@resgrid/models';
-import { Text } from '@resgrid/ui';
+import { readableOnSurface, Text, useResolvedColorScheme } from '@resgrid/ui';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+
+import { displayText } from '../../lib/call-display';
 
 export interface CallActivityPanelProps {
   activity: readonly DispatchedEventResultData[];
@@ -20,6 +23,7 @@ export const activityLinkKind = (source: number | null | undefined): 'auto' | 'i
 /** The call's timeline (status changes tied to the call), marking statuses the sender did not attach explicitly (Dispatch marker). */
 export const CallActivityPanel: React.FC<CallActivityPanelProps> = ({ activity }) => {
   const { t } = useTranslation();
+  const scheme = useResolvedColorScheme();
   const timeZone = useDepartmentTimeZone();
   if (activity.length === 0) {
     return (
@@ -35,8 +39,8 @@ export const CallActivityPanel: React.FC<CallActivityPanelProps> = ({ activity }
         return (
           <View key={`${event.Id}-${event.Timestamp}-${index}`} style={StyleSheet.flatten([styles.row, { borderLeftColor: event.StatusColor || '#3B82F6' }])}>
             <View style={styles.titleRow}>
-              <Text className="font-semibold" style={event.StatusColor ? { color: event.StatusColor } : undefined}>
-                {event.StatusText}
+              <Text className="font-semibold" style={event.StatusColor ? { color: readableOnSurface(event.StatusColor, scheme) } : undefined}>
+                {builtInName(event.StatusText)}
               </Text>
               {link ? (
                 <View style={styles.link} accessible accessibilityLabel={t(`call_detail.activity_link.${link}_hint`)} testID={`activity-link-${link}`}>
@@ -54,7 +58,7 @@ export const CallActivityPanel: React.FC<CallActivityPanelProps> = ({ activity }
             </Text>
             {event.Note ? (
               <Text size="xs" className="text-typography-600">
-                {event.Note}
+                {displayText(event.Note, t('data_protection.protected_value'))}
               </Text>
             ) : null}
           </View>

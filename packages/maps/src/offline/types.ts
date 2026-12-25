@@ -138,6 +138,8 @@ export interface MapOfflineOptions {
   mode: OfflineMapMode;
   /** The composed offline style for the current theme, or null when packs are missing (stay online). */
   getStyle: (scheme: 'light' | 'dark') => StyleSpecification | null;
+  /** The installed set's revision: a new one recomposes the style, so it is part of the style's key. */
+  revision?: number;
   /** Shown in the attribution and the "Offline map" badge. */
   attribution?: string;
   /** Epoch ms of the last successful manifest refresh (badge: "updated 2 d ago"). */

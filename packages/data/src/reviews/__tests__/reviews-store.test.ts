@@ -334,6 +334,8 @@ describe('reviews store: answers that land after a reset or another decision', (
       .mockResolvedValueOnce(ok(view({ CanAcknowledge: false }, { State: ChecklistReviewState.Acknowledged, Revision: 3 })));
 
     const first = useReviewsStore.getState().fetchForCompletion('c1', { bypassCache: true });
+    // The first read is already out: a refresh asked for in the same turn would share it.
+    await Promise.resolve();
     const forced = useReviewsStore.getState().fetchForCompletion('c1', { bypassCache: true });
     before.settle(ok(view({ CanAcknowledge: true })));
     await first;

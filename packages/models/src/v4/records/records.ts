@@ -53,6 +53,9 @@ export enum RmsFieldType {
   Quantity = 20,
   CountrySubdivision = 21,
   CallReference = 22,
+  InventoryReference = 23,
+  ChecklistWorkOrderReference = 24,
+  TaskReference = 25,
 }
 
 /** Resgrid.Model.RmsFieldClassification. */

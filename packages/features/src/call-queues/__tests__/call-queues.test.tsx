@@ -160,7 +160,9 @@ describe('QueueTable layout', () => {
       expect(card.getByText('scheduled_calls.table_type')).toBeTruthy();
       expect(card.getByText('Transfer')).toBeTruthy();
       expect(card.getByTestId('pending-call-intake-source-p3')).toBeTruthy();
-      expect(card.getByTestId('pending-call-dispatch-p3')).toBeTruthy();
+      // Beside the button that opens the call, not inside it: VoiceOver reads a button as one element and never reaches in.
+      expect(card.queryByTestId('pending-call-dispatch-p3')).toBeNull();
+      expect(screen.getByTestId('pending-call-dispatch-p3')).toBeTruthy();
       await unmount();
     }
   });

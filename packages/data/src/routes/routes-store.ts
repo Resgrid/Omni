@@ -53,6 +53,8 @@ import { assertV4Success, unwrapItem, unwrapList } from '../core/envelope';
 import { type DataError, toDataError } from '../core/errors';
 import { defineDataHandler, submitWrite, type WriteResult } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
+import { concealStopContact } from '../core/protected-fields';
+import { concealRecord, registerProtectedStore } from '../core/protected-rows';
 import { registerDataStoreReset } from '../core/reset';
 import { type DataLocationFix, dataNow, getDataApiContext, getDataLocationFix } from '../core/runtime';
 import { cacheOptions, createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
@@ -315,6 +317,8 @@ class MissingPositionError extends Error {
 
 let runner: SliceRunner<RoutesSlice, RoutesState>;
 
+const concealStopContacts = concealRecord(concealStopContact);
+
 export const useRoutesStore = create<RoutesState>()(
   persist(
     (set, get) => {
@@ -392,7 +396,7 @@ export const useRoutesStore = create<RoutesState>()(
             'plan',
             async () => unwrapItem(await getRoutePlan(ctx(), { id: routePlanId })),
             (activePlan) => ({ activePlan }),
-            { flightKey: `plan:${routePlanId}`, trailing: options?.bypassCache === true }
+            { flightKey: `plan:${routePlanId}`, raceKey: 'plan', trailing: options?.bypassCache === true }
           );
         },
 
@@ -474,6 +478,7 @@ export const useRoutesStore = create<RoutesState>()(
             (data) => (data?.Instance ? applyRouteProgress(data) : {}),
             {
               flightKey: `progress:${instanceId}`,
+              raceKey: 'progress',
               trailing: options?.bypassCache === true,
             }
           );
@@ -483,19 +488,19 @@ export const useRoutesStore = create<RoutesState>()(
             'stops',
             async () => unwrapList(await getStopsForInstance(ctx(), { instanceId })),
             (stopDetails) => ({ stopDetails }),
-            { flightKey: `stops:${instanceId}`, trailing: options?.bypassCache === true }
+            { flightKey: `stops:${instanceId}`, raceKey: 'stops', trailing: options?.bypassCache === true }
           );
         },
         fetchDirections: async (instanceId, position, options) => {
           const from = position ?? positionOrFix();
           const includeStart = options?.includeStart === true;
           // One flight per variant: a call for the other `includeStart` must not share (and commit) the in-flight answer. The
-          // slice's race guard then keeps the newest request's answer, so the start leg follows the latest ask.
+          // slice's race lane then keeps the newest request's answer, so the start leg follows the latest ask.
           await runner.run(
             'directions',
             async () => unwrapItem(await getInstanceDirections(ctx(), directionsQuery(instanceId, from, includeStart))),
             (directions) => ({ directions }),
-            { flightKey: `directions:${instanceId}:${includeStart ? 'start' : 'plain'}` }
+            { flightKey: `directions:${instanceId}:${includeStart ? 'start' : 'plain'}`, raceKey: 'directions' }
           );
         },
 
@@ -533,7 +538,7 @@ export const useRoutesStore = create<RoutesState>()(
             'history',
             async () => unwrapList(await getRouteHistory(ctx(), { routePlanId })),
             (routeHistory) => ({ routeHistory }),
-            { flightKey: `history:${routePlanId}` }
+            { flightKey: `history:${routePlanId}`, raceKey: 'history' }
           );
         },
         fetchStopContact: async (routeStopId, options) => {
@@ -674,7 +679,7 @@ export const useRoutesStore = create<RoutesState>()(
         progress: state.progress,
         instanceStops: state.instanceStops,
         stopDetails: state.stopDetails,
-        stopContactsById: state.stopContactsById,
+        stopContactsById: concealStopContacts(state.stopContactsById),
         callRoutePlans: state.callRoutePlans,
         isTracking: state.isTracking,
         fetchedAt: state.fetchedAt,
@@ -682,6 +687,8 @@ export const useRoutesStore = create<RoutesState>()(
     })
   )
 );
+
+registerProtectedStore<RoutesState>(useRoutesStore, (state) => ({ stopContactsById: concealStopContacts(state.stopContactsById) }));
 
 registerPersistedStore('omni-routes-storage', useRoutesStore);
 

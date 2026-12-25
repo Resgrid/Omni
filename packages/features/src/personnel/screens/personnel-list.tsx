@@ -1,12 +1,12 @@
 import { useSecurity, useTerm } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
-import { selectPendingPersonnelWrite, usePersonnelStatusStore, usePersonnelStore } from '@resgrid/data';
+import { selectPendingPersonnelWrite, selectPersonnelFor, usePersonnelStatusStore, usePersonnelStore } from '@resgrid/data';
 import { AvailabilityFilterChips } from '@resgrid/features/status';
 import { FilterOptionsSheet, toActiveFilter } from '@resgrid/features/units';
 import { useTranslation } from '@resgrid/i18n';
 import { type PersonnelInfoResultData } from '@resgrid/models';
 import { useRealtimeEvent } from '@resgrid/realtime';
-import { Badge, BadgeText, Button, FlatList, HStack, Input, InputField, InputIcon, InputSlot, Loading, RefreshControl, View, ZeroState } from '@resgrid/ui';
+import { Badge, BadgeText, Button, FlatList, HStack, Input, InputField, InputIcon, InputSlot, Loading, RefreshControl, useThemeColors, View, ZeroState } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { Filter, Search, Users, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -25,18 +25,20 @@ export interface PersonnelListScreenProps {
  * availability filter by status meaning, live updates on status/staffing pings. PII only with `CanViewPII`.
  */
 export default function PersonnelListScreen({ onSelectPerson }: PersonnelListScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const title = useTerm('module.personnel', t('personnel.title'));
   const { canUserViewPII } = useSecurity();
-  const personnel = usePersonnelStore((state) => state.personnel);
   const filterOptions = usePersonnelStore((state) => state.filterOptions);
-  const isLoading = usePersonnelStore((state) => state.loading.personnel === true);
-  const hasError = usePersonnelStore((state) => !!state.errors.personnel);
   const queuedWrites = usePersonnelStatusStore((state) => state.queuedWrites);
   const { query, selectedFilters, availability, setQuery, toggleFilter, clearFilters, setAvailability } = usePersonnelViewStore();
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const activeFilter = toActiveFilter(selectedFilters);
+  const listSlice = activeFilter ? 'filteredPersonnel' : 'personnel';
+  const personnel = usePersonnelStore((state) => selectPersonnelFor(state, activeFilter));
+  const isLoading = usePersonnelStore((state) => state.loading[listSlice] === true);
+  const hasError = usePersonnelStore((state) => !!state.errors[listSlice]);
 
   const load = useCallback((bypassCache: boolean) => usePersonnelStore.getState().fetchPersonnel({ activeFilter, bypassCache }), [activeFilter]);
 
@@ -76,7 +78,7 @@ export default function PersonnelListScreen({ onSelectPerson }: PersonnelListScr
           ) : null}
         </Input>
         <Button variant="outline" className="h-10 bg-background-0" onPress={() => setIsFilterOpen(true)} testID="personnel-filter-button" accessibilityLabel={t('units.filter')}>
-          <Filter size={18} color="#6b7280" />
+          <Filter size={18} color={colors.token('typography-500')} />
           {selectedFilters.length > 0 ? (
             <Badge size="sm" action="info" className="ml-1">
               <BadgeText>{String(selectedFilters.length)}</BadgeText>

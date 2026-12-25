@@ -72,6 +72,14 @@ describe('ZeroState', () => {
     expect(screen.getByText("There's nothing to display at the moment")).toBeTruthy();
   });
 
+  it('adds no filler under a heading that says what is missing; an error still says to try again', async () => {
+    const view = await render(<ZeroState heading="No calls" />);
+    expect(screen.queryByText("There's nothing to display at the moment")).toBeNull();
+
+    await view.rerender(<ZeroState heading="Calls could not be loaded" isError />);
+    expect(screen.getByText('Please try again later')).toBeTruthy();
+  });
+
   it('shows the error state as an alert', async () => {
     await render(<ZeroState isError />);
 

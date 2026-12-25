@@ -1,9 +1,10 @@
 import { type AvailabilityWriteError, useAvailabilityStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { AVAILABILITY_MAX_DURATION_MINUTES, AvailabilityKind, type AvailabilityWindowData } from '@resgrid/models';
 import { Button, ButtonSpinner, ButtonText, DateTimeField, HStack, KeyboardAwareScrollView, Loading, ScreenHeader, Text, useToast, View, VStack, ZeroState } from '@resgrid/ui';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { CalendarClock } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -28,7 +29,7 @@ import {
   toggleDay,
   weekdayName,
 } from '../lib/availability-format';
-import { readAvailabilityParam } from '../routes';
+import { availabilityRoutes, readAvailabilityParam } from '../routes';
 
 type Repeat = 'weekly' | 'once';
 
@@ -72,7 +73,6 @@ interface WindowFormProps {
 
 function WindowForm({ existing }: WindowFormProps) {
   const { t, i18n } = useTranslation();
-  const router = useRouter();
   const toast = useToast();
   const timeZone = useDepartmentTimeZone();
   const locale = i18n.language;
@@ -135,7 +135,7 @@ function WindowForm({ existing }: WindowFormProps) {
       }
 
       toast.success(t('availability.form.saved'));
-      router.back();
+      goBackOr(availabilityRoutes.list());
     } finally {
       setBusy(null);
     }
@@ -156,7 +156,7 @@ function WindowForm({ existing }: WindowFormProps) {
       }
 
       toast.success(t('availability.form.deleted'));
-      router.back();
+      goBackOr(availabilityRoutes.list());
     } finally {
       setBusy(null);
       setConfirmingDelete(false);
@@ -304,7 +304,6 @@ function WindowForm({ existing }: WindowFormProps) {
 
 function AvailabilityWindowContent({ windowId }: { windowId: number | null }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const windows = useAvailabilityStore((state) => state.windows);
   const loadingMine = useAvailabilityStore((state) => state.loading.mine === true);
   const mineFailed = useAvailabilityStore((state) => (state.errors.mine ?? null) !== null);
@@ -337,7 +336,7 @@ function AvailabilityWindowContent({ windowId }: { windowId: number | null }) {
 
   return (
     <View style={styles.fill} className="bg-background-0" testID="availability-window-screen">
-      <ScreenHeader title={title} onBack={() => router.back()} testID="availability-window-header" />
+      <ScreenHeader title={title} onBack={() => goBackOr(availabilityRoutes.list())} testID="availability-window-header" />
       {body()}
     </View>
   );

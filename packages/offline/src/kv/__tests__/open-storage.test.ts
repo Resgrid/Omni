@@ -4,8 +4,9 @@ import { __getMmkvFile, __resetMmkvFake, __seedMmkvFile, mmkvConstructed } from 
 import { readLegacyString } from '../contract-keys';
 import { generateMmkvKey, KEY_SENTINEL_KEY, keySidecarId, MMKV_KEY_LENGTH, pendingSecureKeyName, resolveInstanceKey, secureKeyName } from '../keys';
 import { createMmkvBackendFactory, createMmkvStorageFiles } from '../mmkv-backend';
-import { defaultWebKeyLayout, openVariantStorage, type StorageManifest } from '../open-storage';
+import { openVariantStorage, type StorageManifest } from '../open-storage';
 import { createMemorySecureKeyStore, type SecureKeyStore } from '../secure-store';
+import { defaultWebKeyLayout } from '../web-backend';
 
 // Storage identity as declared in apps/omni/variants/*/variant.json (ids frozen, plan D8). Keys are fakes.
 const RESPONDER_FIXED_KEY = 'legacy-responder';

@@ -2,7 +2,7 @@ import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { RecommendationOutcome, type RunCardConditionData, RunCardConditionResult, RunCardConditionType, type RunCardDecisionData } from '@resgrid/models';
-import { Badge, BadgeText, Button, ButtonSpinner, ButtonText, HStack, Text, VStack } from '@resgrid/ui';
+import { Badge, BadgeText, Button, ButtonSpinner, ButtonText, HStack, Text, useThemeColors, VStack } from '@resgrid/ui';
 import { AlertTriangle, GitBranch, Info, Pin, RefreshCw, Zap } from 'lucide-react-native';
 import React from 'react';
 import { View } from 'react-native';
@@ -32,6 +32,7 @@ const ConditionRow: React.FC<{ condition: RunCardConditionData; index: number; t
   const { t } = useTranslation();
   const none = t('run_cards.conditions.none_available');
   const noTime = t('run_cards.conditions.no_time');
+
   const detail =
     condition.ConditionType === RunCardConditionType.ArrivesBefore
       ? t('run_cards.conditions.arrives_before_detail', {
@@ -49,8 +50,10 @@ const ConditionRow: React.FC<{ condition: RunCardConditionData; index: number; t
             pickTime: formatResponseSeconds(condition.Subject?.ResponseSeconds) ?? noTime,
           })
         : null;
+
   const margin = formatMarginSeconds(condition.MarginSeconds);
   const threshold = condition.ConditionType === RunCardConditionType.ArrivesBefore ? formatResponseSeconds(condition.ThresholdSeconds) : null;
+
   const facts = [t(timeSourceKey(condition.TimeSource)), threshold ? t('run_cards.conditions.threshold', { threshold }) : null, margin ? t('run_cards.conditions.margin', { margin }) : null].filter(
     (part): part is string => !!part
   );
@@ -83,6 +86,7 @@ const ConditionRow: React.FC<{ condition: RunCardConditionData; index: number; t
  * and the first-arriving rows. Read-only explanation; the selection itself is the panel's.
  */
 export const RunCardDecisionSection: React.FC<RunCardDecisionSectionProps> = ({ decision, onReevaluate, isReevaluating = false, testID }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const sectionTestID = `${testID}-decision`;
@@ -113,7 +117,7 @@ export const RunCardDecisionSection: React.FC<RunCardDecisionSectionProps> = ({ 
         <View className="rounded-lg border-l-4 border-info-500 bg-background-info p-3" testID={`${sectionTestID}-advice`}>
           <HStack space="sm" className="items-start">
             <View>
-              <Info size={16} color="#1d4ed8" />
+              <Info size={16} color={colors.token('info-700')} />
             </View>
             <VStack className="flex-1">
               <Text className="text-xs font-semibold uppercase text-info-700">{t('run_cards.conditions.advice_title')}</Text>
@@ -128,7 +132,7 @@ export const RunCardDecisionSection: React.FC<RunCardDecisionSectionProps> = ({ 
           <View>
             <AlertTriangle size={14} color={AMBER} />
           </View>
-          <Text className="flex-1 text-xs text-warning-600">{t('run_cards.conditions.decision_uncertain')}</Text>
+          <Text className="flex-1 text-xs text-warning-700">{t('run_cards.conditions.decision_uncertain')}</Text>
         </HStack>
       ) : null}
 

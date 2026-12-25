@@ -11,6 +11,10 @@ export { isOnboardingComplete, markOnboardingComplete, OnboardingScreen, type On
 export { PersonalLockScreen, type PersonalLockScreenProps } from './screens/personal-lock-screen';
 export { SharedDeviceLockScreen } from './screens/shared-device-lock-screen';
 
+// The page for a link the app has no route for (`+not-found.tsx`)
+
+export { NotFoundScreen } from './screens/not-found-screen';
+
 // Route screens
 export { AccountSecurityScreen } from './screens/account-security-screen';
 export { ApproveSignInScreen, type ApproveSignInScreenProps } from './screens/approve-sign-in-screen';
@@ -28,6 +32,9 @@ export { PasswordInput, type PasswordInputProps } from './components/password-in
 export { ServerUrlSheet, type ServerUrlSheetProps } from './components/server-url-sheet';
 export { SharedDeviceSetup } from './components/shared-device-setup';
 export { RecoveryCodes, RecoveryCodesSheet } from './mfa/recovery-codes';
+
+// Hooks
+export { type UnsavedChanges, useUnsavedChanges } from './hooks/use-unsaved-changes';
 
 // Helpers
 export { describeAuthError, mfaErrorText } from './lib/auth-errors';

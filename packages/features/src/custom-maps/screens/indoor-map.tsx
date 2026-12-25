@@ -2,7 +2,7 @@ import { useCustomMapsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { buildIndoorFloorImageUrl, Camera, IndoorMapFloorLayer, MapView, offlineFloorSourceId, PixelImageMap, styleImageSourceUrl, useMapServices, useMapStyle } from '@resgrid/maps';
 import type { IndoorMapFloorResultData } from '@resgrid/models';
-import { HStack, Loading, Pressable, ScreenHeader, ScrollRow, Text, View, ZeroState } from '@resgrid/ui';
+import { CHIP_HIT_SLOP, HStack, Loading, Pressable, ScreenHeader, ScrollRow, Text, View, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Building2 } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -18,10 +18,13 @@ const CAMERA_PADDING = { paddingTop: 40, paddingRight: 40, paddingBottom: 40, pa
 const usePixelFloorImage = (floorId: string | null): { url: string | null; isLocal: boolean; missingOffline: boolean } => {
   const { mapStyle, isOffline } = useMapStyle();
   const services = useMapServices();
+
   return useMemo(() => {
     if (!floorId) return { url: null, isLocal: false, missingOffline: false };
     const local = isOffline ? styleImageSourceUrl(mapStyle, offlineFloorSourceId(floorId)) : null;
+
     if (local) return { url: local, isLocal: true, missingOffline: false };
+
     return { url: buildIndoorFloorImageUrl(services.getApiBaseUrl(), floorId), isLocal: false, missingOffline: isOffline };
   }, [floorId, isOffline, mapStyle, services]);
 };
@@ -97,6 +100,7 @@ export default function IndoorMapScreen() {
                 }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: item.IndoorMapFloorId === floorId }}
+                hitSlop={CHIP_HIT_SLOP}
                 className={`rounded-full border px-3 py-1 ${item.IndoorMapFloorId === floorId ? 'border-primary-500 bg-primary-50' : 'border-outline-200 bg-background-0'}`}
                 testID={`indoor-floor-${item.IndoorMapFloorId}`}
               >

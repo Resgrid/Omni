@@ -128,8 +128,7 @@
   },
   "common": {
     "creating": "Δημιουργία...",
-    "saving": "Αποθήκευση...",
-    "unsaved_changes": "Μη αποθηκευμένες αλλαγές"
+    "saving": "Αποθήκευση..."
   },
   "contacts": {
     "files": {

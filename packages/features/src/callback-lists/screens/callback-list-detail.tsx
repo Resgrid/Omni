@@ -1,8 +1,9 @@
 import { useCallbackListsStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useTranslation } from '@resgrid/i18n';
 import type { MyCallbackPositionData } from '@resgrid/models';
 import { Loading, ScreenHeader, ScrollView, Text, View, VStack, ZeroState } from '@resgrid/ui';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ListOrdered } from 'lucide-react-native';
 import React, { useCallback } from 'react';
 import { StyleSheet } from 'react-native';
@@ -11,7 +12,7 @@ import { CallbackListsGate } from '../components/callback-lists-gate';
 import { callbackListName, CallbackPositionSummary } from '../components/callback-position-card';
 import { ChargeRow } from '../components/charge-row';
 import { callbackLabelOr, callbackListStyleKey, fillKindsLabel } from '../lib/callback-format';
-import { readCallbackListParam } from '../routes';
+import { callbackListRoutes, readCallbackListParam } from '../routes';
 
 export interface CallbackListDetailScreenProps {
   /** Tests and embedding pass the id; the route reads `[id]`. */
@@ -50,7 +51,6 @@ const DetailBody: React.FC<{ position: MyCallbackPositionData }> = ({ position }
 
 function CallbackListDetailContent({ id }: { id: number }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const myLists = useCallbackListsStore((state) => state.myLists);
   const loading = useCallbackListsStore((state) => state.loading.lists === true);
   const failed = useCallbackListsStore((state) => (state.errors.lists ?? null) !== null);
@@ -68,7 +68,7 @@ function CallbackListDetailContent({ id }: { id: number }) {
 
   return (
     <View style={styles.fill} className="bg-background-0" testID="callback-list-detail-screen">
-      <ScreenHeader title={t('callback_lists.details_title')} onBack={() => router.back()} testID="callback-list-detail-header" />
+      <ScreenHeader title={t('callback_lists.details_title')} onBack={() => goBackOr(callbackListRoutes.list())} testID="callback-list-detail-header" />
       <ScrollView style={styles.fill} contentContainerStyle={styles.content}>
         {position ? (
           <DetailBody position={position} />
@@ -91,7 +91,6 @@ function CallbackListDetailContent({ id }: { id: number }) {
  */
 export default function CallbackListDetailScreen({ callbackListId }: CallbackListDetailScreenProps) {
   const { t } = useTranslation();
-  const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = callbackListId ?? readCallbackListParam(params.id);
 
@@ -101,7 +100,7 @@ export default function CallbackListDetailScreen({ callbackListId }: CallbackLis
         <CallbackListDetailContent id={id} />
       ) : (
         <View style={styles.fill} className="bg-background-0">
-          <ScreenHeader title={t('callback_lists.details_title')} onBack={() => router.back()} />
+          <ScreenHeader title={t('callback_lists.details_title')} onBack={() => goBackOr(callbackListRoutes.list())} />
           <ZeroState isError icon={ListOrdered} heading={t('callback_lists.not_on_list')} testID="callback-list-detail-invalid" />
         </View>
       )}

@@ -4,10 +4,13 @@ import { useAuthStore } from '@resgrid/auth';
 import { usePersonnelStatusStore, usePersonnelStore, type WriteResult } from '@resgrid/data';
 import { StaffingBaseTypes } from '@resgrid/features/status';
 import type { PersonnelInfoResultData, StatusesResultData } from '@resgrid/models';
-import { useToastStore } from '@resgrid/ui';
+import { contrastRatio, readableOnSurface, TEXT_CONTRAST, THEME_SURFACES, useToastStore } from '@resgrid/ui';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
+import { User } from 'lucide-react-native';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 
+import { MemberStateCard } from '../components/member-state-card';
 import { StaffingButtons } from '../components/staffing-buttons';
 import { StaffingNoteSheet } from '../components/staffing-note-sheet';
 import { UserStaffingCard } from '../components/user-staffing-card';
@@ -154,6 +157,8 @@ describe('useStaffingActions', () => {
 });
 
 describe('UserStaffingCard and useOwnStaffing', () => {
+  const shownColor = (): string => String(StyleSheet.flatten(screen.getByTestId('user-staffing-card-text').props.style)?.color);
+
   it('shows the current level in its colour and the update time', async () => {
     await render(<UserStaffingCard />);
     expect(screen.getByTestId('user-staffing-card-text')).toHaveTextContent('Off Duty');
@@ -189,7 +194,15 @@ describe('UserStaffingCard and useOwnStaffing', () => {
   it('maps a legacy label class when the level is not in the department set', async () => {
     usePersonnelStore.setState({ staffingOptions: [] });
     await render(<UserStaffingCard />);
-    expect(screen.getByTestId('user-staffing-card-text')).toHaveStyle({ color: '#EF4444' });
+    // The class's red, darkened until it reads as text on the light surface.
+    expect(shownColor()).toBe(readableOnSurface('#EF4444', 'light'));
+    expect(contrastRatio(shownColor(), THEME_SURFACES.light)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+  });
+
+  it('keeps a pale department colour readable as text', async () => {
+    await render(<MemberStateCard title="My Status" icon={User} text="Standing By" unknownText="Unknown" color="#D1DADE" testID="user-staffing-card" />);
+    expect(contrastRatio('#D1DADE', THEME_SURFACES.light)).toBeLessThan(TEXT_CONTRAST);
+    expect(contrastRatio(shownColor(), THEME_SURFACES.light)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
   });
 
   it('contributes no navigation entries', () => {

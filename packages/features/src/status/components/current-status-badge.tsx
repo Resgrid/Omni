@@ -1,4 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { HStack, Text, View } from '@resgrid/ui';
 import { CloudOff } from 'lucide-react-native';
 import React from 'react';
@@ -8,7 +9,7 @@ import { type AvailabilityClass, staffingAvailability, statusAvailability } from
 import { readableColors } from '../lib/readable-colors';
 
 export interface CurrentStatusBadgeProps {
-  /** The status (or staffing) text as the department named it. */
+  /** The status (or staffing) name as the API sent it; a built-in one shows in the app's language. */
   text: string | null | undefined;
   /** The department's colour for it. */
   color?: string | null;
@@ -52,7 +53,7 @@ export const CurrentStatusBadge: React.FC<CurrentStatusBadgeProps> = ({
   testID = 'current-status-badge',
 }) => {
   const { t } = useTranslation();
-  const display = pendingText || text || t('common.unknown');
+  const display = builtInName(pendingText || text) || t('common.unknown');
   const { backgroundColor, textColor } = readableColors(color, '#9ca3af');
   const availability = availabilityOf(kind, baseType);
   const availabilityLabel = showAvailability && availability !== 'unknown' ? t(AVAILABILITY_KEYS[availability]) : null;
@@ -75,7 +76,7 @@ export const CurrentStatusBadge: React.FC<CurrentStatusBadgeProps> = ({
       {showPending ? (
         <HStack space="xs" className="items-center" testID={`${testID}-pending`}>
           <CloudOff size={12} color="#d97706" />
-          <Text className="text-xs text-warning-600">{t('status.pending_sync')}</Text>
+          <Text className="text-xs text-warning-700">{t('status.pending_sync')}</Text>
         </HStack>
       ) : null}
     </HStack>

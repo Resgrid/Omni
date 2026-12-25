@@ -3,7 +3,7 @@ import { usePoisStore } from '@resgrid/data';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { PoiAvailabilityStatuses, type PoiResultData } from '@resgrid/models';
-import { Button, ButtonText, Checkbox, CheckboxIndicator, CheckboxLabel, CustomBottomSheet, HStack, Pressable, ScrollView, Spinner, Text, Textarea, TextareaInput, useToast, VStack } from '@resgrid/ui';
+import { Button, ButtonText, Checkbox, CheckboxIndicator, CheckboxLabel, CHIP_HIT_SLOP, CustomBottomSheet, HStack, Pressable, ScrollView, Spinner, Text, Textarea, TextareaInput, useToast, VStack } from '@resgrid/ui';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { availabilityExpiresAt, availabilityLabelKey, hasCapabilityId, minutesUntil, poiAvailabilityStatus, poiCapabilityOptions, toggleCapabilityId } from '../lib/poi-availability';
@@ -179,6 +179,7 @@ export const PoiAvailabilitySheet: React.FC<PoiAvailabilitySheetProps> = ({ isOp
                       accessibilityRole="radio"
                       accessibilityState={{ checked: expiresIn === choice }}
                       testID={`poi-availability-expires-${choice ?? 'never'}`}
+                      hitSlop={CHIP_HIT_SLOP}
                       className={`mb-2 rounded-full px-3 py-1.5 ${expiresIn === choice ? 'bg-primary-500' : 'bg-background-100'}`}
                     >
                       <Text className={`text-sm ${expiresIn === choice ? 'text-typography-0' : 'text-typography-700'}`}>{expiryLabel(choice)}</Text>

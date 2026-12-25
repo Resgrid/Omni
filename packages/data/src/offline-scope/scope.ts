@@ -49,6 +49,7 @@ export type DataOutboxType =
   | 'fireWatch.round.record'
   | 'tasks.write'
   | 'shiftLogs.entry.add'
+  | 'announcements.acknowledge'
   | 'ic';
 
 interface ScopeDefinition {
@@ -78,6 +79,7 @@ const SCOPES: Record<VariantId, ScopeDefinition> = {
     ],
     required: ['data.calls', 'data.own-status', 'data.personnel'],
     handlers: [
+      'announcements.acknowledge',
       'calls.create',
       'calls.note.add',
       'calls.file.upload',
@@ -103,6 +105,7 @@ const SCOPES: Record<VariantId, ScopeDefinition> = {
     hydration: ['data.calls', 'data.units', 'data.unit-roles', 'data.personnel', 'data.contacts', 'data.pois', 'data.routes', 'data.protocols', 'data.weather-alerts', 'data.inventory'],
     required: ['data.calls', 'data.units', 'data.personnel'],
     handlers: [
+      'announcements.acknowledge',
       'calls.create',
       'calls.note.add',
       'calls.file.upload',
@@ -124,6 +127,7 @@ const SCOPES: Record<VariantId, ScopeDefinition> = {
     hydration: ['data.calls', 'data.units', 'data.personnel', 'data.incident-command', 'data.pois', 'data.protocols', 'data.custom-maps'],
     required: ['data.calls', 'data.units', 'data.personnel', 'data.incident-command'],
     handlers: [
+      'announcements.acknowledge',
       'calls.create',
       'calls.note.add',
       'calls.file.upload',
@@ -143,6 +147,7 @@ const SCOPES: Record<VariantId, ScopeDefinition> = {
     required: ['data.calls', 'data.units', 'data.personnel'],
     // `ic`: Dispatch's assist tier writes to the command board through the same handlers (gated by the server's capability mask).
     handlers: [
+      'announcements.acknowledge',
       'calls.create',
       'calls.note.add',
       'calls.file.upload',
@@ -158,10 +163,10 @@ const SCOPES: Record<VariantId, ScopeDefinition> = {
     ],
   },
   bigboard: {
-    // Read-only durable dashboard; widget acknowledgements belong to the dashboard module.
+    // Read-only durable dashboard; widget acknowledgements belong to the dashboard module. Closing an announcement is its one write.
     hydration: ['data.calls', 'data.units', 'data.personnel', 'data.weather-alerts'],
     required: ['data.calls', 'data.units', 'data.personnel'],
-    handlers: [],
+    handlers: ['announcements.acknowledge'],
   },
 };
 

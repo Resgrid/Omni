@@ -90,7 +90,8 @@ function createAppConfig({ variant, appEnv, runNumber, projectRoot, env = proces
     // Async routes are on for web by default since SDK 58. Off: the screens are reached through feature barrels that the
     // shell registrations import, so they stay in the startup chunks and the route chunks only add round trips
     // (implementation-status "Web bundle, next steps").
-    ['expo-router', { root: `./variants/${variant}/app`, asyncRoutes: { web: false } }],
+    // No sitemap: it is a developer page that lists every route, and an unknown link offered it (`+not-found.tsx`).
+    ['expo-router', { root: `./variants/${variant}/app`, asyncRoutes: { web: false }, sitemap: false }],
     // Android 12+ draws the image on a 288 dp canvas masked to a 192 dp circle: splash-icon.png keeps the mark inside it
     // at 200 dp, and iOS shows the same image at 200 pt (docs/build/app-icons-and-splash.md).
     ['expo-splash-screen', { backgroundColor: identity.splashBackground, image: `${assets}/splash-icon.png`, imageWidth: 200, dark: { backgroundColor: identity.splashBackgroundDark } }],

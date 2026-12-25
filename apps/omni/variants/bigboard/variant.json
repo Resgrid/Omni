@@ -116,6 +116,9 @@
       "acknowledgments": false,
       "stepThrough": false
     },
+    "announcements": {
+      "autoCloseSeconds": 60
+    },
     "platform": {
       "webEdition": true,
       "electron": true,

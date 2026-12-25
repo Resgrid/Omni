@@ -1,6 +1,8 @@
 import { isApiError } from '@resgrid/api';
 import { replaceRoutePath } from '@resgrid/core/navigation/route-paths';
 import { type DataError, personnelFullName, recurringScheduleKey, useCallsStore, usePoisStore, useRecurringCallsStore, useRoutesStore } from '@resgrid/data';
+import { useUnsavedChanges } from '@resgrid/features/auth-ui/hooks/use-unsaved-changes';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import {
   type ChipOption,
   defaultPriorityId,
@@ -17,7 +19,7 @@ import {
 import { SuggestedDestinationsPanel } from '@resgrid/features/pois/components/suggested-destinations-panel';
 import { useTranslation } from '@resgrid/i18n';
 import { type PoiResultData, RecurringCallCreationMode, type RecurringCallErrorData, RecurringCallFrequency } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, DateTimeField, KeyboardAwareScrollView, Loading, Pressable, ScreenHeader, Text, useThemeColors, useToast, ZeroState } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, CHIP_HIT_SLOP, DateTimeField, KeyboardAwareScrollView, Loading, Pressable, ScreenHeader, Text, useThemeColors, useToast, ZeroState } from '@resgrid/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MapPin, Users, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -192,7 +194,16 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
   const dispatchNames = useMemo(() => (dispatchTargets ? targetNames(dispatchTargets, recipients) : []), [dispatchTargets, recipients]);
   const alertNames = useMemo(() => (alertRecipients ? targetNames(alertRecipients, recipients) : []), [alertRecipients, recipients]);
 
-  const back = () => router.back();
+  const [isEdited, setIsEdited] = useState(false);
+  const unsaved = useUnsavedChanges(isEdited);
+
+  /** A change made by the user, unlike the values the form starts from. */
+  const edit = (change: (current: RecurringCallFormValues | null) => RecurringCallFormValues | null) => {
+    setIsEdited(true);
+    setValues(change);
+  };
+
+  const back = () => goBackOr(recurringCallsRoutes.list());
   const title = isEdit ? t('recurring_calls.edit_title') : t('recurring_calls.new_title');
   const header = <ScreenHeader title={title} onBack={back} />;
   const schedule = detail?.RecurringCall ?? null;
@@ -238,7 +249,7 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
     );
   }
 
-  const update = <K extends keyof RecurringCallFormValues>(key: K, value: RecurringCallFormValues[K]) => setValues((current) => (current ? { ...current, [key]: value } : current));
+  const update = <K extends keyof RecurringCallFormValues>(key: K, value: RecurringCallFormValues[K]) => edit((current) => (current ? { ...current, [key]: value } : current));
   const errorsFor = (field: RecurringCallFormField): string | null => errors.flatMap((error) => (errorField(error.Key) === field ? [describeSaveError(error, t, options)] : [])).join(' ') || null;
   const dispatcher = values.creationMode === RecurringCallCreationMode.Dispatcher;
   const location = parseCoordinates(values.geoLocationData);
@@ -251,7 +262,7 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
 
   /** One destination: a POI replaces the free one (Core M0322 clears it too); a name the form filled in follows the POI. */
   const setDestinationPoi = (poi: PoiResultData | null) =>
-    setValues((current) =>
+    edit((current) =>
       current
         ? {
             ...current,
@@ -298,6 +309,8 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
 
       toast.success(isEdit ? t('recurring_calls.save_success_edit') : t('recurring_calls.save_success_new', { count: saved?.CreatedCalls ?? 0 }));
 
+      unsaved.release();
+
       if (isEdit) back();
       else replaceRoutePath(router, savedId ? recurringCallsRoutes.detail(savedId) : recurringCallsRoutes.list());
     } catch (error) {
@@ -324,6 +337,7 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
 
   return (
     <View style={styles.screen} className="bg-background-50" testID="recurring-call-form-screen">
+      {unsaved.dialog}
       {header}
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="recurring-call-form-scroll">
         {errors.length > 0 ? (
@@ -418,6 +432,7 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
                 }
                 accessibilityRole="button"
                 accessibilityLabel={t('recurring_calls.remove_time', { time })}
+                hitSlop={CHIP_HIT_SLOP}
                 className="mb-2 mr-2 flex-row items-center rounded-full border border-primary-600 bg-primary-100 px-3 py-1.5"
                 testID={`recurring-call-form-time-${time}`}
               >
@@ -772,7 +787,7 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
         pois={pois}
         selectedId={values.facilityPoiId}
         onSelect={(poi) => {
-          setValues((current) => (current ? { ...current, facilityPoiId: poi?.PoiId ?? null, facilityName: nameForPoi(current.facilityName, facilityPoi, poi) } : current));
+          edit((current) => (current ? { ...current, facilityPoiId: poi?.PoiId ?? null, facilityName: nameForPoi(current.facilityName, facilityPoi, poi) } : current));
           setOpen(null);
         }}
         isLoading={poisLoading}
@@ -804,7 +819,7 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
           onSelect={(picked) => {
             const geo = `${picked.latitude.toFixed(6)},${picked.longitude.toFixed(6)}`;
 
-            setValues((current) => {
+            edit((current) => {
               if (!current) return current;
 
               return open === 'destinationLocation'

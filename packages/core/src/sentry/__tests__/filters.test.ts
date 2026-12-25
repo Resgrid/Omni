@@ -71,4 +71,41 @@ describe('sentryBeforeSendTransaction (U/I/D)', () => {
     expect(sentryBeforeSendTransaction(tx({ op: 'navigation', data: { route: '/calls' } }))).not.toBeNull();
     expect(sentryBeforeSendTransaction(tx({ op: 'http.client' }))).not.toBeNull();
   });
+
+  it('keeps a transaction whose span came without data', () => {
+    // SAFETY: the type promises `data`; a span from the native SDK may still lack it.
+    const span = { span_id: '1', trace_id: 't', start_timestamp: 1, description: 'custom' } as NonNullable<TransactionEvent['spans']>[number];
+
+    expect(sentryBeforeSendTransaction({ type: 'transaction', spans: [span] })?.spans?.[0]).toMatchObject({ description: 'custom', data: {} });
+  });
+
+  it('sends no credential from a request address, in the spans, the trace or the page address', () => {
+    const address = 'https://api.resgrid.com/hub?access_token=hunter2&callId=1#code=hunter2';
+
+    const event: TransactionEvent = {
+      type: 'transaction',
+      transaction: '/login?code=hunter2',
+      request: { url: address, query_string: 'code=hunter2', cookies: { a: 'hunter2' }, headers: { 'User-Agent': 'Test' } },
+      contexts: { trace: { trace_id: 't', span_id: 's', op: 'pageload', data: { url: address, 'sentry.source': 'url' } } },
+      spans: [
+        {
+          span_id: '1',
+          trace_id: 't',
+          start_timestamp: 1,
+          op: 'http.client',
+          description: `GET ${address}`,
+          data: { url: address, 'http.url': address, 'http.query': '?access_token=hunter2', 'http.fragment': '#code=hunter2', 'http.request.header.authorization': 'Bearer hunter2', 'http.response.status_code': 200 },
+        },
+        { span_id: '2', trace_id: 't', start_timestamp: 1, description: 'Home mount', data: {} },
+      ],
+    };
+
+    const sent = sentryBeforeSendTransaction(event);
+    expect(JSON.stringify(sent)).not.toContain('hunter2');
+    expect(sent?.spans?.[0]).toMatchObject({ description: 'GET https://api.resgrid.com/hub', data: { url: 'https://api.resgrid.com/hub', 'http.response.status_code': 200 } });
+    expect(sent?.spans?.[1].description).toBe('Home mount');
+    expect(sent?.transaction).toBe('/login');
+    expect(sent?.contexts?.trace?.data).toMatchObject({ url: 'https://api.resgrid.com/hub', 'sentry.source': 'url' });
+    expect(sent?.request?.headers).toEqual({ 'User-Agent': 'Test' });
+  });
 });

@@ -1,4 +1,4 @@
-import { createRecordDraft, finalizeRecord, getFieldRecordsCatalog, saveRecordDraft, syncFieldRecords } from '@resgrid/api';
+import { ApiError, createRecordDraft, finalizeRecord, getFieldRecordsCatalog, saveRecordDraft, syncFieldRecords } from '@resgrid/api';
 import { RmsOriginClient } from '@resgrid/models';
 import { defaultResetRegistry } from '@resgrid/offline';
 
@@ -82,6 +82,21 @@ describe('records (identical across apps; origin from manifest; Unit race guards
     jest.mocked(saveRecordDraft).mockResolvedValue(ok({ RecordId: 'r-9', RowVersion: 4 }) as never);
     await useRecordsStore.getState().pushDraft('cr-1');
     expect(saveRecordDraft).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ RecordId: 'r-9', RowVersion: 3 }));
+  });
+
+  it('keeps why the server refused a draft: a conflict and a lost permission are told apart', async () => {
+    const stage = (clientRecordId: string) =>
+      useRecordsStore.getState().stageDraft({ clientRecordId, recordId: 'r-1', rowVersion: 2, definitionKey: 'fire', definitionVersion: 1, name: 'Fire', values: [], updatedOn: '' });
+
+    stage('cr-c');
+    jest.mocked(saveRecordDraft).mockRejectedValueOnce(new ApiError({ kind: 'http', status: 409 }));
+    expect((await useRecordsStore.getState().pushDraft('cr-c'))?.outcome).toBe('rejected');
+    expect(useRecordsStore.getState().pendingDrafts['cr-c']).toMatchObject({ queued: false, conflict: 'etag', lastError: { code: 'conflict', status: 409 } });
+
+    stage('cr-f');
+    jest.mocked(saveRecordDraft).mockRejectedValueOnce(new ApiError({ kind: 'http', status: 403 }));
+    await useRecordsStore.getState().pushDraft('cr-f');
+    expect(useRecordsStore.getState().pendingDrafts['cr-f']).toMatchObject({ conflict: 'permission' });
   });
 
   it('never replays a legal transition silently: finalize waits for confirmOnlineAuth', async () => {

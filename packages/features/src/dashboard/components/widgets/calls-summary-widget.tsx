@@ -1,6 +1,7 @@
 import { useNow } from '@resgrid/core/lifecycle/use-now';
 import { selectActiveCalls, useCallsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { ScrollView, Text, View } from '@resgrid/ui';
 import React, { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
@@ -45,7 +46,7 @@ export const CallsSummaryWidget: React.FC<WidgetProps> = ({ isEditMode, onRemove
           <SummaryRow label={t('dashboard.summary.active_calls')} value={active.length} fontSize={settings.fontSize} scale={2} testID="calls-summary-total" />
           {settings.showPriorityCounts
             ? rows.map(({ priority, count }) => (
-                <SummaryRow key={priority.Id} label={priority.Name} value={count} fontSize={settings.fontSize} color={normalizeColor(priority.Color)} testID={`calls-summary-priority-${priority.Id}`} />
+                <SummaryRow key={priority.Id} label={builtInName(priority.Name)} value={count} fontSize={settings.fontSize} color={normalizeColor(priority.Color)} testID={`calls-summary-priority-${priority.Id}`} />
               ))
             : null}
           {settings.showRecentCall && recent ? (

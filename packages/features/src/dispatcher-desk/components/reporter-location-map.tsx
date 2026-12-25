@@ -1,4 +1,4 @@
-import { HStack, Pressable, Text, VStack } from '@resgrid/ui';
+import { CHIP_HIT_SLOP, HStack, Pressable, Text, VStack } from '@resgrid/ui';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 
@@ -67,7 +67,14 @@ export function ReporterLocationMap({ points }: { points: ReporterMapPoint[] }) 
       </View>
       <HStack className="flex-wrap" space="sm">
         {usable.map((point) => (
-          <Pressable key={point.id} accessibilityRole="button" accessibilityState={{ selected: point.id === selected.id }} onPress={() => setSelection(point.id)} className="rounded border border-outline-200 px-2 py-1">
+          <Pressable
+            key={point.id}
+            accessibilityRole="button"
+            accessibilityState={{ selected: point.id === selected.id }}
+            onPress={() => setSelection(point.id)}
+            hitSlop={CHIP_HIT_SLOP}
+            className="rounded border border-outline-200 px-2 py-1"
+          >
             <Text size="sm" bold={point.id === selected.id}>
               {point.label}
             </Text>

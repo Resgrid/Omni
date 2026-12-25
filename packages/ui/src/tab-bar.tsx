@@ -5,6 +5,8 @@ import { formatBadgeCount } from './count-badge';
 import { EdgeChevrons, useEdgeScroll } from './edge-scroll';
 import { type ThemeColors, useThemeColors } from './theme/use-theme-colors';
 import { useTranslation } from './utils/i18n';
+import { withPressedStyle } from './utils/pressed-style';
+import { MIN_TOUCH_TARGET, touchHitSlop } from './utils/touch-target';
 import { useWheelScrollsSideways } from './wheel-scroll';
 
 /**
@@ -277,6 +279,9 @@ export function TabBar<K extends string>({
   const titleMetrics = TITLE_METRICS[titleFontSize ?? getTitleSize(variant, size, isLandscape)];
   const tabLayoutStyle = getTabLayoutStyle(variant, size, isLandscape, titleMetrics.lineHeight);
   const isPills = variant === 'pills';
+  // A tab drawn shorter than 44 (40 as a pill, 30 to 32 in the other bars) is still 44 tall to a finger.
+  const tabHeight = StyleSheet.flatten(tabStyle)?.minHeight ?? tabLayoutStyle.minHeight;
+  const tabHitSlop = touchHitSlop(Number(tabHeight) || MIN_TOUCH_TARGET);
 
   // Tab icons are usually raw lucide icons, whose default stroke is black; give them the label colour unless the caller chose one.
   const renderIcon = (icon: React.ReactNode, index: number) => {
@@ -326,7 +331,8 @@ export function TabBar<K extends string>({
         aria-selected={isActive}
         accessibilityLabel={tab.accessibilityLabel}
         accessibilityHint={tab.accessibilityHint}
-        style={StyleSheet.flatten([styles.tab, fill ? styles.fixedTab : styles.scrollableTab, spacing, tabLayoutStyle, getTabStateStyle(variant, isActive, colors), tabStyle])}
+        hitSlop={tabHitSlop}
+        style={withPressedStyle([styles.tab, fill ? styles.fixedTab : styles.scrollableTab, spacing, tabLayoutStyle, getTabStateStyle(variant, isActive, colors), tabStyle])}
         onLayout={fill ? undefined : (event: LayoutChangeEvent) => handleTabLayout(index, event)}
         onPress={() => onChange(tab.key, index)}
       >

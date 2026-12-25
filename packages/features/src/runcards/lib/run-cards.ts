@@ -1,5 +1,6 @@
 import { formatDistance, formatEta } from '@resgrid/features/calls/lib/dispatch-board';
 import { readableTextColor } from '@resgrid/features/status';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import {
   DispatchRecommendationMode,
   type DispatchRecommendationResultData,
@@ -38,6 +39,7 @@ const SHORTFALL_REASON_KEYS: Record<number, string> = {
   [RequirementShortfallReason.AllInRestPeriod]: 'run_cards.shortfall.all_in_rest_period',
   [RequirementShortfallReason.StationsExhausted]: 'run_cards.shortfall.stations_exhausted',
   [RequirementShortfallReason.NoUnitMatchingStatusFilter]: 'run_cards.shortfall.no_unit_matching_status_filter',
+  [RequirementShortfallReason.ExternalNotPaged]: 'run_cards.shortfall.external_not_paged',
 };
 
 /** Translation key explaining why a requirement could not be filled. */
@@ -99,7 +101,7 @@ export const unitDetailParts = (unit: UnitRecommendationData): string[] => [unit
 
 /** Secondary line for a personnel row. */
 export const personnelDetailParts = (person: PersonnelRecommendationData): string[] =>
-  [person.RoleName || null, person.StationGroupName || null, formatDistance(person.DistanceMeters), formatEta(person.EtaSeconds), person.CurrentStatusText || null].filter((part): part is string => !!part);
+  [person.RoleName || null, person.StationGroupName || null, formatDistance(person.DistanceMeters), formatEta(person.EtaSeconds), builtInName(person.CurrentStatusText) || null].filter((part): part is string => !!part);
 
 const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 

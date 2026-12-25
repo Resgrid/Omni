@@ -37,6 +37,7 @@ export const CheckInTimerCard: React.FC<CheckInTimerCardProps> = ({ timer, onChe
 
   useEffect(() => {
     const handle = setInterval(() => setNow(Date.now()), tickMs);
+
     return () => clearInterval(handle);
   }, [tickMs]);
 
@@ -72,7 +73,14 @@ export const CheckInTimerCard: React.FC<CheckInTimerCardProps> = ({ timer, onChe
         </View>
       </View>
 
-      <View style={styles.track} accessible accessibilityRole="progressbar" accessibilityLabel={t('check_in.elapsed')} accessibilityValue={{ min: 0, max: timer.DurationMinutes || 0, now: Math.floor(elapsed) }}>
+      <View
+        style={styles.track}
+        className="bg-background-200"
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel={t('check_in.elapsed')}
+        accessibilityValue={{ min: 0, max: timer.DurationMinutes || 0, now: Math.floor(elapsed) }}
+      >
         <View style={StyleSheet.flatten([styles.fill, { width: `${progress * 100}%`, backgroundColor: color }])} />
       </View>
 
@@ -108,7 +116,7 @@ const styles = StyleSheet.create({
   titleBlock: { flex: 1 },
   pill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   pillText: { fontWeight: '600' },
-  track: { height: 8, borderRadius: 4, backgroundColor: '#E5E7EB', overflow: 'hidden', marginTop: 8 },
+  track: { height: 8, borderRadius: 4, overflow: 'hidden', marginTop: 8 },
   fill: { height: '100%', minWidth: 4, borderRadius: 4 },
   footer: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
 });

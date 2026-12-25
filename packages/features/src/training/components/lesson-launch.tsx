@@ -230,7 +230,7 @@ export const LessonLaunchPanel: React.FC<LessonLaunchPanelProps> = ({ lesson, co
         </VStack>
       ) : (
         <Button onPress={() => void controls.start()} isDisabled={!isOnline || state.kind === 'loading' || lesson.IsLocked} testID="course-launch-start">
-          {state.kind === 'loading' ? <ButtonSpinner color={colors.textInverse} /> : <ButtonText>{t(lesson.Progress === 'NotStarted' ? 'training.launch.start' : 'training.launch.continue')}</ButtonText>}
+          {state.kind === 'loading' ? <ButtonSpinner /> : <ButtonText>{t(lesson.Progress === 'NotStarted' ? 'training.launch.start' : 'training.launch.continue')}</ButtonText>}
         </Button>
       )}
     </VStack>

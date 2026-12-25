@@ -137,9 +137,30 @@ describe('notes and map pins', () => {
 
   it('drops the pin kinds the board turned off and pins without a position', () => {
     const pin = (Id: string, Type: number, Latitude = 1, Longitude = 1): MapMakerInfoData => ({ Id, Type, Latitude, Longitude }) as MapMakerInfoData;
-    const pins = [pin('c1', 0), { ...pin('linked', 0), IsLinkedCall: true }, pin('u1', 1), pin('s1', 2), pin('p1', 3), pin('poi', 4), pin('nowhere', 0, 0, 0)];
-    expect(filterMapPins(pins, { showCalls: true, showLinkedCalls: false, showUnits: false, showStations: true, showPersonnel: false }).map((entry) => entry.Id)).toEqual(['c1', 's1', 'poi']);
-    expect(filterMapPins(pins, { showCalls: false, showLinkedCalls: true, showUnits: false, showStations: true, showPersonnel: false }).map((entry) => entry.Id)).toEqual(['linked', 's1', 'poi']);
+    const pins = [pin('c1', 0), { ...pin('linked', 0), IsLinkedCall: true }, pin('u1', 1), pin('s1', 2), pin('p1', 3), { ...pin('poi', 4), PoiTypeId: 9 }, pin('hydrant', 5), pin('nowhere', 0, 0, 0)];
+    const { map } = defaultWidgetSettings();
+    expect(filterMapPins(pins, { ...map, showCalls: true, showLinkedCalls: false, showUnits: false, showStations: true, showPersonnel: false }).map((entry) => entry.Id)).toEqual(['c1', 's1', 'poi', 'hydrant']);
+    expect(filterMapPins(pins, { ...map, showCalls: false, showLinkedCalls: true, showUnits: false, showStations: true, showPersonnel: false }).map((entry) => entry.Id)).toEqual(['linked', 's1', 'poi', 'hydrant']);
+  });
+
+  it('drops hydrants, every POI, or one POI type when the board turns them off', () => {
+    const at = { Latitude: 1, Longitude: 1 };
+
+    // SAFETY: these pins carry every field the pin filters read; the rest of the DTO is not used here.
+    const pins = [
+      { Id: 'c1', Type: 0, ...at },
+      { Id: 'hydrant', Type: 5, ...at },
+      { Id: 'gate', Type: 4, PoiTypeId: 9, ...at },
+      { Id: 'school', Type: 4, PoiTypeId: 10, ...at },
+    ] as MapMakerInfoData[];
+
+    const { map } = defaultWidgetSettings();
+    const shown = (settings: Partial<typeof map>): string[] => filterMapPins(pins, { ...map, ...settings }).map((entry) => String(entry.Id));
+
+    expect(shown({})).toEqual(['c1', 'hydrant', 'gate', 'school']);
+    expect(shown({ showHydrants: false })).toEqual(['c1', 'gate', 'school']);
+    expect(shown({ showPois: false })).toEqual(['c1', 'hydrant']);
+    expect(shown({ hiddenPoiTypes: ['poi:9'] })).toEqual(['c1', 'hydrant', 'school']);
   });
 
   it('centres on the widget, else the department, else nothing', () => {

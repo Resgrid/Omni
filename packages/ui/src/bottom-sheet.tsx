@@ -1,16 +1,19 @@
 import type { ReactNode } from 'react';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Center } from './center';
 import { BottomAnchoredKeyboardView } from './keyboard-avoiding-view/bottom-anchored';
 import { useKeepFocusedInputVisible } from './keyboard-avoiding-view/keep-focused-input-visible';
 import { modalScreenInsets, NativeModal } from './native-modal';
+import { SheetDragLayer, SheetHandle, useSheetDrag } from './sheet-drag';
 import { Spinner } from './spinner';
 import { Text } from './text';
 import { useThemeColors } from './theme/use-theme-colors';
 import { useTranslation } from './utils/i18n';
+import { useReduceMotion } from './utils/reduce-motion';
 import { VStack } from './vstack';
 
 export interface CustomBottomSheetProps {
@@ -31,6 +34,22 @@ export interface CustomBottomSheetProps {
  * The sheet itself is content-sized up to this height; content taller than it has to scroll.
  */
 export const getBottomSheetHeight = (windowHeight: number, snapPoint = 67): number => Math.max(300, Math.min(Math.round(snapPoint * windowHeight * 0.01), windowHeight - 20));
+
+/** On a tablet, desktop or landscape phone the sheet stays this wide, centred, instead of stretching edge to edge. */
+export const BOTTOM_SHEET_MAX_WIDTH = 640;
+
+/** Space beside a sheet's content, inside the safe area (a landscape phone's cutout). */
+const SIDE_PADDING = 16;
+
+/**
+ * Padding beside a sheet's content: past a side inset (a landscape cutout or navigation bar) only as far as the sheet
+ * reaches under it, so a centred sheet narrower than the window is not pushed off centre.
+ */
+export const getBottomSheetSidePadding = (windowWidth: number, leftInset: number, rightInset: number) => {
+  const margin = Math.max(0, (windowWidth - BOTTOM_SHEET_MAX_WIDTH) / 2);
+
+  return { paddingLeft: Math.max(0, leftInset - margin) + SIDE_PADDING, paddingRight: Math.max(0, rightInset - margin) + SIDE_PADDING };
+};
 
 /** Backdrop taps are ignored for this long after opening (see below). */
 export const BOTTOM_SHEET_BACKDROP_ARM_DELAY_MS = 300;
@@ -64,6 +83,10 @@ const BACKDROP_OPACITY = 0.5;
  * reason, a message body — into view. Content inside it scrolls with the sheet's own ScrollView; do not
  * nest a `KeyboardAwareScrollView`, which would add the keyboard's height a second time.
  *
+ * It closes from a tap on the backdrop, a drag on its handle, Android's back, VoiceOver's escape gesture, and the handle
+ * itself, which a screen reader or keyboard reads as Close. All of them ask `onClose`: a sheet that must stay open for
+ * now passes one that does nothing, and a drag then springs back.
+ *
  * A gluestack overlay (Modal, Actionsheet, Select, Menu, Popover…) opened from inside this sheet
  * must pass `useRNModal` where it supports it. By default those portal to the host at the app root,
  * which sits underneath this window, so they open hidden behind the sheet and cannot be tapped.
@@ -72,6 +95,8 @@ export function CustomBottomSheet({ children, isOpen, onClose, isLoading = false
   const colors = useThemeColors();
   const { t } = useTranslation();
   const { height: windowHeight } = useWindowDimensions();
+  // Reduced motion: the sheet appears in place under a fading backdrop instead of sliding.
+  const slideFactor = useReduceMotion() ? 0 : 1;
 
   // Modal visibility is managed separately so the close animation can finish
   // before the Modal is unmounted.
@@ -112,7 +137,7 @@ export function CustomBottomSheet({ children, isOpen, onClose, isLoading = false
       backdropOpacity.setValue(0);
 
       Animated.parallel([
-        Animated.timing(translateY, { toValue: 0, duration: OPEN_DURATION_MS, useNativeDriver: true }),
+        Animated.timing(translateY, { toValue: 0, duration: OPEN_DURATION_MS * slideFactor, useNativeDriver: true }),
         Animated.timing(backdropOpacity, { toValue: BACKDROP_OPACITY, duration: OPEN_DURATION_MS, useNativeDriver: true }),
       ]).start();
 
@@ -124,9 +149,10 @@ export function CustomBottomSheet({ children, isOpen, onClose, isLoading = false
       }, BOTTOM_SHEET_BACKDROP_ARM_DELAY_MS);
     } else if (hasBeenOpened.current) {
       setBackdropEnabled(false);
+
       if (backdropTimerRef.current) clearTimeout(backdropTimerRef.current);
       Animated.parallel([
-        Animated.timing(translateY, { toValue: 1, duration: CLOSE_DURATION_MS, useNativeDriver: true }),
+        Animated.timing(translateY, { toValue: 1, duration: CLOSE_DURATION_MS * slideFactor, useNativeDriver: true }),
         Animated.timing(backdropOpacity, { toValue: 0, duration: CLOSE_DURATION_MS, useNativeDriver: true }),
       ]).start(() => {
         // Tear the Modal down whether or not the animation ran to completion. An interrupted close
@@ -140,6 +166,7 @@ export function CustomBottomSheet({ children, isOpen, onClose, isLoading = false
         }
       });
     }
+
     return () => {
       if (backdropTimerRef.current) clearTimeout(backdropTimerRef.current);
     };
@@ -149,6 +176,8 @@ export function CustomBottomSheet({ children, isOpen, onClose, isLoading = false
   const handleClose = useCallback(() => {
     onClose();
   }, [onClose]);
+
+  const drag = useSheetDrag({ isOpen, onClose: handleClose, sheetHeight });
 
   if (!modalVisible) return null;
 
@@ -161,7 +190,8 @@ export function CustomBottomSheet({ children, isOpen, onClose, isLoading = false
 
   return (
     <NativeModal visible={modalVisible} transparent animationType="none" statusBarTranslucent onRequestClose={handleClose} testID={testID}>
-      <View style={styles.fill}>
+      {/* A native modal is its own window: Android delivers no gestures in it without a root view of its own. */}
+      <GestureHandlerRootView style={styles.fill}>
         {/* Backdrop */}
         <Pressable
           style={styles.backdropArea}
@@ -175,44 +205,50 @@ export function CustomBottomSheet({ children, isOpen, onClose, isLoading = false
         </Pressable>
 
         <SheetKeyboardFrame testID={testID ? `${testID}-keyboard-frame` : undefined}>
-          {(paddingBottom) => (
-            /* Sheet content */
-            <Animated.View style={{ ...sheetStyle, paddingBottom }} accessibilityViewIsModal testID={testID ? `${testID}-content` : undefined}>
-              {/* Drag indicator */}
-              <VStack className="w-full items-center py-2">
-                <Center className="h-1 w-16 rounded-full bg-gray-400" />
-              </VStack>
+          {(padding) => (
+            <SheetDragLayer offset={drag.offset} style={styles.dragLayer}>
+              {/* Sheet content */}
+              <Animated.View style={{ ...sheetStyle, ...padding }} accessibilityViewIsModal onAccessibilityEscape={handleClose} testID={testID ? `${testID}-content` : undefined}>
+                {/* Like the backdrop, the handle ignores the tap that opened the sheet. */}
+                <SheetHandle gesture={drag.gesture} onPress={backdropEnabled ? drag.onHandlePress : undefined} testID={testID ? `${testID}-handle` : undefined} />
 
-              <ScrollView
-                ref={keepFocusedInputVisible.scrollRef}
-                onScroll={keepFocusedInputVisible.onScroll}
-                scrollEventThrottle={keepFocusedInputVisible.scrollEventThrottle}
-                bounces={false}
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                nestedScrollEnabled={true}
-                contentContainerStyle={styles.scrollContent}
-                testID={testID ? `${testID}-sheet-scroll` : undefined}
-              >
-                <VStack className="w-full flex-1" space="md">
-                  {isLoading ? (
-                    <Center className="h-32">
-                      <VStack space="sm" className="items-center">
-                        <Spinner size="large" />
-                        {loadingText ? <Text className="text-sm text-typography-500">{loadingText}</Text> : null}
-                      </VStack>
-                    </Center>
-                  ) : (
-                    children
-                  )}
-                </VStack>
-              </ScrollView>
-            </Animated.View>
+                <ScrollView
+                  ref={keepFocusedInputVisible.scrollRef}
+                  onScroll={keepFocusedInputVisible.onScroll}
+                  scrollEventThrottle={keepFocusedInputVisible.scrollEventThrottle}
+                  bounces={false}
+                  showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  nestedScrollEnabled={true}
+                  contentContainerStyle={styles.scrollContent}
+                  testID={testID ? `${testID}-sheet-scroll` : undefined}
+                >
+                  <VStack className="w-full flex-1" space="md">
+                    {isLoading ? (
+                      <Center className="h-32">
+                        <VStack space="sm" className="items-center">
+                          <Spinner size="large" />
+                          {loadingText ? <Text className="text-sm text-typography-500">{loadingText}</Text> : null}
+                        </VStack>
+                      </Center>
+                    ) : (
+                      children
+                    )}
+                  </VStack>
+                </ScrollView>
+              </Animated.View>
+            </SheetDragLayer>
           )}
         </SheetKeyboardFrame>
-      </View>
+      </GestureHandlerRootView>
     </NativeModal>
   );
+}
+
+interface SheetPadding {
+  paddingBottom: number;
+  paddingLeft: number;
+  paddingRight: number;
 }
 
 /**
@@ -221,18 +257,21 @@ export function CustomBottomSheet({ children, isOpen, onClose, isLoading = false
  * keyboard used to cover a status note. Taps on the empty space above the sheet fall through to the backdrop.
  * Rendered inside the modal so the safe-area insets are the modal window's.
  *
- * It hands the sheet the padding that keeps its content clear of the home indicator. The keyboard covers that inset, so
- * the frame's `offset` takes back what the sheet pads beyond BOTTOM_SHEET_BOTTOM_PADDING: the content stays that far
- * above the keyboard, as before.
+ * It hands the sheet the padding that keeps its content clear of a landscape cutout and the home indicator. The keyboard
+ * covers the bottom inset, so the frame's `offset` takes back what the sheet pads beyond BOTTOM_SHEET_BOTTOM_PADDING: the
+ * content stays that far above the keyboard, as before.
  */
-function SheetKeyboardFrame({ children, testID }: { children: (paddingBottom: number) => ReactNode; testID?: string }) {
+function SheetKeyboardFrame({ children, testID }: { children: (padding: SheetPadding) => ReactNode; testID?: string }) {
   const insets = useSafeAreaInsets();
-  const paddingBottom = getBottomSheetBottomPadding(modalScreenInsets(insets).bottom);
+  const { width: windowWidth } = useWindowDimensions();
+  const screenInsets = modalScreenInsets(insets);
+  const paddingBottom = getBottomSheetBottomPadding(screenInsets.bottom);
+  const { paddingLeft, paddingRight } = getBottomSheetSidePadding(windowWidth, screenInsets.left, screenInsets.right);
   const frameStyle = useMemo(() => ({ ...styles.frame, paddingTop: Math.max(insets.top, BOTTOM_SHEET_TOP_GAP) }), [insets.top]);
 
   return (
     <BottomAnchoredKeyboardView style={frameStyle} offset={paddingBottom - BOTTOM_SHEET_BOTTOM_PADDING} pointerEvents="box-none" testID={testID}>
-      {children(paddingBottom)}
+      {children({ paddingBottom, paddingLeft, paddingRight })}
     </BottomAnchoredKeyboardView>
   );
 }
@@ -242,7 +281,9 @@ const styles = StyleSheet.create({
   backdropArea: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#000' },
   frame: { justifyContent: 'flex-end' },
-  // In the frame's column: as tall as its content up to maxHeight, and shorter when the keyboard leaves less room.
-  sheet: { flexShrink: 1, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16 },
+  // In the frame's column: as tall as its content up to maxHeight, and shorter when the keyboard leaves less room. The
+  // drag layer has the sheet's own size, so a tap beside a centred sheet still reaches the backdrop.
+  dragLayer: { flexShrink: 1, width: '100%', maxWidth: BOTTOM_SHEET_MAX_WIDTH, alignSelf: 'center' },
+  sheet: { flexShrink: 1, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
   scrollContent: { paddingBottom: 8 },
 });

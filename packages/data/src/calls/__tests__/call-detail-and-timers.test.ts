@@ -22,7 +22,8 @@ import { usePersonnelStore } from '../../personnel/personnel-store';
 import { useUnitsStore } from '../../units/units-store';
 import { CallFileKind, selectCallNotes, setCallFileReader, useCallDetailStore } from '../call-detail-store';
 import { useCallVideoFeedsStore } from '../call-video-feeds-store';
-import { enrichTimerNames, useCheckInTimersStore } from '../check-in-timers-store';
+import { useCallsStore } from '../calls-store';
+import { enrichTimerNames, RECENT_TIMER_CALLS_KEPT, useCheckInTimersStore } from '../check-in-timers-store';
 
 jest.mock('@resgrid/api', () => ({
   ...jest.requireActual('@resgrid/api'),
@@ -50,6 +51,7 @@ beforeEach(async () => {
   jest.mocked(getCall).mockResolvedValue(ok({ CallId: '5', Name: 'Fire' }) as never);
   jest.mocked(getCallExtraData).mockResolvedValue(ok({ Dispatches: [] }) as never);
   jest.mocked(getCallNotes).mockResolvedValue(ok([{ CallNoteId: 'n1', Note: 'First on scene', FullName: 'B' }]) as never);
+
   for (const name of ['data.call-detail', 'data.call-video-feeds', 'data.check-in-timers']) await defaultResetRegistry.getStoreResets().get(name)?.('logout');
 });
 
@@ -271,7 +273,7 @@ describe('call detail', () => {
 });
 
 describe('call video feeds (Unit shape + Dispatch race guard)', () => {
-  it('keeps only the newest request when the call changes mid-flight', async () => {
+  it('keeps each call its own feeds when the call changes mid-flight', async () => {
     let resolveFirst: (value: unknown) => void = () => undefined;
     jest
       .mocked(getCallVideoFeeds)
@@ -279,10 +281,10 @@ describe('call video feeds (Unit shape + Dispatch race guard)', () => {
       .mockResolvedValueOnce(ok([{ CallVideoFeedId: 'b', SortOrder: 2 }]) as never);
     const first = useCallVideoFeedsStore.getState().fetchFeeds('1');
     await useCallVideoFeedsStore.getState().fetchFeeds('2');
-    resolveFirst(ok([{ CallVideoFeedId: 'stale', SortOrder: 1 }]));
+    resolveFirst(ok([{ CallVideoFeedId: 'a', SortOrder: 1 }]));
     await first;
     const state = useCallVideoFeedsStore.getState();
-    expect(state.feedsByCall['1']).toBeUndefined();
+    expect(state.feedsByCall['1'].map((feed) => feed.CallVideoFeedId)).toEqual(['a']);
     expect(state.feedsByCall['2'].map((feed) => feed.CallVideoFeedId)).toEqual(['b']);
   });
 
@@ -302,6 +304,7 @@ describe('check-in timers (Dispatch store + Responder overdue count)', () => {
       { TargetType: 1, TargetTypeName: 'UnitType', TargetEntityId: '10', TargetName: 'UnitType', UnitId: null, Status: 'Ok' },
       { TargetType: 0, TargetTypeName: 'Personnel', TargetEntityId: 'u9', TargetName: '', UnitId: null, Status: 'Overdue' },
     ] as never[];
+
     const named = enrichTimerNames(statuses, [], [{ UnitId: '10', Name: 'Engine 1' }], [{ UserId: 'u9', IdentificationNumber: '', FirstName: 'Sam', LastName: 'Lee' }]);
     expect(named.map((s) => s.TargetName)).toEqual(['Engine 1', 'Sam Lee']);
   });
@@ -324,6 +327,24 @@ describe('check-in timers (Dispatch store + Responder overdue count)', () => {
       { CallId: '6', CheckInTimersEnabled: false },
     ]);
     expect(useCheckInTimersStore.getState().globalOverdueCount).toBe(2);
+  });
+
+  it('keeps the timers of open calls and of the last calls read, not of every call ever opened', async () => {
+    // SAFETY: an envelope without timers, for either read.
+    const none = ok([]) as never;
+    jest.mocked(getTimersForCall).mockResolvedValue(none);
+    jest.mocked(getTimerStatuses).mockResolvedValue(none);
+    // SAFETY: the store reads only CallId from its calls here.
+    useCallsStore.setState({ calls: [{ CallId: '1' }] as never });
+    const { fetchTimerStatuses } = useCheckInTimersStore.getState();
+
+    for (let callId = 1; callId <= RECENT_TIMER_CALLS_KEPT + 5; callId++) await fetchTimerStatuses(callId);
+
+    const kept = Object.keys(useCheckInTimersStore.getState().statusesByCall);
+    // Call 1 is still open; 2 to 5 were read longest ago.
+    expect(kept).toEqual(['1', ...Array.from({ length: RECENT_TIMER_CALLS_KEPT }, (_, index) => String(index + 6))]);
+    expect(Object.keys(useCheckInTimersStore.getState().resolvedByCall)).toEqual(kept);
+    useCallsStore.setState({ calls: [] });
   });
 
   it('performs a check-in offline with the outbox id as idempotency key', async () => {

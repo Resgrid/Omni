@@ -17,7 +17,7 @@ import { logger } from '@resgrid/core/logging/logger';
 import { isElectron, isWeb } from '@resgrid/core/platform/platform';
 import type { ConnectivitySource } from '@resgrid/offline';
 
-import { reconnectDelayForAttempt, SIGNALR_AUTOMATIC_RECONNECT_DELAYS_MS, SIGNALR_MAX_RECONNECT_ATTEMPTS, SIGNALR_SERVER_TIMEOUT_MS } from './constants';
+import { reconnectDelayForAttempt, SIGNALR_AUTOMATIC_RECONNECT_DELAYS_MS, SIGNALR_MAX_RECONNECT_ATTEMPTS, SIGNALR_PARKED_RETRY_MAX_MS, SIGNALR_PARKED_RETRY_MIN_MS, SIGNALR_SERVER_TIMEOUT_MS } from './constants';
 
 /**
  * SignalR service (omni-plan §7.5). Dispatch's service is the base — Electron skips visibility handling, 60 s server
@@ -27,8 +27,8 @@ import { reconnectDelayForAttempt, SIGNALR_AUTOMATIC_RECONNECT_DELAYS_MS, SIGNAL
  *   refreshed there first when it expired or the hub refused it (401), so an automatic reconnect recovers on its next try;
  * - no access token in the URL for any hub: the client itself adds a fresh `access_token` to browser WebSocket URLs
  *   (Core's Eventing accepts it for /geolocationHub and /chatHub) and sends `Authorization` on React Native;
- * - Responder's recovery of hubs that exhausted their retries when connectivity returns, intentional-disconnect
- *   tracking and typed `invoke<T>`;
+ * - Responder's recovery of hubs that exhausted their retries when connectivity returns, a slow retry of them while the
+ *   network never left (an Eventing outage), intentional-disconnect tracking and typed `invoke<T>`;
  * - Unit's stop-on-empty-refresh and 10-attempt linear backoff capped at 60 s;
  * - per-listener try/catch in `emit` and every hub argument forwarded.
  */
@@ -45,7 +45,7 @@ export interface RealtimeAuth {
 
 export interface SignalRServiceDependencies {
   auth?: RealtimeAuth;
-  /** Network reachability; a hub parked after exhausting its retries is retried when it reports online. */
+  /** Network reachability; a hub parked after exhausting its retries is retried at once when it reports online. */
   connectivity?: ConnectivitySource | null;
 }
 
@@ -177,6 +177,8 @@ export class SignalRService {
   private pendingConnections = new Map<string, AbortController>();
   private intentionalDisconnects = new Set<string>();
   private exhaustedHubs = new Set<string>();
+  /** The next slow try of each parked hub. */
+  private parkedRetryTimers = new Map<string, ReturnType<typeof setTimeout>>();
   /** Web (not Electron) only: rebuilds deferred while the page is hidden, run on the next visibility resume. */
   private parkedWhileHidden = new Set<string>();
   /** Hubs whose last connect, close or request was a 401, with the token they refused: the next try refreshes it first. */
@@ -505,7 +507,8 @@ export class SignalRService {
   }
 
   private parkExhaustedHub(hubName: string): void {
-    logger.error({ message: `Max reconnection attempts (${SIGNALR_MAX_RECONNECT_ATTEMPTS}) reached for hub: ${hubName}; waiting for the network` });
+    // Reported once per outage: each failed slow try comes back here.
+    if (!this.exhaustedHubs.has(hubName)) logger.error({ message: `Max reconnection attempts (${SIGNALR_MAX_RECONNECT_ATTEMPTS}) reached for hub: ${hubName}; trying slowly from here on` });
     const connection = this.connections.get(hubName);
 
     if (connection) this.dropConnection(hubName, connection);
@@ -514,7 +517,26 @@ export class SignalRService {
     // Keep the config (Responder): deleting it made the outage permanent until the next resume.
     this.exhaustedHubs.add(hubName);
     this.ensureConnectivityListener();
+    this.scheduleParkedRetry(hubName);
     this.emitHubLifecycle(HUB_RECONNECT_EXHAUSTED_EVENT, hubName);
+  }
+
+  private scheduleParkedRetry(hubName: string): void {
+    const delay = SIGNALR_PARKED_RETRY_MIN_MS + Math.random() * (SIGNALR_PARKED_RETRY_MAX_MS - SIGNALR_PARKED_RETRY_MIN_MS);
+
+    const timer = setTimeout(() => {
+      this.parkedRetryTimers.delete(hubName);
+
+      // Someone else is on it (resume, watchdog): a failure there starts a rebuild loop of its own.
+      if (!this.exhaustedHubs.has(hubName) || this.isHubConnecting(hubName) || this.connectionLocks.has(hubName)) return;
+      // The budget stays spent: one try, and a failure parks the hub again.
+      this.reconnectAttempts.set(hubName, SIGNALR_MAX_RECONNECT_ATTEMPTS);
+      // Seen as under way while the token refreshes too, so a resume or the network's return starts no second one.
+      this.setHubState(hubName, HubConnectingState.RECONNECTING);
+      void this.runReconnectAttempt(hubName, SIGNALR_MAX_RECONNECT_ATTEMPTS);
+    }, delay);
+
+    this.parkedRetryTimers.set(hubName, timer);
   }
 
   private ensureConnectivityListener(): void {
@@ -532,9 +554,11 @@ export class SignalRService {
     this.exhaustedHubs.clear();
 
     for (const hubName of hubNames) {
+      // A slow try is out: should it fail (it may have left before the network was back), the full budget follows.
+      this.reconnectAttempts.set(hubName, 0);
+
       if (this.isHubConnected(hubName) || this.reconnectTimers.has(hubName) || this.isHubConnecting(hubName) || !this.hubConfigs.has(hubName)) continue;
       logger.info({ message: `Network reachable again; restarting reconnection for hub: ${hubName}` });
-      this.reconnectAttempts.set(hubName, 0);
       this.scheduleReconnect(hubName, { immediate: true });
     }
   }
@@ -646,7 +670,7 @@ export class SignalRService {
 
   /**
    * Connected, connecting, reconnecting in place, waiting for a rebuild or deferred until the page is visible.
-   * False means nothing will bring the hub back by itself (never connected, parked after exhausting retries, or
+   * False means nothing will bring the hub back soon by itself (never connected, parked after exhausting retries, or
    * stopped because the session ended) — what the watchdog repairs.
    */
   public isHubAvailable(hubName: string): boolean {
@@ -864,6 +888,9 @@ export class SignalRService {
       clearTimeout(timer);
       this.reconnectTimers.delete(hubName);
     }
+
+    clearTimeout(this.parkedRetryTimers.get(hubName));
+    this.parkedRetryTimers.delete(hubName);
   }
 
   private dropConnection(hubName: string, connection: HubConnection): void {
@@ -901,6 +928,8 @@ export class SignalRService {
   public resetForTests(): void {
     this.reconnectTimers.forEach((timer) => clearTimeout(timer));
     this.reconnectTimers.clear();
+    this.parkedRetryTimers.forEach((timer) => clearTimeout(timer));
+    this.parkedRetryTimers.clear();
     this.pendingConnections.forEach((controller) => controller.abort());
     this.pendingConnections.clear();
     this.connections.forEach((connection, hubName) => this.cleanupHubMethodHandlers(hubName, connection));

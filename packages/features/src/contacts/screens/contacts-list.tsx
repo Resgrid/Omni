@@ -3,7 +3,7 @@ import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useContactsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { type ContactResultData } from '@resgrid/models';
-import { FlatList, HStack, Input, InputField, InputIcon, InputSlot, Loading, Pressable, RefreshControl, ScrollRow, Text, View, ZeroState } from '@resgrid/ui';
+import { CHIP_HIT_SLOP, FlatList, HStack, Input, InputField, InputIcon, InputSlot, Loading, Pressable, RefreshControl, ScrollRow, Text, View, ZeroState } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { Contact, Search, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -67,6 +67,7 @@ export default function ContactsListScreen({ onSelectContact }: ContactsListScre
           <HStack space="sm">
             {[{ ContactCategoryId: '', Name: t('contacts.all_categories') }, ...categories].map((category) => {
               const selected = (categoryId ?? '') === category.ContactCategoryId;
+
               return (
                 <Pressable
                   key={category.ContactCategoryId || 'all'}
@@ -74,6 +75,7 @@ export default function ContactsListScreen({ onSelectContact }: ContactsListScre
                   onPress={() => setCategoryId(category.ContactCategoryId || null)}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
+                  hitSlop={CHIP_HIT_SLOP}
                   className={`rounded-full px-3 py-1.5 ${selected ? 'bg-primary-500' : 'bg-background-100'}`}
                 >
                   <Text className={`text-sm ${selected ? 'text-typography-0' : 'text-typography-700'}`}>{category.Name}</Text>

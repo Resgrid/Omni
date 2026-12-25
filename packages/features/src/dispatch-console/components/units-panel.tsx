@@ -4,7 +4,7 @@ import { isUnitDispatchedToCall } from '@resgrid/features/calls';
 import { useUnitAlertsByUnit } from '@resgrid/features/unit-status-alerts';
 import { useTranslation } from '@resgrid/i18n';
 import type { UnitInfoResultData } from '@resgrid/models';
-import { FlatList, HStack, Pressable, Text } from '@resgrid/ui';
+import { CHIP_HIT_SLOP, FlatList, HStack, Pressable, Text } from '@resgrid/ui';
 import { ListChecks, RefreshCw, Truck } from 'lucide-react-native';
 import React, { useCallback, useMemo } from 'react';
 import { type GestureResponderEvent, StyleSheet, View } from 'react-native';
@@ -42,21 +42,21 @@ const SelectionBar: React.FC<{ count: number; onSelectAll: () => void }> = ({ co
       <Text className="flex-1 text-xs text-primary-700" numberOfLines={1}>
         {count > 0 ? t('dispatch.bulk_unit_actions.selected_count', { count }) : t('dispatch.bulk_unit_actions.select_hint')}
       </Text>
-      <Pressable onPress={onSelectAll} hitSlop={6} testID="unit-select-all">
+      <Pressable onPress={onSelectAll} hitSlop={CHIP_HIT_SLOP} accessibilityRole="button" testID="unit-select-all">
         <Text className="text-xs font-medium text-primary-600">{t('dispatch.bulk_unit_actions.select_all')}</Text>
       </Pressable>
       {count > 0 ? (
-        <Pressable onPress={() => useConsoleStore.getState().clearSelection()} hitSlop={6} testID="unit-select-clear">
+        <Pressable onPress={() => useConsoleStore.getState().clearSelection()} hitSlop={CHIP_HIT_SLOP} accessibilityRole="button" testID="unit-select-clear">
           <Text className="text-xs font-medium text-typography-600">{t('dispatch.bulk_unit_actions.clear')}</Text>
         </Pressable>
       ) : null}
       {/* The bulk status form sits in the Actions tab, which a phone shows in place of the units. */}
       {count > 0 ? (
-        <Pressable onPress={() => useConsoleStore.getState().showActions()} hitSlop={6} accessibilityRole="button" testID="unit-select-set-status">
+        <Pressable onPress={() => useConsoleStore.getState().showActions()} hitSlop={CHIP_HIT_SLOP} accessibilityRole="button" testID="unit-select-set-status">
           <Text className="text-xs font-semibold text-primary-700">{t('dispatch.set_status')}</Text>
         </Pressable>
       ) : null}
-      <Pressable onPress={() => useConsoleStore.getState().endSelection()} hitSlop={6} testID="unit-select-done">
+      <Pressable onPress={() => useConsoleStore.getState().endSelection()} hitSlop={CHIP_HIT_SLOP} accessibilityRole="button" testID="unit-select-done">
         <Text className="text-xs font-semibold text-primary-700">{t('common.done')}</Text>
       </Pressable>
     </HStack>
@@ -74,6 +74,7 @@ export const UnitsPanel: React.FC<UnitsPanelProps> = ({ callFilter, onSelectUnit
   const units = useUnitsStore((state) => state.unitInfos);
   const isLoading = useUnitsStore((state) => state.loading.unitInfos === true);
   const availableOnly = useDashboardViewStore((state) => state.availableOnly);
+  const showExternal = useDashboardViewStore((state) => state.showExternal);
   const selectedUnitId = useConsoleStore((state) => state.selectedUnitId);
   const isSelectionMode = useConsoleStore((state) => state.isSelectionMode);
   const selectedUnitIds = useConsoleStore((state) => state.selectedUnitIds);
@@ -83,7 +84,7 @@ export const UnitsPanel: React.FC<UnitsPanelProps> = ({ callFilter, onSelectUnit
   const callsById = useMemo(() => indexCallsById(calls), [calls]);
   const [query, setQuery] = usePanelQuery('units');
 
-  const visible = useMemo(() => filterConsoleUnits(units, { query, availableOnly, callFilter }), [availableOnly, callFilter, query, units]);
+  const visible = useMemo(() => filterConsoleUnits(units, { query, availableOnly, showExternal, callFilter }), [availableOnly, callFilter, query, showExternal, units]);
   const selectedSet = useMemo(() => new Set(selectedUnitIds), [selectedUnitIds]);
   const availableCount = useMemo(() => visible.filter(isUnitAvailable).length, [visible]);
   const visibleIds = useMemo(() => visible.map((unit) => unit.UnitId), [visible]);

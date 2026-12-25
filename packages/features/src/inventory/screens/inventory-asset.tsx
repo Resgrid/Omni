@@ -2,7 +2,7 @@ import { useAuthStore } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { MEMBER_ACCESS_KEY, useInventoryStore } from '@resgrid/data';
-import { useDepartmentTimeZone } from '@resgrid/features/department-config';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useTranslation } from '@resgrid/i18n';
 import { InventoryAssetStatus } from '@resgrid/models';
 import { Badge, BadgeText, Button, ButtonText, Loading, RefreshControl, ScreenHeader, ScrollView, Text, View, VStack, ZeroState } from '@resgrid/ui';
@@ -19,7 +19,6 @@ import { inventoryRoutes, readInventoryParam } from '../routes';
 function AssetContent({ assetId }: { assetId: string }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const timeZone = useDepartmentTimeZone();
   const userId = useAuthStore((state) => state.userId);
   const asset = useInventoryStore((state) => state.assets.find((row) => row.Id === assetId));
   const item = useInventoryStore((state) => (asset ? state.items.find((row) => row.Id === asset.ItemId) : undefined));
@@ -72,7 +71,7 @@ function AssetContent({ assetId }: { assetId: string }) {
 
   return (
     <View style={styles.screen} className="bg-background-0" testID="inventory-asset-screen">
-      <ScreenHeader title={name} onBack={() => router.back()} testID="inventory-asset-header" />
+      <ScreenHeader title={name} onBack={() => goBackOr(inventoryRoutes.list())} testID="inventory-asset-header" />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
         <VStack space="md" className="w-full max-w-3xl self-center">
           <VStack space="xs">
@@ -88,7 +87,8 @@ function AssetContent({ assetId }: { assetId: string }) {
             {details.AssetTag ? <Text className="text-typography-700">{t('inventory.member.asset_tag', { tag: details.AssetTag })}</Text> : null}
             {where ? <Text className="text-typography-700">{t('inventory.member.at_location', { name: where })}</Text> : null}
             {asset.ExpiresOn ? (
-              <Text className="text-typography-700">{t('inventory.member.expires', { date: formatUtcInDepartmentTime(asset.ExpiresOn, timeZone, { year: 'numeric', month: 'short', day: 'numeric' }) })}</Text>
+              // A calendar day kept as midnight UTC: in the department's zone it would read a day early west of Greenwich.
+              <Text className="text-typography-700">{t('inventory.member.expires', { date: formatUtcInDepartmentTime(asset.ExpiresOn, 'UTC', { year: 'numeric', month: 'short', day: 'numeric' }) })}</Text>
             ) : null}
           </VStack>
           {access && !writable ? <Text className="text-typography-500">{access.Enabled ? t('inventory.notMigrated') : t('inventory.disabled')}</Text> : null}
@@ -131,14 +131,13 @@ function AssetContent({ assetId }: { assetId: string }) {
 /** One serialized asset (`/inventory/asset/[id]`, also from a scanned label): status and place, Take when the member may issue, Return when it is theirs. */
 export default function InventoryAssetScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const assetId = readInventoryParam(params.id);
 
   if (!assetId) {
     return (
       <View style={styles.screen} className="bg-background-0">
-        <ScreenHeader title={t('inventory.title')} onBack={() => router.back()} />
+        <ScreenHeader title={t('inventory.title')} onBack={() => goBackOr(inventoryRoutes.list())} />
         <ZeroState isError icon={Box} heading={t('inventory.member.asset_missing')} testID="inventory-asset-invalid" />
       </View>
     );

@@ -1,5 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
-import { HStack, Pressable, Text, View, VStack } from '@resgrid/ui';
+import { HStack, Pressable, Text, useThemeColors, View, VStack } from '@resgrid/ui';
 import { X } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet } from 'react-native';
@@ -15,6 +15,7 @@ export interface FeatureDetailCardProps {
 
 /** The tapped region or zone, over the map (Unit/IC custom and indoor map viewers). */
 export const FeatureDetailCard: React.FC<FeatureDetailCardProps> = ({ name, description, kindKey, onClose, testID = 'map-feature-card' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   return (
     <View style={styles.card} className="bg-background-0" testID={testID}>
@@ -25,7 +26,7 @@ export const FeatureDetailCard: React.FC<FeatureDetailCardProps> = ({ name, desc
           {description ? <Text className="mt-1 text-sm text-typography-600">{description}</Text> : null}
         </VStack>
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common.close')} className="p-1" testID={`${testID}-close`}>
-          <X size={18} color="#6b7280" />
+          <X size={18} color={colors.token('typography-500')} />
         </Pressable>
       </HStack>
     </View>

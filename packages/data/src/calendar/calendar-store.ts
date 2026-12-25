@@ -6,6 +6,8 @@ import { persist } from 'zustand/middleware';
 import { assertV4Success, type Enveloped, unwrapItem, unwrapList } from '../core/envelope';
 import { type DataError, toDataError } from '../core/errors';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
+import { concealCalendarItem } from '../core/protected-fields';
+import { concealList, concealRecord, registerProtectedStore } from '../core/protected-rows';
 import { registerDataStoreReset } from '../core/reset';
 import { getDataApiContext } from '../core/runtime';
 import { createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
@@ -55,10 +57,21 @@ const inRange = async (start: string, end: string): Promise<CalendarItemResultDa
 
 let runner: SliceRunner<CalendarSlice, CalendarState>;
 
+const concealItems = concealList(concealCalendarItem);
+const concealItemDetails = concealRecord(concealCalendarItem);
+
+const concealCalendar = (state: CalendarData): Pick<CalendarData, 'calendarItems' | 'todayItems' | 'upcomingItems' | 'itemDetailsById'> => ({
+  calendarItems: concealItems(state.calendarItems),
+  todayItems: concealItems(state.todayItems),
+  upcomingItems: concealItems(state.upcomingItems),
+  itemDetailsById: concealItemDetails(state.itemDetailsById),
+});
+
 export const useCalendarStore = create<CalendarState>()(
   persist(
     (set, get) => {
       runner = createSliceRunner<CalendarSlice, CalendarState>('calendar', set);
+
       return {
         ...initialData(),
         fetchCalendarItems: async () => {
@@ -74,7 +87,7 @@ export const useCalendarStore = create<CalendarState>()(
             'range',
             () => inRange(start, end),
             (rangeItems) => ({ rangeItems, rangeKey }),
-            { flightKey: `range:${rangeKey}` }
+            { flightKey: `range:${rangeKey}`, raceKey: 'range' }
           );
         },
         fetchTodaysItems: async (start, end) => {
@@ -93,7 +106,9 @@ export const useCalendarStore = create<CalendarState>()(
         },
         fetchCalendarItem: async (calendarItemId, options) => {
           const cached = get().itemDetailsById[calendarItemId];
+
           if (cached && !options?.bypassCache) return cached;
+
           // Core's action takes `id` (the legacy apps sent calendarItemId/itemId — survey finding 2).
           const result = await runner.run(
             'detail',
@@ -101,6 +116,7 @@ export const useCalendarStore = create<CalendarState>()(
             (item, state) => (item ? { itemDetailsById: { ...state.itemDetailsById, [calendarItemId]: item } } : {}),
             { flightKey: `detail:${calendarItemId}` }
           );
+
           return result.ok ? result.value : (cached ?? null);
         },
         fetchItemTypes: async () => {
@@ -113,14 +129,17 @@ export const useCalendarStore = create<CalendarState>()(
         },
         setAttendance: async (calendarItemId, attending, note) => {
           set({ attendanceError: null });
+
           try {
             assertV4Success(
               await setCalendarAttendingStatus(getDataApiContext(), { CalendarEventId: calendarItemId, Type: attending ? CalendarAttendingType.Attending : CalendarAttendingType.NotAttending, Note: note ?? '' })
             );
             await get().fetchCalendarItem(calendarItemId, { bypassCache: true });
+
             return true;
           } catch (error) {
             set({ attendanceError: toDataError(error) });
+
             return false;
           }
         },
@@ -129,10 +148,7 @@ export const useCalendarStore = create<CalendarState>()(
     dataPersistOptions<CalendarState, Pick<CalendarData, 'calendarItems' | 'todayItems' | 'upcomingItems' | 'itemDetailsById' | 'itemTypes' | 'fetchedAt'>>({
       name: 'omni-calendar-storage',
       partialize: (state) => ({
-        calendarItems: state.calendarItems,
-        todayItems: state.todayItems,
-        upcomingItems: state.upcomingItems,
-        itemDetailsById: state.itemDetailsById,
+        ...concealCalendar(state),
         itemTypes: state.itemTypes,
         fetchedAt: state.fetchedAt,
       }),
@@ -140,5 +156,9 @@ export const useCalendarStore = create<CalendarState>()(
   )
 );
 
+// The month view's range is not saved, so only memory holds it.
+registerProtectedStore<CalendarState>(useCalendarStore, (state) => ({ ...concealCalendar(state), rangeItems: concealItems(state.rangeItems) }));
+
 registerPersistedStore('omni-calendar-storage', useCalendarStore);
+
 registerDataStoreReset<CalendarState>('calendar', useCalendarStore, initialData, () => runner.invalidate());

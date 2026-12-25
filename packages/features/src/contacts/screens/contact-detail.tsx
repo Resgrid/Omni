@@ -1,10 +1,10 @@
 import { isFieldRedacted, ProtectedFieldIds, REDACTION_VALUE } from '@resgrid/auth';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 import { useContactsStore } from '@resgrid/data';
-import { ProtectedRevealBar, ProtectedText } from '@resgrid/features/data-protection';
+import { ProtectedLabel, ProtectedRevealBar, ProtectedText } from '@resgrid/features/data-protection';
 import { useTranslation } from '@resgrid/i18n';
 import { type ContactResultData, ContactType } from '@resgrid/models';
-import { Heading, HStack, Loading, Pressable, ScreenHeader, ScrollView, Text, View, VStack, ZeroState } from '@resgrid/ui';
+import { Heading, HStack, Loading, Pressable, ScreenHeader, ScrollView, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Contact, GlobeIcon, MailIcon, MapPinIcon, PhoneIcon, SmartphoneIcon } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -42,7 +42,15 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
  * A contact (U/I detail + R additions + D files/pre-plan panels): tap-to-act details, coordinates handed to the
  * navigation app, notes, files and the pre-incident plan, with the protected-data reveal bar.
  */
+/** The contact's rich-text fields as text; a withheld one shows the protected label, never the sentinel. */
+const FreeText: React.FC<{ value: string | null | undefined }> = ({ value }) => {
+  if (!value) return null;
+
+  return value === REDACTION_VALUE ? <ProtectedLabel /> : <Text className="mb-2 text-sm text-typography-900">{htmlToText(value)}</Text>;
+};
+
 export default function ContactDetailScreen({ contactId: contactIdProp, initialTab = 'details', renderMap }: ContactDetailScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const rawId = contactIdProp ?? (Array.isArray(params.id) ? params.id[0] : params.id);
@@ -59,8 +67,16 @@ export default function ContactDetailScreen({ contactId: contactIdProp, initialT
 
   const refresh = useCallback(async () => {
     if (!contactId) return;
-    useContactsStore.getState().invalidateContact(contactId);
-    await useContactsStore.getState().fetchContactDetails(contactId);
+    const store = useContactsStore.getState();
+    const { notesByContact, preplansByContact, hazardsByContact, filesByContact } = store;
+    // Nothing is dropped first: a re-read that fails (offline) must leave what is stored. The open tab reads its own part only once, so every part that was loaded is read again with (or without) the grant.
+    await Promise.all([
+      store.fetchContactDetails(contactId, { bypassCache: true }),
+      contactId in notesByContact ? store.fetchContactNotes(contactId, { bypassCache: true }) : undefined,
+      contactId in preplansByContact ? store.fetchPreplan(contactId, { bypassCache: true }) : undefined,
+      contactId in hazardsByContact ? store.fetchHazards(contactId, { bypassCache: true }) : undefined,
+      contactId in filesByContact ? store.fetchFiles(contactId, { bypassCache: true }) : undefined,
+    ]);
   }, [contactId]);
 
   // The contact is missing, but its notes, pre-plan and hazards may be cached for offline use: a retry re-reads only the
@@ -125,7 +141,7 @@ export default function ContactDetailScreen({ contactId: contactIdProp, initialT
                 label={t('contacts.email')}
                 value={contact.Email}
                 action="email"
-                icon={<MailIcon size={18} color="#6b7280" />}
+                icon={<MailIcon size={18} color={colors.token('typography-500')} />}
                 fieldId={ProtectedFieldIds.contactEmail}
                 redactedFields={redacted}
                 testID="contact-field-email"
@@ -134,7 +150,7 @@ export default function ContactDetailScreen({ contactId: contactIdProp, initialT
                 label={t('contacts.cellPhone')}
                 value={contact.CellPhoneNumber}
                 action="phone"
-                icon={<SmartphoneIcon size={18} color="#6b7280" />}
+                icon={<SmartphoneIcon size={18} color={colors.token('typography-500')} />}
                 fieldId={ProtectedFieldIds.contactCellPhone}
                 redactedFields={redacted}
                 testID="contact-field-cell"
@@ -143,16 +159,16 @@ export default function ContactDetailScreen({ contactId: contactIdProp, initialT
                 label={t('contacts.homePhone')}
                 value={contact.HomePhoneNumber}
                 action="phone"
-                icon={<PhoneIcon size={18} color="#6b7280" />}
+                icon={<PhoneIcon size={18} color={colors.token('typography-500')} />}
                 fieldId={ProtectedFieldIds.contactHomePhone}
                 redactedFields={redacted}
                 testID="contact-field-home"
               />
-              <ContactField label={t('contacts.officePhone')} value={contact.OfficePhoneNumber} action="phone" icon={<PhoneIcon size={18} color="#6b7280" />} testID="contact-field-office" />
+              <ContactField label={t('contacts.officePhone')} value={contact.OfficePhoneNumber} action="phone" icon={<PhoneIcon size={18} color={colors.token('typography-500')} />} testID="contact-field-office" />
               <ContactField label={t('contacts.faxPhone')} value={contact.FaxPhoneNumber} testID="contact-field-fax" />
             </Section>
             <Section title={t('contacts.locationInformation')}>
-              <ContactField label={t('contacts.physicalAddress')} value={physical} action="address" icon={<MapPinIcon size={18} color="#6b7280" />} testID="contact-field-physical" />
+              <ContactField label={t('contacts.physicalAddress')} value={physical} action="address" icon={<MapPinIcon size={18} color={colors.token('typography-500')} />} testID="contact-field-physical" />
               <ContactField label={t('contacts.mailingAddress')} value={mailing} action="address" testID="contact-field-mailing" />
               <ContactField label={t('contacts.locationCoordinates')} value={contact.LocationGpsCoordinates} action="coordinates" testID="contact-field-location" />
               <ContactField label={t('contacts.entranceCoordinates')} value={contact.EntranceGpsCoordinates} action="coordinates" testID="contact-field-entrance" />
@@ -162,7 +178,7 @@ export default function ContactDetailScreen({ contactId: contactIdProp, initialT
             </Section>
             {contact.Website || contact.Twitter || contact.Facebook || contact.LinkedIn || contact.Instagram ? (
               <Section title={t('contacts.socialMediaWeb')}>
-                <ContactField label={t('contacts.website')} value={contact.Website} action="website" icon={<GlobeIcon size={18} color="#6b7280" />} testID="contact-field-website" />
+                <ContactField label={t('contacts.website')} value={contact.Website} action="website" icon={<GlobeIcon size={18} color={colors.token('typography-500')} />} testID="contact-field-website" />
                 <ContactField label={t('contacts.twitter')} value={contact.Twitter} />
                 <ContactField label={t('contacts.facebook')} value={contact.Facebook} />
                 <ContactField label={t('contacts.linkedin')} value={contact.LinkedIn} />
@@ -171,8 +187,8 @@ export default function ContactDetailScreen({ contactId: contactIdProp, initialT
             ) : null}
             {contact.Description || contact.OtherInfo || (contact.CustomFields ?? []).length > 0 ? (
               <Section title={t('contacts.additionalInformation')}>
-                {contact.Description ? <Text className="mb-2 text-sm text-typography-900">{htmlToText(contact.Description)}</Text> : null}
-                {contact.OtherInfo ? <Text className="mb-2 text-sm text-typography-900">{htmlToText(contact.OtherInfo)}</Text> : null}
+                <FreeText value={contact.Description} />
+                <FreeText value={contact.OtherInfo} />
                 {(contact.CustomFields ?? [])
                   .slice()
                   .sort((a, b) => a.SortOrder - b.SortOrder)

@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { type AudioClipHandle, useCallFormHookPoints } from '../hook-points';
+import { attachmentName } from '../lib/call-display';
 import { getCallFileUrl } from '../lib/call-file-url';
 import { CallModalFrame } from './call-modal-frame';
 
@@ -127,7 +128,7 @@ export const CallAudioPanel: React.FC<CallAudioPanelProps> = ({ callId, active =
       {isLoading && audio === null ? <Spinner /> : null}
       {(audio ?? []).map((file) => {
         const isPlaying = playingId === file.Id;
-        const label = file.Name || file.FileName;
+        const label = attachmentName(file, t('data_protection.protected_value'));
 
         return (
           <Pressable

@@ -5,9 +5,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { loadDutchReview, reviewDutch } from '../packages/i18n/scripts/dutch-review.mjs';
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const translationsDir = path.join(root, 'packages', 'i18n', 'src', 'translations');
-const LANGUAGES = ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'pl', 'sv', 'uk'];
+const LANGUAGES = ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'uk'];
 
 const flatten = (obj, prefix = '') => Object.entries(obj).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? flatten(v, `${prefix}${k}.`) : [`${prefix}${k}`]));
 
@@ -39,4 +41,13 @@ if (problems.length) {
   console.error(`Translation parity failed (${problems.length}):\n- ${problems.slice(0, 50).join('\n- ')}`);
   process.exit(1);
 }
-console.log('Translation key parity OK.');
+// Dutch is filled in group by group: the finished groups hold no English placeholder, and every Dutch string is listed
+// with whether a Dutch speaker has checked it (packages/i18n/scripts/dutch-review.mjs).
+const dutch = reviewDutch(loadDutchReview());
+
+if (dutch.problems.length) {
+  console.error(`Dutch review table is out of step (${dutch.problems.length}; see packages/i18n/scripts/dutch-review.mjs):\n- ${dutch.problems.slice(0, 50).join('\n- ')}`);
+  process.exit(1);
+}
+
+console.log(`Translation key parity OK. Dutch: ${dutch.rows.length} strings, ${dutch.rows.filter((row) => row[4] === 'reviewed').length} reviewed.`);

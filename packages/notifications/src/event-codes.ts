@@ -28,9 +28,11 @@
  * |                       | approval, reminder) for one shift day    |                     |
  * | `BT:{roundId}`        | bid round opened / your turn started /   | bidTurn             |
  * |                       | your turn ran out                        |                     |
+ * | `NDA:{announcementId}` | department announcement (shown full      | announcement        |
+ * |                       | screen by the app itself, no route)      |                     |
  *
  * Parsing (Responder baseline): split on the FIRST ':' so an id containing one survives; whole multi-letter
- * prefixes (`nc`, `ct`, `nwo`, `na`, `rca`, `dq`, `db`, `fw`, `fim`, `to`, `vo`, `rc`, `sh`, `bt`) win over the first character; otherwise the first character decides. The
+ * prefixes (`nc`, `ct`, `nwo`, `na`, `rca`, `dq`, `db`, `fw`, `fim`, `to`, `vo`, `rc`, `sh`, `bt`, `nda`) win over the first character; otherwise the first character decides. The
  * colon-less legacy form is one type letter followed by digits only (`C1234`), so a multi-letter code that lost its
  * colon (`CT123`) is never read as a call. Every id must pass `isSafeRouteId` before it can become a target.
  */
@@ -59,7 +61,8 @@ export type NotificationKind =
   | 'vacancyOffer'
   | 'recall'
   | 'shiftDay'
-  | 'bidTurn';
+  | 'bidTurn'
+  | 'announcement';
 
 /** Where a notification points. The variant maps it to a route (`resolveRoute`) — or to nothing when it lacks the screen. */
 export interface NotificationTarget {
@@ -121,6 +124,8 @@ export const WHOLE_PREFIX_KINDS: Readonly<Record<string, NotificationKind>> = {
   sh: 'shiftDay',
   // Workforce Pro SM8 bids (Core ShiftBids): a bid round opened, your turn started or ran out; it opens that round's turn screen.
   bt: 'bidTurn',
+  // Department announcements (Core M0511): opening the app shows it full screen, so it has no route of its own.
+  nda: 'announcement',
 };
 
 /** First character of the code. */

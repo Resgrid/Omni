@@ -1,3 +1,5 @@
+import type { VariantId } from '@resgrid/config';
+
 import { CONTRACT_KEYS } from './contract-keys';
 import type { KvBackend, KvBackendConfig, KvBackendFactory } from './types';
 
@@ -13,8 +15,10 @@ export interface StorageLike {
 /**
  * How keys are laid out in localStorage:
  * - `mmkv-prefixed` — `${id}\${key}`, exactly what react-native-mmkv's web build writes, so values a
- *   legacy web/Electron build stored stay readable (Responder, Unit, IC, Dispatch).
- * - `raw` — un-prefixed keys, BigBoard's legacy web/Electron storage (`lib/storage/index.web.tsx`).
+ *   legacy web/Electron build stored stay readable (Responder, Unit, IC). Dispatch uses it too, but its legacy build
+ *   wrote other formats: `importLegacyWebStorage` moves those here once.
+ * - `raw` — un-prefixed keys, BigBoard's legacy web/Electron main storage (`lib/storage/index.web.tsx`); its other
+ *   instances are imported the same way.
  */
 export type WebKeyLayout = 'mmkv-prefixed' | 'raw';
 
@@ -29,7 +33,13 @@ export interface WebKvBackendOptions {
   legacyOwnedKey?: (key: string) => boolean;
 }
 
-const MMKV_WEB_SEPARATOR = '\\';
+/** BigBoard keeps its legacy un-prefixed layout; every other app uses react-native-mmkv's. Frozen: Omni web builds store data in it. */
+export function defaultWebKeyLayout(variantId: VariantId): WebKeyLayout {
+  return variantId === 'bigboard' ? 'raw' : 'mmkv-prefixed';
+}
+
+export const MMKV_WEB_SEPARATOR = '\\';
+
 /** Raw layout: the keys this adapter has written, so a wipe never has to guess at origin-wide keys. */
 export const RAW_LAYOUT_LEDGER_KEY = '__resgrid_kv_keys';
 

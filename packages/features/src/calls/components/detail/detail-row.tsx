@@ -1,5 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
-import { Text } from '@resgrid/ui';
+import { Text, useThemeColors } from '@resgrid/ui';
 import { Shield } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -14,6 +14,7 @@ export interface DetailRowProps {
 
 /** A label/value row; protected values render a shield and "Protected", never the REDACTED sentinel. */
 export const DetailRow: React.FC<DetailRowProps> = ({ label, value, isProtected = false, testID }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   if (!isProtected && !value) return null;
   return (
@@ -24,7 +25,7 @@ export const DetailRow: React.FC<DetailRowProps> = ({ label, value, isProtected 
       {isProtected ? (
         <View style={styles.protected}>
           <View style={styles.icon}>
-            <Shield size={14} color="#6B7280" />
+            <Shield size={14} color={colors.token('typography-500')} />
           </View>
           <Text className="italic text-typography-500">{t('data_protection.protected_value')}</Text>
         </View>

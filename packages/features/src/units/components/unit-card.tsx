@@ -2,7 +2,7 @@ import { UnitNavigationEtaChip } from '@resgrid/features/navigation-eta';
 import { CurrentStatusBadge } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import { type UnitInfoResultData } from '@resgrid/models';
-import { HStack, Pressable, Text, TypeIcon, View, VStack } from '@resgrid/ui';
+import { HStack, Pressable, Text, TypeIcon, useThemeColors, View, VStack } from '@resgrid/ui';
 import { Building2, MapPin, Truck } from 'lucide-react-native';
 import React from 'react';
 
@@ -18,7 +18,9 @@ export interface UnitCardProps {
  * (Dispatch/BigBoard, MapLibre §9.4 — empty where ETAs are not synced) and destination.
  */
 export const UnitCard: React.FC<UnitCardProps> = React.memo(({ unit, onPress, hasPendingStatus = false }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
+
   return (
     <Pressable
       testID={`unit-card-${unit.UnitId}`}
@@ -29,7 +31,7 @@ export const UnitCard: React.FC<UnitCardProps> = React.memo(({ unit, onPress, ha
     >
       <HStack space="md" className="items-center">
         <View className="size-11 items-center justify-center rounded-full bg-background-100">
-          <TypeIcon iconUrl={unit.TypeIconUrl ?? null} mapIcon={unit.TypeMapIcon ?? null} size={28} fallback={<Truck size={22} color="#6b7280" />} />
+          <TypeIcon iconUrl={unit.TypeIconUrl ?? null} mapIcon={unit.TypeMapIcon ?? null} size={28} fallback={<Truck size={22} color={colors.token('typography-500')} />} />
         </View>
         <VStack className="flex-1" space="xs">
           <HStack className="items-center justify-between" space="sm">
@@ -42,7 +44,7 @@ export const UnitCard: React.FC<UnitCardProps> = React.memo(({ unit, onPress, ha
           <UnitNavigationEtaChip unitId={unit.UnitId} testID={`unit-card-${unit.UnitId}-eta`} />
           {unit.GroupName ? (
             <HStack space="xs" className="items-center">
-              <Building2 size={12} color="#9ca3af" />
+              <Building2 size={12} color={colors.token('typography-500')} />
               <Text className="text-xs text-typography-500">{unit.GroupName}</Text>
             </HStack>
           ) : null}

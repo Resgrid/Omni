@@ -165,7 +165,7 @@ export const useWorkOrdersStore = create<WorkOrdersState>()(
             'list',
             async () => unwrapItem(await getWorkOrders(ctx(), listParams(0, assignedToMe))) ?? emptyPage(),
             (page) => ({ list: { assignedToMe, items: page.Items ?? [], page: 0, hasMore: page.HasMore === true, canWrite: page.CanWrite === true, loaded: true } }),
-            { flightKey: `list:${assignedToMe ? 'mine' : 'all'}` }
+            { flightKey: `list:${assignedToMe ? 'mine' : 'all'}`, raceKey: 'list' }
           );
         },
         fetchMoreWorkOrders: async () => {
@@ -184,7 +184,7 @@ export const useWorkOrdersStore = create<WorkOrdersState>()(
 
               return { list: { ...state.list, items, page: next, hasMore: page.HasMore === true } };
             },
-            { flightKey: `list-more:${next}` }
+            { flightKey: `list-more:${next}`, raceKey: 'list' }
           );
         },
         report: (input) => submitWrite<Omit<WorkOrderInput, 'RequestId'>>({ type: WORK_ORDER_REPORT_EVENT, payload: input }),

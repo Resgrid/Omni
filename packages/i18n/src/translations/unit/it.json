@@ -91,6 +91,7 @@
     "remove_failed_count": "Impossibile eliminare le notifiche",
     "remove_failed_one": "Impossibile eliminare la notifica",
     "removed_count": "{{count}} notifiche eliminate",
+    "removed_count_one": "{{count}} notifica eliminata",
     "removed_one": "Notifica eliminata",
     "unable_to_load": "Impossibile caricare le notifiche"
   },

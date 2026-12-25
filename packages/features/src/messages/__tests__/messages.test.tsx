@@ -26,6 +26,12 @@ import MessageComposeScreen from '../screens/message-compose';
 import MessageDetailScreen from '../screens/message-detail';
 import MessagesScreen from '../screens/messages';
 
+// The folder's entry loads the sign-in screens and their native modules; the compose screen only goes back and asks about unsaved work.
+jest.mock('@resgrid/features/auth-ui', () => ({
+  ...jest.requireActual('@resgrid/features/auth-ui/lib/navigation'),
+  ...jest.requireActual('@resgrid/features/auth-ui/hooks/use-unsaved-changes'),
+}));
+
 const q = { includeHiddenElements: true } as const;
 
 const message = (MessageId: string, overrides: Partial<MessageResultData> = {}): MessageResultData =>
@@ -406,13 +412,13 @@ describe('MessageComposeScreen', () => {
     await render(<MessageComposeScreen />);
     await fireEvent.changeText(screen.getByTestId('compose-subject', q), 'Draft');
     await fireEvent.press(screen.getByTestId('compose-cancel', q));
-    expect(screen.getByTestId('compose-discard-confirm')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('compose-keep-editing'));
-    expect(screen.queryByTestId('compose-discard-confirm')).toBeNull();
+    expect(screen.getByTestId('unsaved-changes')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('unsaved-changes-cancel'));
+    expect(screen.queryByTestId('unsaved-changes')).toBeNull();
     expect(router.back).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(screen.getByTestId('compose-cancel', q));
-    await fireEvent.press(screen.getByTestId('compose-discard', q));
+    await fireEvent.press(screen.getByTestId('unsaved-changes-confirm'));
     expect(router.back).toHaveBeenCalledTimes(2);
   });
 
@@ -431,9 +437,9 @@ describe('MessageComposeScreen', () => {
     expect(blocked).toBeDefined();
     const repeat = jest.fn();
     await act(async () => blocked?.({ data: { action: { type: 'GO_BACK' } }, repeat }));
-    expect(screen.getByTestId('compose-discard-confirm')).toBeTruthy();
+    expect(screen.getByTestId('unsaved-changes')).toBeTruthy();
 
-    await fireEvent.press(screen.getByTestId('compose-discard'));
+    await fireEvent.press(screen.getByTestId('unsaved-changes-confirm'));
     expect(repeat).toHaveBeenCalledTimes(1);
     expect(router.back).not.toHaveBeenCalled();
     expect(blocked).toBeUndefined();

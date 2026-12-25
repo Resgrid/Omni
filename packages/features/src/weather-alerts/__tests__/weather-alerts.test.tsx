@@ -3,7 +3,7 @@ import '../../status/__tests__/test-setup';
 import { useWeatherAlertsStore } from '@resgrid/data';
 import { type WeatherAlertResultData } from '@resgrid/models';
 import { emitRealtimeEvent } from '@resgrid/realtime';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
@@ -14,6 +14,7 @@ import WeatherAlertSettingsScreen from '../screens/weather-alert-settings';
 import WeatherAlertsListScreen from '../screens/weather-alerts-list';
 
 const mockCapabilities = { weatherAlerts: { admin: false } };
+
 jest.mock('@resgrid/config', () => ({
   ...jest.requireActual('@resgrid/config'),
   useCapability: (key: keyof typeof mockCapabilities) => mockCapabilities[key],
@@ -122,8 +123,68 @@ describe('WeatherAlertDetailScreen', () => {
   });
 });
 
+describe('a failed read', () => {
+  it('is never shown as "no weather alerts"', async () => {
+    useWeatherAlertsStore.setState({ alerts: [], errors: { alerts: { code: 'network', messageKey: 'errors.data.network' } } });
+    await render(<WeatherAlertsListScreen />);
+    expect(screen.getByTestId('weather-alerts-error')).toHaveTextContent(/errors\.data\.network/);
+    expect(screen.queryByTestId('weather-alerts-empty')).toBeNull();
+    await fireEvent.press(screen.getByTestId('weather-alerts-error-retry'));
+    await waitFor(() => expect(useWeatherAlertsStore.getState().fetchActiveAlerts).toHaveBeenLastCalledWith({ bypassCache: true }));
+  });
+});
+
 describe('WeatherAlertSettingsScreen', () => {
+  const q = { includeHiddenElements: true } as const;
+  const settings = { WeatherAlertsEnabled: false, MinimumSeverity: 0, AutoMessageSeverity: 0, CallIntegrationEnabled: true, AutoMessageSchedule: [], ExcludedEvents: 'Fog' };
+
+  beforeEach(() => {
+    mockCapabilities.weatherAlerts.admin = true;
+    useWeatherAlertsStore.setState({ loading: {}, errors: {}, saveSettings: jest.fn(async () => true), saveZone: jest.fn(async () => true) });
+  });
+
+  it('offers nothing to save until the settings are read, and a retry when they cannot be', async () => {
+    const failure = { code: 'network' as const, messageKey: 'errors.data.network' };
+    useWeatherAlertsStore.setState({ errors: { settings: failure, zones: failure, sources: failure } });
+    await render(<WeatherAlertSettingsScreen />);
+    expect(screen.queryByTestId('weather-settings-save')).toBeNull();
+    expect(screen.queryByText('weather_alerts.settings.no_zones')).toBeNull();
+    expect(screen.queryByText('weather_alerts.settings.no_sources')).toBeNull();
+    admin.fetchSettings.mockClear();
+    await fireEvent.press(screen.getByTestId('weather-settings-load-error-retry'));
+    expect(admin.fetchSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an edit when the settings are read again, and saves the rest as the server has it', async () => {
+    useWeatherAlertsStore.setState({ settings });
+    await render(<WeatherAlertSettingsScreen />);
+    await fireEvent.changeText(screen.getByTestId('weather-settings-excluded'), 'Frost');
+    await act(() => useWeatherAlertsStore.setState({ settings: { ...settings, MinimumSeverity: 3 } }));
+    expect(screen.getByTestId('weather-settings-excluded').props.value).toBe('Frost');
+    await fireEvent.press(screen.getByTestId('weather-settings-save'));
+    await waitFor(() => expect(useWeatherAlertsStore.getState().saveSettings).toHaveBeenCalledWith({ ...settings, MinimumSeverity: 3, ExcludedEvents: 'Frost' }));
+  });
+
+  it('reads a zone radius with a decimal comma and refuses one it cannot read', async () => {
+    useWeatherAlertsStore.setState({ settings });
+    await render(<WeatherAlertSettingsScreen />);
+    await fireEvent.press(screen.getByTestId('weather-settings-add-zone'));
+    await fireEvent.changeText(screen.getByTestId('weather-zone-name', q), 'County');
+
+    for (const radius of ['', '0', '25 mi']) {
+      await fireEvent.changeText(screen.getByTestId('weather-zone-radius', q), radius);
+      await fireEvent.press(screen.getByTestId('weather-zone-save', q));
+      expect(screen.getByTestId('weather-zone-error', q)).toHaveTextContent('weather_alerts.settings.radius_invalid');
+    }
+
+    expect(useWeatherAlertsStore.getState().saveZone).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByTestId('weather-zone-radius', q), '12,5');
+    await fireEvent.press(screen.getByTestId('weather-zone-save', q));
+    await waitFor(() => expect(useWeatherAlertsStore.getState().saveZone).toHaveBeenCalledWith(expect.objectContaining({ RadiusMiles: 12.5 })));
+  });
+
   it('is unavailable and never calls the admin endpoints without the capability', async () => {
+    mockCapabilities.weatherAlerts.admin = false;
     await render(<WeatherAlertSettingsScreen />);
     expect(screen.getByTestId('weather-alert-settings-unavailable')).toBeTruthy();
     expect(admin.fetchSettings).not.toHaveBeenCalled();

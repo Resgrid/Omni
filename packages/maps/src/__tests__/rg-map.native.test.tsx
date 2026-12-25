@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import React, { createRef } from 'react';
 
 import { MapProvider } from '../provider/map-provider';
@@ -103,7 +103,7 @@ describe('rg wrapper — native renderer', () => {
   it('converts camelCase layer styles to paint/layout and passes the parent source to layers', async () => {
     await render(
       <MapProvider config={config} colorScheme="light">
-        <MapView testID="map">
+        <MapView testID="map" mapStyle={{ version: 8, sources: {}, layers: [], glyphs: 'https://tiles.example/{fontstack}/{range}.pbf' }}>
           <ShapeSource id="route" shape={line}>
             <LineLayer id="route-line" style={{ lineColor: '#f00', lineWidth: 4, lineCap: 'round' }} />
             <SymbolLayer id="route-label" style={{ textField: ['get', 'name'], textColor: '#000', iconImage: 'pin' }} filter={['==', ['get', 'kind'], 'a']} minZoomLevel={10} />
@@ -119,6 +119,55 @@ describe('rg wrapper — native renderer', () => {
     expect(screen.getByTestId('mlrn-layer-standalone').props).toMatchObject({ source: 'composite', 'source-layer': 'poi', beforeId: 'labels' });
   });
 
+  it('leaves label text out of a style document without a font source, and keeps the icon', async () => {
+    const raster = { version: 8 as const, sources: {}, layers: [] };
+
+    const tree = (mapStyle: typeof raster & { glyphs?: string }) => (
+      <MapProvider config={config} colorScheme="light">
+        <MapView testID="map" mapStyle={mapStyle}>
+          <SymbolLayer id="stops-label" sourceID="stops" style={{ textField: ['get', 'label'], iconImage: 'pin' }} />
+        </MapView>
+      </MapProvider>
+    );
+
+    const { rerender } = await render(tree(raster));
+
+    expect(screen.getByTestId('mlrn-layer-stops-label').props.layout).toEqual({ 'icon-image': 'pin' });
+    await rerender(tree({ ...raster, glyphs: 'https://tiles.example/{fontstack}/{range}.pbf' }));
+    expect(screen.getByTestId('mlrn-layer-stops-label').props.layout).toMatchObject({ 'text-field': ['get', 'label'] });
+  });
+
+  it('reads a style given by its address: pins without text until it is known to have a label font', async () => {
+    const answer = (body: { version: number; glyphs?: string }): Response => new Response(JSON.stringify(body));
+
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (url === 'https://maps.example/raster') return answer({ version: 8 });
+
+      if (url === 'https://maps.example/vector') return answer({ version: 8, glyphs: 'https://maps.example/{fontstack}/{range}.pbf' });
+
+      return new Response('', { status: 404 });
+    });
+
+    const tree = (mapStyle: string) => (
+      <MapProvider config={config} colorScheme="light">
+        <MapView testID="map" mapStyle={mapStyle}>
+          <SymbolLayer id="pins" sourceID="calls" style={{ textField: ['get', 'title'], iconImage: 'pin' }} />
+        </MapView>
+      </MapProvider>
+    );
+
+    const layout = () => screen.getByTestId('mlrn-layer-pins').props.layout;
+    const { rerender } = await render(tree('https://maps.example/raster'));
+    expect(layout()).toEqual({ 'icon-image': 'pin' });
+
+    await rerender(tree('https://maps.example/vector'));
+    await waitFor(() => expect(layout()).toMatchObject({ 'text-field': ['get', 'title'] }));
+
+    await rerender(tree('https://maps.example/missing'));
+    expect(layout()).toEqual({ 'icon-image': 'pin' });
+    fetchSpy.mockRestore();
+  });
+
   it('re-adds sources, layers and images after a style swap (styleRevision)', async () => {
     const tree = (scheme: 'light' | 'dark') => (
       <MapProvider config={config} colorScheme={scheme}>
@@ -130,6 +179,7 @@ describe('rg wrapper — native renderer', () => {
         </MapView>
       </MapProvider>
     );
+
     const { rerender } = await render(tree('light'));
     await act(() => screen.getByTestId('map').props.onDidFinishLoadingStyle());
     expect(mockMountCounts['source:route']).toBe(1);
@@ -156,6 +206,7 @@ describe('rg wrapper — native renderer', () => {
         </MapView>
       </MapProvider>
     );
+
     const { rerender } = await render(tree(0));
     await rerender(tree(1));
     expect(mockMountCounts['source:units']).toBe(2);

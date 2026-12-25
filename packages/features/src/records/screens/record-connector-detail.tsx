@@ -2,6 +2,7 @@ import { useSecurity } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 import { useRecordDeploymentsStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import type { RecordDeploymentConnectorRunData } from '@resgrid/models';
@@ -12,9 +13,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ConnectorRunItem, ReconciliationListItem } from '../components/deployment-items';
+import { withRecordsGate } from '../components/records-gate';
 import { ContentFrame, DetailRow, EmptyRow, Notice, RecordsSection } from '../components/records-layout';
 import { connectorStateAction, connectorStateKey, formatWhen, reconciliationKey } from '../lib/deployment-format';
-import { recordDeployment, recordDeployments } from '../routes';
+import { recordDeployment, recordDeployments, recordRoutes } from '../routes';
 
 export interface RecordConnectorDetailScreenProps {
   /** Defaults to the `id` route param. */
@@ -30,7 +32,7 @@ const EMPTY_RUNS: RecordDeploymentConnectorRunData[] = [];
  * — read the feed now — its run log and its open reconciliation. Enabling, terms, credentials and the inbound token
  * are web-only; write authority does not exist at all.
  */
-export default function RecordConnectorDetailScreen({ connectorId: idProp, showHeader = true }: RecordConnectorDetailScreenProps) {
+function RecordConnectorDetailScreen({ connectorId: idProp, showHeader = true }: RecordConnectorDetailScreenProps) {
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const router = useRouter();
@@ -55,6 +57,7 @@ export default function RecordConnectorDetailScreen({ connectorId: idProp, showH
   const load = useCallback(async () => {
     if (!id || !isAdmin) return;
     setRefreshing(true);
+
     try {
       await Promise.all([fetchConnector(id), fetchRuns(id), fetchReconciliation(id)]);
     } finally {
@@ -72,6 +75,7 @@ export default function RecordConnectorDetailScreen({ connectorId: idProp, showH
   const readNow = async () => {
     if (!id) return;
     setFinished(null);
+
     if (await runConnector(id)) {
       // The run log is re-read by the store; its newest row is the run just made.
       setFinished(useRecordDeploymentsStore.getState().runs[id]?.[0] ?? null);
@@ -80,11 +84,12 @@ export default function RecordConnectorDetailScreen({ connectorId: idProp, showH
   };
 
   if (!isAdmin) return <ZeroState icon={RadioTower} heading={t('records.forbidden')} testID="connector-forbidden" />;
+
   if (!id) return <ZeroState icon={RadioTower} isError heading={t('records.no_connectors')} testID="connector-invalid" />;
 
   return (
     <View style={styles.screen} className="bg-background-0" testID="record-connector-screen">
-      {showHeader ? <ScreenHeader title={connector?.Name ?? t('records.connectors')} onBack={() => router.back()} /> : null}
+      {showHeader ? <ScreenHeader title={connector?.Name ?? t('records.connectors')} onBack={() => goBackOr(recordRoutes.recordConnectors())} /> : null}
       <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load()} />} contentContainerStyle={styles.content}>
         <ContentFrame>
           {loadError ? (
@@ -186,3 +191,5 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, paddingVertical: 12 },
 });
+
+export default withRecordsGate(RecordConnectorDetailScreen);

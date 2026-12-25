@@ -2,8 +2,8 @@ import '../../status/__tests__/test-setup';
 
 import { ProtectedFieldIds } from '@resgrid/auth';
 import { useContactsStore } from '@resgrid/data';
-import { type ContactResultData, ContactType } from '@resgrid/models';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { type ContactNoteResultData, type ContactResultData, ContactType } from '@resgrid/models';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { Linking, StyleSheet } from 'react-native';
@@ -13,6 +13,22 @@ import { contactActionUrl, contactDisplayName, htmlToText, parseCoordinates } fr
 import { defaultNavigationUrl, NavigationHandoffProvider } from '../navigation-handoff';
 import ContactDetailScreen from '../screens/contact-detail';
 import ContactsListScreen from '../screens/contacts-list';
+
+interface RevealStub {
+  refresh: (() => void | Promise<void>) | null;
+}
+
+const mockReveal: RevealStub = { refresh: null };
+
+jest.mock('@resgrid/features/data-protection', () => ({
+  ...jest.requireActual('@resgrid/features/data-protection'),
+  // The screen's contract with the bar: a reveal, a conceal and the grant running out all call `onRefresh`.
+  ProtectedRevealBar: ({ onRefresh }: { onRefresh: () => void | Promise<void> }) => {
+    mockReveal.refresh = onRefresh;
+
+    return null;
+  },
+}));
 
 const contact = (ContactId: string, extra: Partial<ContactResultData> = {}): ContactResultData => ({
   ContactId,
@@ -33,6 +49,12 @@ beforeEach(() => {
     contacts: [],
     categories: [],
     detailsById: {},
+    notesByContact: {},
+    preplansByContact: {},
+    hazardsByContact: {},
+    filesByContact: {},
+    loading: {},
+    errors: {},
     fetchContacts: jest.fn(async () => undefined),
     fetchCategories: jest.fn(async () => undefined),
     fetchContactDetails: jest.fn(async () => undefined),
@@ -148,5 +170,41 @@ describe('ContactDetailScreen', () => {
     expect(screen.getByText('555-0100')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('contact-tab-preplan'));
     expect(screen.getByText('contacts.preplan.none')).toBeTruthy();
+  });
+
+  it('never reports a failed read as "none", and marks a saved copy it could not refresh', async () => {
+    const failure = { code: 'network' as const, messageKey: 'errors.data.network' };
+    useContactsStore.setState({ detailsById: { a: contact('a') }, errors: { preplan: failure, notes: failure, files: failure } });
+    await render(<ContactDetailScreen contactId="a" initialTab="preplan" />);
+    expect(screen.getByTestId('contact-preplan-error')).toBeTruthy();
+    expect(screen.queryByText('contacts.preplan.none')).toBeNull();
+    await fireEvent.press(screen.getByTestId('contact-tab-notes'));
+    expect(screen.getByTestId('contact-notes-error')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('contact-tab-files'));
+    expect(screen.getByTestId('contact-files-error')).toBeTruthy();
+
+    await act(() => useContactsStore.setState({ preplansByContact: { a: null } }));
+    await fireEvent.press(screen.getByTestId('contact-tab-preplan'));
+    expect(screen.getByText('contacts.preplan.none')).toBeTruthy();
+    expect(screen.getByTestId('contact-preplan-saved-copy')).toHaveTextContent(/contacts\.saved_copy/);
+    jest.mocked(useContactsStore.getState().fetchPreplan).mockClear();
+    await fireEvent.press(screen.getByTestId('contact-preplan-saved-copy-retry'));
+    expect(useContactsStore.getState().fetchPreplan).toHaveBeenCalledWith('a', { bypassCache: true });
+  });
+
+  it('reads the open tab again after a reveal, a conceal or an expired grant', async () => {
+    // SAFETY: a test double: it carries only the fields the notes list reads.
+    useContactsStore.setState({ detailsById: { a: contact('a') }, notesByContact: { a: [{ ContactNoteId: 'n1', Note: 'REDACTED' } as ContactNoteResultData] } });
+    await render(<ContactDetailScreen contactId="a" initialTab="notes" />);
+    expect(screen.getByTestId('contact-note-n1')).toBeTruthy();
+    jest.mocked(useContactsStore.getState().fetchContactNotes).mockClear();
+    await act(async () => mockReveal.refresh?.());
+    // The stored copy stays until the server answers: offline, a reveal or conceal must not empty the tab.
+    expect(useContactsStore.getState().notesByContact.a).toHaveLength(1);
+    expect(useContactsStore.getState().fetchContactNotes).toHaveBeenCalledWith('a', { bypassCache: true });
+    // Not answered by a read still out with the grant as it was before.
+    expect(useContactsStore.getState().fetchContactDetails).toHaveBeenLastCalledWith('a', { bypassCache: true });
+    // Never opened here, so not read.
+    expect(useContactsStore.getState().fetchPreplan).not.toHaveBeenCalled();
   });
 });

@@ -6,7 +6,7 @@ import { MapOverlayControls } from '@resgrid/features/map/components/map-layers-
 import { useMapOverlays } from '@resgrid/features/map/hooks/use-map-overlays';
 import { useTranslation } from '@resgrid/i18n';
 import { Camera, type CameraRef, FillLayer, LineLayer, MapView, MarkerView, ShapeSource } from '@resgrid/maps';
-import { HStack, ScreenHeader, Text, View, ZeroState } from '@resgrid/ui';
+import { HStack, ScreenHeader, Text, useThemeColors, View, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
 import { Flag, HeartPulse, MapPin, ParkingSquare, Truck } from 'lucide-react-native';
@@ -37,6 +37,7 @@ type ShapeProp = React.ComponentProps<typeof ShapeSource>['shape'];
  * department layers and the facility maps (a site's floor plans) switched on from its Layers button.
  */
 export default function CommandMapScreen({ callId: callIdProp }: CommandMapScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ callId?: string | string[] }>();
   const raw = callIdProp ?? (Array.isArray(params.callId) ? params.callId[0] : params.callId);
@@ -130,7 +131,7 @@ export default function CommandMapScreen({ callId: callIdProp }: CommandMapScree
           >
             <HStack style={StyleSheet.flatten([styles.resource, { borderColor: safeColor(marker.color, '#6b7280') }])} className="items-center bg-background-0" space="xs">
               <View>
-                <Truck size={14} color={safeColor(marker.color, '#6b7280')} />
+                <Truck size={14} color={safeColor(marker.color, colors.token('typography-500'))} />
               </View>
               <Text className="text-xs font-semibold text-typography-900">{roster.resourceName(marker.assignment.ResourceKind, marker.assignment.ResourceId)}</Text>
             </HStack>

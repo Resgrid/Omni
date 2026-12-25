@@ -1,4 +1,4 @@
-// Adds new keys to a namespace in all ten languages, keeping key parity (resgrid-i18n skill).
+// Adds new keys to a namespace in all eleven languages, keeping key parity (resgrid-i18n skill).
 // English gets the given text; other languages get the English text as a placeholder and are listed in
 // review/missing-translations.csv for native-speaker translation. Existing keys are never overwritten.
 //
@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const LANGUAGES = ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'pl', 'sv', 'uk'] as const;
+const LANGUAGES = ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'uk'] as const;
 // `--features` merges every packages/features/src/<domain>/i18n.en.json (and app-shell's, maps' and navigation's) into the namespace.
 const withFeatures = process.argv.includes('--features');
 const namespace = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'common';

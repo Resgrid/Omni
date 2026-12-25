@@ -1,6 +1,6 @@
 import { useTranslation } from '@resgrid/i18n';
 import type { CallProtocolsResultData } from '@resgrid/models';
-import { HtmlRenderer, htmlToPlainText, Text } from '@resgrid/ui';
+import { HtmlRenderer, htmlToPlainText, Text, useThemeColors } from '@resgrid/ui';
 import { Tag } from 'lucide-react-native';
 import React, { useMemo } from 'react';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -23,6 +23,7 @@ export interface ProtocolContentProps {
  * The text grows to fit (up to most of the screen, then scrolls inside its box), on the protocol's page and on a call alike.
  */
 export const ProtocolContent: React.FC<ProtocolContentProps> = ({ protocol, htmlStyle, showName = true, appearance, testID = 'protocol-content' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const description = useMemo(() => (protocol.Description ? htmlToPlainText(protocol.Description) : ''), [protocol.Description]);
   const night = appearance?.night ?? null;
@@ -43,7 +44,7 @@ export const ProtocolContent: React.FC<ProtocolContentProps> = ({ protocol, html
       {protocol.Code ? (
         <View style={styles.code} accessible accessibilityLabel={`${t('protocols.details.code')}: ${protocol.Code}`}>
           <View style={styles.icon}>
-            <Tag size={14} color={night?.muted ?? '#6B7280'} />
+            <Tag size={14} color={night?.muted ?? colors.token('typography-500')} />
           </View>
           <Text size="sm" className={night ? undefined : 'text-typography-600'} style={textStyles.meta}>
             {protocol.Code}

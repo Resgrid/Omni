@@ -9,6 +9,7 @@ description: Translation rules for Resgrid Omni — every user-visible string th
 
 - Every user-visible string goes through `t()` (or `useTranslation`). No literals in JSX, toasts, alerts, notifications or accessibility labels.
 - Ten languages, always in key parity: `en, ar, de, el, es, fr, it, pl, sv, uk`. `ar` is RTL. Adding a key means adding it to all ten files in the same change (English text as a clearly marked placeholder is better than a missing key; CI fails on missing keys).
+- A text that starts with a count and a plural (`{{count}} recipients`) has a `<key>_one` form in every language; a test checks it. The plain key covers the other counts.
 - Product names are interpolated, never hardcoded: `t('login.title_app', { appName })`.
 - Department-renameable words (calls, units, personnel, shifts, record types, modules…) come from the terminology store (`useTerm(TermKeys.X)`, v4 `Config/GetTerminology`), not from translations alone. Use the term in labels where the department's word should appear.
 

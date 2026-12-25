@@ -118,7 +118,7 @@ Shared by all five apps:
 - **Turn-by-turn navigation** — built into Unit, with live ETAs shown to dispatchers and on the BigBoard.
 - **Secure sign-in** — multi-factor authentication, passkeys and single sign-on (OIDC/SAML), shared-device sessions for vehicles and consoles, protected data handling.
 - **Fits your organization** — department terminology (rename calls, units, record types…), custom statuses, permissions and feature flags are honoured everywhere.
-- **Ten languages** — English, Arabic, German, Greek, Spanish, French, Italian, Polish, Swedish and Ukrainian.
+- **Eleven languages** — English, Arabic, Dutch, German, Greek, Spanish, French, Italian, Polish, Swedish and Ukrainian. The Dutch text is machine-made and no Dutch speaker has checked it yet.
 - **Quick fixes** — fixes ship as over-the-air updates without waiting for an app store review.
 
 ## :toolbox: Run It Yourself
@@ -203,7 +203,7 @@ pnpm test          # Jest unit and component tests
 pnpm lint          # ESLint (zero warnings)
 pnpm lint:anti-slop # Oxlint anti-slop rules: no file may gain a finding over tooling/oxlint/anti-slop-baseline.json (--prune after fixing some)
 pnpm type-check    # TypeScript
-pnpm i18n:check    # translation keys match across all ten languages
+pnpm i18n:check    # translation keys match across all eleven languages
 pnpm e2e:web       # Playwright tests against the web builds
 pnpm check-all     # every check CI and the pre-commit hook run, with a pass/fail summary at the end
 ```
@@ -274,7 +274,7 @@ The full design is in the [consolidation plan](docs/architecture/omni-plan.md).
 Contributions are welcome — bug reports, translations, documentation and code.
 
 - **Found a problem or have an idea?** [Open an issue](https://github.com/Resgrid/Omni/issues/new/choose); see [Getting Help](#sos-getting-help) for which form to use.
-- **Translations:** all user-visible text is translated into ten languages. Corrections are very welcome through the [translation form](https://github.com/Resgrid/Omni/issues/new?template=5-translation.yml) or a pull request.
+- **Translations:** all user-visible text is translated into eleven languages. Corrections are very welcome through the [translation form](https://github.com/Resgrid/Omni/issues/new?template=5-translation.yml) or a pull request.
 - **Code:** fork the repository, branch from `develop` and open a pull request against `develop` (`master` is the release branch). Every change ships with tests, and CI runs lint, type-check, Jest, translation parity, dependency rules, API contract tests and per-app route checks.
 - **Read [AGENTS.md](AGENTS.md) first.** It is the short guide to conventions, layering and the rules that protect existing installs (bundle ids, storage identity, URL schemes). It is also the guide for AI coding agents, alongside the skills in [`.claude/skills`](.claude/skills).
 - Changes to the server or API belong in [Resgrid Core](https://github.com/Resgrid/Core).

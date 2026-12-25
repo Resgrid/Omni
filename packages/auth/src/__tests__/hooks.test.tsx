@@ -1,8 +1,6 @@
 import { DepartmentRightsResultData } from '@resgrid/models';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { dataProtectionStore } from '../data-protection/grant-store';
-import { useProtectedGrantRefresh } from '../data-protection/use-protected-grant-refresh';
 import { featureFlagsStore, useFeatureFlag, useFeatureFlagStatus } from '../flags/feature-flags-store';
 import { useAuth, useIsAuthenticated } from '../hooks';
 import { securityStore, useSecurity } from '../rights/security-store';
@@ -139,21 +137,5 @@ describe('hooks', () => {
       expect(auth.current().isAuthenticated).toBe(expected);
       expect(useAuthStore.getState().isAuthenticated()).toBe(expected);
     }
-  });
-
-  it('useProtectedGrantRefresh refreshes when the grant changes and again after it expires (IC)', () => {
-    jest.useFakeTimers();
-    const refresh = jest.fn();
-    renderHook(() => useProtectedGrantRefresh(refresh));
-    expect(refresh).not.toHaveBeenCalled();
-    act(() => {
-      dataProtectionStore.setState({ grantToken: 'g', stepUpExpiresAt: Date.now() + 10_000 });
-    });
-    expect(refresh).toHaveBeenCalledTimes(1);
-    act(() => {
-      jest.advanceTimersByTime(11_000);
-    });
-    expect(refresh).toHaveBeenCalledTimes(2);
-    jest.useRealTimers();
   });
 });

@@ -145,7 +145,7 @@ export {
   type SetPersonnelStatusInput,
   usePersonnelStatusStore,
 } from './personnel/personnel-status-store';
-export { isStationGroup, personnelFullName, type PersonnelState, usePersonnelStore } from './personnel/personnel-store';
+export { isStationGroup, personnelFullName, type PersonnelState, selectPersonnelFor, usePersonnelStore } from './personnel/personnel-store';
 export { type UnitAlertAcknowledgementOutcome, type UnitStatusAlertsState, useUnitStatusAlertsStore } from './unit-status-alerts/unit-status-alerts-store';
 export { type UnitRolesState, useUnitRolesStore } from './units/unit-roles-store';
 export {
@@ -162,7 +162,7 @@ export {
   type UnitStatusState,
   useUnitStatusStore,
 } from './units/unit-status-store';
-export { selectUnitById, selectUnitCurrentStatus, type UnitsState, useUnitsStore } from './units/units-store';
+export { selectUnitById, selectUnitCurrentStatus, selectUnitInfosFor, type UnitsState, useUnitsStore } from './units/units-store';
 
 // Enhanced AI destination advice per call (call-intake-and-ai-destinations-plan.md §7; online only, never persisted)
 export {
@@ -175,6 +175,9 @@ export {
   type FetchAiDestinationAdviceOptions,
   useAiDestinationAdviceStore,
 } from './ai-destinations/ai-destination-advice-store';
+
+// Department announcements (Core M0511): what the member still has to close, and closing it (offline too)
+export { ANNOUNCEMENT_ACKNOWLEDGE_EVENT, announcementAcknowledgeHandler, type AnnouncementAcknowledgePayload, type AnnouncementsState, selectCurrentAnnouncement, useAnnouncementsStore } from './announcements';
 
 // Reference and department data
 export { CalendarAttendingType, type CalendarState, useCalendarStore } from './calendar/calendar-store';
@@ -250,6 +253,9 @@ export {
   type WeatherAlertSort,
   type WeatherAlertsState,
 } from './weather-alerts/weather-alerts-store';
+
+// Chat hub payloads
+export { type ChatChannelEvent, type ChatChannelEventKind, chatChannelEventSchema } from './chat/chat-channel-event';
 
 // Communication
 export {
@@ -548,10 +554,13 @@ export {
   expenseSaveHandler,
   type OperationsState,
   type OperationsWritePayload,
+  type QueuedExpense,
+  type QueuedTimeEntries,
   TIME_ENTRIES_SAVE_EVENT,
   timeEntriesSaveHandler,
   timeReportCoalesceKey,
   useOperationsStore,
+  withQueuedTimeEntries,
 } from './operations/operations-store';
 export { type RecordDeploymentsState, useRecordDeploymentsStore } from './records/record-deployments-store';
 export {

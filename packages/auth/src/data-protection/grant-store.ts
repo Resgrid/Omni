@@ -1,6 +1,17 @@
-import { completeStepUpApproval, completeStepUpFederated, getDataProtectionCapabilities, getStepUpMethods, getStepUpPasskeyOptions, requestProtectedGrant, verifyStepUp, verifyStepUpPasskey } from '@resgrid/api';
+import {
+  completeStepUpApproval,
+  completeStepUpFederated,
+  getDataProtectionCapabilities,
+  getStepUpMethods,
+  getStepUpPasskeyOptions,
+  PROTECTED_GRANT_HEADER,
+  requestProtectedGrant,
+  verifyStepUp,
+  verifyStepUpPasskey,
+} from '@resgrid/api';
 import type { StepUpResult } from '@resgrid/models';
 import { registerStoreReset } from '@resgrid/offline';
+import { AppState } from 'react-native';
 import { create } from 'zustand';
 
 import { beginStepUpSso, cancelStepUpApproval, getStepUpApprovalStatus, requestStepUpApproval } from '../api/account-security';
@@ -10,18 +21,20 @@ import { type ApprovalWaitResult, waitForApproval } from '../mfa/approval-wait';
 import { parseUtc, type WebAuthnOptions } from '../mfa/types';
 import { getPasskeyAssertion, passkeysSupported } from '../passkeys/passkey';
 import { isPasskeyCeremonyError } from '../passkeys/passkey-errors';
+import { isSystemCeremonyRunning, onSystemCeremoniesEnd } from '../passkeys/system-ceremony';
+import { personalLockStore } from '../personal-lock/personal-lock-store';
 import { getAuthApiContext } from '../runtime/api-context';
 import { authLogger } from '../runtime/logger';
+import { isWebPlatform, platformOS } from '../runtime/platform';
 import { useAuthStore } from '../session/auth-store';
-import { PROTECTED_GRANT_HEADER } from '../session/client-headers';
 import { useSharedSessionStore } from '../shared-session/shared-session-store';
 import { runSsoRoundTrip } from '../sso/sso-browser';
-import { setProtectedGrantProvider } from './grant-provider';
+import { notifyProtectedGrantEnded, setProtectedGrantProvider } from './grant-provider';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Advanced Data Protection grant state (omni-plan §7.3: Dispatch's session generation and grant expiry timer + Unit's
 // shared-lock generation + IC's grant refresh hook). DELIBERATELY NOT PERSISTED: the grant is a security credential and
-// lives in memory only (ADP plan 7.2). Restart, sign-out, a department switch or a shared-session lock always start
+// lives in memory only (ADP plan 7.2). Restart, sign-out, a department switch, either lock or leaving the app always start
 // concealed. The window is ABSOLUTE — activity never extends it. BigBoard never holds a grant.
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -91,6 +104,7 @@ const scheduleExpiry = (expiresAt: number): void => {
   expiryTimer = setTimeout(
     () => {
       expiryTimer = null;
+
       // Only the grant this timer was set for; a newer one has its own timer.
       if (dataProtectionStore.getState().stepUpExpiresAt === expiresAt) {
         dataProtectionStore.setState({ stepUpExpiresAt: null, grantToken: null });
@@ -103,11 +117,13 @@ const scheduleExpiry = (expiresAt: number): void => {
 /** The grant a step-up returned, when it is usable; a token-less or already-expired answer is a failure. */
 export const grantFrom = (result: StepUpResult | null | undefined, now: number = Date.now()): { grantToken: string; stepUpExpiresAt: number } | null => {
   const expiresAt = parseUtc(result?.StepUpExpiresOnUtc ?? null);
+
   return result?.GrantToken && expiresAt !== null && expiresAt > now ? { grantToken: result.GrantToken, stepUpExpiresAt: expiresAt } : null;
 };
 
 const problemType = (error: unknown): string | undefined => {
   const type = bodyOf(httpFailureOf(error)?.data)?.type;
+
   return typeof type === 'string' ? type : undefined;
 };
 
@@ -115,12 +131,16 @@ const TOTP_CODES = new Set(['invalid_totp', 'mfa_not_enrolled', 'too_many_attemp
 
 const accept = (result: StepUpResult | null | undefined): boolean => {
   const grant = grantFrom(result);
+
   if (!grant) {
     dataProtectionStore.setState({ isVerifying: false, lastError: 'unknown' });
+
     return false;
   }
+
   dataProtectionStore.setState({ ...grant, isVerifying: false, lastError: null });
   scheduleExpiry(grant.stepUpExpiresAt);
+
   return true;
 };
 
@@ -128,25 +148,32 @@ const accept = (result: StepUpResult | null | undefined): boolean => {
 const stepUp = async (method: string, run: () => Promise<StepUpResult | null>): Promise<boolean> => {
   const generation = sessionGeneration;
   dataProtectionStore.setState({ isVerifying: true, lastError: null });
+
   try {
     const result = await run();
+
     if (generation !== sessionGeneration) {
       return false;
     }
+
     if (!result) {
       dataProtectionStore.setState({ isVerifying: false });
+
       return false;
     }
+
     return accept(result);
   } catch (error) {
     if (generation !== sessionGeneration) {
       return false;
     }
+
     const type = problemType(error);
     const code = isPasskeyCeremonyError(error) ? `passkey_${error.reason}` : method === 'totp' ? (type && TOTP_CODES.has(type) ? type : 'unknown') : toMfaProblem(error).code;
     // Never the code itself: only the refusal's type.
     authLogger.warn({ message: 'Data protection step-up failed', context: { method, errorType: code } });
     dataProtectionStore.setState({ isVerifying: false, lastError: code });
+
     return false;
   }
 };
@@ -157,11 +184,14 @@ const canHoldGrants = (): boolean => useAuthStore.getState().status === 'signedI
 
 export async function fetchDataProtectionCapabilities(): Promise<void> {
   const generation = sessionGeneration;
+
   try {
     const response = await getDataProtectionCapabilities(getAuthApiContext());
+
     if (generation !== sessionGeneration) {
       return;
     }
+
     const data = response?.Data;
     dataProtectionStore.setState({
       capabilities: data
@@ -173,6 +203,7 @@ export async function fetchDataProtectionCapabilities(): Promise<void> {
     if (generation !== sessionGeneration) {
       return;
     }
+
     // Unknown capability state fails closed. Only the status/type are logged — never the request (it may carry the grant).
     authLogger.warn({ message: 'Failed to fetch data protection capabilities', context: { status: httpFailureOf(error)?.status ?? null, errorType: problemType(error) } });
     dataProtectionStore.setState({ isCapabilitiesLoaded: true });
@@ -193,6 +224,7 @@ export async function loadStepUpMethods(): Promise<void> {
 /** True while an unexpired grant token is held. Evaluate at the moment of use. */
 export const isStepUpActive = (now: number = Date.now()): boolean => {
   const { grantToken, stepUpExpiresAt } = dataProtectionStore.getState();
+
   return !!grantToken && stepUpExpiresAt !== null && now < stepUpExpiresAt;
 };
 
@@ -202,6 +234,7 @@ export const isStepUpActive = (now: number = Date.now()): boolean => {
  */
 export const getProtectedGrantHeaders = (): Record<string, string> => {
   const { grantToken } = dataProtectionStore.getState();
+
   return grantToken && isStepUpActive() ? { [PROTECTED_GRANT_HEADER]: grantToken } : {};
 };
 
@@ -213,29 +246,40 @@ export async function ensureGrant(): Promise<GrantOutcome> {
   if (isStepUpActive()) {
     return 'granted';
   }
+
   if (!canHoldGrants()) {
     return 'step_up_required';
   }
+
   dataProtectionStore.setState({ isRequestingGrant: true, lastError: null });
   const generation = sessionGeneration;
+
   try {
     const result = await requestProtectedGrant(getAuthApiContext());
+
     if (generation !== sessionGeneration) {
       return 'step_up_required';
     }
+
     const grant = grantFrom(result);
+
     if (!grant) {
       dataProtectionStore.setState({ isRequestingGrant: false });
+
       return 'step_up_required';
     }
+
     dataProtectionStore.setState({ ...grant, isRequestingGrant: false, lastError: null });
     scheduleExpiry(grant.stepUpExpiresAt);
+
     return 'granted';
   } catch (error) {
     if (generation !== sessionGeneration) {
       return 'step_up_required';
     }
+
     dataProtectionStore.setState({ isRequestingGrant: false });
+
     return problemType(error) === 'grants_not_configured' ? 'unavailable' : 'step_up_required';
   }
 }
@@ -250,17 +294,21 @@ export const verifyStepUpWithPasskey = (): Promise<boolean> =>
     const ceremony = await getStepUpPasskeyOptions(ctx);
     const options = (ceremony?.Data?.Options ?? {}) as WebAuthnOptions;
     const credential = await getPasskeyAssertion(options);
+
     return verifyStepUpPasskey(ctx, { RequestId: ceremony?.Data?.RequestId ?? null, Credential: credential });
   });
 
 /** Approve with Responder: returns the number to show on this screen only. */
 export async function requestStepUpApprovalNumber(): Promise<{ id: string; number: string } | null> {
   dataProtectionStore.setState({ lastError: null });
+
   try {
     const started = await requestStepUpApproval(getAuthApiContext());
+
     return { id: started.ApprovalRequestId, number: started.MatchNumber };
   } catch (error) {
     dataProtectionStore.setState({ lastError: toMfaProblem(error).code });
+
     return null;
   }
 }
@@ -278,10 +326,13 @@ export const verifyStepUpFederated = (): Promise<boolean> =>
   stepUp('federated', async () => {
     const ctx = getAuthApiContext();
     const trip = await runSsoRoundTrip((secrets) => beginStepUpSso(ctx, secrets));
+
     if (!trip.ok) {
       dataProtectionStore.setState({ lastError: trip.code ?? `sso_${trip.reason}` });
+
       return null;
     }
+
     return completeStepUpFederated(ctx, { SsoTransactionId: trip.trip.ssoTransactionId, SsoCode: trip.trip.ssoCode, CodeVerifier: trip.trip.codeVerifier });
   });
 
@@ -312,12 +363,13 @@ export function openStepUpPrompt(): void {
   if (!canHoldGrants()) {
     return;
   }
+
   dataProtectionStore.setState({ isPromptOpen: true, lastError: null });
 }
 
 export const closeStepUpPrompt = (): void => dataProtectionStore.setState({ isPromptOpen: false });
 
-/** Drops the grant immediately (manual conceal, background). */
+/** Drops the grant immediately (manual conceal, background). A verification still running keeps going. */
 export function clearStepUp(): void {
   clearExpiryTimer();
   dataProtectionStore.setState({ stepUpExpiresAt: null, grantToken: null, lastError: null });
@@ -330,7 +382,7 @@ export function resetDataProtection(): void {
   dataProtectionStore.setState({ ...INITIAL });
 }
 
-/** Conceal on a shared-session lock: the grant goes, the department's capabilities stay. */
+/** Conceal on a lock (shared session or personal): the grant goes, the department's capabilities stay. */
 const concealForLock = (): void => {
   sessionGeneration += 1;
   clearExpiryTimer();
@@ -349,6 +401,60 @@ useAuthStore.subscribe((state, previous) => {
 useSharedSessionStore.subscribe((state, previous) => {
   if (state.locked && !previous.locked) {
     concealForLock();
+  }
+});
+
+// The personal lock covers the app the same way: whoever unlocks it steps up again.
+personalLockStore.subscribe((state, previous) => {
+  if (state.isLocked && !previous.isLocked) {
+    concealForLock();
+  }
+});
+
+/**
+ * Android reports `background` whenever another activity covers the app (a permission request, the photo picker, the
+ * credential sheet), so a stay is judged by its length there. iOS reports those as `inactive`, which never conceals.
+ */
+export const ANDROID_BACKGROUND_GRACE_MS = 30_000;
+
+let backgroundedAt: number | null = null;
+
+const concealInBackground = (): void => {
+  if (dataProtectionStore.getState().grantToken && !isSystemCeremonyRunning()) {
+    clearStepUp();
+  }
+};
+
+// Leaving the app conceals (ADP plan 7.2). Not on the web or in Electron, where React Native Web reports every hidden tab as
+// `background`: the window's end and the locks conceal there.
+AppState.addEventListener('change', (next) => {
+  if (isWebPlatform()) {
+    return;
+  }
+
+  const since = backgroundedAt;
+
+  if (next === 'background') {
+    backgroundedAt = since ?? Date.now();
+
+    if (platformOS() !== 'android') concealInBackground();
+  } else if (next === 'active') {
+    backgroundedAt = null;
+
+    // JS timers do not run in the background on Android; what was revealed is dropped before the screen is drawn again.
+    if (since !== null && platformOS() === 'android' && Date.now() - since >= ANDROID_BACKGROUND_GRACE_MS) concealInBackground();
+  }
+});
+
+// A passkey or browser prompt that ends with the app still in the background (the member went elsewhere from it).
+onSystemCeremoniesEnd(() => {
+  if (backgroundedAt !== null && platformOS() !== 'android') concealInBackground();
+});
+
+// Whatever ended the grant, the layers that hold what it revealed are told once.
+dataProtectionStore.subscribe((state, previous) => {
+  if (previous.grantToken && !state.grantToken) {
+    notifyProtectedGrantEnded();
   }
 });
 

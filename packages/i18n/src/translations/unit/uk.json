@@ -91,6 +91,7 @@
     "remove_failed_count": "Не вдалося видалити сповіщення",
     "remove_failed_one": "Не вдалося видалити сповіщення",
     "removed_count": "Видалено сповіщень: {{count}}",
+    "removed_count_one": "Видалено сповіщень: {{count}}",
     "removed_one": "Сповіщення видалено",
     "unable_to_load": "Не вдалося завантажити сповіщення"
   },

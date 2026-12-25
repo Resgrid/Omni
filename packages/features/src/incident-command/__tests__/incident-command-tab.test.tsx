@@ -193,6 +193,17 @@ describe('command tier (IC)', () => {
     expect(router.push).toHaveBeenCalledWith('/command');
   });
 
+  it('says so and stays on the call when the server refuses the command', async () => {
+    jest.mocked(router.push).mockClear();
+    mockStartCommand.mockResolvedValueOnce({ outcome: 'rejected', id: 'e1' });
+    seedBoard('8', makeBoard());
+    await render(<IncidentCommandTab callId="7" />);
+    await fireEvent.press(screen.getByTestId('incident-command-tab-establish'));
+    await act(async () => fireEvent.press(screen.getByTestId('start-command-blank', hidden)));
+    expect(router.push).not.toHaveBeenCalled();
+    expect(useToastStore.getState().toasts).toHaveLength(1);
+  });
+
   it('hides establish when the department does not let the member run command (Command App Login)', async () => {
     securityStore.setState({ rights: Object.assign(new DepartmentRightsResultData(), { CanCreateCalls: true, CanLoginToCommandApp: false }), isLoaded: true });
     seedBoard('8', makeBoard());

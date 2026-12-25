@@ -5,7 +5,7 @@ import strings from './i18n.en.json';
 
 /**
  * The shell's own strings (flat key → English) live in `i18n.en.json`; `packages/i18n/scripts/add-keys.ts --features`
- * merges them into the `common` namespace in all ten languages. Until a key is merged, the English text is the
+ * merges them into the `common` namespace in all eleven languages. Until a key is merged, the English text is the
  * `defaultValue`, so the UI never shows a raw key.
  */
 export type ShellStringKey = keyof typeof strings;

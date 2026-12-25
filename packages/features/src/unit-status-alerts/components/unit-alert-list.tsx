@@ -1,6 +1,7 @@
 import { useSecurity } from '@resgrid/auth';
 import { useTranslation } from '@resgrid/i18n';
-import { HStack, Pressable, ScrollView, Spinner, Text, TypeIcon, View, VStack } from '@resgrid/ui';
+import { builtInName } from '@resgrid/i18n/built-in-names';
+import { HStack, Pressable, ScrollView, Spinner, Text, TypeIcon, useThemeColors, View, VStack } from '@resgrid/ui';
 import { BellOff, ChevronDown, ChevronRight, CircleCheck, ExternalLink, TriangleAlert } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -15,6 +16,8 @@ export interface UnitAlertListProps {
   isEditMode?: boolean;
   /** A details button on each row (Dispatch opens the unit's screen to reach it). */
   onOpenUnit?: (unitId: string) => void;
+  /** Leaves out other organizations' units. */
+  hideExternal?: boolean;
 }
 
 /**
@@ -24,11 +27,12 @@ export interface UnitAlertListProps {
  * "everything within its timer" are told apart, and units whose status has no meaning (no timer can ever apply) are
  * counted.
  */
-export const UnitAlertList: React.FC<UnitAlertListProps> = ({ isEditMode = false, onOpenUnit }) => {
+export const UnitAlertList: React.FC<UnitAlertListProps> = ({ isEditMode = false, onOpenUnit, hideExternal = false }) => {
   const { t } = useTranslation();
+  const mutedColor = useThemeColors().token('typography-500');
   const isDark = useColorScheme().colorScheme === 'dark';
   const { canUserCreateCalls } = useSecurity();
-  const { annotated, units, thresholds, noteRequirement, configLoaded, thresholdsUnsupported, isLoading, hasError } = useUnitAlerts();
+  const { annotated, units, thresholds, noteRequirement, configLoaded, thresholdsUnsupported, isLoading, hasError } = useUnitAlerts({ hideExternal });
   const [showMuted, setShowMuted] = useState(false);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const closeSheet = useCallback(() => setSelectedUnitId(null), []);
@@ -48,7 +52,7 @@ export const UnitAlertList: React.FC<UnitAlertListProps> = ({ isEditMode = false
     const isMuted = acknowledgementState === 'muted';
     const isAcknowledged = acknowledgementState === 'acknowledged';
     const colors = annotatedColors(alert.level, acknowledgementState, isDark);
-    const detail = [unit.CurrentStatus || t('common.unknown'), unit.GroupName].filter((part) => !!part).join(' · ');
+    const detail = [builtInName(unit.CurrentStatus) || t('common.unknown'), unit.GroupName].filter((part) => !!part).join(' · ');
     const seenBy = acknowledgement?.AcknowledgedByName ? t('unitAlerts.acknowledgedBy', { name: acknowledgement.AcknowledgedByName }) : t('unitAlerts.acknowledged');
     const Icon = isMuted ? BellOff : isAcknowledged ? CircleCheck : TriangleAlert;
 
@@ -111,7 +115,7 @@ export const UnitAlertList: React.FC<UnitAlertListProps> = ({ isEditMode = false
             testID={`unit-alert-open-${unit.UnitId}`}
           >
             <View>
-              <ExternalLink size={12} color="#6b7280" />
+              <ExternalLink size={12} color={mutedColor} />
             </View>
           </Pressable>
         ) : null}
@@ -147,7 +151,7 @@ export const UnitAlertList: React.FC<UnitAlertListProps> = ({ isEditMode = false
             <VStack space="xs">
               <Pressable onPress={() => setShowMuted((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded: showMuted }} testID="unit-alerts-muted-toggle">
                 <HStack space="xs" className="items-center px-1 py-1">
-                  <View>{showMuted ? <ChevronDown size={14} color="#6b7280" /> : <ChevronRight size={14} color="#6b7280" />}</View>
+                  <View>{showMuted ? <ChevronDown size={14} color={mutedColor} /> : <ChevronRight size={14} color={mutedColor} />}</View>
                   <Text className="text-xs font-semibold text-typography-600">{t('unitAlerts.mutedSection', { count: muted.length })}</Text>
                 </HStack>
               </Pressable>

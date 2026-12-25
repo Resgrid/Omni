@@ -36,11 +36,12 @@ export const PersonnelPanel: React.FC<PersonnelPanelProps> = ({ callFilter, onSe
   const personnel = usePersonnelStore((state) => state.personnel);
   const isLoading = usePersonnelStore((state) => state.loading.personnel === true);
   const availableOnly = useDashboardViewStore((state) => state.availableOnly);
+  const showExternal = useDashboardViewStore((state) => state.showExternal);
   const selectedPersonnelId = useConsoleStore((state) => state.selectedPersonnelId);
   const pendingIds = usePendingPersonnelIds();
   const [query, setQuery] = usePanelQuery('personnel');
 
-  const visible = useMemo(() => filterConsolePersonnel(personnel, { query, availableOnly, callFilter }), [availableOnly, callFilter, personnel, query]);
+  const visible = useMemo(() => filterConsolePersonnel(personnel, { query, availableOnly, showExternal, callFilter }), [availableOnly, callFilter, personnel, query, showExternal]);
   const availableCount = useMemo(() => visible.filter(isPersonAvailable).length, [visible]);
 
   const renderItem = useCallback(

@@ -1,7 +1,7 @@
 import { endSharedShift, lockSharedSession, useSharedSessionStore } from '@resgrid/auth';
 import { useCapability } from '@resgrid/config';
 import { useTranslation } from '@resgrid/i18n';
-import { HStack, Pressable, Text, View, VStack } from '@resgrid/ui';
+import { HStack, Pressable, Text, useThemeColors, View, VStack } from '@resgrid/ui';
 import { Lock, UserCog } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -28,6 +28,7 @@ const formatTime = (epochMs: number): string => {
  * and unlock flows live in `@resgrid/features/auth-ui` and the session rules in `@resgrid/auth`.
  */
 export const SharedSessionCard: React.FC<SharedSessionCardProps> = ({ buttonMinHeight = 48, iconSize = 18, testID = 'unit-shared-session' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const auth = useCapability('auth');
   const shared = useSharedSessionStore((state) => state.shared);
@@ -41,6 +42,7 @@ export const SharedSessionCard: React.FC<SharedSessionCardProps> = ({ buttonMinH
 
   const switchOperator = async () => {
     setIsBusy(true);
+
     try {
       await endSharedShift(true);
     } finally {
@@ -64,7 +66,7 @@ export const SharedSessionCard: React.FC<SharedSessionCardProps> = ({ buttonMinH
           style={{ minHeight: buttonMinHeight }}
         >
           <View style={styles.icon}>
-            <Lock size={iconSize} color="#2563eb" />
+            <Lock size={iconSize} color={colors.primaryStrong} />
           </View>
           <Text className="font-medium text-typography-900">{t('shared_session.lock')}</Text>
         </Pressable>
@@ -77,7 +79,7 @@ export const SharedSessionCard: React.FC<SharedSessionCardProps> = ({ buttonMinH
           style={{ minHeight: buttonMinHeight }}
         >
           <View style={styles.icon}>
-            <UserCog size={iconSize} color="#2563eb" />
+            <UserCog size={iconSize} color={colors.primaryStrong} />
           </View>
           <Text className="font-medium text-typography-900">{t('shared_session.switch_operator')}</Text>
         </Pressable>

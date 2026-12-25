@@ -9,6 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 
+import { attachmentName, displayText } from '../lib/call-display';
 import { getCallFileUrl } from '../lib/call-file-url';
 import { CallModalFrame } from './call-modal-frame';
 import { CallNotesPanel } from './call-notes-panel';
@@ -89,6 +90,7 @@ export const CallImagesPanel: React.FC<CallMediaPanelBodyProps> = ({ callId, act
   const queued = useQueuedFiles(callId, CallFileKind.Image);
   const [name, setName] = useState('');
   const [viewing, setViewing] = useState<CallFileResultData | null>(null);
+  const viewingName = displayText(viewing?.Name ?? '', t('data_protection.protected_value'));
   const viewingUri = viewing ? callImageUri(viewing) : '';
   // Kept stable while the viewer is open: expo-image reloads (and the viewer would flash) whenever the source changes.
   const viewingSource = useMemo(() => (viewingUri ? { uri: viewingUri } : null), [viewingUri]);
@@ -151,7 +153,7 @@ export const CallImagesPanel: React.FC<CallMediaPanelBodyProps> = ({ callId, act
           <ButtonText>{t('callImages.select_from_gallery')}</ButtonText>
         </Button>
       </View>
-      <ImageViewer source={viewingSource} caption={viewing?.Name || undefined} label={viewing?.Name || t('callImages.image_alt')} onClose={() => setViewing(null)} testID="call-image-viewer" />
+      <ImageViewer source={viewingSource} caption={viewingName || undefined} label={viewingName || t('callImages.image_alt')} onClose={() => setViewing(null)} testID="call-image-viewer" />
     </View>
   );
 };
@@ -159,7 +161,8 @@ export const CallImagesPanel: React.FC<CallMediaPanelBodyProps> = ({ callId, act
 const ImageTile: React.FC<{ image: CallFileResultData; onOpen: (image: CallFileResultData) => void }> = ({ image, onOpen }) => {
   const { t } = useTranslation();
   const uri = callImageUri(image);
-  const label = image.Name || t('callImages.image_alt');
+  const name = displayText(image.Name, t('data_protection.protected_value'));
+  const label = name || t('callImages.image_alt');
 
   return (
     <View style={styles.tile} testID={`call-image-${image.Id}`}>
@@ -169,7 +172,7 @@ const ImageTile: React.FC<{ image: CallFileResultData; onOpen: (image: CallFileR
         </Pressable>
       ) : null}
       <Text size="xs" className="text-typography-600" numberOfLines={1}>
-        {image.Name || t('callImages.default_name')}
+        {name || t('callImages.default_name')}
       </Text>
     </View>
   );
@@ -244,9 +247,17 @@ export const CallFilesPanel: React.FC<CallMediaPanelBodyProps> = ({ callId, acti
   return (
     <View style={styles.panel} testID="call-files-panel">
       {(files ?? []).map((file) => (
-        <Pressable key={file.Id} onPress={() => open(file)} accessibilityRole="link" accessibilityLabel={file.Name || file.FileName} style={styles.row} className="border-outline-100" testID={`call-file-${file.Id}`}>
+        <Pressable
+          key={file.Id}
+          onPress={() => open(file)}
+          accessibilityRole="link"
+          accessibilityLabel={attachmentName(file, t('data_protection.protected_value'))}
+          style={styles.row}
+          className="border-outline-100"
+          testID={`call-file-${file.Id}`}
+        >
           <View style={styles.fileBody}>
-            <Text className="text-typography-900">{file.Name || file.FileName}</Text>
+            <Text className="text-typography-900">{attachmentName(file, t('data_protection.protected_value'))}</Text>
             <Text size="xs" className="text-typography-500">
               {formatUtcInDepartmentTime(file.Timestamp, timeZone)}
             </Text>

@@ -85,9 +85,17 @@ const META_COLUMNS = [
 const UNDELIVERED: OutboxState[] = ['pending', 'processing', 'failed'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** A write that times out while online is tried again at least this often: the connection may simply have been bad. */
+const MAX_TIMEOUT_BACKOFF_MS = 60_000;
+
+/** This many timeouts with nothing delivered in between are the connection, not the write: the pass stops. */
+const MAX_TIMEOUTS_IN_A_ROW = 2;
+
 export const DEFAULT_RETRY_POLICY: RetryPolicy = { maxAttempts: 8, baseDelayMs: 2_000, maxDelayMs: 5 * 60_000 };
+
 /** Plan §8.3: events of another user/server are held this long, then dropped with a visible record. */
 export const FOREIGN_HOLD_MS = 7 * DAY_MS;
+
 /** Processing longer than this is reported stuck; pending/failed older than `stuckAfterMs` too. */
 const PROCESSING_STUCK_MS = 5 * 60_000;
 
@@ -139,10 +147,11 @@ export interface OutboxOptions {
   timers?: { setTimeout: (fn: () => void, ms: number) => unknown; clearTimeout: (handle: unknown) => void };
 }
 
-type SendOutcome = 'sent' | 'failed' | 'dead' | 'superseded' | 'stop-auth' | 'stop-network';
+type SendOutcome = 'sent' | 'failed' | 'timed-out' | 'dead' | 'superseded' | 'stop-auth' | 'stop-network';
 
 const parseJson = <T>(raw: string | null): T | undefined => {
   if (!raw) return undefined;
+
   try {
     return JSON.parse(raw) as T;
   } catch {
@@ -204,14 +213,17 @@ export class Outbox {
     this.initPromise ??= (async () => {
       await applySchema(this.db, [outboxSchemaModule], { now: this.now });
       const recovered = await this.db.update(OUTBOX_TABLE, { state: 'processing' }, { state: 'pending', updatedAt: this.now() });
+
       if (recovered > 0) {
         getOfflineLogger().warn({ message: 'Recovered outbox events interrupted mid-send', context: { count: recovered } });
       }
+
       await this.refresh();
     })().catch((error: unknown) => {
       this.initPromise = null;
       throw error;
     });
+
     return this.initPromise;
   }
 
@@ -221,14 +233,17 @@ export class Outbox {
     await this.init();
     const logger = getOfflineLogger();
     const scope = input.scope ?? this.options.getScope();
+
     if (!scope) throw new OutboxNoSessionError();
     const handler = this.registry.get(input.type);
+
     if (!handler) throw new OutboxUnknownTypeError(input.type);
 
     const id = input.id ?? this.generateId();
     const createdAt = input.createdAt ?? this.now();
     const coalesceAt = input.coalesceKey ? (input.coalesceAt ?? createdAt) : null;
     const serialized = JSON.stringify(input.payload);
+
     if (serialized === undefined) throw new TypeError('Outbox payload must be JSON-serializable.');
     const { payload, payloadEncoding } = await this.encode(serialized, Boolean(input.protected));
     const server = normalizeServer(scope.server);
@@ -236,12 +251,15 @@ export class Outbox {
 
     const result = await this.db.transaction(async (tx): Promise<EnqueueResult> => {
       const replaced: string[] = [];
+
       if (input.coalesceKey) {
         const sameKey = (await tx.select<MetaRow>(OUTBOX_TABLE, { where: { coalesceKey: input.coalesceKey }, columns: META_COLUMNS })).filter((row) => isSameSession(rowScope(row), storedScope));
         const newer = sameKey.find((row) => UNDELIVERED.includes(row.state as OutboxState) && row.coalesceAt !== null && coalesceAt !== null && Number(row.coalesceAt) > coalesceAt);
+
         if (newer) {
           return { id: newer.id, status: 'coalesced', replaced };
         }
+
         for (const row of sameKey) {
           // A replay in flight is left alone; if it fails it is dropped as superseded (Unit).
           if (row.state !== 'processing') {
@@ -254,6 +272,7 @@ export class Outbox {
       const last = await tx.select<{ seq: number }>(OUTBOX_TABLE, { columns: ['seq'], orderBy: [{ column: 'seq', direction: 'desc' }], limit: 1 });
       const seq = (last[0] ? Number(last[0].seq) : 0) + 1;
       const now = this.now();
+
       const row: OutboxRow = {
         id,
         type: input.type,
@@ -279,12 +298,15 @@ export class Outbox {
         updatedAt: now,
         stateChangedAt: now,
       };
+
       const written = await tx.insert(OUTBOX_TABLE, row, { onConflict: 'ignore' });
+
       return { id, status: written === 0 ? 'duplicate' : 'queued', replaced };
     });
 
     if (result.status === 'queued') {
       logger.info({ message: 'Outbox event queued', context: { id, type: input.type, replaced: result.replaced.length } });
+
       if (handler.optimisticApply) {
         const event: OutboxEvent<P> = {
           id,
@@ -299,6 +321,7 @@ export class Outbox {
           state: 'pending',
           requiresOnlineAuth: input.requiresOnlineAuth,
         };
+
         try {
           await handler.optimisticApply(event);
         } catch (error) {
@@ -311,6 +334,7 @@ export class Outbox {
 
     await this.refreshAfterCommit('enqueue');
     this.wake();
+
     return result;
   }
 
@@ -323,29 +347,39 @@ export class Outbox {
   drain(options: DrainOptions = {}): Promise<DrainResult> {
     if (!options.filter && !options.ignoreConnectivity) {
       if (this.queuedDrain) return this.queuedDrain;
+
       const queued: Promise<DrainResult> = this.passMutex.run(() => {
         if (this.queuedDrain === queued) this.queuedDrain = null;
+
         return this.runPass(options);
       });
+
       this.queuedDrain = queued;
+
       return queued;
     }
+
     return this.passMutex.run(() => this.runPass(options));
   }
 
   private async runPass(options: DrainOptions): Promise<DrainResult> {
     await this.init();
     const result: DrainResult = { status: 'completed', sent: [], failed: [], dead: [], superseded: [], droppedForeign: [], held: 0, waiting: 0 };
+
     if (!options.ignoreConnectivity && this.options.connectivity && !this.options.connectivity.isOnline()) {
       return this.finishPass({ ...result, status: 'skipped-offline' });
     }
+
     const scope = this.options.getScope();
+
     if (!scope) {
       // Signed out: everything waits for whoever signs in next (Responder).
       return this.finishPass({ ...result, status: 'skipped-signed-out' });
     }
 
     this.setDraining(true);
+    let timeoutsInARow = 0;
+
     try {
       for (let round = 0; round < 10; round++) {
         const rows = await this.db.select<MetaRow>(OUTBOX_TABLE, { columns: META_COLUMNS, orderBy: [{ column: 'seq' }] });
@@ -364,24 +398,33 @@ export class Outbox {
             } else {
               result.held++;
             }
+
             continue;
           }
+
           const current = live.get(row.id);
+
           if (!current || current.state === 'dead' || current.state === 'processing') continue;
+
           if (options.filter && !options.filter(this.toView(current))) continue;
+
           if (current.state === 'failed' && current.nextAttemptAt !== null && Number(current.nextAttemptAt) > this.now()) {
             result.waiting++;
             continue;
           }
+
           if (Number(current.requiresOnlineAuth) === 1 && current.confirmedAt === null) {
             result.waiting++;
             continue;
           }
+
           const handler = this.registry.get(current.type);
+
           if (!handler) {
             result.waiting++;
             continue;
           }
+
           if (this.isBlocked(current, live)) {
             result.waiting++;
             blockedByOthers = true;
@@ -393,6 +436,8 @@ export class Outbox {
           if (!this.isCurrentSession(rowScope(current))) return await this.finishPass({ ...result, status: this.options.getScope() ? 'completed' : 'skipped-signed-out' });
 
           const outcome = await this.sendOne(current, handler);
+          timeoutsInARow = outcome === 'timed-out' ? timeoutsInARow + 1 : 0;
+
           switch (outcome) {
             case 'sent':
               live.delete(current.id);
@@ -413,10 +458,17 @@ export class Outbox {
               live.set(current.id, { ...current, state: 'failed' });
               result.failed.push(current.id);
               break;
+            case 'timed-out':
+              live.set(current.id, { ...current, state: 'failed' });
+              result.failed.push(current.id);
+
+              if (timeoutsInARow >= MAX_TIMEOUTS_IN_A_ROW) return await this.finishPass({ ...result, status: 'stopped-network' });
+              break;
             case 'stop-auth':
               return await this.finishPass({ ...result, status: 'stopped-auth' });
             case 'stop-network':
               result.failed.push(current.id);
+
               return await this.finishPass({ ...result, status: 'stopped-network' });
           }
         }
@@ -424,6 +476,7 @@ export class Outbox {
         // Another round only if something settled that a held-back event was waiting on (IC re-run).
         if (!(progressed && blockedByOthers)) break;
       }
+
       return await this.finishPass(result);
     } finally {
       this.setDraining(false);
@@ -432,11 +485,14 @@ export class Outbox {
 
   private isBlocked(row: MetaRow, live: Map<string, MetaRow>): boolean {
     const dependsOn = parseJson<string[]>(row.dependsOn) ?? [];
+
     for (const dependencyId of dependsOn) {
       const dependency = live.get(dependencyId);
+
       // Delivered (gone) or dead-lettered no longer holds it back — the server decides (IC).
       if (dependency && UNDELIVERED.includes(dependency.state as OutboxState)) return true;
     }
+
     if (row.orderKey) {
       for (const other of live.values()) {
         if (other.id !== row.id && other.orderKey === row.orderKey && Number(other.seq) < Number(row.seq) && UNDELIVERED.includes(other.state as OutboxState) && isSameSession(rowScope(other), rowScope(row))) {
@@ -444,6 +500,7 @@ export class Outbox {
         }
       }
     }
+
     return false;
   }
 
@@ -458,11 +515,13 @@ export class Outbox {
     await this.db.update(OUTBOX_TABLE, { id: row.id }, { state: 'processing', attempts: attempt, updatedAt: startedAt, stateChangedAt: startedAt });
 
     let event: OutboxEvent;
+
     try {
       event = await this.loadEvent(row.id);
     } catch {
       // Unknown ciphertext is preserved, never overwritten (Protected Data profile): park it visibly.
       await this.markDead(row, { code: 'payload_unreadable', message: 'The queued payload could not be decrypted.' });
+
       return 'dead';
     }
 
@@ -493,11 +552,13 @@ export class Outbox {
       return 'sent';
     } catch (error) {
       let errorClass: OutboxErrorClass;
+
       try {
         errorClass = handler.classify(error, event);
       } catch {
         errorClass = 'retry';
       }
+
       const lastError = toOutboxError(error);
       const now = this.now();
 
@@ -505,6 +566,7 @@ export class Outbox {
         await this.markDead(row, lastError);
         logger.error({ message: 'Outbox event rejected by the server, dead-lettered', context: { id: row.id, type: row.type, status: lastError.status } });
         await this.runRollback(handler, event, 'dead');
+
         return 'dead';
       }
 
@@ -512,6 +574,7 @@ export class Outbox {
         await this.db.update(OUTBOX_TABLE, { id: row.id }, { state: 'pending', lastError: JSON.stringify(lastError), nextAttemptAt: null, updatedAt: now, stateChangedAt: now });
         logger.warn({ message: 'Outbox drain stopped: authorization required', context: { id: row.id, type: row.type } });
         this.options.onAuthRequired?.();
+
         return 'stop-auth';
       }
 
@@ -519,29 +582,49 @@ export class Outbox {
         // Retrying would replay a value the newer queued one already replaces (Unit location rule).
         await this.db.delete(OUTBOX_TABLE, { id: row.id });
         logger.warn({ message: 'Superseded outbox event dropped after a failed send', context: { id: row.id, type: row.type } });
+
         return 'superseded';
       }
 
-      if (errorClass === 'network') {
-        await this.db.update(OUTBOX_TABLE, { id: row.id }, { state: 'failed', lastError: JSON.stringify(lastError), nextAttemptAt: now + this.backoffMs(Number(row.retryFailures)), updatedAt: now, stateChangedAt: now });
+      const isOnline = this.options.connectivity?.isOnline() ?? true;
+
+      if (errorClass === 'timeout' && isOnline) {
+        // Waits longer after every attempt, but never spends the budget: a slow server must not dead-letter the write.
+        const wait = Math.min(this.backoffMs(attempt - 1), MAX_TIMEOUT_BACKOFF_MS);
+        await this.db.update(OUTBOX_TABLE, { id: row.id }, { state: 'failed', lastError: JSON.stringify(lastError), nextAttemptAt: now + wait, updatedAt: now, stateChangedAt: now });
+        logger.warn({ message: 'Outbox event timed out, retry scheduled', context: { id: row.id, type: row.type, attempt } });
+
+        return 'timed-out';
+      }
+
+      if (errorClass === 'network' || errorClass === 'timeout') {
+        // The server answered that it cannot take the write yet (a locked department): ask less and less often. With no answer
+        // the short wait stays, so the write leaves soon after the network is back.
+        const wait = lastError.status ? Math.min(this.backoffMs(attempt - 1), MAX_TIMEOUT_BACKOFF_MS) : this.backoffMs(Number(row.retryFailures));
+        await this.db.update(OUTBOX_TABLE, { id: row.id }, { state: 'failed', lastError: JSON.stringify(lastError), nextAttemptAt: now + wait, updatedAt: now, stateChangedAt: now });
         logger.warn({ message: 'Outbox drain stopped: network unavailable', context: { id: row.id, type: row.type } });
+
         return 'stop-network';
       }
 
       const failures = Number(row.retryFailures) + 1;
       const maxAttempts = this.maxAttemptsFor(handler, lastError, event);
+
       if (failures >= maxAttempts) {
         await this.markDead(row, lastError, failures);
         logger.error({ message: 'Outbox event out of retries, dead-lettered', context: { id: row.id, type: row.type, failures } });
         await this.runRollback(handler, event, 'dead');
+
         return 'dead';
       }
+
       await this.db.update(
         OUTBOX_TABLE,
         { id: row.id },
         { state: 'failed', retryFailures: failures, lastError: JSON.stringify(lastError), nextAttemptAt: now + this.backoffMs(failures - 1), updatedAt: now, stateChangedAt: now }
       );
       logger.warn({ message: 'Outbox event failed, retry scheduled', context: { id: row.id, type: row.type, failures, status: lastError.status } });
+
       return 'failed';
     }
   }
@@ -571,6 +654,7 @@ export class Outbox {
   private async isSuperseded(row: MetaRow): Promise<boolean> {
     if (!row.coalesceKey) return false;
     const others = await this.db.select<MetaRow>(OUTBOX_TABLE, { where: { coalesceKey: row.coalesceKey, id: { ne: row.id }, state: { in: UNDELIVERED } }, columns: META_COLUMNS });
+
     return others.some((other) => isSameSession(rowScope(other), rowScope(row)) && other.coalesceAt !== null && (row.coalesceAt === null || Number(other.coalesceAt) >= Number(row.coalesceAt)));
   }
 
@@ -616,6 +700,7 @@ export class Outbox {
     this.lastDrainStatus = result.status;
     await this.refreshAfterCommit('drain');
     this.scheduleTimer();
+
     return result;
   }
 
@@ -645,24 +730,30 @@ export class Outbox {
   async retry(id: string): Promise<boolean> {
     await this.init();
     const row = await this.ownRow(id);
+
     if (!row || (row.state !== 'failed' && row.state !== 'dead')) return false;
     await this.db.update(OUTBOX_TABLE, { id }, { state: 'pending', retryFailures: 0, nextAttemptAt: null, lastError: null, updatedAt: this.now(), stateChangedAt: this.now() });
     await this.refresh();
     this.wake();
+
     return true;
   }
 
   async retryAll(): Promise<number> {
     await this.init();
     const scope = this.options.getScope();
+
     if (!scope) return 0;
+
     const changed = await this.db.update(
       OUTBOX_TABLE,
       { ...this.scopeWhere(scope), state: { in: ['failed', 'dead'] } },
       { state: 'pending', retryFailures: 0, nextAttemptAt: null, lastError: null, updatedAt: this.now(), stateChangedAt: this.now() }
     );
+
     await this.refresh();
     this.wake();
+
     return changed;
   }
 
@@ -671,18 +762,23 @@ export class Outbox {
     if (!options.confirmed) throw new ConfirmationRequiredError('Discarding a queued change');
     await this.init();
     const row = await this.ownRow(id);
+
     if (!row || row.state === 'processing') return false;
     let event: OutboxEvent | null = null;
+
     try {
       event = await this.loadEvent(id);
     } catch {
       event = null;
     }
+
     await this.db.delete(OUTBOX_TABLE, { id });
     getOfflineLogger().info({ message: 'Outbox event discarded by the user', context: { id, type: row.type } });
     const handler = this.registry.get(row.type);
+
     if (handler && event) await this.runRollback(handler, event, 'discarded');
     await this.refresh();
+
     return true;
   }
 
@@ -693,10 +789,12 @@ export class Outbox {
   async confirmOnlineAuth(id: string): Promise<boolean> {
     await this.init();
     const row = await this.ownRow(id);
+
     if (!row || Number(row.requiresOnlineAuth) !== 1 || row.state === 'processing') return false;
     await this.db.update(OUTBOX_TABLE, { id }, { confirmedAt: this.now(), state: 'pending', nextAttemptAt: null, updatedAt: this.now() });
     await this.refresh();
     this.wake();
+
     return true;
   }
 
@@ -707,13 +805,16 @@ export class Outbox {
   async amend<P>(id: string, payload: P, options: { protected?: boolean } = {}): Promise<boolean> {
     await this.init();
     const row = await this.ownRow(id);
+
     if (!row || row.state === 'processing') return false;
     const serialized = JSON.stringify(payload);
+
     if (serialized === undefined) throw new TypeError('Outbox payload must be JSON-serializable.');
     const encoded = await this.encode(serialized, Boolean(options.protected));
     await this.db.update(OUTBOX_TABLE, { id }, { ...encoded, state: 'pending', retryFailures: 0, nextAttemptAt: null, lastError: null, confirmedAt: null, updatedAt: this.now(), stateChangedAt: this.now() });
     await this.refresh();
     this.wake();
+
     return true;
   }
 
@@ -721,7 +822,9 @@ export class Outbox {
   async getEvent<P = unknown>(id: string): Promise<OutboxEvent<P> | null> {
     await this.init();
     const row = await this.ownRow(id);
+
     if (!row) return null;
+
     return (await this.loadEvent(id)) as OutboxEvent<P>;
   }
 
@@ -749,6 +852,7 @@ export class Outbox {
   /** useSyncExternalStore-compatible. */
   subscribe(listener: (snapshot: OutboxSnapshot) => void): () => void {
     this.listeners.add(listener);
+
     return () => this.listeners.delete(listener);
   }
 
@@ -758,19 +862,25 @@ export class Outbox {
     const scope = this.options.getScope();
     const counts = emptyCounts();
     const items: OutboxItemView[] = [];
+
     for (const row of rows) {
       if (!scope || !isSameSession(rowScope(row), scope)) {
         counts.held++;
         continue;
       }
+
       const view = this.toView(row);
       items.push(view);
       counts.total++;
       counts[view.state]++;
+
       if (view.state !== 'dead') counts.unsent++;
+
       if (view.awaitingConfirmation) counts.awaitingConfirmation++;
+
       if (view.stuck) counts.stuck++;
     }
+
     this.snapshot = {
       counts,
       items,
@@ -781,6 +891,7 @@ export class Outbox {
       updatedAt: this.now(),
     };
     this.listeners.forEach((listener) => listener(this.snapshot));
+
     return this.snapshot;
   }
 
@@ -790,6 +901,7 @@ export class Outbox {
     const requiresOnlineAuth = Number(row.requiresOnlineAuth) === 1;
     const lastError = parseJson<OutboxError>(row.lastError);
     const stuck = state === 'processing' ? now - Number(row.stateChangedAt) > PROCESSING_STUCK_MS : (state === 'pending' || state === 'failed') && now - Number(row.createdAt) > this.stuckAfterMs;
+
     return {
       id: row.id,
       type: row.type,
@@ -815,6 +927,7 @@ export class Outbox {
    */
   startTriggers(options: { intervalMs?: number } = {}): () => void {
     this.triggerIntervalMs = options.intervalMs ?? 10_000;
+
     if (this.triggersActive) return () => this.stopTriggers();
     this.triggersActive = true;
     this.unsubscribeConnectivity =
@@ -822,6 +935,7 @@ export class Outbox {
         if (online) void this.drain().catch(() => undefined);
       }) ?? null;
     this.scheduleTimer();
+
     return () => this.stopTriggers();
   }
 
@@ -865,6 +979,7 @@ export class Outbox {
     if (!this.triggersActive) return;
     this.clearTimer();
     const actionable = this.snapshot.items.filter((item) => (item.state === 'pending' || item.state === 'failed') && !item.awaitingConfirmation);
+
     if (actionable.length === 0) return;
     const now = this.now();
     const earliest = Math.min(...actionable.map((item) => (item.state === 'failed' && item.nextAttemptAt !== undefined ? item.nextAttemptAt : now + this.triggerIntervalMs)));
@@ -880,6 +995,7 @@ export class Outbox {
   /** Unsent (not dead) events for a session, or for everyone. */
   async countUnsent(scope?: OfflineScope | null): Promise<number> {
     await this.init();
+
     return this.db.count(OUTBOX_TABLE, { ...(scope ? this.scopeWhere(scope) : {}), state: { in: UNDELIVERED } });
   }
 
@@ -887,8 +1003,10 @@ export class Outbox {
   async deleteForScope(scope?: OfflineScope | null): Promise<number> {
     await this.init();
     const removed = scope ? await this.db.delete(OUTBOX_TABLE, this.scopeWhere(scope)) : await this.db.delete(OUTBOX_TABLE);
+
     if (!scope) await this.db.delete(OUTBOX_DROPPED_TABLE);
     await this.refresh();
+
     return removed;
   }
 
@@ -903,10 +1021,12 @@ export class Outbox {
     await this.dropRows(expired, 'dead-expired');
     await this.dropRows(overflow, 'dead-overflow');
     const removed = expired.length + overflow.length;
+
     if (removed > 0) {
       getOfflineLogger().warn({ message: 'Dropped dead-lettered outbox events past retention', context: { expired: expired.length, overflow: overflow.length } });
       await this.refresh();
     }
+
     return removed;
   }
 
@@ -914,15 +1034,18 @@ export class Outbox {
   async pruneForeign(holdMs: number = this.foreignHoldMs): Promise<number> {
     await this.init();
     const scope = this.options.getScope();
+
     if (!scope) return 0;
     const now = this.now();
     const rows = await this.db.select<MetaRow>(OUTBOX_TABLE, { columns: META_COLUMNS });
     const expired = rows.filter((row) => !isSameSession(rowScope(row), scope) && now - Number(row.createdAt) > holdMs);
     await this.dropRows(expired, 'foreign-expired');
+
     if (expired.length > 0) {
       getOfflineLogger().warn({ message: 'Dropped outbox events held too long for another session', context: { count: expired.length } });
       await this.refresh();
     }
+
     return expired.length;
   }
 
@@ -945,33 +1068,44 @@ export class Outbox {
 
   private async ownRow(id: string): Promise<MetaRow | null> {
     const scope = this.options.getScope();
+
     if (!scope) return null;
     const row = (await this.db.select<MetaRow>(OUTBOX_TABLE, { where: { id }, columns: META_COLUMNS }))[0];
+
     return row && isSameSession(rowScope(row), scope) ? row : null;
   }
 
   private async encode(serialized: string, isProtected: boolean): Promise<{ payload: string; payloadEncoding: string }> {
     const cipher = this.options.cipher ?? null;
+
     if (!cipher) {
       if (isProtected) throw new ProtectedPayloadError();
+
       return { payload: serialized, payloadEncoding: 'json' };
     }
+
     if (isProtected || (this.options.encryptPayloads ?? 'all') === 'all') {
       return { payload: await cipher.encrypt(serialized), payloadEncoding: `cipher:${cipher.id}` };
     }
+
     return { payload: serialized, payloadEncoding: 'json' };
   }
 
   private async loadEvent(id: string): Promise<OutboxEvent> {
     const row = (await this.db.select<OutboxRow>(OUTBOX_TABLE, { where: { id } }))[0];
+
     if (!row) throw new Error('Outbox event not found.');
     let json = row.payload;
+
     if (row.payloadEncoding !== 'json') {
       const cipher = this.options.cipher ?? null;
+
       if (!cipher || row.payloadEncoding !== `cipher:${cipher.id}`) throw new Error('No cipher for this payload.');
       json = await cipher.decrypt(row.payload);
     }
+
     const lastError = parseJson<OutboxError>(row.lastError);
+
     return {
       id: row.id,
       type: row.type,

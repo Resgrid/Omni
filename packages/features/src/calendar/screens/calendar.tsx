@@ -1,4 +1,5 @@
 import { type DataError, useCalendarStore } from '@resgrid/data';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import type { CalendarItemResultData } from '@resgrid/models';
 import { FlatList, Loading, RefreshControl, TabBar, type TabBarItem, Text, View, ZeroState } from '@resgrid/ui';
@@ -33,10 +34,8 @@ const keyExtractor = (item: CalendarItemResultData): string => item.CalendarItem
 export default function CalendarScreen({ initialTab = 'today' }: CalendarScreenProps) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<CalendarTab>(initialTab);
-  const [month, setMonth] = useState(() => {
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() + 1 };
-  });
+  const today = todayKey(useDepartmentTimeZone());
+  const [month, setMonth] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<CalendarItemResultData | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -49,26 +48,37 @@ export default function CalendarScreen({ initialTab = 'today' }: CalendarScreenP
   const isRangeLoading = useCalendarStore((state) => state.loading.range === true);
   const todayError = useCalendarStore((state) => state.errors.today ?? null);
   const upcomingError = useCalendarStore((state) => state.errors.upcoming ?? null);
+  const rangeError = useCalendarStore((state) => state.errors.range ?? null);
 
   const tabItems: TabBarItem<CalendarTab>[] = TABS.map(({ key, labelKey }) => ({ key, label: t(labelKey), testID: `calendar-tab-${key}` }));
 
-  const today = todayKey();
   // The range answer can include neighbours of a multi-day item; only what falls on today counts.
   const todayItems = useMemo(() => normalizeItems(todayRaw).filter((item) => isDateInRange(today, item)), [today, todayRaw]);
   const upcomingItems = useMemo(() => normalizeItems(upcomingRaw), [upcomingRaw]);
   const monthItems = useMemo(() => normalizeItems(rangeRaw), [rangeRaw]);
   const selectedDayItems = useMemo(() => (selectedDate ? itemsOnDate(monthItems, selectedDate) : []), [monthItems, selectedDate]);
 
-  const loadToday = useCallback((bypassCache = false) => {
-    const range: DateRange = todayRange();
-    return useCalendarStore.getState().fetchTodaysItems(range.start, range.end, { bypassCache });
-  }, []);
-  const loadUpcoming = useCallback((bypassCache = false) => {
-    const range = upcomingRange();
-    return useCalendarStore.getState().fetchUpcomingItems(range.start, range.end, { bypassCache });
-  }, []);
+  const loadToday = useCallback(
+    (bypassCache = false) => {
+      const range: DateRange = todayRange(today);
+
+      return useCalendarStore.getState().fetchTodaysItems(range.start, range.end, { bypassCache });
+    },
+    [today]
+  );
+
+  const loadUpcoming = useCallback(
+    (bypassCache = false) => {
+      const range = upcomingRange(today);
+
+      return useCalendarStore.getState().fetchUpcomingItems(range.start, range.end, { bypassCache });
+    },
+    [today]
+  );
+
   const loadMonth = useCallback((year: number, monthNumber: number, bypassCache = false) => {
     const range = monthRange(year, monthNumber);
+
     return useCalendarStore.getState().fetchItemsForDateRange(range.start, range.end, { bypassCache });
   }, []);
 
@@ -85,6 +95,7 @@ export default function CalendarScreen({ initialTab = 'today' }: CalendarScreenP
 
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
+
     try {
       if (tab === 'today') await loadToday(true);
       else if (tab === 'upcoming') await loadUpcoming(true);
@@ -97,6 +108,7 @@ export default function CalendarScreen({ initialTab = 'today' }: CalendarScreenP
   const handleAttendanceChanged = useCallback(() => {
     void loadToday(true);
     void loadUpcoming(true);
+
     if (tab === 'calendar') void loadMonth(month.year, month.month, true);
   }, [loadMonth, loadToday, loadUpcoming, month.month, month.year, tab]);
 
@@ -104,9 +116,11 @@ export default function CalendarScreen({ initialTab = 'today' }: CalendarScreenP
 
   const renderList = (items: CalendarItemResultData[], isLoading: boolean, error: DataError | null, emptyTitleKey: string, emptyDescriptionKey: string, loadingKey: string, testID: string) => {
     if (isLoading && !isRefreshing && items.length === 0) return <Loading text={t(loadingKey)} />;
+
     if (error && items.length === 0) {
       return <ZeroState heading={t('calendar.error.title')} description={t(error.messageKey)} isError onRetry={handleRefresh} retryTestID={`${testID}-retry`} testID={`${testID}-error`} />;
     }
+
     return (
       <FlatList
         data={items}
@@ -132,7 +146,10 @@ export default function CalendarScreen({ initialTab = 'today' }: CalendarScreenP
         {tab === 'calendar' ? (
           <View style={styles.flex}>
             <MonthCalendar items={monthItems} selectedDate={selectedDate} onSelectDate={setSelectedDate} onMonthChange={handleMonthChange} isLoading={isRangeLoading} />
-            {selectedDate ? (
+            {rangeError && !isRangeLoading && selectedDayItems.length === 0 ? (
+              // The month could not be read: a day without dots is unknown, not empty.
+              <ZeroState heading={t('calendar.error.title')} description={t(rangeError.messageKey)} isError onRetry={handleRefresh} viewClassName="p-4" testID="calendar-month-error" />
+            ) : selectedDate ? (
               isRangeLoading && selectedDayItems.length === 0 ? (
                 <Loading text={t('calendar.loading.date')} />
               ) : selectedDayItems.length === 0 ? (

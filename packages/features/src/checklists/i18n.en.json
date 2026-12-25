@@ -17,5 +17,6 @@
   "checklists.ui.startGuidance": "Choose a checklist, then what you are checking, to start it now.",
   "checklists.ui.tabDue": "Due",
   "checklists.ui.tabStart": "Start",
-  "checklists.unavailable": "Checklists are not available for your department."
+  "checklists.unavailable": "Checklists are not available for your department.",
+  "checklists.errors.number": "Enter a plain number, such as 12.5, without thousands separators."
 }

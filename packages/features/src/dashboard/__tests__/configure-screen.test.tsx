@@ -1,7 +1,7 @@
 import './test-setup';
 
-import { useCustomMapsStore, usePersonnelStore } from '@resgrid/data';
-import type { GroupResultData } from '@resgrid/models';
+import { useCustomMapsStore, useMapMarkersStore, usePersonnelStore } from '@resgrid/data';
+import type { GroupResultData, MapMakerInfoData } from '@resgrid/models';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
@@ -144,6 +144,33 @@ describe('ConfigureDashboardScreen', () => {
     await fireEvent.press(screen.getByTestId('setting-map-customMap-'));
     expect(useWidgetSettingsStore.getState().map).toMatchObject({ customMapId: '', viewMode: 'fitPins' });
     expect(screen.queryByTestId('setting-map-viewMode-customMap')).toBeNull();
+  });
+
+  it('switches hydrants, POIs, POI types and department layers off the board map, and keeps the choice', async () => {
+    const at = { Latitude: 39, Longitude: -105 };
+    // SAFETY: these pins carry every field the pin filters read; the rest of the DTO is not used here.
+    useMapMarkersStore.setState({
+      markers: [
+        { Id: 'h1', Type: 5, ...at },
+        { Id: 'o1', Type: 4, PoiTypeId: 9, PoiTypeName: 'Gates', ...at },
+      ] as MapMakerInfoData[],
+    });
+    useCustomMapsStore.setState({ activeLayers: [{ Id: 'county', Name: 'County hydrants', LayerSource: 'maplayer', Type: 0, Color: '#ff0000', IsSearchable: false, IsOnByDefault: true }] });
+    jest.mocked(useLocalSearchParams).mockReturnValue({ widget: 'map' });
+    await render(<ConfigureDashboardScreen />);
+    expect(screen.getByTestId('configure-map-layers')).toBeTruthy();
+    expect(screen.getByTestId('setting-map-layer-county').props.value).toBe(true);
+
+    await fireEvent(screen.getByTestId('setting-map-layer-county'), 'valueChange', false);
+    await fireEvent(screen.getByTestId('setting-map-showHydrants'), 'valueChange', false);
+    await fireEvent(screen.getByTestId('setting-map-poi:9'), 'valueChange', false);
+    expect(useWidgetSettingsStore.getState().map).toMatchObject({ layerToggles: { county: false }, showHydrants: false, showPois: true, hiddenPoiTypes: ['poi:9'] });
+    expect(screen.getByTestId('setting-map-layer-county').props.value).toBe(false);
+
+    await fireEvent(screen.getByTestId('setting-map-poi:9'), 'valueChange', true);
+    await fireEvent(screen.getByTestId('setting-map-showPois'), 'valueChange', false);
+    expect(useWidgetSettingsStore.getState().map).toMatchObject({ showPois: false, hiddenPoiTypes: [] });
+    expect(screen.queryByTestId('setting-map-poi:9')).toBeNull();
   });
 
   it('says when the department has no facility maps', async () => {

@@ -1,0 +1,571 @@
+{
+  "app": {
+    "open_menu": "Menu openen"
+  },
+  "audio_streams": {
+    "error_loading_stream": "Audiostream laden mislukt"
+  },
+  "bluetooth": {
+    "audio_active": "Audio actief",
+    "button_control_available": "Knopbediening beschikbaar",
+    "button_event": {
+      "double_press": "Dubbel {{button}}",
+      "long_press": "Lang {{button}}"
+    },
+    "button_event_applied": "Toegepast",
+    "buttons": {
+      "mute": "Dempen",
+      "ptt_start": "PTT start",
+      "ptt_stop": "PTT stop",
+      "unknown": "Onbekend",
+      "volume_down": "Volume -",
+      "volume_up": "Volume +"
+    },
+    "checking_status": "Bluetooth-status controleren...",
+    "connection_error": "Verbindingsfout",
+    "livekit_active": "LiveKit actief",
+    "powered_off_message": "Bluetooth is uitgeschakeld. Schakel Bluetooth in om audioapparaten te verbinden.",
+    "recent_button_events": "Recente knopgebeurtenissen",
+    "rssi_dbm": "{{rssi}} dBm",
+    "rssi_value": "RSSI: {{rssi}}dBm",
+    "start_scanning": "Scannen starten",
+    "stop_scan": "Scannen stoppen",
+    "unauthorized_message": "Bluetooth-toestemming geweigerd. Geef Bluetooth-toestemming in Instellingen."
+  },
+  "callImages": {
+    "capture_error": "Fout bij het maken van de foto. Probeer opnieuw.",
+    "permission_denied_settings": "Toestemming geweigerd. Sta toegang toe in de instellingen van uw toestel.",
+    "select_error": "Fout bij het selecteren van de afbeelding. Probeer opnieuw.",
+    "upload_success": "Afbeelding geüpload",
+    "url_label": "URL: {{url}}"
+  },
+  "callNotes": {
+    "addNoteError": "Notitie toevoegen mislukt. Probeer opnieuw."
+  },
+  "call_detail": {
+    "route_to_destination": "Route naar bestemming",
+    "tabs": {
+      "command": "Leiding"
+    }
+  },
+  "calls": {
+    "assigned_to_me": "Aan mij toegewezen",
+    "destination_load_error": "Bestemmings-POI's laden mislukt",
+    "destination_placeholder": "Bestemming selecteren",
+    "external_id": "Externe ID",
+    "only_calls_im_on": "Enkel mijn interventies",
+    "personnel": "Personen",
+    "protocols": "Protocollen",
+    "reference_id": "Referentie-ID",
+    "search_coordinates": "Coördinaten zoeken"
+  },
+  "chat": {
+    "attach": "Bijvoegen",
+    "back_to_chats": "Terug naar chats",
+    "new_conversation": "Nieuw gesprek"
+  },
+  "check_in": {
+    "confirm_check_in": "Veiligheidsmelding bevestigen",
+    "gps_coordinates": "GPS: {{latitude}}, {{longitude}}",
+    "offline_queued": "Veiligheidsmelding staat in wachtrij tot u online bent",
+    "progress": "{{elapsed}} / {{total}} min",
+    "timer_interval": "Elke {{minutes}} min",
+    "unknown_unit": "Onbekende eenheid"
+  },
+  "common": {
+    "active": "Actief",
+    "all": "Alle",
+    "deleting": "Verwijderen...",
+    "discard": "Negeren",
+    "navigation": "Navigatie",
+    "no_data_available": "Geen gegevens beschikbaar",
+    "success": "Gelukt",
+    "system": "Systeem"
+  },
+  "contacts": {
+    "descriptionLabel": "Beschrijving",
+    "errorTitle": "Fout",
+    "openAppError": "Kan de app voor {{action}} niet openen",
+    "openLinkFailed": "Link voor {{action}} openen mislukt:"
+  },
+  "home": {
+    "active_call": {
+      "select_call": "Selecteer een interventie om te volgen",
+      "set_active": "Als actieve interventie instellen",
+      "title": "Actieve interventie"
+    },
+    "error": {
+      "no_user_id": "Gebruikers-ID niet beschikbaar"
+    },
+    "sidebar": {
+      "audio": "Audio",
+      "ptt": "PTT"
+    },
+    "staffing": {
+      "confirm_staffing": "Beschikbaarheid bevestigen: {{staffing}}",
+      "missing_required_info": "Verplichte informatie ontbreekt",
+      "no_staffing_options": "Geen beschikbaarheidsopties beschikbaar",
+      "review_and_confirm": "Controleren en bevestigen",
+      "select_staffing_level": "Beschikbaarheidsniveau selecteren",
+      "select_staffing_level_description": "Kies uw huidige beschikbaarheid",
+      "selected_staffing": "Geselecteerde beschikbaarheid",
+      "set_staffing": "Personeelsbeschikbaarheid instellen",
+      "staffing_level": "Beschikbaarheidsniveau"
+    },
+    "stats": {
+      "open_calls": "Openstaande interventies",
+      "personnel_in_service": "Personeel in dienst",
+      "units_in_service": "Eenheden in dienst"
+    },
+    "status": {
+      "update_failed": "Status bijwerken mislukt",
+      "updated_successfully": "Status bijgewerkt"
+    },
+    "tabs": {
+      "dashboard": "Dashboard",
+      "map": "Kaart"
+    }
+  },
+  "incident_command": {
+    "empty_state": "Voor deze interventie is geen interventieleiding actief",
+    "percent_complete": "{{percent}}%",
+    "quantity": "{{fulfilled}}/{{requested}}"
+  },
+  "livekit": {
+    "connection_failed": "Kan niet deelnemen aan het spraakkanaal",
+    "double_click_action": "Actie bij dubbelklik",
+    "headset_button_ptt": "PTT met headsetknop",
+    "headset_monitoring_active": "Headsetbewaking actief",
+    "headset_monitoring_inactive": "Headsetbewaking inactief",
+    "headset_ptt_description": "Gebruik de knop van AirPods of Bluetooth-oortjes om te dempen of het dempen op te heffen",
+    "headset_ptt_disabled": "Headset-PTT uitgeschakeld",
+    "headset_ptt_enabled": "Headset-PTT ingeschakeld",
+    "long_press_action": "Actie bij lang indrukken",
+    "no_action": "Geen actie",
+    "play_pause_action": "Actie van de afspeel-/pauzeknop",
+    "ptt_mode": "PTT-modus",
+    "ptt_mode_disabled": "Uitgeschakeld",
+    "ptt_mode_push": "Push-To-Talk (ingedrukt houden om te spreken)",
+    "ptt_mode_toggle": "Wisselen (tik om dempen aan/uit te zetten)",
+    "sound_feedback": "Geluidsfeedback",
+    "tap_to_toggle_mute": "Tik op de headsetknop om dempen aan/uit te zetten",
+    "toggle_mute": "Dempen aan/uit"
+  },
+  "location": {
+    "tracking_notification_body": "Uw locatie wordt met uw organisatie gedeeld."
+  },
+  "login": {
+    "select_language": "Taal",
+    "sso": {
+      "back": "Terug",
+      "department_code_label": "Organisatiecode",
+      "department_code_placeholder": "Voer de organisatiecode in",
+      "department_code_required": "Organisatiecode is verplicht",
+      "department_description": "Voer uw organisatiecode in om aan te melden",
+      "department_not_found": "Organisatie niet gevonden. Controleer de code en probeer opnieuw.",
+      "login_with_sso_button": "Aanmelden met SSO",
+      "page_title": "Aanmelden met SSO",
+      "user_description": "Voer uw Resgrid-gebruikersnaam of e-mailadres in om aan te melden met SSO"
+    }
+  },
+  "map": {
+    "openSideMenu": "Zijmenu openen",
+    "tabs": {
+      "map": "Kaart",
+      "pois": "POI's"
+    }
+  },
+  "maps": {
+    "contact_administrator": "Neem contact op met uw beheerder om de kaartdiensten te configureren.",
+    "failed_to_load": "Kaart laden mislukt. Controleer uw internetverbinding.",
+    "legend": {
+      "open": "Kaartlegende openen",
+      "statuses": "Statussen"
+    },
+    "mapbox_not_configured": "Mapbox is niet geconfigureerd. Neem contact op met uw beheerder."
+  },
+  "messages": {
+    "all_messages": "Alle berichten",
+    "attending": "Aanwezig",
+    "calendar_rsvp": "Agenda-RSVP",
+    "compose": "Opstellen",
+    "compose_new_message": "Nieuw bericht",
+    "date_unknown": "Datum onbekend",
+    "delete_confirmation_message": "Weet u zeker dat u {{count}} bericht(en) wilt verwijderen?",
+    "delete_confirmation_title": "Berichten verwijderen",
+    "delete_single_confirmation_message": "Weet u zeker dat u dit bericht wilt verwijderen?",
+    "enter_expiration_date": "Voer de vervaldatum in",
+    "enter_message_body": "Voer uw bericht in",
+    "enter_note": "Voer een optionele notitie in",
+    "enter_response": "Voer uw antwoord in",
+    "enter_subject": "Voer het onderwerp in",
+    "error": "Fout",
+    "expiration_date_format": "Formaat: JJJJ-MM-DD UU:MM",
+    "expiration_date_optional": "Vervaldatum (optioneel)",
+    "expired": "Verlopen",
+    "expires_on": "Vervalt op",
+    "from": "Van",
+    "inbox": "Postvak IN",
+    "message_body": "Berichttekst",
+    "message_content": "Inhoud bericht",
+    "message_type": "Berichttype",
+    "no_content": "Geen inhoud",
+    "no_messages": "Geen berichten gevonden",
+    "no_messages_description": "Verzend uw eerste bericht om te beginnen",
+    "no_subject": "Geen onderwerp",
+    "not_attending": "Niet aanwezig",
+    "note_optional": "Notitie (optioneel)",
+    "people": "Personen",
+    "recipients": "Ontvangers",
+    "recipients_count": "{{count}} ontvangers",
+    "recipients_count_one": "{{count}} ontvanger",
+    "recipients_selected": "{{count}} ontvangers geselecteerd",
+    "recipients_selected_one": "{{count}} ontvanger geselecteerd",
+    "respond_failed": "Beantwoorden van bericht mislukt",
+    "respond_to_message": "Bericht beantwoorden",
+    "responded": "Beantwoord",
+    "responded_on": "Beantwoord op",
+    "responding": "Antwoorden...",
+    "response": "Antwoord",
+    "response_required": "Antwoord is verplicht",
+    "search_placeholder": "Berichten zoeken...",
+    "select_all": "Alles selecteren",
+    "select_message": "Bericht selecteren",
+    "select_message_type": "Berichttype selecteren",
+    "select_recipients": "Ontvangers selecteren",
+    "selected_count": "{{count}} geselecteerd",
+    "send": "Verzenden",
+    "send_first_message": "Eerste bericht verzenden",
+    "send_response": "Antwoord verzenden",
+    "sending": "Verzenden...",
+    "sent": "Verzonden",
+    "showing_count": "{{count}} berichten weergegeven",
+    "subject": "Onderwerp",
+    "title": "Berichten",
+    "types": {
+      "alert": "Alarm",
+      "calendar_rsvp": "Agenda-RSVP",
+      "message": "Bericht",
+      "poll": "Peiling"
+    },
+    "validation": {
+      "body_required": "Berichttekst is verplicht",
+      "recipients_required": "Minstens één ontvanger is verplicht",
+      "subject_required": "Onderwerp is verplicht"
+    }
+  },
+  "notifications": {
+    "additionalInformation": "Bijkomende informatie",
+    "bulkDeleteError": "Meldingen verwijderen mislukt",
+    "bulkDeleteSuccess": "{{count}} notificatie{{count, plural, one {} other {s}}} verwijderd",
+    "confirmDelete": {
+      "message": "Weet u zeker dat u {{count}} notificatie{{count, plural, one {} other {s}}} wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
+      "title": "Verwijderen bevestigen"
+    },
+    "deleteError": "Melding verwijderen mislukt",
+    "deleteSuccess": "Melding verwijderd",
+    "deselectAll": "Alles deselecteren",
+    "loadError": "Kan de meldingen niet laden",
+    "notAvailable": "N/A",
+    "selectAll": "Alles selecteren",
+    "selectedCount": "{{count}} geselecteerd",
+    "viewCall": "Interventie bekijken",
+    "viewChat": "Chat bekijken",
+    "viewMessage": "Bericht bekijken",
+    "viewReference": "{{referenceType}} bekijken",
+    "viewWorkOrder": "Werkorder bekijken"
+  },
+  "onboarding": {
+    "get_started": "Aan de slag",
+    "slides": {
+      "calls": {
+        "description": "Bekijk vlot de interventie-informatie en werk samen met uw teamleden voor een efficiënte noodhulpverlening",
+        "title": "Werken met interventies"
+      },
+      "notifications": {
+        "description": "Ontvang meteen waarschuwingen bij noodgevallen en belangrijke updates van uw organisatie",
+        "title": "Onmiddellijke meldingen"
+      },
+      "responder": {
+        "description": "Beheer uw status en beschikbaarheid en werk in realtime samen met uw organisatie",
+        "title": "{{appName}}"
+      }
+    }
+  },
+  "personnel": {
+    "contactInformation": "Contactgegevens",
+    "currentStatus": "Huidige status",
+    "emptyDescription": "Geen personeel dat aan uw zoekcriteria voldoet of geen personeelsgegevens beschikbaar.",
+    "filter": {
+      "description": "Selecteer filters om de personeelslijst te verfijnen. Wijzigingen worden automatisch toegepast.",
+      "empty": "Geen filteropties beschikbaar",
+      "emptyDescription": "Filteropties verschijnen hier wanneer ze beschikbaar zijn.",
+      "title": "Personeel filteren"
+    },
+    "id": "ID"
+  },
+  "pois": {
+    "address_label": "Adres",
+    "coordinates_label": "Coördinaten",
+    "destination_enabled": "Bestemming ingeschakeld",
+    "empty_title": "Geen POI's gevonden",
+    "filter_all_types": "Alle types",
+    "filter_label": "Filteren",
+    "filter_sort_title": "Filteren en sorteren",
+    "invalid_description": "Er is een POI-id nodig om POI-details te bekijken.",
+    "invalid_title": "Ongeldige POI",
+    "list_description": "Blader door de POI's van de organisatie, filter op type en spring terug naar de kaart.",
+    "load_error_title": "POI kan niet worden geladen",
+    "note_label": "Notitie",
+    "reset_filters": "Resetten",
+    "results_count_one": "{{count}} POI",
+    "results_count": "{{count}} POI's",
+    "search_placeholder": "POI's zoeken...",
+    "set_status_destination": "Statusbestemming instellen",
+    "sort_label": "Sorteren",
+    "sort_name": "Naam",
+    "sort_type": "Type",
+    "type_label": "Type",
+    "view_details": "Details bekijken",
+    "view_on_map": "Op kaart bekijken",
+    "view_on_map_hint": "Houd de kaart open om uw locatie en de geselecteerde POI samen te zien."
+  },
+  "settings": {
+    "logout_confirm_cancel": "Annuleren",
+    "logout_confirm_yes": "Ja, afmelden",
+    "notifications_badge_overflow": "99+",
+    "notifications_button": "Meldingen"
+  },
+  "tabs": {
+    "units": "Eenheden",
+    "weatherAlerts": "Weerwaarschuwingen"
+  },
+  "units": {
+    "coordinates": "Coördinaten",
+    "emptyDescription": "Er zijn geen eenheden beschikbaar in uw organisatie",
+    "features": "Kenmerken",
+    "fourWheelDrive": "4WD",
+    "lastUpdate": "Laatst bijgewerkt",
+    "location": "Locatie",
+    "maps_error": "Kaarten kunnen niet worden geopend",
+    "notes": "Notities",
+    "plateNumber": "Nummerplaat",
+    "specialPermit": "Speciale vergunning",
+    "tapToOpenMaps": "Tik om in Kaarten te openen",
+    "vehicleInfo": "Voertuiginformatie"
+  },
+  "video_feeds": {
+    "delete_confirm": "Weet u zeker dat u deze videofeed wilt verwijderen?",
+    "form_description": "Beschrijving",
+    "form_feed_format": "Formaat feed",
+    "form_feed_type": "Type feed",
+    "form_name": "Naam",
+    "form_sort_order": "Sorteervolgorde",
+    "form_status": "Status",
+    "form_url": "URL",
+    "format_youtube": "YouTube",
+    "type_satellite": "Satellietfeed",
+    "type_webcam": "Webcam",
+    "unsupported_format": "Dit formaat kan niet in de app worden afgespeeld. Kopieer de URL om die in een externe speler te openen."
+  },
+  "weather_alerts": {
+    "banner": {
+      "moreAlerts": "+{{count}} meer"
+    },
+    "category": {
+      "CBRNE": "CBRNE",
+      "Env": "Milieu",
+      "Fire": "Brand",
+      "Geo": "Geologisch",
+      "Health": "Gezondheid",
+      "Infra": "Infrastructuur",
+      "Met": "Meteorologisch",
+      "Other": "Overige",
+      "Transport": "Transport"
+    },
+    "certainty": {
+      "Likely": "Waarschijnlijk",
+      "Observed": "Waargenomen",
+      "Possible": "Mogelijk",
+      "Unknown": "Onbekend",
+      "Unlikely": "Onwaarschijnlijk",
+      "label": "Zekerheid"
+    },
+    "detail": {
+      "load_error": "Waarschuwing niet beschikbaar",
+      "load_error_description": "Deze weerwaarschuwing kon niet worden geladen. Ze is mogelijk verlopen of het verzoek is mislukt.",
+      "metadata": "Details",
+      "status": "Status"
+    },
+    "severity": {
+      "Extreme": "Extreem",
+      "Minor": "Gering",
+      "Moderate": "Matig",
+      "Severe": "Ernstig",
+      "Unknown": "Onbekend"
+    },
+    "status": {
+      "Active": "Actief",
+      "Actual": "Werkelijk",
+      "Cancelled": "Geannuleerd",
+      "Draft": "Concept",
+      "Exercise": "Oefening",
+      "Expired": "Verlopen",
+      "System": "Systeem",
+      "Test": "Test",
+      "Updated": "Bijgewerkt"
+    },
+    "urgency": {
+      "Expected": "Verwacht",
+      "Future": "Toekomstig",
+      "Immediate": "Onmiddellijk",
+      "Past": "Voorbij",
+      "Unknown": "Onbekend",
+      "label": "Urgentie"
+    }
+  },
+  "welcome": "Welkom bij {{appName}}",
+  "workOrders": {
+    "accept": "Toewijzing aanvaarden",
+    "activity": "Activiteit",
+    "activityType": {
+      "0": "Aangemaakt",
+      "1": "Bijgewerkt",
+      "2": "Status gewijzigd",
+      "3": "Toegewezen",
+      "4": "Toewijzing aanvaard",
+      "5": "Opmerking",
+      "6": "Uren geregistreerd",
+      "7": "Onderdeel toegevoegd",
+      "8": "Onderdeel geschrapt",
+      "9": "Bestand toegevoegd",
+      "10": "Bestand verwijderd",
+      "11": "Veiligheidsblokkering",
+      "12": "Veiligheidsblokkering opgeheven",
+      "13": "Uitgesteld",
+      "14": "Geëscaleerd"
+    },
+    "addComment": "Opmerking toevoegen",
+    "allMine": "Alles wat ik kan zien",
+    "assetIs": "Materieel: {{name}}",
+    "assignedToMe": "Aan mij toegewezen",
+    "back": "Terug",
+    "cannotReport": "Uw organisatie kan momenteel geen nieuwe werkorders aannemen.",
+    "choosePhoto": "Foto kiezen",
+    "clearFilters": "Filters wissen",
+    "commentHint": "Een opmerking toevoegen",
+    "due": "Uiterlijk {{date}}",
+    "errors": {
+      "AcceptAssignmentFirst": "Aanvaard eerst de toewijzing.",
+      "Conflict": "Iemand anders heeft deze werkorder gewijzigd. Controleer ze en probeer het opnieuw.",
+      "IndependentVerificationRequired": "Iemand anders dan de persoon die het werk heeft uitgevoerd, moet ze afsluiten.",
+      "InvalidFile": "Alleen JPEG-, PNG- of PDF-bestanden tot 10 MB kunnen worden toegevoegd.",
+      "PartBalanceOutstanding": "Er moeten nog onderdelen worden uitgegeven, teruggebracht of door een getuige bevestigd.",
+      "ReadinessProRequired": "Hiervoor heeft uw organisatie Readiness Pro nodig.",
+      "RevisionConflict": "Iemand anders heeft deze werkorder gewijzigd. Controleer ze en probeer het opnieuw.",
+      "SafetyRequirements": "De veiligheidsprocedure, de vergunning, de isolatie en het gekwalificeerde personeel moeten eerst worden geregistreerd.",
+      "ScanRequired": "Het bestand wordt nog gescand. Probeer het straks opnieuw.",
+      "SpendingApprovalRequired": "Voor deze stap is goedkeuring van de uitgave nodig.",
+      "TasksIncomplete": "Bevestig dat alle stappen zijn voltooid.",
+      "denied": "U hebt geen toegang tot deze werkorder.",
+      "locked": "Ontgrendel de beschermde gegevens om door te gaan.",
+      "photo_denied": "Geef toegang tot de camera of foto's om een foto toe te voegen.",
+      "readiness_required": "Hiervoor heeft uw organisatie Readiness Pro nodig.",
+      "retry": "Kan de server niet bereiken. Probeer het opnieuw."
+    },
+    "files": "Foto's en bestanden",
+    "filterStatus": "Status",
+    "filterTitle": "Werkorders filteren",
+    "form": {
+      "asset": "Materieel",
+      "description": "Details",
+      "descriptionHint": "Wat er gebeurd is, wat u zag, alles wat de mecanicien moet weten",
+      "group": "Post",
+      "location": "Locatie",
+      "locationHint": "Waar precies (standplaats, compartiment, lokaal)",
+      "none": "Geen",
+      "photosAfter": "U kunt foto's toevoegen zodra de melding is opgeslagen.",
+      "priority": "Prioriteit",
+      "safetyCritical": "Veiligheidskritiek",
+      "submit": "Rapport indienen",
+      "title": "Titel",
+      "titleHint": "Wat er mis is, in enkele woorden",
+      "type": "Soort werk",
+      "unit": "Voertuig"
+    },
+    "groupIs": "Post: {{name}}",
+    "hours": "Uren",
+    "hoursInvalid": "Voer uren in tussen 0 en 24.",
+    "hoursLogged": "{{hours}} u geregistreerd",
+    "hoursNote": "Wat er is gedaan",
+    "locationIs": "Locatie: {{location}}",
+    "logHours": "Uren registreren",
+    "more": "Meer laden",
+    "noMatches": "Geen werkorders komen overeen met uw zoekopdracht of filters.",
+    "none": "Geen werkorders.",
+    "noneAssigned": "Er is niets aan u toegewezen.",
+    "photoAdded": "Foto toegevoegd.",
+    "priority": {
+      "0": "Laag",
+      "1": "Normaal",
+      "2": "Hoog",
+      "3": "Dringend"
+    },
+    "readOnly": "U kunt werkorders bekijken; om ze te melden en bij te werken is {{product}} nodig.",
+    "report": "Een probleem melden",
+    "resolutionIs": "Oplossing: {{text}}",
+    "safety": "Veiligheidskritiek of gevaarlijk werk",
+    "saveHours": "Uren opslaan",
+    "search": "Zoeken op titel of nummer",
+    "searchMore": "Alleen geladen werkorders worden doorzocht. Laad er meer om oudere te doorzoeken.",
+    "showing": "{{shown}} van {{total}} geladen getoond",
+    "status": {
+      "0": "Aangevraagd",
+      "1": "Aanvaard",
+      "2": "Toegewezen",
+      "3": "Bezig",
+      "4": "In wacht",
+      "5": "Voltooid",
+      "6": "Gesloten",
+      "7": "Afgekeurd",
+      "8": "Dubbel",
+      "9": "Geannuleerd"
+    },
+    "statusGroup": {
+      "all": "Alle",
+      "finished": "Voltooid",
+      "open": "Open"
+    },
+    "steps": "Stappen",
+    "takePhoto": "Foto nemen",
+    "title": "Werkorders",
+    "transition": {
+      "apply": "Status bijwerken",
+      "cause": "Oorzaak",
+      "confirmTasks": "Alle stappen zijn voltooid",
+      "duplicateOf": "Nummer van de werkorder waarvan dit een duplicaat is",
+      "missing": {
+        "cause": "Voer de oorzaak in.",
+        "confirmTasks": "Bevestig dat de stappen zijn voltooid.",
+        "duplicateOf": "Voer de werkorder in waarvan dit een duplicaat is.",
+        "reason": "Voer een reden in.",
+        "resolution": "Beschrijf wat er is gedaan.",
+        "verification": "Beschrijf hoe het is geverifieerd."
+      },
+      "pick": "Kies de nieuwe status",
+      "reason": "Reden",
+      "resolution": "Wat er is gedaan om het op te lossen",
+      "title": "Status wijzigen",
+      "verification": "Hoe het is geverifieerd"
+    },
+    "type": {
+      "0": "Herstelling",
+      "1": "Preventief",
+      "2": "Inspectie",
+      "3": "Faciliteit",
+      "4": "Overige"
+    },
+    "unitIs": "Voertuig: {{name}}",
+    "viewPhoto": "Foto {{name}} bekijken"
+  }
+}

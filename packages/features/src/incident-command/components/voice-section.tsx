@@ -1,7 +1,7 @@
 import { useCommandSupportStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { IncidentVoiceChannel } from '@resgrid/models';
-import { Button, ButtonText, HStack, Text, useToast, VStack } from '@resgrid/ui';
+import { Button, ButtonText, HStack, Text, useThemeColors, useToast, VStack } from '@resgrid/ui';
 import { useLiveKitStore, usePtt, useVoiceChannels } from '@resgrid/voice';
 import { Mic, Plus, Radio, XCircle } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -25,6 +25,7 @@ export interface VoiceSectionProps {
  * the variant has no PTT or the department has no voice.
  */
 export const VoiceSection: React.FC<VoiceSectionProps> = ({ callId, canManage, testID = 'command-voice' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const toast = useToast();
   const { channels: rooms, isVoiceEnabled, refresh } = useVoiceChannels();
@@ -48,16 +49,21 @@ export const VoiceSection: React.FC<VoiceSectionProps> = ({ callId, canManage, t
   const join = useCallback(
     async (channel: IncidentVoiceChannel) => {
       let room = rooms.find((candidate) => candidate.Id === channel.DepartmentVoiceChannelId);
+
       if (!room) {
         // New incident channels reach the voice settings (and their LiveKit tokens) on the next read.
         await refresh();
         room = useLiveKitStore.getState().availableRooms.find((candidate) => candidate.Id === channel.DepartmentVoiceChannelId);
       }
+
       if (!room) {
         toast.error(t('incident_command.voice_join_failed'));
+
         return;
       }
+
       const result = await ptt.connect(room);
+
       if (!result.ok) toast.error(t('incident_command.voice_join_failed'));
     },
     [ptt, refresh, rooms, t, toast]
@@ -66,7 +72,9 @@ export const VoiceSection: React.FC<VoiceSectionProps> = ({ callId, canManage, t
   const create = useCallback(
     async (channelName: string) => {
       const trimmed = channelName.trim();
+
       if (!trimmed) return;
+
       try {
         await useCommandSupportStore.getState().createVoiceChannel(callId, trimmed);
         setName('');
@@ -117,6 +125,7 @@ export const VoiceSection: React.FC<VoiceSectionProps> = ({ callId, canManage, t
         <VStack space="xs">
           {incidentChannels.map((channel) => {
             const isConnected = ptt.isConnected && ptt.currentChannel?.Id === channel.DepartmentVoiceChannelId;
+
             return (
               <HStack key={channel.DepartmentVoiceChannelId} className="items-center justify-between rounded-lg bg-background-50 p-2" space="sm" testID={`${testID}-channel-${channel.DepartmentVoiceChannelId}`}>
                 <Text className="min-w-0 flex-1 font-medium text-typography-900">{channel.Name}</Text>
@@ -132,7 +141,7 @@ export const VoiceSection: React.FC<VoiceSectionProps> = ({ callId, canManage, t
                       testID={`${testID}-ptt`}
                     >
                       <View>
-                        <Mic size={16} color="#ffffff" />
+                        <Mic size={16} color={colors.textInverse} />
                       </View>
                     </Button>
                     <BoardButton label={t('incident_command.voice_leave')} onPress={() => void ptt.disconnect()} testID={`${testID}-leave`} />

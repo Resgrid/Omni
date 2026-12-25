@@ -1,4 +1,4 @@
-import { Pressable, Text } from '@resgrid/ui';
+import { CHIP_HIT_SLOP, Pressable, Text } from '@resgrid/ui';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -26,6 +26,7 @@ export function ChoiceChips<V extends string | number>({ choices, selected, onSe
     <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel} testID={testID}>
       {choices.map((choice) => {
         const isSelected = choice.value === selected;
+
         return (
           <Pressable
             key={String(choice.value)}
@@ -34,6 +35,7 @@ export function ChoiceChips<V extends string | number>({ choices, selected, onSe
             accessibilityState={{ checked: isSelected }}
             accessibilityLabel={choice.label}
             testID={`${testID}-${String(choice.value)}`}
+            hitSlop={CHIP_HIT_SLOP}
             className={`mb-2 mr-2 flex-row items-center rounded-full border px-3 py-1.5 ${isSelected ? 'border-primary-600 bg-primary-100' : 'border-outline-300 bg-background-0'}`}
           >
             {choice.color ? <View style={StyleSheet.flatten([styles.swatch, { backgroundColor: choice.color }])} /> : null}

@@ -8,14 +8,14 @@ import { useTranslation } from '@resgrid/i18n';
 import { TrafficLayer, useMapTraffic } from '@resgrid/maps';
 import { type NavigationDestination, type NavigationErrorCode, NavigationSessionView, SIMULATION_SPEEDS_MPS, unitsForLocale, useNavigationStore } from '@resgrid/navigation';
 import { Button, ButtonText, Loading, ScreenHeader, Text, useToast, View, VStack, ZeroState } from '@resgrid/ui';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { Navigation } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { CallArrivalPanel, PointArrivalPanel, StopArrivalPanel } from '../components/arrival-panels';
 import { useInAppNavigationAvailable } from '../hooks/use-in-app-navigation';
-import { type NavigationRequest, readNavigationParams, takePointNavigationRequest } from '../routes';
+import { type NavigationRequest, type PointNavigationRequest, readNavigationParams, takePointNavigationRequest } from '../routes';
 
 export interface NavigationScreenProps {
   /**
@@ -53,6 +53,8 @@ interface RouteFacts {
   startReached: boolean;
 }
 
+const toPointDestination = ({ latitude, longitude, name }: PointNavigationRequest): NavigationDestination => ({ kind: 'point', latitude, longitude, name });
+
 const toDestination = (request: NavigationRequest, callName: string | null, route: RouteFacts): NavigationDestination | null => {
   if (!request) return null;
 
@@ -60,7 +62,7 @@ const toDestination = (request: NavigationRequest, callName: string | null, rout
 
   if (request.kind === 'route') return { kind: 'route', routeInstanceId: request.routeInstanceId, name: route.name, startReached: route.startReached };
 
-  return { kind: 'point', latitude: request.point.latitude, longitude: request.point.longitude, name: request.point.name };
+  return toPointDestination(request.point);
 };
 
 const deviceUnits = () => {
@@ -88,14 +90,21 @@ export default function NavigationScreen({ simulationSpeedMps: simulationProp = 
   const simulateParam = Array.isArray(params.simulate) ? params.simulate[0] : params.simulate;
   const simulationSpeedMps = simulationProp ?? (isDevelopmentBuild() && simulateParam === '1' ? SIMULATION_SPEEDS_MPS[1] : null);
 
-  const [request] = useState<NavigationRequest>(() => {
-    const fromUrl = readNavigationParams(params);
+  // Unit keeps this screen mounted (guidance goes on behind other screens), so each visit reads what it is opened for: the
+  // URL, or a point handed over in memory. Coming back without a new one keeps the point being driven to.
+  const isFocused = useIsFocused();
+  const { callId: callParam, instanceId: instanceParam } = params;
+  const fromUrl = useMemo(() => readNavigationParams({ callId: callParam, instanceId: instanceParam }), [callParam, instanceParam]);
+  const [point, setPoint] = useState(() => (fromUrl ? null : takePointNavigationRequest()));
 
-    if (fromUrl) return fromUrl;
-    const point = takePointNavigationRequest();
+  useEffect(() => {
+    if (!isFocused || fromUrl) return;
+    const next = takePointNavigationRequest();
 
-    return point ? { kind: 'point', point } : null;
-  });
+    if (next) setPoint(next);
+  }, [fromUrl, isFocused]);
+
+  const request = useMemo<NavigationRequest>(() => fromUrl ?? (point ? { kind: 'point', point } : null), [fromUrl, point]);
 
   const call = useCallsStore((state) => (request?.kind === 'call' ? state.calls.find((item) => Number(item.CallId) === request.callId) : undefined));
   // The name goes into the navigation notification: a withheld or missing one leaves it out ("Navigating").
@@ -108,9 +117,17 @@ export default function NavigationScreen({ simulationSpeedMps: simulationProp = 
   const status = useNavigationStore((state) => state.status);
   const error = useNavigationStore((state) => state.error);
   const sessionDestination = useNavigationStore((state) => state.destination);
+  const isPointUnderWay = point !== null && sameDestination(sessionDestination, toPointDestination(point));
+
+  // Guidance to the point ended, or a call or route took over: this mounted screen must not start it again on a later visit.
+  useEffect(() => {
+    if (point && (fromUrl || (!isFocused && !isPointUnderWay))) setPoint(null);
+  }, [fromUrl, isFocused, isPointUnderWay, point]);
+
   const unitId = activeUnitId !== null && Number.isInteger(Number(activeUnitId)) && Number(activeUnitId) > 0 ? Number(activeUnitId) : null;
   const units = useMemo(deviceUnits, []);
-  const started = useRef(false);
+  /** The request this visit has dealt with (null while another screen is in front). */
+  const startedFor = useRef<NavigationRequest>(null);
 
   const start = useCallback(() => {
     if (!destination) return;
@@ -118,8 +135,14 @@ export default function NavigationScreen({ simulationSpeedMps: simulationProp = 
   }, [destination, simulationSpeedMps, unitId]);
 
   useEffect(() => {
-    if (started.current || !available || !destination) return;
-    started.current = true;
+    if (!isFocused) {
+      startedFor.current = null;
+
+      return;
+    }
+
+    if (!available || !destination || startedFor.current === request) return;
+    startedFor.current = request;
     const current = useNavigationStore.getState();
 
     // Coming back to a session already under way (e.g. from the stop screen) keeps it.
@@ -127,7 +150,7 @@ export default function NavigationScreen({ simulationSpeedMps: simulationProp = 
 
     if (current.status !== 'idle') current.stop();
     start();
-  }, [available, destination, start]);
+  }, [available, destination, isFocused, request, start]);
 
   const leave = useCallback(() => {
     if (router.canGoBack()) router.back();

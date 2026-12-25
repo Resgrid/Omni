@@ -1,10 +1,12 @@
 import { useShiftBoardStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { formatRosterDay, formatRosterWindow, ShiftsWorkspaceGate } from '@resgrid/features/shift-roster';
+import { shiftRoutes } from '@resgrid/features/shifts/routes';
 import { useTranslation } from '@resgrid/i18n';
 import type { ShiftBoardData, ShiftBoardDay, ShiftBoardShift } from '@resgrid/models';
-import { HStack, Input, InputField, Loading, Pressable, RefreshControl, ScreenHeader, Text, useFormFactor, usePullToRefresh, View, VStack, ZeroState } from '@resgrid/ui';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { HStack, Loading, Pressable, RefreshControl, ScreenHeader, SearchInput, Text, useFormFactor, usePullToRefresh, View, VStack, ZeroState } from '@resgrid/ui';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { CalendarClock } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
@@ -45,9 +47,7 @@ const PoolPanel: React.FC<PoolPanelProps> = ({ board, day, onPick }) => {
       <Text className="text-base font-semibold text-typography-900" accessibilityRole="header">
         {t('shift_board.pool_title')}
       </Text>
-      <Input className="min-h-[44px]">
-        <InputField value={query} onChangeText={setQuery} placeholder={t('shift_board.search_pool')} accessibilityLabel={t('shift_board.search_pool')} testID="shift-day-board-pool-panel-search" />
-      </Input>
+      <SearchInput className="min-h-[44px]" value={query} onChangeText={setQuery} placeholder={t('shift_board.search_pool')} testID="shift-day-board-pool-panel-search" />
       {candidates.length === 0 ? (
         <Text size="sm" className="text-typography-500">
           {t('shift_board.pool_empty')}
@@ -155,7 +155,6 @@ const BoardBody: React.FC<BoardBodyProps> = ({ board, day, shift, online, onInte
 
 function BoardContent({ id }: { id: string }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const board = useShiftBoardStore((state) => state.daysById[id] ?? null);
   const missing = useShiftBoardStore((state) => state.missingDayIds[id] === true);
   const loading = useShiftBoardStore((state) => state.loading.day === true);
@@ -181,7 +180,7 @@ function BoardContent({ id }: { id: string }) {
 
   return (
     <View style={styles.fill} className="bg-background-0" testID="shift-day-board-screen">
-      <ScreenHeader title={title} onBack={() => router.back()} testID="shift-day-board-header" />
+      <ScreenHeader title={title} onBack={() => goBackOr(shiftRoutes.list())} testID="shift-day-board-header" />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}>
         {board && day ? (
           <BoardBody board={board} day={day} shift={shift} online={online} onIntent={setIntent} onRetry={load} />
@@ -211,7 +210,6 @@ export interface ShiftDayBoardScreenProps {
  */
 export default function ShiftDayBoardScreen({ shiftDayId }: ShiftDayBoardScreenProps) {
   const { t } = useTranslation();
-  const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = shiftDayId !== undefined ? readShiftDayBoardParam(shiftDayId) : readShiftDayBoardParam(params.id);
 
@@ -221,7 +219,7 @@ export default function ShiftDayBoardScreen({ shiftDayId }: ShiftDayBoardScreenP
         <BoardContent id={id} />
       ) : (
         <View style={styles.fill} className="bg-background-0">
-          <ScreenHeader title={t('shift_board.title')} onBack={() => router.back()} />
+          <ScreenHeader title={t('shift_board.title')} onBack={() => goBackOr(shiftRoutes.list())} />
           <ZeroState isError icon={CalendarClock} heading={t('shift_board.not_found')} testID="shift-day-board-invalid" />
         </View>
       )}

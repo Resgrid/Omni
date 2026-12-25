@@ -1,6 +1,9 @@
 // Enhanced AI destination advice (AiDestinations, M0323); the rest of the domains follow alphabetically across this break.
 export * from './ai-destinations';
 
+// Department announcements (Announcements, M0511); the domains stay alphabetical across this break.
+export * from './announcements';
+
 // Sign-in discovery and the domains after it.
 export * from './auth-discovery';
 

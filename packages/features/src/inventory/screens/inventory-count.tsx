@@ -55,6 +55,7 @@ export default function InventoryCountScreen({ countId: countIdProp }: Inventory
       .finally(() => {
         if (active) setSettled(true);
       });
+
     return () => {
       active = false;
     };
@@ -63,12 +64,14 @@ export default function InventoryCountScreen({ countId: countIdProp }: Inventory
   const lines = useMemo(() => detail?.Lines ?? [], [detail?.Lines]);
   const unitLocations = useMemo(() => access?.UnitLocations ?? [], [access?.UnitLocations]);
   const names = useMemo(() => locationNames(unitLocations, t('inventory.unnamedLocation')), [t, unitLocations]);
+
   const grouped = useMemo(() => {
     const order = orderLocations(unitLocations).map((location) => location.Id);
     const groups: Record<string, InventoryCountLine[]> = {};
     lines.forEach((line) => (groups[line.LocationId] ??= []).push(line));
     Object.values(groups).forEach((rows) => rows.sort((a, b) => (contentOf(a.Content).ItemName ?? '').localeCompare(contentOf(b.Content).ItemName ?? '')));
     const rank = (id: string) => (order.indexOf(id) === -1 ? Number.MAX_SAFE_INTEGER : order.indexOf(id));
+
     return Object.entries(groups).sort(([a], [b]) => rank(a) - rank(b));
   }, [lines, unitLocations]);
 
@@ -81,6 +84,7 @@ export default function InventoryCountScreen({ countId: countIdProp }: Inventory
 
   const locationLabel = (locationId: string): string => {
     const location = unitLocations.find((candidate) => candidate.Id === locationId);
+
     return location?.IsRoot ? unitName || names[locationId] : (names[locationId] ?? t('inventory.unnamedLocation'));
   };
 
@@ -94,10 +98,13 @@ export default function InventoryCountScreen({ countId: countIdProp }: Inventory
   /** Queues the entered values (offline-capable); the newest save replaces an older queued one for this count. */
   const save = async (): Promise<'sent' | 'queued' | 'rejected' | 'nothing'> => {
     const current = countId ? useInventoryStore.getState().countsById[countId] : undefined;
+
     if (!countId || !current) return 'nothing';
     const lineSet = pendingObservations(current.Lines, useInventoryStore.getState().observedByCount[countId] ?? {});
+
     if (lineSet.length === 0) return 'nothing';
     const result = await useInventoryStore.getState().saveCount(countId, { CountId: countId, Revision: current.Count.Revision, Lines: lineSet.slice(0, SAVE_COUNT_MAX_LINES) });
+
     return result.outcome;
   };
 
@@ -105,6 +112,7 @@ export default function InventoryCountScreen({ countId: countIdProp }: Inventory
     setBusy('save');
     const outcome = await save();
     setBusy(null);
+
     if (outcome === 'sent') toast.success(t('inventory.saved'));
     else if (outcome === 'queued') toast.info(t('inventory.saved_offline'));
     else if (outcome === 'rejected') toast.error(t('inventory.save_rejected'));
@@ -113,19 +121,27 @@ export default function InventoryCountScreen({ countId: countIdProp }: Inventory
   const handleComplete = async () => {
     if (!countId) return;
     setBusy('complete');
+
     try {
       const saved = await save();
+
       if (saved === 'queued' || saved === 'rejected') {
         toast.error(t(saved === 'queued' ? 'inventory.complete_needs_connection' : 'inventory.save_rejected'));
+
         return;
       }
+
       const current = useInventoryStore.getState().countsById[countId];
+
       if (!current) return;
       const result = await useInventoryStore.getState().completeCount({ CountId: countId, Revision: current.Count.Revision, RequestId: useInventoryStore.getState().completionIdFor(countId) });
+
       if (!result) {
         toast.error(t(inventoryErrorKey(useInventoryStore.getState().actionError), { defaultValue: t('inventory.errors.retry') }));
+
         return;
       }
+
       await useInventoryStore.getState().fetchCount(countId, { bypassCache: true });
       toast.success(t(result.AwaitingWitness ? 'inventory.awaitingWitness' : 'inventory.completed'));
     } finally {
@@ -136,11 +152,13 @@ export default function InventoryCountScreen({ countId: countIdProp }: Inventory
 
   const handleCancel = async () => {
     const current = countId ? useInventoryStore.getState().countsById[countId] : undefined;
+
     if (!countId || !current) return;
     setBusy('cancel');
     const ok = await useInventoryStore.getState().cancelCount({ CountId: countId, Revision: current.Count.Revision });
     setBusy(null);
     setDialog(null);
+
     if (ok) {
       if (router.canGoBack()) router.back();
       else router.replace(inventoryRoutes.list());
@@ -193,7 +211,7 @@ export default function InventoryCountScreen({ countId: countIdProp }: Inventory
             </Text>
           ) : null}
           {status === InventoryCountStatus.AwaitingWitness ? (
-            <Text className="text-warning-600" testID="inventory-count-witness">
+            <Text className="text-warning-700" testID="inventory-count-witness">
               {t('inventory.awaitingWitness')}
             </Text>
           ) : null}

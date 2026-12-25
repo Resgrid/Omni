@@ -1,8 +1,8 @@
 import { useContactsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { ContactResultData } from '@resgrid/models';
-import { Input, InputField, Pressable, Spinner, Text } from '@resgrid/ui';
-import React, { useEffect, useMemo, useState } from 'react';
+import { FlatList, Pressable, SearchInput, Spinner, Text } from '@resgrid/ui';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ContactPickerProps } from '../../hook-points';
@@ -41,53 +41,56 @@ export const CallContactPicker: React.FC<ContactPickerProps> = ({ isOpen, onClos
     void fetchContacts();
   }, [fetchContacts, isOpen]);
 
-  const pick = (contact: ContactResultData) => {
-    const location = parseCoordinates(contact.LocationGpsCoordinates ?? '');
-    const picked: Parameters<ContactPickerProps['onSelect']>[0] = { contactId: contact.ContactId, name: contactDisplayName(contact), info: contactReachInfo(contact), address: contact.Address?.trim() || undefined };
+  const pick = useCallback(
+    (contact: ContactResultData) => {
+      const location = parseCoordinates(contact.LocationGpsCoordinates ?? '');
+      const picked: Parameters<ContactPickerProps['onSelect']>[0] = { contactId: contact.ContactId, name: contactDisplayName(contact), info: contactReachInfo(contact), address: contact.Address?.trim() || undefined };
 
-    if (location.ok) {
-      picked.latitude = location.latitude;
-      picked.longitude = location.longitude;
-    }
+      if (location.ok) {
+        picked.latitude = location.latitude;
+        picked.longitude = location.longitude;
+      }
 
-    onSelect(picked);
-  };
+      onSelect(picked);
+    },
+    [onSelect]
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: ContactResultData }) => {
+      const name = contactDisplayName(item);
+      const info = contactReachInfo(item);
+
+      return (
+        <Pressable onPress={() => pick(item)} accessibilityRole="button" accessibilityLabel={info ? `${name}, ${info}` : name} testID={`call-contact-${item.ContactId}`} className="border-b border-outline-100 px-4 py-3">
+          <Text className="font-medium text-typography-900">{name}</Text>
+          {info ? (
+            <Text size="xs" className="text-typography-500">
+              {info}
+            </Text>
+          ) : null}
+        </Pressable>
+      );
+    },
+    [pick]
+  );
 
   return (
-    <CallModalFrame isOpen={isOpen} onClose={onClose} title={t('calls.contact_picker.select')} testID="call-contact-picker">
-      <View style={styles.panel}>
-        <Input variant="outline" size="sm" className="mb-2">
-          <InputField value={query} onChangeText={setQuery} placeholder={t('calls.contact_picker.search_placeholder')} accessibilityLabel={t('calls.contact_picker.search_placeholder')} testID="call-contact-search" />
-        </Input>
-        {isLoading && contacts.length === 0 ? <Spinner /> : null}
-        {!isLoading && visible.length === 0 ? <Text className="py-4 text-center text-typography-500">{t('calls.contact_picker.empty')}</Text> : null}
-        {visible.map((contact) => {
-          const name = contactDisplayName(contact);
-          const info = contactReachInfo(contact);
-
-          return (
-            <Pressable
-              key={contact.ContactId}
-              onPress={() => pick(contact)}
-              accessibilityRole="button"
-              accessibilityLabel={info ? `${name}, ${info}` : name}
-              testID={`call-contact-${contact.ContactId}`}
-              className="border-b border-outline-100 py-3"
-            >
-              <Text className="font-medium text-typography-900">{name}</Text>
-              {info ? (
-                <Text size="xs" className="text-typography-500">
-                  {info}
-                </Text>
-              ) : null}
-            </Pressable>
-          );
-        })}
+    <CallModalFrame isOpen={isOpen} onClose={onClose} title={t('calls.contact_picker.select')} scrollable={false} testID="call-contact-picker">
+      <View style={styles.search}>
+        <SearchInput size="sm" value={query} onChangeText={setQuery} placeholder={t('calls.contact_picker.search_placeholder')} testID="call-contact-search" />
       </View>
+      {isLoading && contacts.length === 0 ? (
+        <Spinner />
+      ) : visible.length === 0 ? (
+        <Text className="py-4 text-center text-typography-500">{t('calls.contact_picker.empty')}</Text>
+      ) : (
+        <FlatList data={visible} keyExtractor={(contact: ContactResultData) => contact.ContactId} renderItem={renderItem} keyboardShouldPersistTaps="handled" avoidsKeyboard testID="call-contact-list" />
+      )}
     </CallModalFrame>
   );
 };
 
 const styles = StyleSheet.create({
-  panel: { padding: 16 },
+  search: { paddingHorizontal: 16, paddingVertical: 8 },
 });

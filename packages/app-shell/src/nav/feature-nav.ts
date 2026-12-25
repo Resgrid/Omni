@@ -17,6 +17,8 @@ export interface FeatureNavInput {
   route?: string;
   labelKey?: string;
   titleKey?: string;
+  /** Shorter label for the bottom tab (`NavEntry.tabLabelKey`). */
+  tabLabelKey?: string;
   defaultLabel?: string;
   termKey?: string;
   icon?: NavIcon;
@@ -29,6 +31,10 @@ export interface FeatureNavInput {
   placement?: (manifest: VariantManifest) => NavPlacement | null;
   /** The entry's count badge (`NavEntry.badge`). */
   badge?: NavBadge;
+  /** Whether the screen stays mounted after Back in a tabs shell (`NavEntry.staysMounted`). */
+  staysMounted?: boolean;
+  /** The route is a screen of its folder's own layout (`NavEntry.inFolderLayout`). */
+  inFolderLayout?: boolean;
 }
 
 /**
@@ -52,17 +58,21 @@ const placementFor = (entry: FeatureNavInput, placement: FeatureNavPlacement): N
   if (typeof placement === 'string') {
     return placement;
   }
+
   if (isManifest(placement)) {
     return entry.placement ? entry.placement(placement) : null;
   }
+
   return Object.prototype.hasOwnProperty.call(placement, entry.id) ? (placement[entry.id] ?? null) : null;
 };
 
 const hrefOf = (entry: FeatureNavInput): string => {
   const raw = entry.href ?? entry.route;
+
   if (!raw) {
     throw new Error(`featureNav: "${entry.id}" has neither href nor route.`);
   }
+
   return raw.startsWith('/') ? raw : `/${raw}`;
 };
 
@@ -80,17 +90,23 @@ const hrefOf = (entry: FeatureNavInput): string => {
  */
 export function featureNav(entries: readonly FeatureNavInput[], placement: FeatureNavPlacement, options: FeatureNavOptions = {}): NavEntry[] {
   const out: NavEntry[] = [];
+
   for (const entry of entries) {
     const resolved = placementFor(entry, placement);
+
     if (resolved === null) {
       continue;
     }
+
     const labelKey = entry.labelKey ?? entry.titleKey;
+
     if (!labelKey) {
       throw new Error(`featureNav: "${entry.id}" has neither labelKey nor titleKey.`);
     }
+
     const requiresCapability = entry.requiresCapability ?? entry.isAvailable;
     const order = entry.order ?? options.order;
+
     const mapped: NavEntry = {
       id: entry.id,
       href: hrefOf(entry),
@@ -106,9 +122,17 @@ export function featureNav(entries: readonly FeatureNavInput[], placement: Featu
       ...options.overrides?.[entry.id],
     };
 
-    // A variant's override (`overrides: { calls: { badge: … } }`) wins over the feature's own badge.
+    // A variant's override (`overrides: { calls: { badge: … } }`) wins over the feature's own value.
     if (entry.badge !== undefined && mapped.badge === undefined) mapped.badge = entry.badge;
+
+    if (entry.tabLabelKey !== undefined && mapped.tabLabelKey === undefined) mapped.tabLabelKey = entry.tabLabelKey;
+
+    if (entry.staysMounted !== undefined && mapped.staysMounted === undefined) mapped.staysMounted = entry.staysMounted;
+
+    if (entry.inFolderLayout !== undefined && mapped.inFolderLayout === undefined) mapped.inFolderLayout = entry.inFolderLayout;
+
     out.push(mapped);
   }
+
   return out;
 }

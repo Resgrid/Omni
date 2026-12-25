@@ -1,6 +1,6 @@
 import { useTranslation } from '@resgrid/i18n';
 import type { UdfFieldResultData, UdfFieldValueInput } from '@resgrid/models';
-import { Input, InputField, Pressable, Switch, Text } from '@resgrid/ui';
+import { CHIP_HIT_SLOP, Input, InputField, Pressable, Switch, Text } from '@resgrid/ui';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -110,6 +110,7 @@ export const UdfFields: React.FC<UdfFieldsProps> = ({ fields, values, onChange, 
                       accessibilityRole={isMulti ? 'checkbox' : 'radio'}
                       accessibilityState={{ checked: isSelected }}
                       accessibilityLabel={option.label}
+                      hitSlop={CHIP_HIT_SLOP}
                       className={`mb-2 mr-2 rounded-full border px-3 py-1 ${isSelected ? 'border-primary-600 bg-primary-100' : 'border-outline-300'}`}
                     >
                       <Text size="sm">{option.label}</Text>

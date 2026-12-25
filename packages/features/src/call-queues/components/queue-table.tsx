@@ -101,7 +101,8 @@ const useQueueCards = (): boolean => {
 /**
  * The queue screens' list (Dispatch baseline tables): a striped table on landscape tablets and desktop consoles — number,
  * name, then the screen's columns and actions — and stacked cards on phones and portrait tablets (`useQueueCards`). Rows
- * open the call; actions inside a row never also open it.
+ * open the call; its actions sit beside that button, not inside it, so a screen reader reaches each of them (a pressable is
+ * one element to VoiceOver) and none of them also opens the call.
  */
 export const QueueTable: React.FC<QueueTableProps> = ({ calls, columns, onOpenCall, renderActions, refreshing, onRefresh, testID, rowTestID }) => {
   const { t } = useTranslation();
@@ -114,46 +115,46 @@ export const QueueTable: React.FC<QueueTableProps> = ({ calls, columns, onOpenCa
 
       if (isCards) {
         return (
-          <Pressable onPress={() => onOpenCall(item)} className="mb-2 rounded-xl border border-outline-200 bg-background-0 p-3" testID={`${rowTestID}-${item.CallId}`}>
-            <Text className="font-bold" numberOfLines={1}>
-              {`${item.Number || item.CallId} · ${name}`}
-            </Text>
-            <VStack space="xs" className="mt-1">
-              {columns.map((column) => (
-                <HStack key={column.key} space="sm" className="items-center">
-                  <Text className="w-24 text-xs uppercase text-typography-500">{t(column.titleKey)}</Text>
-                  <View className="flex-1">{column.render(item)}</View>
-                </HStack>
-              ))}
-            </VStack>
-            {actions ? <HStack className="mt-2 flex-wrap justify-end">{actions}</HStack> : null}
-          </Pressable>
+          <View className="mb-2 rounded-xl border border-outline-200 bg-background-0">
+            <Pressable onPress={() => onOpenCall(item)} accessibilityRole="button" className="rounded-xl p-3" testID={`${rowTestID}-${item.CallId}`}>
+              <Text className="font-bold" numberOfLines={1}>
+                {`${item.Number || item.CallId} · ${name}`}
+              </Text>
+              <VStack space="xs" className="mt-1">
+                {columns.map((column) => (
+                  <HStack key={column.key} space="sm" className="items-center">
+                    <Text className="w-24 text-xs uppercase text-typography-500">{t(column.titleKey)}</Text>
+                    <View className="flex-1">{column.render(item)}</View>
+                  </HStack>
+                ))}
+              </VStack>
+            </Pressable>
+            {actions ? <HStack className="flex-wrap justify-end px-3 pb-3">{actions}</HStack> : null}
+          </View>
         );
       }
 
       return (
-        <Pressable
-          onPress={() => onOpenCall(item)}
-          className={`flex-row items-center border-b border-outline-100 px-3 py-3 ${index % 2 === 0 ? 'bg-background-0' : 'bg-background-50'}`}
-          testID={`${rowTestID}-${item.CallId}`}
-        >
-          <View style={styles.numberCell}>
-            <Text className="text-sm font-bold" numberOfLines={1}>
-              {item.Number || item.CallId}
-            </Text>
-          </View>
-          <View style={styles.nameCell}>
-            <Text className="text-sm font-medium" numberOfLines={1}>
-              {name}
-            </Text>
-          </View>
-          {columns.map((column) => (
-            <View key={column.key} style={StyleSheet.flatten([styles.cell, { flex: column.flex }])}>
-              {column.render(item)}
+        <View className={`flex-row items-center border-b border-outline-100 pr-3 ${index % 2 === 0 ? 'bg-background-0' : 'bg-background-50'}`}>
+          <Pressable onPress={() => onOpenCall(item)} accessibilityRole="button" className="flex-1 flex-row items-center py-3 pl-3" testID={`${rowTestID}-${item.CallId}`}>
+            <View style={styles.numberCell}>
+              <Text className="text-sm font-bold" numberOfLines={1}>
+                {item.Number || item.CallId}
+              </Text>
             </View>
-          ))}
+            <View style={styles.nameCell}>
+              <Text className="text-sm font-medium" numberOfLines={1}>
+                {name}
+              </Text>
+            </View>
+            {columns.map((column) => (
+              <View key={column.key} style={StyleSheet.flatten([styles.cell, { flex: column.flex }])}>
+                {column.render(item)}
+              </View>
+            ))}
+          </Pressable>
           {renderActions ? <HStack style={styles.actionsCell}>{actions}</HStack> : null}
-        </Pressable>
+        </View>
       );
     },
     [columns, isCards, onOpenCall, renderActions, rowTestID, t]

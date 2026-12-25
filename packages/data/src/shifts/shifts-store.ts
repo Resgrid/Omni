@@ -239,7 +239,7 @@ export const useShiftsStore = create<ShiftsState>()(
             'calendar',
             async () => unwrapList(await getShiftDaysForDateRange(ctx(), { start, end, ...(shiftId ? { shiftId } : {}) })),
             (calendarDays) => ({ calendarDays, calendarRange: { start, end, shiftId: shiftId ?? null } }),
-            { flightKey: `calendar:${start}|${end}|${shiftId ?? ''}` }
+            { flightKey: `calendar:${start}|${end}|${shiftId ?? ''}`, raceKey: 'calendar' }
           );
         },
         fetchSignupDays: async (_options, today) => {
@@ -265,7 +265,7 @@ export const useShiftsStore = create<ShiftsState>()(
               }
             },
             (days, state) => ({ workshiftDays: { ...state.workshiftDays, [slot]: days } }),
-            { flightKey: `workshifts:${slot}:${query.start ?? ''}|${query.end ?? ''}|${query.mine ? 1 : 0}` }
+            { flightKey: `workshifts:${slot}:${query.start ?? ''}|${query.end ?? ''}|${query.mine ? 1 : 0}`, raceKey: WORKSHIFT_SLICES[slot] }
           );
         },
         fetchShiftTrades: async () => {

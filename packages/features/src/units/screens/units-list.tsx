@@ -1,12 +1,12 @@
 import { useTerm } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
-import { selectPendingUnitStatus, useUnitsStore, useUnitStatusStore } from '@resgrid/data';
+import { selectPendingUnitStatus, selectUnitInfosFor, useUnitsStore, useUnitStatusStore } from '@resgrid/data';
 import { useIsNavigationEtaEnabled, useNavigationEtaSync } from '@resgrid/features/navigation-eta';
 import { AvailabilityFilterChips } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import { type UnitInfoResultData } from '@resgrid/models';
 import { useRealtimeEvent } from '@resgrid/realtime';
-import { Badge, BadgeText, Button, FlatList, HStack, Input, InputField, InputIcon, InputSlot, Loading, RefreshControl, View, ZeroState } from '@resgrid/ui';
+import { Badge, BadgeText, Button, FlatList, HStack, Input, InputField, InputIcon, InputSlot, Loading, RefreshControl, useThemeColors, View, ZeroState } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { Filter, Search, Truck, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -28,17 +28,19 @@ export interface UnitsListScreenProps {
  * them, navigating units' live ETAs.
  */
 export default function UnitsListScreen({ onSelectUnit }: UnitsListScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const title = useTerm('module.units', t('units.title'));
-  const unitInfos = useUnitsStore((state) => state.unitInfos);
   const filterOptions = useUnitsStore((state) => state.filterOptions);
-  const isLoading = useUnitsStore((state) => state.loading.unitInfos === true);
-  const hasError = useUnitsStore((state) => !!state.errors.unitInfos);
   const queuedStatuses = useUnitStatusStore((state) => state.queuedStatuses);
   const { query, selectedFilters, availability, setQuery, toggleFilter, clearFilters, setAvailability } = useUnitsViewStore();
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const activeFilter = toActiveFilter(selectedFilters);
+  const listSlice = activeFilter ? 'filteredUnitInfos' : 'unitInfos';
+  const unitInfos = useUnitsStore((state) => selectUnitInfosFor(state, activeFilter));
+  const isLoading = useUnitsStore((state) => state.loading[listSlice] === true);
+  const hasError = useUnitsStore((state) => !!state.errors[listSlice]);
   // Dispatch and BigBoard: live ETAs of units navigating in the Unit app.
   useNavigationEtaSync(useIsNavigationEtaEnabled());
 
@@ -81,7 +83,7 @@ export default function UnitsListScreen({ onSelectUnit }: UnitsListScreenProps) 
           ) : null}
         </Input>
         <Button variant="outline" className="h-10 bg-background-0" onPress={() => setIsFilterOpen(true)} testID="units-filter-button" accessibilityLabel={t('units.filter')}>
-          <Filter size={18} color="#6b7280" />
+          <Filter size={18} color={colors.token('typography-500')} />
           {selectedFilters.length > 0 ? (
             <Badge size="sm" action="info" className="ml-1">
               <BadgeText>{String(selectedFilters.length)}</BadgeText>

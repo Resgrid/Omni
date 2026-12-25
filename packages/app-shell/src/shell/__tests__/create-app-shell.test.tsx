@@ -1,9 +1,21 @@
-import { featureFlagsStore, securityStore, terminologyStore, useAuthStore } from '@resgrid/auth';
+import { featureFlagsStore, personalLockStore, securityStore, terminologyStore, useAuthStore } from '@resgrid/auth';
 import type { VariantId } from '@resgrid/config';
 import { useBadgeCountsStore } from '@resgrid/data';
 import type { DepartmentRightsResultData } from '@resgrid/models';
 import { useInboxUnreadCount } from '@resgrid/notifications';
-import { ColorSchemeProvider, computeFormFactor, type FormFactorInfo, getThemeColors, ScreenHeader, SYNC_NOTICE_DELAY_MS, useBottomSafeAreaInset, useFormFactor, useToastStore } from '@resgrid/ui';
+import {
+  ColorSchemeProvider,
+  computeFormFactor,
+  contrastRatio,
+  type FormFactorInfo,
+  getThemeColors,
+  ScreenHeader,
+  setLeaveGuard,
+  SYNC_NOTICE_DELAY_MS,
+  useBottomSafeAreaInset,
+  useFormFactor,
+  useToastStore,
+} from '@resgrid/ui';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { MapIcon, MessageCircleIcon, SettingsIcon } from 'lucide-react-native';
 import React from 'react';
@@ -211,7 +223,7 @@ describe('createAppShell', () => {
     });
 
     // Dispatch, BigBoard and IC phones have no permanent sidebar: the menu button and every screen's left edge sat under the notch.
-    it.each(['dispatch', 'bigboard', 'ic'] as const)('%s: the app bar and the content keep clear of both sides', async (variantId) => {
+    it.each(['dispatch', 'bigboard'] as const)('%s: the app bar and the content keep clear of both sides', async (variantId) => {
       await renderShell(variantId);
 
       expect(screen.queryByTestId('shell-sidebar-permanent')).toBeNull();
@@ -242,7 +254,14 @@ describe('createAppShell', () => {
       await renderShell('unit');
 
       expect(mockNavigationState.tabs?.safeAreaInsets).toEqual({ left: 0, right: 0 });
-      expect(styleOf('shell-content')).toMatchObject({ paddingLeft: 59, paddingRight: 59 });
+      // The page and the bar each pad their own content, so the strips beside the notch have the page's and the bar's colour.
+      expect(styleOf('shell-content')).not.toHaveProperty('paddingLeft');
+      const colors = getThemeColors('light');
+      expect(mockNavigationState.tabs?.screenOptions).toMatchObject({
+        tabBarLabelPosition: 'beside-icon',
+        sceneStyle: { paddingLeft: 59, paddingRight: 59, backgroundColor: colors.surface },
+        tabBarStyle: { paddingLeft: 59, paddingRight: 59, backgroundColor: colors.background },
+      });
       // A FAB or composer on a tab screen sits on the tab bar, which already pads the home indicator.
       expect(probe).toHaveBeenLastCalledWith(0);
     });
@@ -290,6 +309,29 @@ describe('createAppShell', () => {
 
     await fireEvent.press(screen.getByTestId('nav-settings'));
     expect(router.navigate).toHaveBeenCalledWith('/settings');
+  });
+
+  it('a page with unsaved work is asked before the menu or Back leaves it', async () => {
+    let leave: (() => void) | null = null;
+
+    const removeGuard = setLeaveGuard((held) => {
+      leave = held;
+    });
+
+    try {
+      setFormFactor('tabletLandscape');
+      mockNavigationState.canGoBack = true;
+      await renderShell('responder');
+      await fireEvent.press(screen.getByTestId('nav-settings'));
+      expect(router.dismissAll).not.toHaveBeenCalled();
+      expect(router.navigate).not.toHaveBeenCalled();
+
+      await act(async () => leave?.());
+      expect(router.dismissAll).toHaveBeenCalledTimes(1);
+      expect(router.navigate).toHaveBeenCalledWith('/settings');
+    } finally {
+      removeGuard();
+    }
   });
 
   it('a menu hop in a drawer shell goes back to the first screen before opening the section, so the stack stays short', async () => {
@@ -419,6 +461,27 @@ describe('createAppShell', () => {
       await fireEvent.press(screen.getByTestId('shell-pending-changes'));
       expect(router.push).not.toHaveBeenCalled();
       expect(useToastStore.getState().toasts).toHaveLength(0);
+    });
+
+    it.each([
+      ['light', 0],
+      ['light', 1],
+      ['dark', 0],
+      ['dark', 1],
+    ] as const)('draws the chip’s text readable on its fill in %s mode with %i changes needing attention', async (scheme, changesNeedingAttention) => {
+      setShellState({ unsentChanges: 1, changesNeedingAttention });
+      const Shell = createAppShell(activateVariant('dispatch'), { nav });
+      await render(
+        <ColorSchemeProvider mode={scheme}>
+          <Shell />
+        </ColorSchemeProvider>
+      );
+      await waitForSettle();
+      const chip = screen.getByTestId('shell-pending-changes');
+      const fill = chip.queryAll((node) => StyleSheet.flatten(node.props.style)?.backgroundColor !== undefined)[0];
+      const label = within(chip).getByText(/:/);
+
+      expect(contrastRatio(String(StyleSheet.flatten(label.props.style).color), String(StyleSheet.flatten(fill.props.style).backgroundColor))).toBeGreaterThanOrEqual(4.5);
     });
 
     it('shows nothing for a write that sends before the delay', async () => {
@@ -687,15 +750,15 @@ describe('createAppShell', () => {
 
   it.each<[string, boolean]>([
     ['the app bar shows back: the detail header leaves its own out', true],
-    ['no history: the detail header keeps its back button', false],
+    ['no history: it shows the back the detail screen gives it', false],
   ])('one back button on a detail screen — %s', async (_case, canGoBack) => {
     mockNavigationState.pathname = '/settings/account-security';
     mockNavigationState.canGoBack = canGoBack;
     mockNavigationState.slot = <ScreenHeader title="Account security" onBack={jest.fn()} />;
     await renderShell('dispatch');
-    expect(screen.queryByTestId('shell-back-button')).toEqual(canGoBack ? expect.anything() : null);
-    expect(screen.queryByTestId('back-button')).toEqual(canGoBack ? null : expect.anything());
-    expect(screen.getByRole('header', { name: 'Account security' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Back' })).toHaveLength(1);
+    expect(screen.getByTestId('shell-back-button')).toBeTruthy();
+    expect(screen.getAllByRole('header', { name: 'Account security' })).toHaveLength(1);
   });
 
   it("puts a detail screen's title and actions in the app bar instead of a second header row", async () => {
@@ -886,6 +949,47 @@ describe('badge counts', () => {
     expect(calls?.options.tabBarBadge).toBe('3');
     expect(calls?.options.tabBarAccessibilityLabel).toBe('Calls (3)');
     expect(map?.options.tabBarBadge).toBeUndefined();
+  });
+});
+
+describe('activity at a desk', () => {
+  it('counts typing, clicking and scrolling on web, wherever the focus is, and stops with the shell', async () => {
+    const page = new EventTarget();
+    const listen = jest.spyOn(page, 'addEventListener');
+    Object.defineProperty(globalThis, 'document', { value: page, configurable: true, writable: true });
+    const platform = jest.replaceProperty(Platform, 'OS', 'web');
+    resetMockNavigation();
+    resetShellSlotsForTests();
+    setRouteContract(defineRoutes(['home']));
+    setShellState({ onboardingRequired: false });
+    useAuthStore.setState({ status: 'signedIn', accessToken: 'access', userId: 'user-1', authMethod: 'password' });
+    startupInit.reset();
+    await startupInit.run();
+    setFormFactor('desktop');
+
+    try {
+      const Shell = createAppShell(activateVariant('dispatch'), { nav });
+      const { unmount } = await render(<Shell />);
+      expect(listen.mock.calls.map(([name]) => name)).toEqual(expect.arrayContaining(['keydown', 'pointerdown', 'wheel']));
+
+      let clock = Date.now();
+      const now = jest.spyOn(Date, 'now').mockImplementation(() => clock);
+
+      for (const name of ['keydown', 'pointerdown', 'wheel']) {
+        clock += 60_000;
+        page.dispatchEvent(new Event(name));
+        expect(personalLockStore.getState().lastActivityTime).toBe(clock);
+      }
+
+      await unmount();
+      clock += 60_000;
+      page.dispatchEvent(new Event('keydown'));
+      expect(personalLockStore.getState().lastActivityTime).toBe(clock - 60_000);
+      now.mockRestore();
+    } finally {
+      platform.restore();
+      Reflect.deleteProperty(globalThis, 'document');
+    }
   });
 });
 

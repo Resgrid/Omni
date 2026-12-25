@@ -1,4 +1,4 @@
-import { FormFactorProvider, GluestackUIProvider, ThemedStatusBar, ToastContainer, useResolvedColorScheme } from '@resgrid/ui';
+import { FormFactorProvider, getThemeColors, GluestackUIProvider, ThemedStatusBar, ToastContainer, useResolvedColorScheme } from '@resgrid/ui';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import React, { type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
@@ -11,10 +11,31 @@ import { useShellStore } from '../runtime/shell-state';
 import { ShellInboxProvider } from './inbox-provider';
 import { PushNotificationModalHost } from './push-modal-host';
 
+type NavigationThemeValue = typeof DefaultTheme;
+
+/**
+ * React Navigation's own light and dark greys are not the app's: they showed behind a screen while it slid in, and under
+ * a rubber-banding list, as a flash of another background. These are its themes in the design tokens (its fonts stay). The
+ * background is the page colour screens paint (`bg-background-50`), so one that returns a bare empty state has it too.
+ */
+const navigationTheme = (scheme: 'light' | 'dark'): NavigationThemeValue => {
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const colors = getThemeColors(scheme);
+
+  return {
+    ...base,
+    colors: { ...base.colors, primary: colors.primaryStrong, background: colors.surface, card: colors.surface, text: colors.text, border: colors.border, notification: colors.error },
+  };
+};
+
+/** Built once: a new object each render would re-render every navigator. */
+export const NAVIGATION_THEMES = { light: navigationTheme('light'), dark: navigationTheme('dark') } as const;
+
 /** React Navigation's theme follows the resolved scheme (must sit inside GluestackUIProvider, which publishes it). */
 function NavigationTheme({ children }: { children?: ReactNode }) {
   const scheme = useResolvedColorScheme();
-  return <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>{children}</ThemeProvider>;
+
+  return <ThemeProvider value={NAVIGATION_THEMES[scheme]}>{children}</ThemeProvider>;
 }
 
 /**

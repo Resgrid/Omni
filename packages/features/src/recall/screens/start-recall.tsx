@@ -1,6 +1,8 @@
 import { replaceRoutePath } from '@resgrid/core/navigation/route-paths';
 import { type RecallFailureCode, usePersonnelStore, useRecallsStore } from '@resgrid/data';
 import { ConfirmDialog } from '@resgrid/features/auth-ui';
+import { useUnsavedChanges } from '@resgrid/features/auth-ui/hooks/use-unsaved-changes';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { ShiftChoiceChips } from '@resgrid/features/vacancies';
 import { useTranslation } from '@resgrid/i18n';
 import { RECALL_LIMITS, type StartRecallInput } from '@resgrid/models';
@@ -101,6 +103,8 @@ function StartRecallForm() {
     if (built.ok) setConfirming(true);
   };
 
+  const unsaved = useUnsavedChanges(message.trim() !== '' || reportTo.trim() !== '' || needed !== '' || roles.length > 0);
+
   const start = async () => {
     const built = build();
 
@@ -121,13 +125,16 @@ function StartRecallForm() {
 
     showToast('success', outcome.sent < outcome.recipients ? t('recall.started_sending', { sent: outcome.sent, count: outcome.recipients }) : t('recall.started', { count: outcome.recipients }));
 
+    unsaved.release();
+
     if (outcome.recallId !== null) replaceRoutePath(router, recallRoutes.console(outcome.recallId));
-    else router.back();
+    else goBackOr(recallRoutes.list());
   };
 
   return (
     <View style={styles.fill} className="bg-background-0" testID="start-recall-screen">
-      <ScreenHeader title={t('recall.start_title')} onBack={() => router.back()} testID="start-recall-header" />
+      {unsaved.dialog}
+      <ScreenHeader title={t('recall.start_title')} onBack={() => goBackOr(recallRoutes.list())} testID="start-recall-header" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <VStack space="lg">
           <Text size="sm" className="text-typography-600">

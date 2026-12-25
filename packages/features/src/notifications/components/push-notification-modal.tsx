@@ -16,6 +16,7 @@ import {
   Headset,
   KeyRound,
   Mail,
+  Megaphone,
   MessageCircle,
   Phone,
   RadioTower,
@@ -51,6 +52,7 @@ const ICONS: Record<ModalKind, React.ComponentType<{ size?: number; color?: stri
   recall: Siren,
   shiftDay: CalendarClock,
   bidTurn: Gavel,
+  announcement: Megaphone,
   unknown: Bell,
 };
 
@@ -76,6 +78,7 @@ const COLORS: Record<ModalKind, string> = {
   recall: '#DC2626',
   shiftDay: '#2563EB',
   bidTurn: '#4F46E5',
+  announcement: '#B45309',
   unknown: '#6B7280',
 };
 
@@ -101,6 +104,7 @@ const TYPE_KEYS: Record<ModalKind, string> = {
   recall: 'recall.push.type',
   shiftDay: 'push_notifications.types.shift',
   bidTurn: 'shift_bids.push.type',
+  announcement: 'announcements.label',
   unknown: 'push_notifications.types.notification',
 };
 

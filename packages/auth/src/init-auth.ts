@@ -14,6 +14,7 @@ import { type AuthStorageBinding, bindAuthStorage } from './runtime/storage';
 import { setTelemetryUserSetter, type TelemetryUserSetter } from './runtime/telemetry';
 import { setDeviceLabelProvider } from './session/client-headers';
 import { hydrateAuthSession } from './session/hydrate-session';
+import { followOtherTabs } from './session/other-tabs';
 import { setDefaultApiUrl } from './session/server-url';
 import { terminologyStore } from './terminology/terminology-store';
 
@@ -45,6 +46,8 @@ export interface AuthRuntime extends AuthenticatedApiContext {
   readonly context: ApiContext;
   readonly http: HttpClient;
 }
+
+let stopFollowingTabs: (() => void) | null = null;
 
 /**
  * The app shell's one call (after `setActiveVariant()` and `initOffline()`): binds the frozen storage, wires the injected
@@ -81,6 +84,8 @@ export async function initAuth(options: InitAuthOptions): Promise<AuthRuntime> {
 
   await hydrateAuthSession();
   applyPersonalLockAtLaunch();
+  stopFollowingTabs?.();
+  stopFollowingTabs = followOtherTabs();
 
   return api;
 }

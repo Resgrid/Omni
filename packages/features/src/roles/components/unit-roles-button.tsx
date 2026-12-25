@@ -1,7 +1,7 @@
 import { useUnitRolesStore } from '@resgrid/data';
 import { useStatusContext } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
-import { HStack, Pressable, Text, VStack } from '@resgrid/ui';
+import { HStack, Pressable, Text, useThemeColors, VStack } from '@resgrid/ui';
 import { Users } from 'lucide-react-native';
 import React, { useState } from 'react';
 
@@ -18,6 +18,7 @@ export interface UnitRolesButtonProps {
 
 /** "2 of 4 Roles — tap to manage": the crew summary on Unit's status console that opens the roles sheet. */
 export const UnitRolesButton: React.FC<UnitRolesButtonProps> = ({ unitId: unitIdProp, variant = 'row' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const { activeUnitId } = useStatusContext();
   const unitId = unitIdProp ?? activeUnitId;
@@ -44,7 +45,7 @@ export const UnitRolesButton: React.FC<UnitRolesButtonProps> = ({ unitId: unitId
       ) : (
         <Pressable testID="unit-roles-button" onPress={() => setIsOpen(true)} accessibilityRole="button" accessibilityHint={t('roles.tap_to_manage')} className="rounded-lg bg-background-50 p-3">
           <HStack space="sm" className="items-center">
-            <Users size={18} color="#6b7280" />
+            <Users size={18} color={colors.token('typography-500')} />
             <VStack className="flex-1">
               <Text className="font-semibold text-typography-900" testID="unit-roles-button-status">
                 {t('roles.status', { active, total })}

@@ -1,14 +1,18 @@
 'use client';
+
 import { createToastHook } from '@gluestack-ui/core/toast/creator';
 import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
 import { tva, useStyleContext, withStyleContext } from '@gluestack-ui/utils/nativewind-utils';
 import React from 'react';
-import { AccessibilityInfo, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Animated, { SlideInUp } from 'react-native-reanimated';
+
+// Announcing a toast is `ToastMessage`'s job (title and message together, once); the parts here say nothing themselves.
 /** gluestack's imperative toast hook (rarely needed — prefer `showToast` / `useToast` from this folder). */
 const useGluestackToast = createToastHook(View);
 const SCOPE = 'TOAST';
 const AnimatedView = Animated.createAnimatedComponent(View);
+
 const toastStyle = tva({
   base: 'p-4 m-1 rounded-md gap-1 web:pointer-events-auto shadow-hard-5 border-outline-100',
   variants: {
@@ -136,12 +140,14 @@ const toastDescriptionStyle = tva({
 });
 
 const Root = withStyleContext(AnimatedView, SCOPE);
+
 type IToastProps = React.ComponentProps<typeof Root> & {
   className?: string;
 } & VariantProps<typeof toastStyle>;
 
 const Toast = React.forwardRef<React.ComponentRef<typeof Root>, IToastProps>(function Toast({ className, variant = 'solid', action = 'muted', ...props }, ref) {
   const contextValue = React.useMemo(() => ({ variant, action }), [variant, action]);
+
   return <Root ref={ref} entering={SlideInUp} className={toastStyle({ variant, action, class: className })} context={contextValue} {...props} />;
 });
 
@@ -151,19 +157,11 @@ type IToastTitleProps = React.ComponentProps<typeof Text> & {
 
 const ToastTitle = React.forwardRef<React.ComponentRef<typeof Text>, IToastTitleProps>(function ToastTitle({ className, size = 'md', children, ...props }, ref) {
   const { variant: parentVariant, action: parentAction } = useStyleContext(SCOPE);
-  React.useEffect(() => {
-    // Issue from react-native side
-    // Hack for now, will fix this later
-    AccessibilityInfo.announceForAccessibility(children as string);
-  }, [children]);
 
   return (
     <Text
       {...props}
       ref={ref}
-      aria-live="assertive"
-      aria-atomic="true"
-      role="alert"
       className={toastTitleStyle({
         size,
         class: className,
@@ -184,6 +182,7 @@ type IToastDescriptionProps = React.ComponentProps<typeof Text> & {
 
 const ToastDescription = React.forwardRef<React.ComponentRef<typeof Text>, IToastDescriptionProps>(function ToastDescription({ className, size = 'md', ...props }, ref) {
   const { variant: parentVariant } = useStyleContext(SCOPE);
+
   return (
     <Text
       ref={ref}
@@ -200,7 +199,9 @@ const ToastDescription = React.forwardRef<React.ComponentRef<typeof Text>, IToas
 });
 
 Toast.displayName = 'Toast';
+
 ToastTitle.displayName = 'ToastTitle';
+
 ToastDescription.displayName = 'ToastDescription';
 
 export { Toast, ToastDescription, ToastTitle, useGluestackToast };

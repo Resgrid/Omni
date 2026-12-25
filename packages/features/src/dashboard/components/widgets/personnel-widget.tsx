@@ -1,6 +1,8 @@
 import { useNow } from '@resgrid/core/lifecycle/use-now';
+import { ownUnlessShown } from '@resgrid/core/utils/external-resources';
 import { usePersonnelStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import type { PersonnelInfoResultData } from '@resgrid/models';
 import { HStack, TypeIcon } from '@resgrid/ui';
 import React, { useMemo } from 'react';
@@ -27,9 +29,10 @@ export const PersonnelWidget: React.FC<WidgetProps> = ({ isEditMode, onRemove, o
   const isLoading = usePersonnelStore((state) => state.loading.personnel === true);
   const hasError = usePersonnelStore((state) => !!state.errors.personnel);
   const settings = useWidgetSettings('personnel');
+  const { showExternal } = useWidgetSettings('board');
   const now = useNow(60000, settings.showTimestamp);
   const stale = useStale(personnel.length > 0, hasError);
-  const rows = useMemo(() => selectPersonnelRows(personnel, settings), [personnel, settings]);
+  const rows = useMemo(() => selectPersonnelRows(ownUnlessShown(personnel, showExternal), settings), [personnel, settings, showExternal]);
   const { fontSize } = settings;
 
   const columns = useMemo<TableColumn<PersonnelInfoResultData>[]>(() => {
@@ -57,12 +60,12 @@ export const PersonnelWidget: React.FC<WidgetProps> = ({ isEditMode, onRemove, o
       ),
       staffing: (person) => (
         <CellText fontSize={fontSize} color={normalizeColor(person.StaffingColor)}>
-          {person.Staffing || t('common.unknown')}
+          {builtInName(person.Staffing) || t('common.unknown')}
         </CellText>
       ),
       status: (person) => (
         <CellText fontSize={fontSize} color={normalizeColor(person.StatusColor)}>
-          {person.Status || t('common.unknown')}
+          {builtInName(person.Status) || t('common.unknown')}
         </CellText>
       ),
       roles: (person) => (

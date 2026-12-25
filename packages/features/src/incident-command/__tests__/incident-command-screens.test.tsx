@@ -64,6 +64,15 @@ describe('CommandBoardScreen', () => {
     expect(useCommandStore.getState().activeCallId).toBe('8');
   });
 
+  it('drops a resource picked on one incident when another becomes the active one', async () => {
+    useCommandStore.setState({ boards: { '7': boardState('7', makeBoard()), '8': boardState('8', makeBoard()) } });
+    await render(<CommandBoardScreen />);
+    await fireEvent.press(screen.getByTestId('lane-resource-a1'));
+    expect(screen.getByTestId('structure-move-banner')).toBeTruthy();
+    await act(async () => useCommandStore.getState().switchCommand('8'));
+    expect(screen.queryByTestId('structure-move-banner')).toBeNull();
+  });
+
   // A commander running more incidents than fit across a phone: the switcher must say so and scroll to the rest.
   it('shows edge chevrons when the incident tabs run off the screen and scrolls to the hidden ones', async () => {
     const callIds = ['7', '8', '9', '10', '11', '12'];

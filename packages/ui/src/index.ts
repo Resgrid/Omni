@@ -89,13 +89,21 @@ export * from './native-modal';
 export * from './progress-bar';
 export * from './shared-tabs';
 export * from './side-drawer';
-export * from './text-field-metrics';
 export * from './theme';
 export * from './toast';
 export * from './utils';
 
 // Tab selection kept in the route, so it survives the screen being rebuilt (Back, a web reload, a link).
 export * from './use-route-tab';
+
+// A page with unsaved work is asked before Back or the menu leaves it.
+export * from './leave-guard';
+
+// The height, line height and padding a text box needs on each platform.
+export * from './text-field-metrics';
+
+// The search box of a list or picker: magnifier, text and a clear button.
+export * from './search-input';
 
 // A state shown only once it has lasted, so background work that finishes quickly never flashes on screen.
 export * from './use-settled-flag';

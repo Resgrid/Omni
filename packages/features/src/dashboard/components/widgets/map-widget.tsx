@@ -3,6 +3,7 @@ import { useMapMarkersStore } from '@resgrid/data';
 import { useDepartmentConfig } from '@resgrid/features/department-config';
 import { DepartmentLayersOverlay } from '@resgrid/features/map/components/department-layers';
 import { FacilityFeatureCard, FacilityMapsOverlay } from '@resgrid/features/map/components/facility-maps-overlay';
+import type { DepartmentLayerChoices } from '@resgrid/features/map/hooks/use-department-layers';
 import { type FacilitySelection, useDrawnFacilityFeature, useFacilityMapLayers } from '@resgrid/features/map/hooks/use-facility-maps';
 import { type FacilityFeature, facilityMapKey, lockedViewBounds } from '@resgrid/features/map/lib/facility-maps';
 import { useNavigationEtaPins } from '@resgrid/features/navigation-eta';
@@ -15,7 +16,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useMapWidgetViewStore } from '../../hooks/use-map-widget-view-store';
 import { useStale } from '../../hooks/use-stale';
-import { useWidgetSettings } from '../../hooks/use-widget-settings-store';
+import { setBoardLayer, useWidgetSettings } from '../../hooks/use-widget-settings-store';
 import { useWidgetTitle } from '../../hooks/use-widget-title';
 import { filterMapPins, resolveWidgetCenter } from '../../lib/map-pins';
 import { WidgetTypes } from '../../lib/widget-types';
@@ -35,6 +36,7 @@ const DepartmentMap: React.FC<{ isEditMode: boolean }> = ({ isEditMode }) => {
   const { center: providerCenter, style } = useMapProviderContext();
   const config = useDepartmentConfig();
   const settings = useWidgetSettings('map');
+  const { showExternal } = useWidgetSettings('board');
   // Persisted department pins (@resgrid/data): a board that starts offline still shows the last map.
   const markers = useMapMarkersStore((state) => state.markers);
   const centerLatitude = useMapMarkersStore((state) => state.centerLatitude);
@@ -62,7 +64,7 @@ const DepartmentMap: React.FC<{ isEditMode: boolean }> = ({ isEditMode }) => {
   }, [refresh]);
   useRealtimeRefetch(MAP_EVENTS, refreshBypassingCache);
 
-  const visiblePins = useMemo(() => filterMapPins(pins, settings), [pins, settings]);
+  const visiblePins = useMemo(() => filterMapPins(pins, settings, showExternal), [pins, settings, showExternal]);
   // Navigating units carry their live ETA under their label (labels on); the fit below uses the plain pins.
   const etaPins = useNavigationEtaPins(visiblePins);
 
@@ -72,6 +74,10 @@ const DepartmentMap: React.FC<{ isEditMode: boolean }> = ({ isEditMode }) => {
       resolveWidgetCenter({ latitude: 0, longitude: 0 }, { latitude: centerLatitude, longitude: centerLongitude }) ?? [providerCenter.longitude, providerCenter.latitude],
     [centerLatitude, centerLongitude, config?.MapCenterLatitude, config?.MapCenterLongitude, providerCenter, settings]
   );
+
+  // Which department layers show is the board's own setting: a wall board has no Layers button to switch them with.
+  const { layerToggles } = settings;
+  const layerChoices = useMemo<DepartmentLayerChoices>(() => ({ toggles: layerToggles, setLayer: setBoardLayer }), [layerToggles]);
 
   // The facility map the board is set to (a site plan or a building's floor), drawn under the layers and pins.
   const facilityKey = settings.customMapId ? facilityMapKey(settings.customMapKind, settings.customMapId) : null;
@@ -98,7 +104,7 @@ const DepartmentMap: React.FC<{ isEditMode: boolean }> = ({ isEditMode }) => {
 
   // Fit once per load and whenever the pin kinds change — never on every live position update (that would yank the
   // camera, and any pan, around all day). Another view forgets the fit, so coming back to fitting the pins fits them again.
-  const fitKey = `${hasLoaded}|${viewMode}|${settings.showCalls}|${settings.showLinkedCalls}|${settings.showUnits}|${settings.showStations}|${settings.showPersonnel}`;
+  const fitKey = `${hasLoaded}|${viewMode}|${settings.showCalls}|${settings.showLinkedCalls}|${settings.showUnits}|${settings.showStations}|${settings.showPersonnel}|${settings.showHydrants}|${settings.showPois}|${settings.hiddenPoiTypes.join(',')}|${showExternal}`;
   const fittedKeyRef = useRef('');
   useEffect(() => {
     if (viewMode !== 'fitPins') {
@@ -141,7 +147,7 @@ const DepartmentMap: React.FC<{ isEditMode: boolean }> = ({ isEditMode }) => {
           animationDuration={0}
         />
         <FacilityMapsOverlay layers={facility.layers} selectedFeatureId={tappedFeature?.featureId ?? null} onFeaturePress={isEditMode ? undefined : setTappedFeature} showLabels={!settings.hideLabels} />
-        <DepartmentLayersOverlay idPrefix="dashboard" showLabels={!settings.hideLabels} />
+        <DepartmentLayersOverlay idPrefix="dashboard" showLabels={!settings.hideLabels} choices={layerChoices} />
         <MapPins pins={etaPins} canViewPersonnel={canUserViewPII} showLabels={!settings.hideLabels} idPrefix="dashboard-pins" />
       </MapView>
       {tappedFeature ? <FacilityFeatureCard feature={tappedFeature} onClose={() => setTappedFeature(null)} testID="map-widget-facility-feature" /> : null}
@@ -150,8 +156,8 @@ const DepartmentMap: React.FC<{ isEditMode: boolean }> = ({ isEditMode }) => {
 };
 
 /**
- * The department map: calls, units, stations and personnel pins (as configured), live positions, the department layers
- * that are on (imported KML/KMZ/GeoJSON event layers included, as on the Map screen), attribution on. A board can set it
+ * The department map: calls, units, stations, personnel, hydrants and POIs (as configured), live positions, the department
+ * layers that are on (imported KML/KMZ/GeoJSON event layers included; the board can switch each), attribution on. A board can set it
  * to a facility map (a site plan or a building floor, drawn under the pins) and frame it, hold a fixed spot, or fit every
  * pin; a locked view keeps the camera there.
  */

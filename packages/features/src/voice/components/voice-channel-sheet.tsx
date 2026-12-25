@@ -1,11 +1,13 @@
 import { useCapability } from '@resgrid/config';
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonText, CustomBottomSheet, HStack, Pressable, Spinner, Text, useToast, View, VStack } from '@resgrid/ui';
+import { Button, ButtonText, CustomBottomSheet, HStack, Pressable, Spinner, Text, useThemeColors, useToast, View, VStack } from '@resgrid/ui';
 import { useBluetoothAudioStore, useLiveKitStore, usePtt, type VoiceChannel } from '@resgrid/voice';
 import { type Href, router } from 'expo-router';
 import { Mic, MicOff, PhoneOff, Settings } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
+
+import { audioDeviceName } from '../lib/device-name';
 
 export interface VoiceChannelSheetProps {
   testID?: string;
@@ -20,6 +22,7 @@ const close = (): void => useLiveKitStore.getState().setIsBottomSheetVisible(fal
  * mute, audio settings and disconnect. Renders nothing in a variant without PTT (`capabilities.voice.ptt`).
  */
 export const VoiceChannelSheet: React.FC<VoiceChannelSheetProps> = ({ testID = 'voice-channel-sheet' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const toast = useToast();
   const voice = useCapability('voice');
@@ -27,8 +30,8 @@ export const VoiceChannelSheet: React.FC<VoiceChannelSheetProps> = ({ testID = '
   const channels = useLiveKitStore((state) => state.availableRooms);
   const isLoadingChannels = useLiveKitStore((state) => state.isLoadingSettings);
   const isTalking = useLiveKitStore((state) => state.isTalking);
-  const microphone = useBluetoothAudioStore((state) => state.selectedAudioDevices.microphone?.name ?? null);
-  const speaker = useBluetoothAudioStore((state) => state.selectedAudioDevices.speaker?.name ?? null);
+  const microphone = useBluetoothAudioStore((state) => state.selectedAudioDevices.microphone);
+  const speaker = useBluetoothAudioStore((state) => state.selectedAudioDevices.speaker);
   const ptt = usePtt('ui');
   const [joiningId, setJoiningId] = useState<string | null>(null);
 
@@ -101,7 +104,7 @@ export const VoiceChannelSheet: React.FC<VoiceChannelSheetProps> = ({ testID = '
               {ptt.currentChannel?.Name ?? ''}
             </Text>
             {ptt.isReconnecting ? (
-              <Text className="text-center text-warning-600" testID={`${testID}-connection-reconnecting`}>
+              <Text className="text-center text-warning-700" testID={`${testID}-connection-reconnecting`}>
                 {t('livekit.reconnecting')}
               </Text>
             ) : isTalking ? (
@@ -114,11 +117,11 @@ export const VoiceChannelSheet: React.FC<VoiceChannelSheetProps> = ({ testID = '
               <HStack space="md">
                 <VStack className="flex-1">
                   <Text className="text-xs text-typography-500">{t('livekit.microphone')}</Text>
-                  <Text className="text-sm text-typography-900">{microphone ?? t('common.unknown')}</Text>
+                  <Text className="text-sm text-typography-900">{microphone ? audioDeviceName(microphone, t) : t('common.unknown')}</Text>
                 </VStack>
                 <VStack className="flex-1">
                   <Text className="text-xs text-typography-500">{t('livekit.speaker')}</Text>
-                  <Text className="text-sm text-typography-900">{speaker ?? t('common.unknown')}</Text>
+                  <Text className="text-sm text-typography-900">{speaker ? audioDeviceName(speaker, t) : t('common.unknown')}</Text>
                 </VStack>
               </HStack>
             </VStack>
@@ -132,18 +135,18 @@ export const VoiceChannelSheet: React.FC<VoiceChannelSheetProps> = ({ testID = '
               style={styles.control}
               testID={`${testID}-mute`}
             >
-              <View>{isMuted ? <MicOff size={24} color="#dc2626" /> : <Mic size={24} color="#2563eb" />}</View>
+              <View>{isMuted ? <MicOff size={24} color={colors.token('error-600')} /> : <Mic size={24} color={colors.primaryStrong} />}</View>
               <Text className="mt-1 text-center text-typography-900">{isMuted ? t('livekit.unmute') : t('livekit.mute')}</Text>
             </Pressable>
             <Pressable onPress={openAudioSettings} accessibilityRole="button" accessibilityLabel={t('livekit.audio_settings')} style={styles.control} testID={`${testID}-audio-settings`}>
               <View>
-                <Settings size={24} color="#6b7280" />
+                <Settings size={24} color={colors.token('typography-500')} />
               </View>
               <Text className="mt-1 text-center text-typography-900">{t('livekit.audio_settings')}</Text>
             </Pressable>
             <Pressable onPress={() => void ptt.disconnect()} accessibilityRole="button" accessibilityLabel={t('livekit.disconnect')} style={styles.control} testID={`${testID}-disconnect`}>
               <View>
-                <PhoneOff size={24} color="#dc2626" />
+                <PhoneOff size={24} color={colors.token('error-600')} />
               </View>
               <Text className="mt-1 text-center text-typography-900">{t('livekit.disconnect')}</Text>
             </Pressable>

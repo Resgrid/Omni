@@ -1,5 +1,6 @@
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { type TaskBoardFilter, useTasksStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useTranslation } from '@resgrid/i18n';
 import type { DepartmentTaskBoardCounts, DepartmentTaskSummary } from '@resgrid/models';
 import { Pressable, ScreenHeader, ScrollView, Text, useFormFactor, View, ZeroState } from '@resgrid/ui';
@@ -105,7 +106,7 @@ function TaskBoardContent() {
   if (access && !access.CanManage && !access.ReadOnly) {
     return (
       <View style={styles.fill} className="bg-background-50">
-        <ScreenHeader title={t('tasks.board')} onBack={() => router.back()} />
+        <ScreenHeader title={t('tasks.board')} onBack={() => goBackOr(taskRoutes.list())} />
         <ZeroState icon={LayoutDashboard} heading={t('tasks.board_managers_only')} onRetry={() => load()} testID="task-board-not-allowed" />
       </View>
     );
@@ -113,7 +114,7 @@ function TaskBoardContent() {
 
   return (
     <View style={styles.fill} className="bg-background-50" testID="task-board-screen">
-      <ScreenHeader title={t('tasks.board')} onBack={() => router.back()} testID="task-board-header" />
+      <ScreenHeader title={t('tasks.board')} onBack={() => goBackOr(taskRoutes.list())} testID="task-board-header" />
       <TasksAccessBanner />
       <View style={split ? styles.split : styles.fill}>
         <View style={split ? styles.listColumn : styles.fill}>

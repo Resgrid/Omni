@@ -3,6 +3,7 @@ import './test-setup';
 import { useNetInfo } from '@react-native-community/netinfo';
 import { useCallsStore, useCustomMapsStore, useMapMarkersStore, useNotesStore, usePersonnelStore, useUnitsStore, useWeatherAlertsStore } from '@resgrid/data';
 import type { CallPriorityResultData, CallResultData, MapMakerInfoData, NoteResultData, PersonnelInfoResultData, StatusesResultData, UnitInfoResultData, WeatherAlertResultData } from '@resgrid/models';
+import { contrastRatio } from '@resgrid/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import React from 'react';
@@ -10,6 +11,7 @@ import { StyleSheet } from 'react-native';
 
 import { facilityMapsState } from '../../map/__tests__/facility-fixtures';
 import { pin } from '../../map/__tests__/fixtures';
+import { useMapViewStore } from '../../map/hooks/use-map-view-store';
 import { WIDGET_COMPONENTS, WidgetRenderer } from '../components/widget-renderer';
 import { CallsSummaryWidget } from '../components/widgets/calls-summary-widget';
 import { CallsWidget } from '../components/widgets/calls-widget';
@@ -84,6 +86,15 @@ describe('PersonnelWidget', () => {
     // Responding people first.
     expect(screen.getAllByText(/Smith$/).map((node) => node.props.children)).toEqual(['Cy Smith', 'Ann Smith']);
     expect(screen.queryByText('personnel.column.roles')).toBeNull();
+  });
+
+  it('makes a department’s colour readable on the widget', async () => {
+    usePersonnelStore.setState({ personnel: [person('Ann', { Status: 'Standing By', StatusColor: '#ffff00' })] });
+    await render(<PersonnelWidget {...props} />);
+    const { color } = StyleSheet.flatten(screen.getByText('Standing By').props.style);
+
+    expect(color).not.toBe('#ffff00');
+    expect(contrastRatio(String(color), '#ffffff')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('shows the last data as stale when offline, and an error with nothing to show', async () => {
@@ -304,6 +315,23 @@ describe('MapWidget', () => {
     expect(screen.getByTestId('mock-dashboard-offline-layers')).toBeTruthy();
     expect(mocks.fetchActiveLayers).toHaveBeenCalled();
     expect(mocks.fetchMapLayers).toHaveBeenCalled();
+  });
+
+  it('draws the layers the board switched on and off, whatever the member chose on the Map screen', async () => {
+    const outlines = { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [3.7, 51.05] }, properties: {} }] };
+    const layer = { LayerSource: 'maplayer', Type: 0, Color: '#ff0000', IsSearchable: false };
+    useCustomMapsStore.setState({
+      activeLayers: [
+        { ...layer, Id: 'hydrants', Name: 'County hydrants', IsOnByDefault: true },
+        { ...layer, Id: 'districts', Name: 'Districts', IsOnByDefault: false },
+      ],
+      layerGeoJSON: { hydrants: outlines, districts: outlines },
+    });
+    useMapViewStore.getState().setLayer('hydrants', true);
+    useWidgetSettingsStore.getState().updateSettings('map', { layerToggles: { hydrants: false, districts: true } });
+    await render(<MapWidget {...props} />);
+    expect(screen.queryByTestId('mock-dashboard-layer-hydrants')).toBeNull();
+    expect(screen.getByTestId('mock-dashboard-layer-districts')).toBeTruthy();
   });
 
   it('hides layer labels with the pin labels', async () => {

@@ -1,6 +1,6 @@
 import { useTranslation } from '@resgrid/i18n';
 import type { RoutePlanResultData } from '@resgrid/models';
-import { HStack, Pressable, Text, View, VStack } from '@resgrid/ui';
+import { HStack, Pressable, Text, useThemeColors, View, VStack } from '@resgrid/ui';
 import { Clock, Eye, MapPin, Navigation, Truck } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet } from 'react-native';
@@ -31,6 +31,7 @@ const Badge: React.FC<{ label: string; color: string; testID: string }> = ({ lab
 
 /** One route plan (Unit route card): name, description, assigned unit, stop count, planned distance and time. */
 export const RouteCard: React.FC<RouteCardProps> = React.memo(({ route, isActive = false, isMyUnit = false, unitName, statusBadge, onPress, onPreview, testID }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const cardTestId = testID ?? `route-card-${route.RoutePlanId}`;
   const border = isMyUnit ? '#3b82f6' : routeColor(route.RouteColor);
@@ -51,7 +52,7 @@ export const RouteCard: React.FC<RouteCardProps> = React.memo(({ route, isActive
           <VStack className="flex-1" space="xs">
             <HStack space="sm" className="items-center">
               <View>
-                <Navigation size={16} color="#6b7280" />
+                <Navigation size={16} color={colors.token('typography-500')} />
               </View>
               <Text className="flex-1 text-lg font-bold text-typography-900" numberOfLines={1}>
                 {route.Name}
@@ -64,14 +65,14 @@ export const RouteCard: React.FC<RouteCardProps> = React.memo(({ route, isActive
             ) : null}
             <HStack space="xs" className="items-center">
               <View>
-                <Truck size={12} color={isMyUnit ? '#3b82f6' : '#9ca3af'} />
+                <Truck size={12} color={isMyUnit ? colors.primaryStrong : colors.token('typography-500')} />
               </View>
               <Text className={`text-xs font-medium ${isMyUnit ? 'text-primary-600' : 'text-typography-400'}`}>{unitName || t('routes.unassigned')}</Text>
             </HStack>
             <HStack space="md" className="flex-wrap items-center">
               <HStack space="xs" className="items-center">
                 <View>
-                  <MapPin size={12} color="#9ca3af" />
+                  <MapPin size={12} color={colors.token('typography-500')} />
                 </View>
                 <Text className="text-sm text-typography-500">{t('routes.stop_count', { count: route.StopsCount ?? 0 })}</Text>
               </HStack>
@@ -79,7 +80,7 @@ export const RouteCard: React.FC<RouteCardProps> = React.memo(({ route, isActive
               {duration ? (
                 <HStack space="xs" className="items-center">
                   <View>
-                    <Clock size={12} color="#9ca3af" />
+                    <Clock size={12} color={colors.token('typography-500')} />
                   </View>
                   <Text className="text-sm text-typography-500">{duration}</Text>
                 </HStack>
@@ -95,7 +96,7 @@ export const RouteCard: React.FC<RouteCardProps> = React.memo(({ route, isActive
       </Pressable>
       {onPreview ? (
         <Pressable onPress={() => onPreview(route)} accessibilityRole="button" accessibilityLabel={t('route_plans.preview_action')} hitSlop={8} style={styles.preview} testID={`${cardTestId}-preview`}>
-          <Eye size={18} color="#2563eb" />
+          <Eye size={18} color={colors.primaryStrong} />
         </Pressable>
       ) : null}
     </View>

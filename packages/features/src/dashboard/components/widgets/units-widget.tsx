@@ -3,6 +3,7 @@ import { useNow } from '@resgrid/core/lifecycle/use-now';
 import { UnitNavigationEtaChip } from '@resgrid/features/navigation-eta';
 import { acknowledgedColors, alertColors, type AnnotatedUnit, canAcknowledgeUnit, compareAnnotatedUnits, formatElapsed, UnitAlertAcknowledgeSheet, useUnitAlerts } from '@resgrid/features/unit-status-alerts';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { HStack, Text, TypeIcon, View, VStack } from '@resgrid/ui';
 import { BellOff, CircleCheck } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
@@ -31,7 +32,8 @@ export const UnitsWidget: React.FC<WidgetProps> = ({ isEditMode, onRemove, onCon
   const title = useWidgetTitle(WidgetTypes.UNITS);
   const isDark = useColorScheme().colorScheme === 'dark';
   const { canUserCreateCalls } = useSecurity();
-  const { annotated, units, thresholds, noteRequirement, isLoading, hasError } = useUnitAlerts();
+  const { showExternal } = useWidgetSettings('board');
+  const { annotated, units, thresholds, noteRequirement, isLoading, hasError } = useUnitAlerts({ hideExternal: !showExternal });
   const settings = useWidgetSettings('units');
   const now = useNow(60000, settings.showTimestamp);
   const stale = useStale(units.length > 0, hasError);
@@ -73,7 +75,7 @@ export const UnitsWidget: React.FC<WidgetProps> = ({ isEditMode, onRemove, onCon
       ),
       state: ({ unit }) => (
         <CellText fontSize={fontSize} color={normalizeColor(unit.CurrentStatusColor)}>
-          {unit.CurrentStatus || t('common.unknown')}
+          {builtInName(unit.CurrentStatus) || t('common.unknown')}
         </CellText>
       ),
       timestamp: ({ unit }) => {

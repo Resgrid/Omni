@@ -67,7 +67,6 @@ const EMPTY: readonly CheckInTimerStatusResultData[] = [];
 export const SummaryStatsRow: React.FC<SummaryStatsRowProps> = ({ activeCallId, onPressActiveCalls, onPressCallsImOn, onPressWeatherAlerts, onPressCheckIns, testID = 'summary-stats-row' }) => {
   const { t } = useTranslation();
   const calls = useCallsStore((state) => state.calls);
-  const callExtrasById = useCallsStore((state) => state.callExtrasById);
   const callDispatches = useCallsStore((state) => state.callDispatches);
   const alerts = useWeatherAlertsStore((state) => state.alerts);
   const globalOverdueCount = useCheckInTimersStore((state) => state.globalOverdueCount);
@@ -85,11 +84,11 @@ export const SummaryStatsRow: React.FC<SummaryStatsRowProps> = ({ activeCallId, 
   const callsImOn = useMemo(
     () =>
       activeCalls.filter((call) => {
-        const dispatches = callExtrasById[call.CallId]?.Dispatches ?? callDispatches[call.CallId];
+        const dispatches = callDispatches[call.CallId];
 
         return isCurrentUserOnCall(dispatches ? { Dispatches: dispatches } : null, assignment);
       }).length,
-    [activeCalls, assignment, callDispatches, callExtrasById]
+    [activeCalls, assignment, callDispatches]
   );
 
   const severeAlerts = useMemo(() => selectSevereAlerts({ alerts }).length, [alerts]);

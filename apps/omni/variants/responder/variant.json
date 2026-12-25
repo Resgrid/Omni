@@ -120,6 +120,9 @@
       "acknowledgments": true,
       "stepThrough": true
     },
+    "announcements": {
+      "autoCloseSeconds": null
+    },
     "platform": {
       "webEdition": true,
       "electron": true,

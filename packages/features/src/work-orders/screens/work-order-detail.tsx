@@ -1,13 +1,14 @@
 import { useTerm } from '@resgrid/auth';
-import { sortByUtcTime } from '@resgrid/core/utils/dates';
+import { sortByUtcTime, zonedToday } from '@resgrid/core/utils/dates';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 import { useWorkOrdersStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { WorkOrderActivityType, type WorkOrderTransition } from '@resgrid/models';
 import { Button, ButtonSpinner, ButtonText, HStack, Input, InputField, KeyboardAwareScrollView, Loading, ScreenHeader, Text, Textarea, TextareaInput, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { CheckSquare, Square } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -15,14 +16,14 @@ import { StyleSheet } from 'react-native';
 import { WorkOrderFiles } from '../components/work-order-files';
 import { WorkOrderTransitionPanel } from '../components/work-order-transition-panel';
 import { WorkOrdersGate } from '../components/work-orders-gate';
-import { choiceName, formatDueDate, formatWorkOrderTime, isConflictCode, parseHours, photoFileName, todayKey, workOrderErrorCode, workOrderErrorKey } from '../lib/work-order-rules';
+import { choiceName, formatDueDate, formatWorkOrderTime, isConflictCode, parseHours, photoFileName, workOrderErrorCode, workOrderErrorKey } from '../lib/work-order-rules';
+import { workOrderRoutes } from '../routes';
 
 function WorkOrderDetailContent({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const locale = i18n.language;
   const colors = useThemeColors();
-  const router = useRouter();
   const title = useTerm('module.work-orders', t('workOrders.title'));
   const detail = useWorkOrdersStore((state) => state.ordersById[id]);
   const choices = useWorkOrdersStore((state) => state.choices);
@@ -103,7 +104,7 @@ function WorkOrderDetailContent({ id }: { id: string }) {
     }
 
     const ok = await command('hours', (revision) =>
-      store.logHours(id, { Revision: revision, UserId: null, WorkDate: todayKey(), Content: { Hours: value, Note: hoursNote.trim() || null, Currency: choices?.Currency ?? null } })
+      store.logHours(id, { Revision: revision, UserId: null, WorkDate: zonedToday(timeZone), Content: { Hours: value, Note: hoursNote.trim() || null, Currency: choices?.Currency ?? null } })
     );
 
     if (ok) {
@@ -137,7 +138,7 @@ function WorkOrderDetailContent({ id }: { id: string }) {
 
   return (
     <View className="flex-1 bg-background-0" testID="work-order-detail-screen">
-      <ScreenHeader title={order.Number || title} onBack={() => router.back()} testID="work-order-detail-header" />
+      <ScreenHeader title={order.Number || title} onBack={() => goBackOr(workOrderRoutes.list())} testID="work-order-detail-header" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <VStack space="md">
           <Text className="text-xl font-bold text-typography-900" accessibilityRole="header">
@@ -265,7 +266,6 @@ export interface WorkOrderDetailScreenProps {
  */
 export default function WorkOrderDetailScreen({ workOrderId }: WorkOrderDetailScreenProps) {
   const { t } = useTranslation();
-  const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const routeId = Array.isArray(params.id) ? params.id[0] : params.id;
   const id = workOrderId ?? (routeId && isSafeRouteId(routeId) ? routeId : '');
@@ -276,7 +276,7 @@ export default function WorkOrderDetailScreen({ workOrderId }: WorkOrderDetailSc
         <WorkOrderDetailContent id={id} />
       ) : (
         <View className="flex-1 bg-background-0">
-          <ScreenHeader title={t('workOrders.title')} onBack={() => router.back()} />
+          <ScreenHeader title={t('workOrders.title')} onBack={() => goBackOr(workOrderRoutes.list())} />
           <ZeroState isError heading={t('workOrders.errors.denied')} testID="work-order-invalid" />
         </View>
       )}

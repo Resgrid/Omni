@@ -2,7 +2,7 @@ import { terminologyStore, useFeatureFlag, useIsRecordsFieldEnabled } from '@res
 import { useHasModule } from '@resgrid/config';
 import { useBadgeCountLookup } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
-import { CountBadge, Pressable, Text, View } from '@resgrid/ui';
+import { CountBadge, Pressable, Text, useThemeColors, View } from '@resgrid/ui';
 import { type Href, router } from 'expo-router';
 import React, { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
@@ -33,6 +33,7 @@ export interface QuickActionsProps {
  * and the variant's modules; labels follow the department's terminology.
  */
 export const QuickActions: React.FC<QuickActionsProps> = ({ hasActiveUnit, onNavigate, exclude, columns = 2, arrangement = 'grid', buttonMinHeight = 48, iconSize = 18, testID = 'unit-quick-actions' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const chat = useFeatureFlag(QUICK_ACTION_FLAGS.chat);
   const checklists = useFeatureFlag(QUICK_ACTION_FLAGS.checklists);
@@ -78,11 +79,11 @@ export const QuickActions: React.FC<QuickActionsProps> = ({ hasActiveUnit, onNav
               style={{ minHeight: buttonMinHeight }}
             >
               {iconOnly ? (
-                <Icon size={iconSize + ICON_ONLY_GROWTH} color={ACTION_COLOR} />
+                <Icon size={iconSize + ICON_ONLY_GROWTH} color={colors.primaryStrong} />
               ) : (
                 <>
                   <View style={styles.icon}>
-                    <Icon size={iconSize} color={ACTION_COLOR} />
+                    <Icon size={iconSize} color={colors.primaryStrong} />
                   </View>
                   <Text className={`${isSidebar ? 'flex-shrink' : 'flex-1'} font-medium text-typography-900`} numberOfLines={1}>
                     {label}
@@ -97,8 +98,6 @@ export const QuickActions: React.FC<QuickActionsProps> = ({ hasActiveUnit, onNav
     </View>
   );
 };
-
-const ACTION_COLOR = '#2563eb';
 
 /** Icon-only buttons carry their meaning in the icon alone, so it is drawn a little larger than beside a label. */
 const ICON_ONLY_GROWTH = 4;

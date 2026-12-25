@@ -67,8 +67,10 @@ describe('createOfflineMapOptions', () => {
 
     const source = { kind: 'maplibre' as const, url: 'https://api.resgrid.test/style.json', attribution: '' };
     const state = deriveMapStyleState(source, 'light', null, offline);
-    expect(state).toMatchObject({ kind: 'offline', isOffline: true, attribution: 'Protomaps © OpenStreetMap', styleKey: 'offline:light' });
+    expect(state).toMatchObject({ kind: 'offline', isOffline: true, attribution: 'Protomaps © OpenStreetMap', styleKey: 'offline:1:light' });
     expect(JSON.stringify(state.mapStyle)).toContain('pmtiles://file:///data/a.pmtiles');
+    // A recomposed style gets a new key, so maps apply it and add their live layers again.
+    expect(deriveMapStyleState(source, 'light', null, createOfflineMapOptions({ installed: installed({ revision: 2 }), isOnline: false })).styleKey).toBe('offline:2:light');
 
     const online = createOfflineMapOptions({ installed: installed(), isOnline: true });
     expect(deriveMapStyleState(source, 'light', null, online)).toMatchObject({ kind: 'maplibre', isOffline: false });
@@ -96,7 +98,7 @@ describe('createOfflineMapOptions', () => {
     expect(remote.every(([, band]) => band.type === 'raster' && band.tiles?.[0] === raster.tileUrl)).toBe(true);
     // Above the background, under the local layers.
     expect(style.layers.slice(0, 6).map((layer) => layer.id)).toEqual(['background', 'offline-remote-0', 'offline-remote-1', 'offline-remote-2', 'offline-remote-3', 'earth']);
-    expect(state).toMatchObject({ kind: 'offline', attribution: 'Protomaps © OpenStreetMap · © OpenStreetMap contributors', styleKey: 'offline:light:raster:https://tiles.resgrid.test/{z}/{x}/{y}.png' });
+    expect(state).toMatchObject({ kind: 'offline', attribution: 'Protomaps © OpenStreetMap · © OpenStreetMap contributors', styleKey: 'offline:1:light:raster:https://tiles.resgrid.test/{z}/{x}/{y}.png' });
     // The same inputs hand MapLibre the same object (no restyle).
     expect(deriveMapStyleState(source, 'light', null, preferLocal, raster).mapStyle).toBe(state.mapStyle);
 
@@ -104,7 +106,7 @@ describe('createOfflineMapOptions', () => {
     const offline = createOfflineMapOptions({ installed: installed({ basemapPacks: packs }), isOnline: false, preferLocal: true });
     const offlineState = deriveMapStyleState(source, 'light', null, offline, raster);
     expect(JSON.stringify(offlineState.mapStyle)).not.toContain('offline-remote-');
-    expect(offlineState.styleKey).toBe('offline:light');
+    expect(offlineState.styleKey).toBe('offline:1:light');
     // Packs without bounds (unknown coverage): the local style as is.
     const unknown = deriveMapStyleState(source, 'light', null, createOfflineMapOptions({ installed: installed(), isOnline: true, preferLocal: true }), raster);
     expect(JSON.stringify(unknown.mapStyle)).not.toContain('offline-remote-');

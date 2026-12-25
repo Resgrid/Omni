@@ -218,7 +218,9 @@
     "people": "Osoby",
     "recipients": "Odbiorcy",
     "recipients_count": "{{count}} odbiorców",
+    "recipients_count_one": "{{count}} odbiorca",
     "recipients_selected": "Wybrano {{count}} odbiorców",
+    "recipients_selected_one": "Wybrano {{count}} odbiorcę",
     "respond_failed": "Nie udało się odpowiedzieć na wiadomość",
     "respond_to_message": "Odpowiedz na wiadomość",
     "responded": "Odpowiedziano",
@@ -246,18 +248,11 @@
       "message": "Wiadomość",
       "poll": "Ankieta"
     },
-    "unsaved_changes": "Niezapisane zmiany",
-    "unsaved_changes_message": "Mają Państwo niezapisane zmiany. Czy na pewno chcą je Państwo odrzucić?",
     "validation": {
       "body_required": "Treść wiadomości jest wymagana",
       "recipients_required": "Wymagany jest co najmniej jeden odbiorca",
       "subject_required": "Temat jest wymagany"
     }
-  },
-  "not_found": {
-    "go_home": "Przejdź do ekranu głównego!",
-    "message": "Ten ekran nie istnieje.",
-    "title": "Ups!"
   },
   "notifications": {
     "additionalInformation": "Dodatkowe informacje",

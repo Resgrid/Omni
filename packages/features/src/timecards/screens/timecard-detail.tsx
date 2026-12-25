@@ -1,8 +1,9 @@
 import { timePayErrorCode, useTimecardsStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { Loading, ScreenHeader, View, ZeroState } from '@resgrid/ui';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Timer } from 'lucide-react-native';
 import React, { useCallback, useEffect } from 'react';
 import { StyleSheet } from 'react-native';
@@ -12,7 +13,7 @@ import { TimecardScroll } from '../components/timecard-scroll';
 import { TimecardView } from '../components/timecard-view';
 import { TimecardsAccessBanner, TimecardsGate } from '../components/timecards-gate';
 import { timecardErrorKey } from '../lib/timecard-format';
-import { readTimecardParam } from '../routes';
+import { readTimecardParam, timecardRoutes } from '../routes';
 
 export interface TimecardDetailScreenProps {
   /** Defaults to the `id` route param (`/timecards/[id]`). */
@@ -21,7 +22,6 @@ export interface TimecardDetailScreenProps {
 
 function TimecardDetailContent({ id }: { id: string }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const timeZone = useDepartmentTimeZone();
   const detail = useTimecardsStore((state) => state.cardsById[id] ?? null);
   const missing = useTimecardsStore((state) => state.missingCardIds[id] === true);
@@ -43,7 +43,7 @@ function TimecardDetailContent({ id }: { id: string }) {
 
     return (
       <View style={styles.fill} className="bg-background-0">
-        <ScreenHeader title={t('timecards.timecard')} onBack={() => router.back()} />
+        <ScreenHeader title={t('timecards.timecard')} onBack={() => goBackOr(timecardRoutes.list())} />
         {isLoading && !missing ? (
           <Loading testID="timecard-detail-loading" />
         ) : failed ? (
@@ -63,7 +63,7 @@ function TimecardDetailContent({ id }: { id: string }) {
 
   return (
     <View style={styles.fill} className="bg-background-50" testID="timecard-detail-screen">
-      <ScreenHeader title={detail.IsOwn ? t('timecards.my_timecard') : detail.MemberName || t('timecards.timecard')} onBack={() => router.back()} testID="timecard-detail-header" />
+      <ScreenHeader title={detail.IsOwn ? t('timecards.my_timecard') : detail.MemberName || t('timecards.timecard')} onBack={() => goBackOr(timecardRoutes.list())} testID="timecard-detail-header" />
       <TimecardsAccessBanner />
       <TimecardScroll onRefresh={load} testID="timecard-detail-scroll">
         <TimecardView detail={detail} timeZone={timeZone} onReload={load}>
@@ -81,7 +81,6 @@ function TimecardDetailContent({ id }: { id: string }) {
  */
 export default function TimecardDetailScreen({ timecardId }: TimecardDetailScreenProps) {
   const { t } = useTranslation();
-  const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = timecardId ?? readTimecardParam(params.id);
 
@@ -91,7 +90,7 @@ export default function TimecardDetailScreen({ timecardId }: TimecardDetailScree
         <TimecardDetailContent id={id} />
       ) : (
         <View style={styles.fill} className="bg-background-0">
-          <ScreenHeader title={t('timecards.timecard')} onBack={() => router.back()} />
+          <ScreenHeader title={t('timecards.timecard')} onBack={() => goBackOr(timecardRoutes.list())} />
           <ZeroState isError icon={Timer} heading={t('timecards.errors.TimecardNotFound')} testID="timecard-invalid" />
         </View>
       )}

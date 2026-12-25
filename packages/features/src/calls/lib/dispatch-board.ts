@@ -1,4 +1,6 @@
 import { parseUtcMs } from '@resgrid/core/utils/dates';
+import { isExternal, ownUnlessShown } from '@resgrid/core/utils/external-resources';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { EtaSource, type NearestPersonnelResult, type NearestUnitBoard, type NearestUnitResult, UnitPositionSource } from '@resgrid/models';
 import { z } from 'zod';
 
@@ -20,19 +22,19 @@ const AGE_MINUTE_SECONDS = 60;
 export interface BoardRank<T> {
   /** 0-based position on the board. */
   index: number;
-  /** 1-based rank among the available entries with a distance; null for the rest. */
+  /** 1-based rank among the available entries with a distance; null for the rest, and for external ones while hidden. */
   nearestRank: number | null;
   entry: T;
 }
 
 const hasDistance = (distanceMeters: number | null | undefined): distanceMeters is number => distanceMeters !== null && distanceMeters !== undefined && Number.isFinite(distanceMeters);
 
-const rankEntries = <T extends { IsAvailable: boolean; DistanceMeters?: number | null }>(entries: readonly T[], idOf: (entry: T) => string): Map<string, BoardRank<T>> => {
+const rankEntries = <T extends { IsAvailable: boolean; IsExternal?: boolean; DistanceMeters?: number | null }>(entries: readonly T[], idOf: (entry: T) => string, showExternal: boolean): Map<string, BoardRank<T>> => {
   const ranks = new Map<string, BoardRank<T>>();
   let nearest = 0;
 
   entries.forEach((entry, index) => {
-    const nearestRank = entry.IsAvailable && hasDistance(entry.DistanceMeters) ? ++nearest : null;
+    const nearestRank = entry.IsAvailable && hasDistance(entry.DistanceMeters) && (showExternal || !isExternal(entry)) ? ++nearest : null;
 
     ranks.set(idOf(entry), { index, nearestRank, entry });
   });
@@ -40,9 +42,12 @@ const rankEntries = <T extends { IsAvailable: boolean; DistanceMeters?: number |
   return ranks;
 };
 
-export const rankBoardUnits = (board: NearestUnitBoard | null | undefined): Map<string, BoardRank<NearestUnitResult>> => rankEntries(board?.Units ?? [], (unit) => String(unit.UnitId));
+/** With `showExternal` off, other organizations' entries take no nearest rank: "Nearest #1" is one the picker lists. */
+export const rankBoardUnits = (board: NearestUnitBoard | null | undefined, showExternal: boolean = true): Map<string, BoardRank<NearestUnitResult>> =>
+  rankEntries(board?.Units ?? [], (unit) => String(unit.UnitId), showExternal);
 
-export const rankBoardPersonnel = (board: NearestUnitBoard | null | undefined): Map<string, BoardRank<NearestPersonnelResult>> => rankEntries(board?.Personnel ?? [], (person) => person.UserId);
+export const rankBoardPersonnel = (board: NearestUnitBoard | null | undefined, showExternal: boolean = true): Map<string, BoardRank<NearestPersonnelResult>> =>
+  rankEntries(board?.Personnel ?? [], (person) => person.UserId, showExternal);
 
 export type RecipientSort = 'closest' | 'name';
 
@@ -255,31 +260,31 @@ const withinFrame = (distanceMeters: number | null | undefined): boolean => hasD
 
 /**
  * The available units and responders the board placed (hidden positions carry no coordinates and are left off), plus every
- * group boundary, as GeoJSON for the call location map. The map shows only who can be sent; the picker lists everyone with
+ * group boundary, as GeoJSON for the call location map; other organizations' are left off. The map shows only who can be sent; the picker lists everyone with
  * their status, for reassignment. Null when there is nothing to draw.
  */
 export function buildDispatchMapOverlay(
   board: NearestUnitBoard | null | undefined,
-  groups: readonly { GroupId: string; Name: string; Geofence?: string | null; GeofenceColor?: string | null }[]
+  groups: readonly { GroupId: string; Name: string; Geofence?: string | null; GeofenceColor?: string | null; IsExternal?: boolean }[]
 ): DispatchMapOverlay | null {
   const points: GeoJSON.Feature<GeoJSON.Point, DispatchMapPointProperties>[] = [];
   const nearest: [number, number][] = [];
   let nearestPeople = 0;
 
-  for (const unit of board?.Units ?? []) {
+  for (const unit of ownUnlessShown(board?.Units ?? [], false)) {
     if (!unit.IsAvailable || !usable(unit.Latitude, unit.Longitude)) continue;
     const coordinates: [number, number] = [Number(unit.Longitude), Number(unit.Latitude)];
-    const detail = [unit.StatusText, formatDistanceEta(unit.DistanceMeters, unitResponseSeconds(unit), unit.EtaSource)].filter(Boolean).join(' · ');
+    const detail = [builtInName(unit.StatusText), formatDistanceEta(unit.DistanceMeters, unitResponseSeconds(unit), unit.EtaSource)].filter(Boolean).join(' · ');
 
     points.push({ type: 'Feature', geometry: { type: 'Point', coordinates }, properties: { id: `u${unit.UnitId}`, kind: 'unit', name: unit.Name, color: hexOr(unit.StatusColor, UNIT_MARKER_COLOR), detail } });
 
     if (withinFrame(unit.DistanceMeters) && nearest.length < NEAREST_BADGE_COUNT) nearest.push(coordinates);
   }
 
-  for (const person of board?.Personnel ?? []) {
+  for (const person of ownUnlessShown(board?.Personnel ?? [], false)) {
     if (!person.IsAvailable || !usable(person.Latitude, person.Longitude)) continue;
     const coordinates: [number, number] = [Number(person.Longitude), Number(person.Latitude)];
-    const detail = [person.StatusText, formatDistanceEta(person.DistanceMeters, person.EtaSeconds, person.EtaSource)].filter(Boolean).join(' · ');
+    const detail = [builtInName(person.StatusText), formatDistanceEta(person.DistanceMeters, person.EtaSeconds, person.EtaSource)].filter(Boolean).join(' · ');
 
     points.push({ type: 'Feature', geometry: { type: 'Point', coordinates }, properties: { id: `p${person.UserId}`, kind: 'person', name: person.Name, color: hexOr(person.StatusColor, PERSON_MARKER_COLOR), detail } });
 
@@ -291,7 +296,7 @@ export function buildDispatchMapOverlay(
 
   const boundaries: GeoJSON.Feature<GeoJSON.Polygon, DispatchMapBoundaryProperties>[] = [];
 
-  for (const group of groups) {
+  for (const group of ownUnlessShown(groups, false)) {
     const ring = parseGeofenceRing(group.Geofence);
 
     if (!ring) continue;

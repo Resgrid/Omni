@@ -55,6 +55,7 @@ describe('withIconBadge on a variant icon set', () => {
     const absolute = (file) => path.resolve(omniRoot, file);
     const config = {
       _internal: { projectRoot },
+      slug: 'responder',
       icon: absolute(base.icon),
       ios: { icon: { light: absolute(base.ios.icon.light), dark: absolute(base.ios.icon.dark), tinted: absolute(base.ios.icon.tinted) } },
       android: { adaptiveIcon: { ...base.android.adaptiveIcon, foregroundImage: absolute(base.android.adaptiveIcon.foregroundImage) } },
@@ -65,7 +66,7 @@ describe('withIconBadge on a variant icon set', () => {
 
     const outputs = [config.icon, ...Object.values(config.ios.icon), config.android.adaptiveIcon.foregroundImage];
     outputs.forEach((output, index) => {
-      expect(output).toMatch(/^\.expo[\\/]app-icon-badge[\\/][a-z-]+-[0-9a-f]{12}\.png$/);
+      expect(output).toMatch(/^\.expo[\\/]app-icon-badge[\\/]responder[\\/][a-z-]+-[0-9a-f]{12}\.png$/);
       const file = path.join(projectRoot, output);
       expect(pngSize(file)).toEqual([1024, 1024]);
       expect(fs.readFileSync(file).equals(fs.readFileSync(sources[index]))).toBe(false);
@@ -76,6 +77,12 @@ describe('withIconBadge on a variant icon set', () => {
     // Re-evaluating the same config reuses the renders instead of badging a badge.
     withIconBadge(config, { badges });
     expect([config.icon, ...Object.values(config.ios.icon), config.android.adaptiveIcon.foregroundImage]).toEqual(outputs);
-    expect(fs.readdirSync(path.join(projectRoot, '.expo', 'app-icon-badge')).sort()).toHaveLength(outputs.length);
+    expect(fs.readdirSync(path.join(projectRoot, '.expo', 'app-icon-badge', 'responder')).sort()).toHaveLength(outputs.length);
+
+    // Another app's render (its own Metro or build at the same time) leaves these files in place.
+    const other = { _internal: { projectRoot }, slug: 'dispatch', icon: absolute(base.ios.icon.dark) };
+    withIconBadge(other, { badges });
+    expect(other.icon).toContain('dispatch');
+    outputs.forEach((output) => expect(fs.existsSync(path.join(projectRoot, output))).toBe(true));
   }, 120000);
 });

@@ -1,4 +1,4 @@
-import { Pressable, Text } from '@resgrid/ui';
+import { CHIP_HIT_SLOP, Pressable, Text } from '@resgrid/ui';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -20,6 +20,7 @@ export const WorkOrderChoiceChips: React.FC<WorkOrderChoiceChipsProps> = ({ opti
   <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel} testID={testID}>
     {options.map((option) => {
       const isSelected = option.value === value;
+
       return (
         <Pressable
           key={option.value || '__none'}
@@ -28,6 +29,7 @@ export const WorkOrderChoiceChips: React.FC<WorkOrderChoiceChipsProps> = ({ opti
           accessibilityState={{ checked: isSelected }}
           accessibilityLabel={option.label}
           testID={`${testID}-${option.value || 'none'}`}
+          hitSlop={CHIP_HIT_SLOP}
           className={`mb-2 mr-2 rounded-full border px-3 py-1.5 ${isSelected ? 'border-primary-600 bg-primary-100' : 'border-outline-300 bg-background-0'}`}
         >
           <Text size="sm" className={isSelected ? 'font-semibold text-primary-800' : 'text-typography-700'}>

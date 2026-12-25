@@ -7,7 +7,7 @@ import { useCallDetailStore, useCallsStore, useContactsStore, usePoisStore, useR
 import type { NewCallFieldRuleData } from '@resgrid/models';
 import { useToastStore } from '@resgrid/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import React from 'react';
 import { Text } from 'react-native';
 
@@ -84,7 +84,7 @@ beforeEach(() => {
   jest.mocked(useNetInfo).mockReturnValue({ isConnected: true, isInternetReachable: true } as never);
   setRights({});
   mockCreateCall.mockResolvedValue({ outcome: 'sent', id: 'local-new' });
-  mockCorrectQueuedCall.mockResolvedValue(true);
+  mockCorrectQueuedCall.mockResolvedValue({ outcome: 'sent', id: 'local-r' });
   mockUpdateCall.mockResolvedValue(undefined);
   useCallsStore.setState({
     callPriorities: [],
@@ -96,7 +96,7 @@ beforeEach(() => {
     createCall: mockCreateCall,
     correctQueuedCall: mockCorrectQueuedCall,
   });
-  useCallDetailStore.setState({ details: {}, fetchCallDetail: jest.fn(async () => undefined), updateCall: mockUpdateCall });
+  useCallDetailStore.setState({ details: {}, errors: {}, fetchCallDetail: jest.fn(async () => undefined), updateCall: mockUpdateCall });
   // The Location POI and Route pickers (Core M0322) stay hidden here: call-form-locations.test.tsx covers them.
   usePoisStore.setState({ pois: [], fetchPois: jest.fn(async () => undefined) });
   useRoutesStore.setState({ callRoutePlans: [], fetchCallRoutePlans: jest.fn(async () => undefined) });
@@ -123,6 +123,14 @@ describe('CallFormScreen: create', () => {
     expect(screen.getByTestId('call-form-linked')).toBeTruthy();
     // Scheduling and pending need calls.queues (Dispatch).
     expect(screen.queryByTestId('call-form-scheduling')).toBeNull();
+  });
+
+  it('asks for a dispatch time the policy requires without calls.queues too, and offers no pending switch there', async () => {
+    mockRules = [{ Key: 'dispatchOn', Visible: true, Required: true }];
+    activateVariant('unit');
+    await render(<CallFormScreen mode="create" />);
+    expect(screen.getByTestId('call-form-dispatch-on')).toBeTruthy();
+    expect(screen.queryByTestId('call-form-pending')).toBeNull();
   });
 
   it('honours the field policy: hidden fields are not rendered, a quick form shows fields the policy requires', async () => {
@@ -180,6 +188,42 @@ describe('CallFormScreen: create', () => {
     expect(router.replace).toHaveBeenCalledWith('/home');
   });
 
+  it('asks before Cancel throws away what the dispatcher entered, never for what the form filled in itself', async () => {
+    jest.mocked(useFocusEffect).mockImplementation((effect) => React.useEffect(effect, [effect]));
+
+    try {
+      await render(<CallFormScreen mode="create" />);
+      await fireEvent.press(screen.getByTestId('call-form-cancel', hidden));
+      expect(router.back).toHaveBeenCalledTimes(1);
+
+      await fireEvent.changeText(screen.getByTestId('call-form-name'), 'Kitchen fire');
+      await fireEvent.press(screen.getByTestId('call-form-cancel', hidden));
+      expect(router.back).toHaveBeenCalledTimes(1);
+      await fireEvent.press(screen.getByTestId('unsaved-changes-cancel'));
+      expect(screen.getByTestId('call-form-name').props.value).toBe('Kitchen fire');
+
+      await fireEvent.press(screen.getByTestId('call-form-cancel', hidden));
+      await fireEvent.press(screen.getByTestId('unsaved-changes-confirm'));
+      expect(router.back).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.mocked(useFocusEffect).mockReset();
+    }
+  });
+
+  it('leaves without asking once the call is saved', async () => {
+    jest.mocked(useFocusEffect).mockImplementation((effect) => React.useEffect(effect, [effect]));
+
+    try {
+      await render(<CallFormScreen mode="create" />);
+      await fillBasics();
+      await fireEvent.press(screen.getByTestId('call-form-submit', hidden));
+      await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+      expect(screen.queryByTestId('unsaved-changes')).toBeNull();
+    } finally {
+      jest.mocked(useFocusEffect).mockReset();
+    }
+  });
+
   it('creates a call with no one picked as dispatched to nobody, not everyone', async () => {
     activateVariant('responder');
     await render(<CallFormScreen mode="create" />);
@@ -233,7 +277,7 @@ describe('CallFormScreen: create', () => {
     mockCorrectQueuedCall.mockImplementation(async () => {
       useCallsStore.setState({ syncedCalls: { 'local-r': { localId: 'local-r', callId: '555', number: '26-555', syncedAt: 1, possibleDuplicate: false, duplicateCallIds: [], acknowledged: false } } });
 
-      return true;
+      return { outcome: 'sent', id: 'local-r' };
     });
     await render(<CallFormScreen mode="create" onCreated={onCreated} />);
     await fillBasics();
@@ -268,6 +312,18 @@ describe('CallFormScreen: create', () => {
     await act(async () => fireEvent.press(screen.getByTestId('call-form-submit')));
     expect(mockCorrectQueuedCall).toHaveBeenCalledWith('local-7', expect.objectContaining({ address: 'Right St' }));
     expect(lastToast().message).toBe('calls.queued.resubmitted');
+  });
+
+  it('says so and stays open when the server refuses the corrected call again', async () => {
+    activateVariant('unit');
+    const request: CreateCallRequest = { name: 'Offline call', nature: 'Downed lines', priority: 0, type: 'Fire', address: 'Wrong St' };
+    useCallsStore.setState({ queuedCalls: { 'local-7': { localId: 'local-7', request, input: buildNewCallInput(request), createdAt: 1, state: 'rejected' } } });
+    mockCorrectQueuedCall.mockResolvedValue({ outcome: 'rejected', id: 'local-7' });
+    await render(<CallFormScreen mode="create" correctLocalId="local-7" />);
+    await act(async () => fireEvent.press(screen.getByTestId('call-form-submit')));
+    expect(lastToast()).toMatchObject({ type: 'error', message: 'calls.queued.rejected_on_create' });
+    expect(router.back).not.toHaveBeenCalled();
+    expect(screen.getByTestId('call-form-submit')).toBeTruthy();
   });
 
   it('applies a call template', async () => {
@@ -680,6 +736,25 @@ describe('CallFormScreen: edit', () => {
     expect(screen.queryByTestId('call-form-submit')).toBeNull();
     await act(async () => fireEvent.press(screen.getByTestId('call-form-load-retry')));
     expect(fetchCallDetail).toHaveBeenLastCalledWith('42', { bypassCache: true });
+  });
+
+  it('never starts from the copy on this device when the read failed, and starts once a retry gets the call', async () => {
+    const fetchCallDetail = jest.fn(async () => {
+      // SAFETY: only that the slice holds an error is read.
+      useCallDetailStore.setState({ errors: { detail: { messageKey: 'errors.data.network' } as never } });
+    });
+
+    useCallDetailStore.setState({ fetchCallDetail });
+    activateVariant('dispatch');
+    await render(<CallFormScreen mode="edit" callId="42" />);
+    await waitFor(() => expect(screen.getByTestId('call-form-load-error')).toBeTruthy());
+    expect(screen.queryByTestId('call-form-submit')).toBeNull();
+
+    fetchCallDetail.mockImplementation(async () => {
+      useCallDetailStore.setState({ errors: {} });
+    });
+    await act(async () => fireEvent.press(screen.getByTestId('call-form-load-retry')));
+    expect(screen.getByTestId('call-form-name').props.value).toBe('Edit me');
   });
 
   it("refuses to edit someone else's call for a non-admin, a closed call, or without the right", async () => {

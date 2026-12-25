@@ -1,4 +1,5 @@
 import { REDACTION_VALUE } from '@resgrid/auth';
+import { normalizeDecimalText } from '@resgrid/core/utils/decimal-text';
 import {
   type FieldRecordCatalogEntry,
   type RecordConditionSchema,
@@ -123,11 +124,54 @@ export const isBlank = (value: RecordValueInput | undefined | null): boolean => 
   return value.Value === null || value.Value === undefined || value.Value.trim().length === 0;
 };
 
-/** The values to post: blanks dropped, and never a withheld cell or the redaction sentinel. */
-export const toValueList = (values: ValueMap, withheld: ReadonlySet<string> = new Set()): RecordValueInput[] =>
-  Object.entries(values)
+const NUMERIC_TYPES: ReadonlySet<RmsFieldType> = new Set([RmsFieldType.Integer, RmsFieldType.Decimal, RmsFieldType.Currency, RmsFieldType.Quantity]);
+
+const typedNumber = (field: Pick<RecordFieldSchema, 'Min' | 'Max'>, text: string | null | undefined): string | null => {
+  // Both bounds known: a comma in a field that cannot reach a thousand is a decimal comma.
+  const isBounded = field.Min !== null && field.Min !== undefined && field.Max !== null && field.Max !== undefined;
+  const largest = isBounded ? Math.max(Math.abs(field.Min ?? 0), Math.abs(field.Max ?? 0)) : undefined;
+
+  return normalizeDecimalText(text, { largest });
+};
+
+/**
+ * The values with every number written the way the server reads it: Core parses with the invariant culture, where the comma
+ * of "12,5" is a thousands separator and stores 125. Text that is not a number stays as typed, for `validate` to report.
+ */
+export const withServerNumbers = (schema: RecordDefinitionSchema | null | undefined, values: ValueMap): ValueMap => {
+  const numericFields = new Map((schema?.Sections ?? []).flatMap((section) => (section.Fields ?? []).filter((field) => NUMERIC_TYPES.has(field.Type)).map((field) => [cellKey(section.Key, field.Key), field] as const)));
+
+  if (numericFields.size === 0) return values;
+
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => {
+      const field = numericFields.get(cellKey(value.SectionKey ?? '', value.FieldKey));
+      const text = field ? typedNumber(field, value.Value) : null;
+
+      return [key, text === null ? value : { ...value, Value: text }];
+    })
+  );
+};
+
+/** The values to post: numbers as the server reads them, blanks dropped, and never a withheld cell or the redaction sentinel. */
+export const toValueList = (schema: RecordDefinitionSchema | null | undefined, values: ValueMap, withheld: ReadonlySet<string> = new Set()): RecordValueInput[] =>
+  Object.entries(withServerNumbers(schema, values))
     .filter(([key, value]) => !withheld.has(key) && value.Value !== REDACTION_VALUE && !isBlank(value))
     .map(([, value]) => value);
+
+const sameCell = (a: RecordValueInput | undefined, b: RecordValueInput | undefined): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Unsaved edits carried onto a re-read of the record: `base` is what the edits started from, `edited` what the form holds.
+ * Changed and added cells win, removed cells stay removed, and every other cell takes the server's fresh answer, so a value
+ * the server now withholds leaves the form.
+ */
+export const mergeEdits = (base: ValueMap, edited: ValueMap, fresh: ValueMap): ValueMap => {
+  const kept = Object.entries(fresh).filter(([key]) => !(key in base) || key in edited);
+  const changed = Object.entries(edited).filter(([key, value]) => !sameCell(base[key], value));
+
+  return Object.fromEntries([...kept, ...changed]);
+};
 
 /** Row keys present for a repeating section, in stored order. */
 export const rowKeysFor = (values: ValueMap, sectionKey: string): string[] => {
@@ -240,10 +284,12 @@ const evaluateFieldRules = (field: RecordFieldSchema, schema: RecordDefinitionSc
 };
 
 /** Which fields are shown and which are required right now. Repeating sections evaluate per row, as the server does. */
-export const evaluateRules = (schema: RecordDefinitionSchema | null | undefined, values: ValueMap): RuleState => {
+export const evaluateRules = (schema: RecordDefinitionSchema | null | undefined, typed: ValueMap): RuleState => {
   const state: RuleState = { hiddenFieldKeys: new Set(), requiredFieldKeys: new Set(), hiddenSectionKeys: new Set() };
 
   if (!schema) return state;
+  // A rule compares the number the server will get, not its decimal comma.
+  const values = withServerNumbers(schema, typed);
 
   for (const section of schema.Sections ?? []) {
     for (const rule of section.Rules ?? []) {
@@ -281,10 +327,10 @@ export interface ValidationIssue {
   fieldKey: string;
   rowKey: string | null;
   label: string;
-  code: 'required' | 'range' | 'length';
+  code: ValidationCode;
 }
 
-const NUMERIC_TYPES: ReadonlySet<RmsFieldType> = new Set([RmsFieldType.Integer, RmsFieldType.Decimal, RmsFieldType.Currency, RmsFieldType.Quantity]);
+export type ValidationCode = 'required' | 'number' | 'range' | 'length';
 
 /**
  * Local validation for immediate feedback; the server validates again and its answer wins. A withheld cell is never
@@ -309,9 +355,12 @@ export const validate = (schema: RecordDefinitionSchema | null | undefined, valu
     }
 
     if (NUMERIC_TYPES.has(field.Type)) {
-      const numeric = Number.parseFloat(value?.Value ?? '');
+      const text = typedNumber(field, value?.Value);
+      const numeric = Number(text);
 
-      if (Number.isNaN(numeric) || (field.Min !== null && field.Min !== undefined && numeric < field.Min) || (field.Max !== null && field.Max !== undefined && numeric > field.Max)) {
+      if (text === null || (field.Type === RmsFieldType.Integer && !/^-?\d+$/.test(text))) {
+        issues.push({ sectionKey: section.Key, fieldKey: field.Key, rowKey, label: field.Label, code: 'number' });
+      } else if ((field.Min !== null && field.Min !== undefined && numeric < field.Min) || (field.Max !== null && field.Max !== undefined && numeric > field.Max)) {
         issues.push({ sectionKey: section.Key, fieldKey: field.Key, rowKey, label: field.Label, code: 'range' });
       }
     }

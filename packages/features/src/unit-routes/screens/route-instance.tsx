@@ -3,14 +3,14 @@ import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { planPreviewLine } from '@resgrid/features/route-plans/lib/route-plan-preview';
 import { useTranslation } from '@resgrid/i18n';
 import type { RouteStopWithDetailsResultData } from '@resgrid/models';
-import { HStack, Loading, RefreshControl, ScreenHeader, ScrollView, Text, View, VStack, ZeroState } from '@resgrid/ui';
+import { HStack, Loading, RefreshControl, ScreenHeader, ScrollView, Text, useReadableColor, View, VStack, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { History } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
-import { StyleSheet } from 'react-native';
 
 import { RouteStats } from '../components/route-stats';
 import { RunCallLink } from '../components/run-call-link';
+import { StatusLookBadge, StopOrderDot } from '../components/status-look-badge';
 import { formatDistance, formatDuration, formatRouteTime } from '../lib/route-format';
 import { instanceMapStops, mapBounds, routeColor } from '../lib/route-map';
 import { instanceStatusLook, sortStops, stopStatusLook } from '../lib/route-status';
@@ -35,6 +35,7 @@ const dwellText = (seconds: number | null, t: (key: string, options?: Record<str
  */
 export default function RouteInstanceScreen({ instanceId: instanceIdProp, renderMap, onBack, showPlanLine = false }: RouteInstanceScreenProps) {
   const { t } = useTranslation();
+  const readable = useReadableColor();
   const timeZone = useDepartmentTimeZone();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const instanceId = instanceIdProp ?? readRouteParam(params.id);
@@ -117,13 +118,11 @@ export default function RouteInstanceScreen({ instanceId: instanceIdProp, render
 
     return (
       <HStack key={id} space="md" className="items-start border-b border-outline-100 py-3" testID={`route-instance-stop-${id}`}>
-        <View style={StyleSheet.flatten([styles.order, { backgroundColor: stopLook.color }])}>
-          <Text className="text-xs font-bold text-typography-0">{String(stop.StopOrder)}</Text>
-        </View>
+        <StopOrderDot color={stopLook.color} label={String(stop.StopOrder)} />
         <VStack className="flex-1" space="xs">
           <HStack space="sm" className="flex-wrap items-center">
             <Text className="font-semibold text-typography-900">{stop.Name}</Text>
-            <Text className="text-xs font-semibold" style={{ color: stopLook.color }}>
+            <Text className="text-xs font-semibold" style={{ color: readable.text(stopLook.color) }}>
               {t(stopLook.labelKey)}
             </Text>
           </HStack>
@@ -147,11 +146,7 @@ export default function RouteInstanceScreen({ instanceId: instanceIdProp, render
           <VStack space="sm" className="rounded-xl bg-background-0 p-4">
             <HStack space="sm" className="items-center">
               <Text className="flex-1 text-lg font-bold text-typography-900">{t('routes.summary_stats')}</Text>
-              <View style={StyleSheet.flatten([styles.badge, { backgroundColor: `${look.color}26` }])} testID="route-instance-status">
-                <Text className="text-xs font-semibold" style={{ color: look.color }}>
-                  {t(look.labelKey)}
-                </Text>
-              </View>
+              <StatusLookBadge look={look} testID="route-instance-status" />
             </HStack>
             {instance.ActualStartOn ? <Text className="text-sm text-typography-700">{`${t('routes.start')}: ${formatRouteTime(instance.ActualStartOn, timeZone)}`}</Text> : null}
             {instance.ActualEndOn ? <Text className="text-sm text-typography-700">{`${t('routes.end')}: ${formatRouteTime(instance.ActualEndOn, timeZone)}`}</Text> : null}
@@ -175,8 +170,3 @@ export default function RouteInstanceScreen({ instanceId: instanceIdProp, render
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  order: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-});

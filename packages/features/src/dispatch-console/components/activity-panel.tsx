@@ -7,6 +7,7 @@ import { ResponseCodeChip } from '@resgrid/features/runcards';
 import { summarizeUnitAlerts, UnitAlertList, useUnitAlerts } from '@resgrid/features/unit-status-alerts';
 import { WeatherAlertCard, weatherAlertsRoutes } from '@resgrid/features/weather-alerts';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import type { CallResultData, CheckInTimerStatusResultData, DispatchedEventResultData, WeatherAlertResultData } from '@resgrid/models';
 import { FlatList, HStack, Pressable, Text, useReadableColor, useThemeColors, VStack } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
@@ -16,6 +17,7 @@ import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useConsoleStore } from '../hooks/use-console-store';
+import { useDashboardViewStore } from '../hooks/use-dashboard-view-store';
 import type { ActivityLogEntry, ConsoleTab, RadioLogEntry } from '../lib/console-types';
 import { ActionsPanel, type ConsoleActionHandlers } from './actions-panel';
 import { PanelFrame } from './panel-frame';
@@ -72,7 +74,7 @@ const CallActivityRow: React.FC<{ event: DispatchedEventResultData }> = React.me
     <View style={StyleSheet.flatten([styles.timelineRow, { borderLeftColor: readable.mark(event.StatusColor, '#3b82f6') }])}>
       <HStack space="xs" className="items-center">
         <Text className="flex-1 text-xs font-semibold text-typography-800" style={event.StatusColor ? { color: readable.text(event.StatusColor) } : undefined} numberOfLines={1}>
-          {event.StatusText}
+          {builtInName(event.StatusText)}
         </Text>
         <ResponseCodeChip code={event.ResponseCode} name={event.ResponseCodeName} color={event.ResponseCodeColor} />
       </HStack>
@@ -140,7 +142,8 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ selectedCall, call
   const radioLog = useConsoleStore((state) => state.radioLog);
   const statusesByCall = useCheckInTimersStore((state) => state.statusesByCall);
   const weatherAlerts = useWeatherAlertsStore((state) => state.alerts);
-  const { annotated } = useUnitAlerts();
+  const showExternal = useDashboardViewStore((state) => state.showExternal);
+  const { annotated } = useUnitAlerts({ hideExternal: !showExternal });
   const unitTimers = useMemo(() => summarizeUnitAlerts(annotated), [annotated]);
   const callId = selectedCall?.CallId ?? null;
 
@@ -204,7 +207,7 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ selectedCall, call
       case 'unit-timers':
         return (
           <View style={styles.timers} testID="console-unit-timers">
-            <UnitAlertList onOpenUnit={handlers.onViewUnit} />
+            <UnitAlertList onOpenUnit={handlers.onViewUnit} hideExternal={!showExternal} />
           </View>
         );
       case 'weather':

@@ -1,3 +1,5 @@
+import type { ProtectedGrantSource } from '@resgrid/api';
+
 /**
  * Where the HTTP client finds the current Protected Data Grant header (Dispatch/Unit `grant-provider`, identical). A leaf
  * module: the grant store registers itself here and the header provider reads it, so neither imports the other.
@@ -5,6 +7,8 @@
 type GrantHeaderProvider = () => Record<string, string>;
 
 let provider: GrantHeaderProvider | null = null;
+
+const endListeners = new Set<() => void>();
 
 /** Registered by the data-protection grant store at module load. */
 export const setProtectedGrantProvider = (next: GrantHeaderProvider | null): void => {
@@ -24,4 +28,19 @@ export const readProtectedGrantHeaders = (): Record<string, string> => {
   } catch {
     return {};
   }
+};
+
+/** Called by the grant store when the held grant goes, for whatever reason. */
+export const notifyProtectedGrantEnded = (): void => {
+  for (const listener of [...endListeners]) listener();
+};
+
+/** The grant's state for the layers that keep what it revealed (`ApiContext.protectedGrant`). */
+export const protectedGrantSource: ProtectedGrantSource = {
+  isHeld: () => Object.keys(readProtectedGrantHeaders()).length > 0,
+  onEnd: (listener) => {
+    endListeners.add(listener);
+
+    return () => endListeners.delete(listener);
+  },
 };

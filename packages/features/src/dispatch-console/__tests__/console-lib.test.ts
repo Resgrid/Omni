@@ -86,12 +86,12 @@ describe('console filters', () => {
 
   it('filters resources by call, availability and search (roles included)', () => {
     const units = [unit('1'), unit('2', { CurrentStatusBaseType: 3, Roles: [{ RoleId: 'r', RoleName: 'Driver', Name: 'Sam', UserId: 'u' }] })];
-    expect(filterConsoleUnits(units, { query: '', availableOnly: true, callFilter: null }).map((row) => row.UnitId)).toEqual(['1']);
-    expect(filterConsoleUnits(units, { query: 'sam', availableOnly: false, callFilter: null }).map((row) => row.UnitId)).toEqual(['2']);
-    expect(filterConsoleUnits(units, { query: '', availableOnly: false, callFilter: filter }).map((row) => row.UnitId)).toEqual(['2']);
+    expect(filterConsoleUnits(units, { query: '', availableOnly: true, showExternal: false, callFilter: null }).map((row) => row.UnitId)).toEqual(['1']);
+    expect(filterConsoleUnits(units, { query: 'sam', availableOnly: false, showExternal: false, callFilter: null }).map((row) => row.UnitId)).toEqual(['2']);
+    expect(filterConsoleUnits(units, { query: '', availableOnly: false, showExternal: false, callFilter: filter }).map((row) => row.UnitId)).toEqual(['2']);
     const personnel = [person('a'), person('b', { StatusBaseType: 3 })];
-    expect(filterConsolePersonnel(personnel, { query: 'medic', availableOnly: true, callFilter: null }).map((row) => row.UserId)).toEqual(['a']);
-    expect(filterConsolePersonnel(personnel, { query: '', availableOnly: false, callFilter: filter }).map((row) => row.UserId)).toEqual(['b']);
+    expect(filterConsolePersonnel(personnel, { query: 'medic', availableOnly: true, showExternal: false, callFilter: null }).map((row) => row.UserId)).toEqual(['a']);
+    expect(filterConsolePersonnel(personnel, { query: '', availableOnly: false, showExternal: false, callFilter: filter }).map((row) => row.UserId)).toEqual(['b']);
   });
 
   it('reads crew seats and strips HTML previews', () => {

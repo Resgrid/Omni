@@ -1,8 +1,11 @@
+import { zonedToday } from '@resgrid/core/utils/dates';
 import { useOperationsStore } from '@resgrid/data';
+import { useLeaveGuard } from '@resgrid/features/auth-ui/hooks/use-leave-guard';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import type { Deployment, TimeEntry, TimeEntryData, TimeReport, TimeReportIssue } from '@resgrid/models';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { defaultScope, localDateKey, operationsErrorKey, reportForScope, scopeKey, type TimeScope, validateEntries } from '../lib/time';
+import { defaultScope, operationsErrorKey, reportForScope, scopeKey, type TimeScope, validateEntries } from '../lib/time';
 
 /** Outcome messages of the last time action (`operations.*` keys). */
 export type TimeWorkspaceMessage = { tone: 'info' | 'error'; key: string } | null;
@@ -18,6 +21,10 @@ export interface TimeWorkspace {
   entries: TimeEntry[];
   setEntries: (entries: TimeEntry[]) => void;
   dirty: boolean;
+  /** Unsaved entries would be lost by the day, scope or report just picked, or by leaving: asks first. */
+  isDiscardAsked: boolean;
+  confirmDiscard: () => void;
+  cancelDiscard: () => void;
   issues: TimeReportIssue[];
   busy: boolean;
   message: TimeWorkspaceMessage;
@@ -59,7 +66,9 @@ const toEntryData = (entry: TimeEntry): TimeEntryData => ({
  * outbox (offline-capable, newest save of a report wins); start, submit, the signatures and approve are online only.
  */
 export function useTimeWorkspace(deployment: Deployment | null, reports: TimeReport[], activeUnitId: string | null): TimeWorkspace {
-  const [dateKey, setDateKey] = useState(localDateKey);
+  // The report's day is the department's: near midnight the device's own date can be a day off.
+  const timeZone = useDepartmentTimeZone();
+  const [dateKey, setDateKey] = useState(() => zonedToday(timeZone));
   const [scope, setScope] = useState<TimeScope | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [entries, setEntriesState] = useState<TimeEntry[]>([]);
@@ -70,6 +79,11 @@ export function useTimeWorkspace(deployment: Deployment | null, reports: TimeRep
   const dirtyRef = useRef(false);
   dirtyRef.current = dirty;
   const deploymentId = deployment?.Id ?? null;
+  const [pendingMove, setPendingMove] = useState<{ apply: () => void } | null>(null);
+  const busyRef = useRef(false);
+  /** The day and scope on screen now, for work that finishes after they may have changed. */
+  const placeRef = useRef('');
+  placeRef.current = `${deploymentId ?? ''}|${dateKey}|${scopeKey(scope)}`;
 
   // Open on the default scope once the deployment (with the server's TimeAccess) is known.
   const scopedFor = useRef<string | null>(null);
@@ -86,13 +100,37 @@ export function useTimeWorkspace(deployment: Deployment | null, reports: TimeRep
     if (!dirtyRef.current) setEntriesState(copyEntries(report));
   }, [report]);
 
-  const navigate = useCallback((apply: () => void) => {
+  const move = useCallback((apply: () => void) => {
+    setPendingMove(null);
     setDirty(false);
     dirtyRef.current = false;
     setIssues([]);
     setMessage(null);
     apply();
   }, []);
+
+  /** Another day, scope or report: not while a save or start runs, and only after asking when entries here are unsaved. */
+  const navigate = useCallback(
+    (apply: () => void) => {
+      if (busyRef.current) return;
+
+      if (dirtyRef.current) setPendingMove({ apply });
+      else move(apply);
+    },
+    [move]
+  );
+
+  // Leaving the screen (app bar, gesture, Android back) loses unsaved entries too: the same question, then the same move.
+  useLeaveGuard(
+    dirty,
+    useCallback((leave) => setPendingMove({ apply: leave }), [])
+  );
+
+  const confirmDiscard = useCallback(() => {
+    if (pendingMove) move(pendingMove.apply);
+  }, [move, pendingMove]);
+
+  const cancelDiscard = useCallback(() => setPendingMove(null), []);
 
   const selectDay = useCallback(
     (next: string) =>
@@ -102,6 +140,7 @@ export function useTimeWorkspace(deployment: Deployment | null, reports: TimeRep
       }),
     [navigate]
   );
+
   const selectScope = useCallback(
     (next: TimeScope) =>
       navigate(() => {
@@ -110,10 +149,12 @@ export function useTimeWorkspace(deployment: Deployment | null, reports: TimeRep
       }),
     [navigate]
   );
+
   const openReport = useCallback(
     (target: Pick<TimeReport, 'Id' | 'ReportDate'>) =>
       navigate(() => {
         const day = /^(\d{4}-\d{2}-\d{2})/.exec(target.ReportDate)?.[1];
+
         if (day) setDateKey(day);
         setSelectedId(target.Id);
         // Selecting the same report again still re-reads its entries.
@@ -134,11 +175,14 @@ export function useTimeWorkspace(deployment: Deployment | null, reports: TimeRep
   }, []);
 
   const run = useCallback(async (work: () => Promise<void>) => {
+    busyRef.current = true;
     setBusy(true);
     setMessage(null);
+
     try {
       await work();
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }, []);
@@ -147,19 +191,23 @@ export function useTimeWorkspace(deployment: Deployment | null, reports: TimeRep
     () =>
       run(async () => {
         if (!deploymentId || !scope) return;
-        const startedFor = scopeKey(scope);
+        const startedAt = placeRef.current;
+
         const created = await useOperationsStore.getState().openTimeReport({
           DeploymentId: deploymentId,
           ReportDate: dateKey,
           DeploymentUnitId: scope.kind === 'crew' ? scope.unitId : null,
           DeploymentPersonnelId: scope.kind === 'individual' ? scope.personnelId : null,
         });
+
         if (!created) {
           fail();
+
           return;
         }
-        // The scope can change while the create is in flight; only the report that still matches it opens.
-        if (scopeKey(scope) === startedFor) setSelectedId(created.Id);
+
+        // The place can change while the create is in flight; only the report that still belongs there opens.
+        if (placeRef.current === startedAt) setSelectedId(created.Id);
       }),
     [run, deploymentId, scope, dateKey, fail]
   );
@@ -169,15 +217,21 @@ export function useTimeWorkspace(deployment: Deployment | null, reports: TimeRep
       run(async () => {
         if (!deploymentId || !report) return;
         const local = validateEntries(entries);
+
         if (local.length > 0) {
           setIssues(local.map((issue) => ({ Code: issue.code, EntryId: String(issue.index) })));
+
           return;
         }
+
         const result = await useOperationsStore.getState().saveTimeEntries(deploymentId, { TimeReportId: report.Id, Entries: entries.map(toEntryData) });
+
         if (result.outcome === 'rejected') {
           setMessage({ tone: 'error', key: 'operations.time.rejected' });
+
           return;
         }
+
         setDirty(false);
         dirtyRef.current = false;
         setMessage({ tone: 'info', key: result.outcome === 'sent' ? 'operations.time.saved' : 'operations.time.queued' });
@@ -189,6 +243,7 @@ export function useTimeWorkspace(deployment: Deployment | null, reports: TimeRep
     () =>
       run(async () => {
         if (!deploymentId || !report || dirtyRef.current) return;
+
         if (!(await useOperationsStore.getState().submitTimeReport(report.Id, deploymentId))) fail();
       }),
     [run, deploymentId, report, fail]
@@ -210,10 +265,32 @@ export function useTimeWorkspace(deployment: Deployment | null, reports: TimeRep
     () =>
       run(async () => {
         if (!deploymentId || !report) return;
+
         if (!(await useOperationsStore.getState().approveTimeReport(report.Id, deploymentId))) fail();
       }),
     [run, deploymentId, report, fail]
   );
 
-  return { dateKey, selectDay, scope, selectScope, report, openReport, entries, setEntries, dirty, issues, busy, message, start, save, submit, refreshAfterSignature, approve };
+  return {
+    dateKey,
+    selectDay,
+    scope,
+    selectScope,
+    report,
+    openReport,
+    entries,
+    setEntries,
+    dirty,
+    isDiscardAsked: pendingMove !== null,
+    confirmDiscard,
+    cancelDiscard,
+    issues,
+    busy,
+    message,
+    start,
+    save,
+    submit,
+    refreshAfterSignature,
+    approve,
+  };
 }

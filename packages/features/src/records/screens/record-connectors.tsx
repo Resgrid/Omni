@@ -1,6 +1,7 @@
 import { useSecurity } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useRecordDeploymentsStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useTranslation } from '@resgrid/i18n';
 import { RefreshControl, ScreenHeader, Text, ZeroState } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
@@ -9,10 +10,11 @@ import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ConnectorListItem, ReconciliationListItem } from '../components/deployment-items';
+import { withRecordsGate } from '../components/records-gate';
 import { ContentFrame, EmptyRow, Notice, RecordsSection } from '../components/records-layout';
 import { useDepartmentReconciliation } from '../hooks/use-department-reconciliation';
 import { countBy, reconciliationKey } from '../lib/deployment-format';
-import { recordConnector, recordDeployment } from '../routes';
+import { recordConnector, recordDeployment, recordRoutes } from '../routes';
 
 export interface RecordConnectorsScreenProps {
   showHeader?: boolean;
@@ -23,7 +25,7 @@ export interface RecordConnectorsScreenProps {
  * open reconciliation across them. A connector is created, changed and given its credential on the web; here an
  * administrator watches it and can read the feed now. Connector rows are never persisted (they carry feed roots).
  */
-export default function RecordConnectorsScreen({ showHeader = true }: RecordConnectorsScreenProps) {
+function RecordConnectorsScreen({ showHeader = true }: RecordConnectorsScreenProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const { isUserDepartmentAdmin: isAdmin } = useSecurity();
@@ -38,7 +40,7 @@ export default function RecordConnectorsScreen({ showHeader = true }: RecordConn
 
   return (
     <View style={styles.screen} className="bg-background-0" testID="record-connectors-screen">
-      {showHeader ? <ScreenHeader title={t('records.connectors')} onBack={() => router.back()} /> : null}
+      {showHeader ? <ScreenHeader title={t('records.connectors')} onBack={() => goBackOr(recordRoutes.recordsHome())} /> : null}
       <ScrollView refreshControl={<RefreshControl refreshing={reconciliation.isLoading} onRefresh={() => void reconciliation.reload()} />} contentContainerStyle={styles.content}>
         <ContentFrame>
           <Text size="xs" className="px-4 pt-3 text-typography-500">
@@ -85,3 +87,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingBottom: 64 },
 });
+
+export default withRecordsGate(RecordConnectorsScreen);

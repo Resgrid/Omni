@@ -1,5 +1,6 @@
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { MEMBER_ACCESS_KEY, useInventoryStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useTranslation } from '@resgrid/i18n';
 import type { InventoryStock } from '@resgrid/models';
 import { Button, ButtonText, HStack, Loading, Pressable, RefreshControl, ScreenHeader, ScrollView, Text, View, VStack, ZeroState } from '@resgrid/ui';
@@ -60,7 +61,7 @@ function LocationContent({ locationId }: { locationId: string }) {
 
   return (
     <View style={styles.screen} className="bg-background-0" testID="inventory-location-screen">
-      <ScreenHeader title={name} onBack={() => router.back()} testID="inventory-location-header" />
+      <ScreenHeader title={name} onBack={() => goBackOr(inventoryRoutes.list())} testID="inventory-location-header" />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
         <VStack space="md" className="w-full max-w-3xl self-center">
           <VStack space="xs">
@@ -127,14 +128,13 @@ function LocationContent({ locationId }: { locationId: string }) {
 /** One inventory location (`/inventory/location/[id]`, also from a scanned label): what is stocked there, with Use (record usage), and its assets. */
 export default function InventoryLocationScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const locationId = readInventoryParam(params.id);
 
   if (!locationId) {
     return (
       <View style={styles.screen} className="bg-background-0">
-        <ScreenHeader title={t('inventory.title')} onBack={() => router.back()} />
+        <ScreenHeader title={t('inventory.title')} onBack={() => goBackOr(inventoryRoutes.list())} />
         <ZeroState isError icon={MapPin} heading={t('inventory.member.location_missing')} testID="inventory-location-invalid" />
       </View>
     );

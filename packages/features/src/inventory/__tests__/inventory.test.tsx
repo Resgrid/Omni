@@ -3,12 +3,14 @@ import '../../unit-status/__tests__/test-setup';
 
 import { terminologyStore } from '@resgrid/auth';
 import { useInventoryStore, useUnitsStore } from '@resgrid/data';
+import { useDepartmentConfigStore } from '@resgrid/features/department-config';
 import { StatusProvider } from '@resgrid/features/status';
 import { type InventoryCount, type InventoryCountDetail, InventoryCountStatus, type InventoryFieldAccess, type UnitResultData } from '@resgrid/models';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 
+import { setOtherDayDepartment } from '../../department-config/__tests__/other-day-zone';
 import { activateUnitVariant, hidden } from '../../unit-status/__tests__/test-helpers';
 import { clampQuantity, contentOf, groupEquipment, inventoryErrorKey, isComplete, orderLocations, parseQuantityText, pendingObservations, variances } from '../lib/count';
 import { inventoryRoutes, readInventoryParam } from '../routes';
@@ -127,6 +129,8 @@ describe('inventory helpers', () => {
     expect(parseQuantityText('2,5')).toBe(2.5);
     expect(parseQuantityText('')).toBeNull();
     expect(parseQuantityText('abc')).toBeNull();
+    // Never a guess between 1234 and 1.234.
+    expect(parseQuantityText('1,234')).toBeNull();
   });
 
   it('maps server refusals to inventory error keys', () => {
@@ -169,12 +173,14 @@ describe('InventoryHomeScreen', () => {
     expect(screen.getByTestId('inventory-heading')).toHaveTextContent('Equipment · Engine 1');
   });
 
-  it('starts a count of the chosen compartment and opens it', async () => {
+  it('starts a count of the chosen compartment, named for the department’s day, and opens it', async () => {
+    const today = setOtherDayDepartment();
     await renderWithUnit(<InventoryHomeScreen />);
     await fireEvent.press(screen.getByTestId('inventory-location-option-cab'));
     await fireEvent.press(screen.getByTestId('inventory-start'));
-    await waitFor(() => expect(store.startCount).toHaveBeenCalledWith(expect.objectContaining({ LocationId: 'cab', IncludeCatalogItems: false, IncludeChildLocations: true })));
+    await waitFor(() => expect(store.startCount).toHaveBeenCalledWith(expect.objectContaining({ LocationId: 'cab', Name: expect.stringContaining(today), IncludeCatalogItems: false, IncludeChildLocations: true })));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/inventory/count/ct-1'));
+    useDepartmentConfigStore.setState({ config: null });
   });
 
   it('hides counting from crews without Adjust Inventory and lists no counts for them', async () => {
@@ -208,6 +214,7 @@ describe('InventoryCountScreen', () => {
     await act(async () => {
       await Promise.resolve();
     });
+
     return view;
   };
 

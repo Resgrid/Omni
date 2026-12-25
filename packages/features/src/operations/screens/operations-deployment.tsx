@@ -1,12 +1,14 @@
 import { FeatureFlagKeys, useAuthStore, useFeatureFlagStatus } from '@resgrid/auth';
 import { useActiveVariant } from '@resgrid/config';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
-import { selectMarsItemsForDeployment, useCalOesMarsStore, useOperationsStore } from '@resgrid/data';
+import { selectMarsItemsForDeployment, useCalOesMarsStore, useOperationsStore, withQueuedTimeEntries } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
+import { CallConfirmDialog } from '@resgrid/features/calls';
 import { useStatusContext } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import { DeploymentFinanceMode, type Expense, type ResourceUsage, type TimeReport, TimeReportStatus } from '@resgrid/models';
-import { DateTimeField, KeyboardAwareScrollView, Loading, Pressable, ScreenHeader, Text, useFormFactor, ZeroState } from '@resgrid/ui';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { DateTimeField, KeyboardAwareScrollView, Loading, Pressable, ScreenHeader, Text, useFormFactor, useThemeColors, ZeroState } from '@resgrid/ui';
+import { useLocalSearchParams } from 'expo-router';
 import { BriefcaseBusiness, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -20,6 +22,7 @@ import { UsageForm } from '../components/usage-form';
 import { useTimeWorkspace } from '../hooks/use-time-workspace';
 import { type OperationsCapabilities, resolveOperationsCapabilities } from '../lib/operations-capabilities';
 import { availableScopes, canWriteSubject, coveringReport, operationsErrorKey, reportScope, reportsOnDate, scopeKey, scopeName, scopeSubjects, shiftDateKey, subjectNames, type TimeScope } from '../lib/time';
+import { operationsRoutes } from '../routes';
 
 type Section = 'time' | 'expenses' | 'usage' | 'mars';
 
@@ -50,14 +53,17 @@ export default function OperationsDeploymentScreen({ deploymentId: idProp, capab
   const flagStatus = useFeatureFlagStatus(FeatureFlagKeys.Deployments);
 
   if (flagStatus === 'disabled') return <ZeroState icon={BriefcaseBusiness} heading={t('operations.disabled')} testID="operations-disabled" />;
+
   if (!id) return <ZeroState icon={BriefcaseBusiness} isError heading={t('operations.errors.denied')} testID="operations-invalid" />;
+
   if (flagStatus === 'unknown') return <Loading />;
+
   return <DeploymentWorkspace id={id} overrides={overrides} showHeader={showHeader} />;
 }
 
 function DeploymentWorkspace({ id, overrides, showHeader }: { id: string; overrides?: Partial<OperationsCapabilities>; showHeader: boolean }) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
-  const router = useRouter();
   const { isPhone, isLandscapeBoard, isDesktop } = useFormFactor();
   const variant = useActiveVariant();
   const caps = useMemo(() => ({ ...resolveOperationsCapabilities(variant.capabilities), ...overrides }), [variant, overrides]);
@@ -69,8 +75,20 @@ function DeploymentWorkspace({ id, overrides, showHeader }: { id: string; overri
   const access = useOperationsStore((state) => state.access);
   const costAccess = useOperationsStore((state) => state.costAccess);
   const deployment = useOperationsStore((state) => state.deploymentsById[id] ?? null);
-  const reports = useOperationsStore((state) => state.timeReportsByDeployment[id] ?? EMPTY_REPORTS);
+  const serverReports = useOperationsStore((state) => state.timeReportsByDeployment[id] ?? EMPTY_REPORTS);
+  const queuedTimeEntries = useOperationsStore((state) => state.queuedTimeEntries);
+  const reports = useMemo(() => withQueuedTimeEntries(serverReports, queuedTimeEntries), [serverReports, queuedTimeEntries]);
   const expenses = useOperationsStore((state) => state.expensesByDeployment[id] ?? EMPTY_EXPENSES);
+  const queuedExpenses = useOperationsStore((state) => state.queuedExpenses);
+
+  const waitingExpenses = useMemo(
+    () =>
+      Object.values(queuedExpenses)
+        .filter((item) => item.deploymentId === id)
+        .map((item) => item.expense),
+    [queuedExpenses, id]
+  );
+
   const usage = useOperationsStore((state) => state.usageByDeployment[id] ?? EMPTY_USAGE);
   const isLoading = useOperationsStore((state) => state.loading.deployment === true);
   const loadError = useOperationsStore((state) => state.errors.deployment ?? null);
@@ -89,15 +107,22 @@ function DeploymentWorkspace({ id, overrides, showHeader }: { id: string; overri
     let active = true;
     void (async () => {
       const store = useOperationsStore.getState();
+
       if (!store.access) await store.loadAccess();
+
       if (!active || !useOperationsStore.getState().access?.Enabled) return;
       await Promise.all([useOperationsStore.getState().loadDeployment(id), useOperationsStore.getState().loadTimeReports(id)]);
+
       if (!active) return;
+
       if (caps.recordExpenses) void useOperationsStore.getState().loadExpenses(id);
+
       if (caps.recordUsage && useOperationsStore.getState().costAccess?.Enabled) void useOperationsStore.getState().loadUsage(id);
+
       // MARS is an optional add-on: a failure there must not hide the deployment.
       if (caps.draftF42 && (await useCalOesMarsStore.getState().loadAccess())?.Enabled && active) void useCalOesMarsStore.getState().loadQueue();
     })();
+
     return () => {
       active = false;
     };
@@ -125,23 +150,29 @@ function DeploymentWorkspace({ id, overrides, showHeader }: { id: string; overri
   const awaiting = useMemo(() => reports.filter((candidate) => candidate.Status === TimeReportStatus.Submitted).sort((a, b) => a.ReportDate.localeCompare(b.ReportDate)), [reports]);
   const canApprove = caps.approveTime && !!timeAccess?.CanApprove;
   const supervises = !!timeAccess?.CanManage || canApprove;
+
   const covered = useMemo(() => {
     if (report || !scope) return null;
     const subject = scope.kind === 'crew' ? scope.unitId : scope.kind === 'individual' ? scope.personnelId : null;
+
     return subject ? coveringReport(reports, dateKey, subject) : null;
   }, [report, scope, reports, dateKey]);
+
   const canCreate = caps.editTime && !!scope && (scope.kind !== 'deployment' || !!timeAccess?.CanManage);
   const writable = useCallback((subjectId: string) => caps.editTime && !!deployment && canWriteSubject(deployment, subjectId), [caps.editTime, deployment]);
   const showUsage = caps.recordUsage && !!costAccess?.Enabled && !!costAccess.CanRecordUsage;
   const showExpenses = caps.recordExpenses && (!!timeAccess?.CanManage || (timeAccess?.WritableSubjectIds.length ?? 0) > 0);
   const showMars = caps.draftF42 && !!marsAccess?.Enabled && deployment?.FinanceMode === DeploymentFinanceMode.CostRecovery;
   const canDraftF42 = showMars && (!!marsAccess?.CanManage || (timeAccess?.WritableSubjectIds.length ?? 0) > 0);
+
   const usageUnits = useMemo(() => {
     if (!deployment) return [];
     const units = deployment.Units.filter((unit) => unit.IsActive);
+
     if (timeAccess?.CanManage) return units;
     const crewed = units.filter((unit) => timeAccess?.CrewUnitIds.includes(unit.Id));
     const mine = activeUnitId ? crewed.filter((unit) => String(unit.UnitId) === activeUnitId) : [];
+
     return mine.length > 0 ? mine : crewed;
   }, [deployment, timeAccess, activeUnitId]);
 
@@ -155,11 +186,13 @@ function DeploymentWorkspace({ id, overrides, showHeader }: { id: string; overri
       ].filter((option) => option.show),
     [t, showExpenses, showUsage, showMars]
   );
+
   const activeSection: Section = sections.some((option) => option.value === section) ? section : 'time';
 
   const addExpense = useCallback(
     async (input: Parameters<React.ComponentProps<typeof ExpensesPanel>['onAdd']>[0]): Promise<ExpenseAddOutcome> => {
       setPanelBusy(true);
+
       try {
         return (await useOperationsStore.getState().addExpense(id, { ...input, DeploymentId: id })).outcome;
       } finally {
@@ -168,10 +201,13 @@ function DeploymentWorkspace({ id, overrides, showHeader }: { id: string; overri
     },
     [id]
   );
+
   const removeExpense = useCallback(async (expenseId: string) => useOperationsStore.getState().removeExpense(expenseId, id), [id]);
+
   const addUsage = useCallback(
     async (input: Parameters<React.ComponentProps<typeof UsageForm>['onAdd']>[0]) => {
       setPanelBusy(true);
+
       try {
         return await useOperationsStore.getState().addUsage({ ...input, DeploymentId: id, CallId: deployment?.CallId ?? null });
       } finally {
@@ -181,7 +217,7 @@ function DeploymentWorkspace({ id, overrides, showHeader }: { id: string; overri
     [id, deployment?.CallId]
   );
 
-  const header = showHeader ? <ScreenHeader title={deployment?.Name ?? t('operations.title')} onBack={() => router.back()} testID="operations-deployment-header" /> : null;
+  const header = showHeader ? <ScreenHeader title={deployment?.Name ?? t('operations.title')} onBack={() => goBackOr(operationsRoutes.operationsList())} testID="operations-deployment-header" /> : null;
   const loadErrorKey = operationsErrorKey(loadError);
   const busy = workspace.busy || panelBusy || marsBusy;
 
@@ -220,12 +256,28 @@ function DeploymentWorkspace({ id, overrides, showHeader }: { id: string; overri
   const dayPicker =
     activeSection !== 'mars' ? (
       <View style={styles.dayRow}>
-        <Pressable onPress={() => workspace.selectDay(shiftDateKey(dateKey, -1))} accessibilityRole="button" accessibilityLabel={t('operations.previousDay')} className="p-2" testID="operations-day-previous">
-          <ChevronLeft size={22} color="#2563eb" />
+        <Pressable
+          onPress={() => workspace.selectDay(shiftDateKey(dateKey, -1))}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: busy }}
+          accessibilityLabel={t('operations.previousDay')}
+          className="p-2"
+          testID="operations-day-previous"
+        >
+          <ChevronLeft size={22} color={colors.primaryStrong} />
         </Pressable>
         <DateTimeField value={dateKey} onChange={workspace.selectDay} label={t('dateTimePicker.date')} clearable={false} disabled={busy} testID="operations-day" />
-        <Pressable onPress={() => workspace.selectDay(shiftDateKey(dateKey, 1))} accessibilityRole="button" accessibilityLabel={t('operations.nextDay')} className="p-2" testID="operations-day-next">
-          <ChevronRight size={22} color="#2563eb" />
+        <Pressable
+          onPress={() => workspace.selectDay(shiftDateKey(dateKey, 1))}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: busy }}
+          accessibilityLabel={t('operations.nextDay')}
+          className="p-2"
+          testID="operations-day-next"
+        >
+          <ChevronRight size={22} color={colors.primaryStrong} />
         </Pressable>
       </View>
     ) : null;
@@ -274,6 +326,7 @@ function DeploymentWorkspace({ id, overrides, showHeader }: { id: string; overri
           canApprove={canApprove}
           canWrite={writable}
           dirty={workspace.dirty}
+          hasUnsent={Object.values(queuedTimeEntries).some((item) => item.timeReportId === report?.Id)}
           busy={busy}
           onStart={() => void workspace.start()}
           onChange={workspace.setEntries}
@@ -288,6 +341,7 @@ function DeploymentWorkspace({ id, overrides, showHeader }: { id: string; overri
           dateKey={dateKey}
           currency={deployment.Currency}
           expenses={expenses}
+          waiting={waitingExpenses}
           reportId={report?.CanAct && report.Status === TimeReportStatus.Draft ? report.Id : null}
           userId={userId ?? null}
           canManage={!!timeAccess?.CanManage}
@@ -338,6 +392,17 @@ function DeploymentWorkspace({ id, overrides, showHeader }: { id: string; overri
           )}
         </OperationsFrame>
       </KeyboardAwareScrollView>
+      <CallConfirmDialog
+        isOpen={workspace.isDiscardAsked}
+        title={t('operations.time.discardTitle')}
+        message={t('operations.time.discardBody')}
+        confirmLabel={t('unsaved_changes.discard')}
+        cancelLabel={t('unsaved_changes.keep_editing')}
+        onConfirm={workspace.confirmDiscard}
+        onCancel={workspace.cancelDiscard}
+        destructive
+        testID="operations-discard-entries"
+      />
     </View>
   );
 }

@@ -1,8 +1,9 @@
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useInventoryStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { scannerRoutes } from '@resgrid/features/scanner/routes';
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonText, HStack, Input, InputField, KeyboardAwareScrollView, Loading, Pressable, RefreshControl, ScreenHeader, Text, useThemeColors, View, VStack } from '@resgrid/ui';
+import { Button, ButtonText, HStack, KeyboardAwareScrollView, Loading, Pressable, RefreshControl, ScreenHeader, SearchInput, Text, useThemeColors, View, VStack } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
 import { Box, MapPin, Package, ScanLine } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -59,20 +60,11 @@ export default function InventoryLookupScreen() {
 
   return (
     <View style={styles.screen} className="bg-background-0" testID="inventory-lookup-screen">
-      <ScreenHeader title={t('inventory.member.lookup_title')} onBack={() => router.back()} testID="inventory-lookup-header" />
+      <ScreenHeader title={t('inventory.member.lookup_title')} onBack={() => goBackOr(inventoryRoutes.list())} testID="inventory-lookup-header" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
         <VStack space="md" className="w-full max-w-3xl self-center">
           <HStack space="sm" className="items-center">
-            <Input className="flex-1">
-              <InputField
-                value={query}
-                onChangeText={setQuery}
-                placeholder={t('inventory.member.search_placeholder')}
-                accessibilityLabel={t('inventory.member.search_placeholder')}
-                autoCorrect={false}
-                testID="inventory-lookup-search"
-              />
-            </Input>
+            <SearchInput className="flex-1" value={query} onChangeText={setQuery} placeholder={t('inventory.member.search_placeholder')} testID="inventory-lookup-search" />
             <Button variant="outline" onPress={() => pushRoutePath(router, scannerRoutes.scan())} accessibilityLabel={t('scanner.title')} testID="inventory-lookup-scan">
               <View>
                 <ScanLine size={18} color={colors.primary} />

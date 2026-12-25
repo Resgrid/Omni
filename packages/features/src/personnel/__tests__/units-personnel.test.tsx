@@ -52,7 +52,12 @@ beforeEach(() => {
       unit('u1', 'Engine 1', { CurrentStatusBaseType: ActionBaseTypes.InQuarters }),
       unit('u2', 'Medic 2', { CurrentStatus: 'Transporting', CurrentStatusBaseType: ActionBaseTypes.Transporting, CurrentDestinationName: 'General Hospital' }),
     ],
-    filterOptions: [{ Id: 'G:1', Type: 'Groups', Name: 'Station 1' }],
+    filterOptions: [
+      { Id: 'G:1', Type: 'Groups', Name: 'Station 1' },
+      { Id: 'G:2', Type: 'Groups', Name: 'Station 2' },
+    ],
+    filteredUnitInfos: [],
+    unitInfosFilter: null,
     fetchUnitInfos: jest.fn(async () => undefined),
     fetchFilterOptions: jest.fn(async () => undefined),
   });
@@ -92,6 +97,11 @@ describe('UnitsListScreen', () => {
     await fireEvent.press(screen.getByTestId('units-filter-button'));
     await fireEvent.press(screen.getByTestId('units-filter-sheet-option-G:1', { includeHiddenElements: true }));
     expect(useUnitsStore.getState().fetchUnitInfos).toHaveBeenLastCalledWith({ activeFilter: 'G:1', bypassCache: false });
+    // Core splits the filter on `|`.
+    await fireEvent.press(screen.getByTestId('units-filter-sheet-option-G:2', { includeHiddenElements: true }));
+    expect(useUnitsStore.getState().fetchUnitInfos).toHaveBeenLastCalledWith({ activeFilter: 'G:1|G:2', bypassCache: false });
+    // The whole roster is not what the filter answered, so it is not shown as if it were.
+    expect(screen.queryByTestId('unit-card-u1')).toBeNull();
   });
 
   it('retries a failed load from the error state, without leaving the screen', async () => {
@@ -124,6 +134,15 @@ describe('UnitDetailScreen', () => {
     expect(screen.getByTestId('unit-detail-status-availability')).toHaveTextContent('status.availability.committed');
     expect(screen.getByText('General Hospital')).toBeTruthy();
     expect(screen.getByTestId('unit-detail-set-status')).toBeTruthy();
+  });
+
+  it('leaves the vehicle details card out when the unit has none', async () => {
+    useUnitsStore.setState({ unitInfos: [unit('bare', 'Engine 9'), unit('full', 'Engine 8', { PlateNumber: 'RG-8' })] });
+    await render(<UnitDetailScreen unitId="bare" />);
+    expect(screen.queryByTestId('unit-detail-info')).toBeNull();
+
+    await render(<UnitDetailScreen unitId="full" />);
+    expect(screen.getByTestId('unit-detail-info')).toHaveTextContent(/RG-8/);
   });
 
   it('shows not found for an unknown unit, with a retry that reloads the units', async () => {

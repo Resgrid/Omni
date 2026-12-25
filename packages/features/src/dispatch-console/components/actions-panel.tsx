@@ -5,7 +5,7 @@ import { CheckInSheet, type CheckInTarget, CheckInType } from '@resgrid/features
 import { CurrentStatusBadge, PersonnelStatusSheet, UnitStatusSheet } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import type { CallResultData } from '@resgrid/models';
-import { HStack, Pressable, Text, VStack } from '@resgrid/ui';
+import { chipHitSlop, HStack, Pressable, Text, useThemeColors, VStack } from '@resgrid/ui';
 import type { LucideIcon } from 'lucide-react-native';
 import { AlertTriangle, ClipboardCheck, ExternalLink, Info, Plus, StickyNote, UserPlus, X, Zap } from 'lucide-react-native';
 import React, { useState } from 'react';
@@ -62,6 +62,7 @@ type OpenSheet = { kind: 'unit-status'; unitIds: string[]; withCall: boolean } |
  * default destination), check-ins on the filtered call, and one status for a multi-unit selection.
  */
 export const ActionsPanel: React.FC<ActionsPanelProps> = ({ selectedCall, onCreateCall, onViewCall, onAddCallNote, onCloseCall, onAddResources, onViewUnit, onViewPersonnel, onStatusSaved }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const rights = useCallRights();
   const permissions = useCallPermissions(selectedCall);
@@ -94,12 +95,13 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ selectedCall, onCrea
                 onPress={() => useConsoleStore.getState().toggleUnitInSelection(row.UnitId)}
                 accessibilityRole="button"
                 accessibilityLabel={t('dispatch.bulk_unit_actions.remove_unit', { name: row.Name })}
+                hitSlop={chipHitSlop(4)}
                 className="mb-1 mr-1 flex-row items-center rounded-full bg-background-0 px-2 py-1"
                 testID={`console-bulk-unit-${row.UnitId}`}
               >
                 <Text className="text-xs">{row.Name}</Text>
                 <View className="ml-1">
-                  <X size={10} color="#6b7280" />
+                  <X size={10} color={colors.token('typography-500')} />
                 </View>
               </Pressable>
             ))}
@@ -126,7 +128,7 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ selectedCall, onCrea
           </HStack>
           <HStack className="mt-2 flex-wrap">
             <ActionButton icon={Zap} label={t('dispatch.set_status')} color="#3b82f6" onPress={() => setSheet({ kind: 'unit-status', unitIds: [unit.UnitId], withCall: !!callId })} testID="console-unit-set-status" />
-            <ActionButton icon={ExternalLink} label={t('dispatch.view_details')} color="#6b7280" onPress={() => onViewUnit(unit.UnitId)} testID="console-unit-details" />
+            <ActionButton icon={ExternalLink} label={t('dispatch.view_details')} color={colors.token('typography-500')} onPress={() => onViewUnit(unit.UnitId)} testID="console-unit-details" />
             {canCheckIn && callId ? (
               <ActionButton
                 icon={ClipboardCheck}
@@ -156,7 +158,7 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ selectedCall, onCrea
               onPress={() => setSheet({ kind: 'personnel-status', userId: person.UserId, withCall: !!callId })}
               testID="console-personnel-set-status"
             />
-            <ActionButton icon={ExternalLink} label={t('dispatch.view_details')} color="#6b7280" onPress={() => onViewPersonnel(person.UserId)} testID="console-personnel-details" />
+            <ActionButton icon={ExternalLink} label={t('dispatch.view_details')} color={colors.token('typography-500')} onPress={() => onViewPersonnel(person.UserId)} testID="console-personnel-details" />
             {canCheckIn && callId ? (
               <ActionButton
                 icon={ClipboardCheck}

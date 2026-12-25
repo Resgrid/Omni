@@ -1,12 +1,12 @@
-import { getActiveVariant, type VariantId, type VariantManifest } from '@resgrid/config';
+import { getActiveVariant, type VariantManifest } from '@resgrid/config';
 
 import { getOfflineLogger } from '../util/logger';
 import { DurableKv } from './durable-kv';
 import { type InstanceKeySource, type RekeyResult, rekeyToSecureKey, resolveInstanceKey } from './keys';
-import { createDefaultKvBackendFactory, createDefaultKvStorageFiles, KV_PLATFORM } from './platform';
+import { createDefaultKvBackendFactory, createDefaultKvStorageFiles, importLegacyPlatformStorage, KV_PLATFORM } from './platform';
 import { createExpoSecureKeyStore, type SecureKeyStore } from './secure-store';
 import type { KvBackendFactory, KvPlatform, KvStorageFiles } from './types';
-import type { WebKeyLayout } from './web-backend';
+import { defaultWebKeyLayout, type WebKeyLayout } from './web-backend';
 
 export type StorageManifest = Pick<VariantManifest, 'id' | 'storage'>;
 
@@ -37,17 +37,10 @@ export interface VariantStorage {
 }
 
 /**
- * BigBoard's legacy web/Electron build wrote un-prefixed localStorage keys; every other app used
- * react-native-mmkv's web layout. Belongs in the manifest (`storage.webKeyLayout`) once config adds it.
- */
-export function defaultWebKeyLayout(variantId: VariantId): WebKeyLayout {
-  return variantId === 'bigboard' ? 'raw' : 'mmkv-prefixed';
-}
-
-/**
  * Open the variant's MMKV instances with their frozen ids (plan D8, §5.3.3). On native every instance is encrypted
  * with its own device key from SecureStore (`resolveInstanceKey`): the manifest's `storage.carryOver` decides which
  * legacy files are re-keyed or adopted on upgrade; any other legacy file is deleted and the instance starts empty.
+ * On web and Electron the legacy data always carries over; what a legacy build stored elsewhere is moved in first.
  */
 export async function openVariantStorage(options: OpenVariantStorageOptions = {}): Promise<VariantStorage> {
   const manifest = options.manifest ?? getActiveVariant();
@@ -61,6 +54,8 @@ export async function openVariantStorage(options: OpenVariantStorageOptions = {}
   if (platform === 'native' && !secureStore) {
     throw new Error('Native storage needs a secure key store: every MMKV instance is encrypted with a device key.');
   }
+
+  if (!options.backendFactory && !options.webLayout) importLegacyPlatformStorage(manifest);
 
   const instances = new Map<string, DurableKv>();
   const keySources: Record<string, InstanceKeySource> = {};

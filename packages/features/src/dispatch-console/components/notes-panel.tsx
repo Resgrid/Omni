@@ -2,7 +2,7 @@ import { useSecurity, useTerm } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { searchNotes, useNotesStore } from '@resgrid/data';
 import { CallNotesPanel } from '@resgrid/features/calls';
-import { NoteCard, noteRoutes } from '@resgrid/features/notes';
+import { canDeleteNote, NoteCard, noteRoutes, useDeleteNote } from '@resgrid/features/notes';
 import { useTranslation } from '@resgrid/i18n';
 import type { NoteResultData } from '@resgrid/models';
 import { FlatList, ScrollView, Text, useKeepFocusedInputVisible } from '@resgrid/ui';
@@ -23,7 +23,8 @@ export interface NotesPanelProps {
 }
 
 /**
- * The console's notes (Dispatch baseline): department notes (searchable, each opening the note's page) and, while
+ * The console's notes (Dispatch baseline): department notes (searchable, each opening the note's page, with a
+ * delete button for members who may) and, while
  * filtered to a call, the call's notes and composer (shared calls notes panel: queued offline, replayed once).
  */
 export const NotesPanel: React.FC<NotesPanelProps> = ({ callId, onNewNote, flex, maxHeight }) => {
@@ -34,9 +35,10 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({ callId, onNewNote, flex,
   const isLoading = useNotesStore((state) => state.loading.notes === true);
   const [query, setQuery] = usePanelQuery('notes');
   const visible = useMemo(() => searchNotes(notes, query), [notes, query]);
+  const { requestDelete, dialog } = useDeleteNote();
 
   const openNote = useCallback((note: NoteResultData) => pushRoutePath(router, noteRoutes.noteDetail(note.NoteId)), []);
-  const renderItem = useCallback(({ item }: { item: NoteResultData }) => <NoteCard note={item} onPress={openNote} />, [openNote]);
+  const renderItem = useCallback(({ item }: { item: NoteResultData }) => <NoteCard note={item} onPress={openNote} onDelete={canDeleteNote(item) ? requestDelete : undefined} />, [openNote, requestDelete]);
 
   return (
     <PanelFrame
@@ -75,6 +77,7 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({ callId, onNewNote, flex,
               </View>
             }
           />
+          {dialog}
         </>
       )}
     </PanelFrame>

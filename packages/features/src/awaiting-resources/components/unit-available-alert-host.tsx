@@ -4,7 +4,7 @@ import { awaitingDispatchKey, type AwaitingUnitAlert, useAwaitingResourcesStore 
 import { callRoutes } from '@resgrid/features/calls';
 import { formatResponseSeconds } from '@resgrid/features/runcards';
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonSpinner, ButtonText, HStack, Pressable, Text, useBottomSafeAreaInset, useFormFactor, VStack } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, HStack, Pressable, Text, useBottomSafeAreaInset, useFormFactor, useThemeColors, VStack } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
 import { BellRing, ExternalLink, Send, X } from 'lucide-react-native';
 import React from 'react';
@@ -24,6 +24,7 @@ const HOST_SIDE = 16;
 const HOST_SIDE_PHONE = 12;
 
 const UnitAvailableAlertCard: React.FC<{ alert: AwaitingUnitAlert; canDispatch: boolean }> = ({ alert, canDispatch }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const router = useRouter();
   const busyKeys = useAwaitingResourcesStore((state) => state.busyKeys);
@@ -41,7 +42,7 @@ const UnitAvailableAlertCard: React.FC<{ alert: AwaitingUnitAlert; canDispatch: 
         </Text>
         <Pressable onPress={() => useAwaitingResourcesStore.getState().dismissUnitAlert(alert.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('common.close')} testID={`${testID}-close`}>
           <View>
-            <X size={18} color="#6b7280" />
+            <X size={18} color={colors.token('typography-500')} />
           </View>
         </Pressable>
       </HStack>
@@ -71,7 +72,7 @@ const UnitAvailableAlertCard: React.FC<{ alert: AwaitingUnitAlert; canDispatch: 
                     <ButtonSpinner />
                   ) : (
                     <View>
-                      <Send size={14} color="#ffffff" />
+                      <Send size={14} color={colors.textInverse} />
                     </View>
                   )}
                   <ButtonText>{t('awaiting_resources.dispatch_to_call', { call: callLabel })}</ButtonText>
@@ -79,7 +80,7 @@ const UnitAvailableAlertCard: React.FC<{ alert: AwaitingUnitAlert; canDispatch: 
               ) : null}
               <Button size="xs" variant="outline" onPress={() => pushRoutePath(router, callRoutes.callDetail(String(call.callId)))} testID={`${testID}-open-${call.callId}`}>
                 <View>
-                  <ExternalLink size={14} color="#2563eb" />
+                  <ExternalLink size={14} color={colors.primaryStrong} />
                 </View>
                 <ButtonText>{t('awaiting_resources.open_call')}</ButtonText>
               </Button>

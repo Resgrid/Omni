@@ -7,8 +7,8 @@ import { FlatList, HStack, Loading, Pressable, RefreshControl, ScreenHeader, Tex
 import { router, useLocalSearchParams } from 'expo-router';
 import { History } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
 
+import { StatusLookBadge } from '../components/status-look-badge';
 import { formatDistance, formatDuration, formatRouteTime } from '../lib/route-format';
 import { instanceStatusLook } from '../lib/route-status';
 import { readRouteParam, unitRoutesRoutes } from '../routes';
@@ -60,11 +60,7 @@ export default function RouteHistoryScreen({ planId: planIdProp }: RouteHistoryS
             <Text className="font-semibold text-typography-900">{formatRouteTime(item.ActualStartOn ?? item.AddedOn, timeZone) || t('common.unknown')}</Text>
             <Text className="text-xs text-typography-500">{facts.join(' · ')}</Text>
           </VStack>
-          <View style={StyleSheet.flatten([styles.badge, { backgroundColor: `${look.color}26` }])}>
-            <Text className="text-xs font-semibold" style={{ color: look.color }}>
-              {t(look.labelKey)}
-            </Text>
-          </View>
+          <StatusLookBadge look={look} />
         </HStack>
       </Pressable>
     );
@@ -97,7 +93,3 @@ export default function RouteHistoryScreen({ planId: planIdProp }: RouteHistoryS
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-});

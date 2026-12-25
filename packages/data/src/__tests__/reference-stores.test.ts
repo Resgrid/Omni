@@ -11,7 +11,7 @@ import { useCustomMapsStore } from '../mapping/custom-maps-store';
 import { useMessagesStore } from '../messages/messages-store';
 import { useNotesStore } from '../notes/notes-store';
 import { ALL_DATA_OUTBOX_HANDLERS } from '../offline-scope/register';
-import { useOperationsStore } from '../operations/operations-store';
+import { useOperationsStore, withQueuedTimeEntries } from '../operations/operations-store';
 import { usePoisStore } from '../pois/pois-store';
 import { useProtocolsStore } from '../protocols/protocols-store';
 import { useRecordDeploymentsStore } from '../records/record-deployments-store';
@@ -22,6 +22,7 @@ import { createDataTestRuntime, type DataTestRuntime, flush, httpError, notFound
 jest.mock('@resgrid/api', () => {
   const actual = jest.requireActual('@resgrid/api');
   const mocked: Record<string, unknown> = { ...actual };
+
   for (const name of [
     'getAllContacts',
     'getContactPreplan',
@@ -34,6 +35,8 @@ jest.mock('@resgrid/api', () => {
     'getInboxMessages',
     'sendMessage',
     'getDeployments',
+    'getTimeReports',
+    'getExpenses',
     'saveTimeEntries',
     'saveExpense',
     'getUnitEquipment',
@@ -56,6 +59,7 @@ jest.mock('@resgrid/api', () => {
   ]) {
     mocked[name] = jest.fn();
   }
+
   return mocked;
 });
 
@@ -206,6 +210,7 @@ let runtime: DataTestRuntime;
 beforeEach(async () => {
   // Every handler: these member and field modules span Responder and Unit scopes.
   runtime = await createDataTestRuntime({ variant: 'responder', handlers: ALL_DATA_OUTBOX_HANDLERS });
+
   for (const testCase of cases) await defaultResetRegistry.getStoreResets().get(testCase.reset)?.('logout');
 });
 
@@ -417,10 +422,49 @@ describe('offline writes of the member/field modules', () => {
     expect(rows[0].id).toBe(newest.id);
   });
 
+  it('operations: entries and expenses saved offline stay on the report through a reload, and give way once sent', async () => {
+    const wire = { Id: 'tr-1', Entries: [{ Id: 'old' }] };
+    // SAFETY: a test double of the v4 envelope the store unwraps, with only the fields it reads.
+    jest.mocked(api.getTimeReports).mockResolvedValue(ok([wire]) as never);
+    // SAFETY: a test double of the v4 envelope the store unwraps, with only the fields it reads.
+    jest.mocked(api.getExpenses).mockResolvedValue(ok([]) as never);
+    runtime.connectivity.setOnline(false);
+    const store = useOperationsStore.getState();
+    await store.saveTimeEntries('d1', { TimeReportId: 'tr-1', Entries: [{ Id: 'first' }] });
+    runtime.clock.advance(1000);
+    await store.saveTimeEntries('d1', { TimeReportId: 'tr-1', Entries: [{ Id: 'newest' }] });
+    await store.addExpense('d1', { Amount: 12.5, ReceiptData: 'AAA' });
+    await store.loadTimeReports('d1', { bypassCache: true });
+
+    const shown = () => {
+      const state = useOperationsStore.getState();
+
+      return withQueuedTimeEntries(state.timeReportsByDeployment.d1 ?? [], state.queuedTimeEntries)[0]?.Entries.map((entry) => entry.Id);
+    };
+
+    expect(shown()).toEqual(['newest']);
+    expect(Object.values(useOperationsStore.getState().queuedExpenses).map((item) => item.expense.Amount)).toEqual([12.5]);
+    expect(JSON.stringify(useOperationsStore.getState().queuedExpenses)).not.toContain('AAA');
+
+    // Sent, but the read after it fails: the report still has what was saved, not the older entries.
+    // SAFETY: a test double of the v4 envelope the store unwraps, with only the fields it reads.
+    jest.mocked(api.saveTimeEntries).mockResolvedValue({ Data: null, Status: 'success' } as never);
+    // SAFETY: a test double of the v4 envelope the store unwraps, with only the fields it reads.
+    jest.mocked(api.saveExpense).mockResolvedValue({ Data: null, Status: 'success' } as never);
+    jest.mocked(api.getTimeReports).mockRejectedValue(httpError(503));
+    runtime.connectivity.setOnline(true);
+    await runtime.outbox.drain();
+    await flush();
+    expect(useOperationsStore.getState().queuedTimeEntries).toEqual({});
+    expect(useOperationsStore.getState().queuedExpenses).toEqual({});
+    expect(shown()).toEqual(['newest']);
+  });
+
   it('time report validation errors are refusals (dead-lettered)', async () => {
     jest.mocked(api.saveTimeEntries).mockResolvedValue({ Data: null, Status: 'success', Errors: [{ Code: 'x' }] } as never);
     const result = await useOperationsStore.getState().saveTimeEntries('d1', { TimeReportId: 'tr-2', Entries: [] });
     expect(result.outcome).toBe('rejected');
+    expect(useOperationsStore.getState().queuedTimeEntries).toEqual({});
   });
 
   it('inventory: count saves coalesce per count and replay on reconnect', async () => {
@@ -458,13 +502,22 @@ describe('offline writes of the member/field modules', () => {
     expect(api.getMyShifts).toHaveBeenCalled();
   });
 
-  it('contacts: per-contact preplans load once unless bypassCache (Dispatch)', async () => {
-    jest.mocked(api.getContactPreplan).mockResolvedValue(ok({ ContactId: 'c1' }) as never);
+  it('contacts: a pre-plan is read again on every opening, and the saved copy stays when the server cannot be asked', async () => {
+    // SAFETY: a test double of the v4 envelope the store unwraps, with only the fields it reads.
+    jest.mocked(api.getContactPreplan).mockResolvedValueOnce(notFound(null) as never);
     await useContactsStore.getState().fetchPreplan('c1');
+    expect(useContactsStore.getState().preplansByContact).toEqual({ c1: null });
+
+    // Written since: the cached "none" must not hide it.
+    // SAFETY: a test double of the v4 envelope the store unwraps, with only the fields it reads.
+    jest.mocked(api.getContactPreplan).mockResolvedValueOnce(ok({ ContactId: 'c1', GateCode: '4411' }) as never);
     await useContactsStore.getState().fetchPreplan('c1');
-    expect(api.getContactPreplan).toHaveBeenCalledTimes(1);
-    await useContactsStore.getState().fetchPreplan('c1', { bypassCache: true });
-    expect(api.getContactPreplan).toHaveBeenCalledTimes(2);
+    expect(useContactsStore.getState().preplansByContact.c1).toMatchObject({ GateCode: '4411' });
+
+    jest.mocked(api.getContactPreplan).mockRejectedValueOnce(httpError(503));
+    await useContactsStore.getState().fetchPreplan('c1');
+    expect(useContactsStore.getState().preplansByContact.c1).toMatchObject({ GateCode: '4411' });
+    expect(useContactsStore.getState().errors.preplan?.code).toBe('server');
   });
 
   it('pois: a POI opened once stays readable offline (Responder detail cache)', async () => {

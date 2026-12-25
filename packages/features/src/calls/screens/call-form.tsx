@@ -2,6 +2,7 @@ import { isApiError } from '@resgrid/api';
 import { REDACTION_VALUE, useFeatureFlag } from '@resgrid/auth';
 import { useCapability } from '@resgrid/config';
 import { useCallDetailStore, useCallsStore, useCustomMapsStore, usePoisStore, useRoutesStore, useRunCardsStore } from '@resgrid/data';
+import { useUnsavedChanges } from '@resgrid/features/auth-ui/hooks/use-unsaved-changes';
 import { goBackOr, homeHref } from '@resgrid/features/auth-ui/lib/navigation';
 import { ProtectedLabel, ProtectedRevealBar } from '@resgrid/features/data-protection';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
@@ -152,7 +153,7 @@ const mergeUdfValues = (initial: readonly UdfFieldValueInput[], current: readonl
  * Create / edit a call for every variant (omni-plan §7.10, Dispatch baseline + Unit location fields): templates, contact
  * picker, linked call, protocols, custom fields, run-card recommendation (`calls.runCards`), server geocoding of an
  * address, what3words or plus code, coordinate entry, a map picker, POI destination, scheduling and pending
- * (`calls.queues`), honouring the department's new-call field policy — which also holds the save back until it has
+ * (`calls.queues`; the dispatch time also where the policy requires one), honouring the department's new-call field policy — which also holds the save back until it has
  * loaded. `calls.create` `quick` shows the core fields plus whatever the policy requires; `full` shows everything the
  * policy allows. An edit adds protocols and a linked call (EditCall keeps the ones the call has), resends only a newly
  * picked dispatch time, can tell resources taken off the call, and leaves the fields the policy hides as stored. The
@@ -227,8 +228,10 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   const [startedFrom, setStartedFrom] = useState<'blank' | 'source' | null>(() => (!isEdit && !correctLocalId ? 'blank' : null));
   const [initialDispatchOnUtc, setInitialDispatchOnUtc] = useState('');
   const [udfApplied, setUdfApplied] = useState(false);
-  // Edit: set once this screen's own read of the call has finished, so the form never starts from a cached copy.
+  // Edit: set once this screen's own read of the call has finished, so the form never starts from a cached copy. A read
+  // that failed leaves that copy in the store: saving from it would undo what others changed, so it offers a retry.
   const [detailRead, setDetailRead] = useState(false);
+  const [detailReadFailed, setDetailReadFailed] = useState(false);
   // The primary contact picked here, so the form can name it (an edit names the call's own from the call).
   const [pickedContact, setPickedContact] = useState<{ contactId: string; name: string } | null>(null);
 
@@ -236,9 +239,12 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
     async (options?: { bypassCache?: boolean }) => {
       if (!callId) return;
       setDetailRead(false);
+      setDetailReadFailed(false);
 
       try {
         await fetchCallDetail(callId, options);
+        // The store reports a failed read in its slice; it never throws one.
+        setDetailReadFailed(!!useCallDetailStore.getState().errors.detail);
       } finally {
         setDetailRead(true);
       }
@@ -261,7 +267,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   useEffect(() => {
     if (startedFrom === 'source') return;
 
-    if (isEdit && detailRead && detail?.call && detail.extraData) {
+    if (isEdit && detailRead && !detailReadFailed && detail?.call && detail.extraData) {
       const start = callToFormValues(detail.call, detail.extraData.Dispatches ?? [], { types: callTypes });
 
       setValues(start);
@@ -275,7 +281,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
         (current.name && current.name !== prefilledText.current.name) || (current.nature && current.nature !== prefilledText.current.nature) ? current : { ...current, priority: defaultPriorityId(callPriorities) }
       );
     }
-  }, [callPriorities, callTypes, detail, detailRead, isEdit, queuedCall, startedFrom]);
+  }, [callPriorities, callTypes, detail, detailRead, detailReadFailed, isEdit, queuedCall, startedFrom]);
 
   // Edit: the fields ADP withheld from the call as last read show locked. A reveal, a conceal or the grant running out
   // re-reads the call (reveal bar) and the form follows: newly readable fields fill in, newly withheld ones empty again.
@@ -301,17 +307,29 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
     setUdfApplied(true);
   }, [startedFrom, udf.initialValues, udfApplied]);
 
-  const set = useCallback(<K extends keyof CallFormValues>(key: K, value: CallFormValues[K]) => {
-    setValues((current) => ({ ...current, [key]: value }));
-    setErrors((current) => {
-      if (!(key in current)) return current;
-      const next = { ...current };
+  /** A change the dispatcher made (typed, picked or looked up), unlike what the form fills in by itself: leaving then asks. */
+  const [isEdited, setIsEdited] = useState(false);
+  const unsaved = useUnsavedChanges(isEdited);
 
-      delete next[key as CallFormErrorKey];
-
-      return next;
-    });
+  const edit = useCallback((change: CallFormValues | ((current: CallFormValues) => CallFormValues)) => {
+    setIsEdited(true);
+    setValues(change);
   }, []);
+
+  const set = useCallback(
+    <K extends keyof CallFormValues>(key: K, value: CallFormValues[K]) => {
+      edit((current) => ({ ...current, [key]: value }));
+      setErrors((current) => {
+        if (!(key in current)) return current;
+        const next = { ...current };
+
+        delete next[key as CallFormErrorKey];
+
+        return next;
+      });
+    },
+    [edit]
+  );
 
   /** Drops the errors of fields the form or the dispatcher has just filled in. */
   const clearErrors = useCallback((keys: readonly CallFormErrorKey[]) => {
@@ -452,17 +470,17 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   /** A spot picked on the map for the free destination: its address only fills a blank one. */
   const pickDestination = useCallback(
     (picked: CallFormLocation & { address?: string }) => {
-      setValues((current) => ({ ...current, ...toDestinationFields(picked.latitude, picked.longitude), destinationAddress: current.destinationAddress || picked.address || '' }));
+      edit((current) => ({ ...current, ...toDestinationFields(picked.latitude, picked.longitude), destinationAddress: current.destinationAddress || picked.address || '' }));
       clearErrors(DESTINATION_ERROR_KEYS);
 
       if (!picked.address) void fillBlankAddress(picked, 'destinationAddress');
     },
-    [clearErrors, fillBlankAddress]
+    [edit, clearErrors, fillBlankAddress]
   );
 
   /** A POI picked as the call location: its point and address replace the form's, as a lookup's do. */
   const pickLocationPoi = (poi: PoiResultData) => {
-    setValues((current) => applyLocationPoi(current, poi));
+    edit((current) => applyLocationPoi(current, poi));
     clearErrors([...COORDINATE_ERROR_KEYS, NewCallFieldKeys.Address]);
     setHeldMapPoint(null);
     setOpen(null);
@@ -476,7 +494,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   const pickRoute = (plan: CallRoutePlanResultData | null) => {
     const applied = applyRoutePlan(values, plan, { location: show(NewCallFieldKeys.Geolocation) && !isWithheld('latitude') && !isWithheld('address'), destination: destinationShown });
 
-    setValues(applied.values);
+    edit(applied.values);
 
     if (applied.filledLocation) {
       clearCoordinateErrors();
@@ -490,23 +508,23 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   /** A spot picked on the map: its address only fills a blank one. */
   const pickLocation = useCallback(
     (picked: CallFormLocation & { address?: string }) => {
-      setValues((current) => ({ ...current, ...toCoordinateFields(picked.latitude, picked.longitude), address: current.address || picked.address || '' }));
+      edit((current) => ({ ...current, ...toCoordinateFields(picked.latitude, picked.longitude), address: current.address || picked.address || '' }));
       clearCoordinateErrors();
       setHeldMapPoint(null);
 
       if (!picked.address) void fillBlankAddress(picked);
     },
-    [clearCoordinateErrors, fillBlankAddress]
+    [edit, clearCoordinateErrors, fillBlankAddress]
   );
 
   /** A room picked (search or map): the call's indoor location, and the call goes to the room. */
   const pickIndoorLocation = useCallback(
     (picked: PickedIndoorLocation) => {
-      setValues((current) => applyIndoorLocation(current, picked));
+      edit((current) => applyIndoorLocation(current, picked));
       clearErrors([...COORDINATE_ERROR_KEYS, NewCallFieldKeys.Address, NewCallFieldKeys.IndoorLocation]);
       setHeldMapPoint(null);
     },
-    [clearErrors]
+    [edit, clearErrors]
   );
 
   /** An address, what3words or plus code lookup: the place it found replaces the address, as the dispatcher asked. */
@@ -542,7 +560,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
       if (locationLookupKey(latestValues.current) !== asked) return;
 
       if (place) {
-        setValues((current) => (locationLookupKey(current) === asked ? { ...current, ...toCoordinateFields(place.latitude, place.longitude), address: place.address || current.address } : current));
+        edit((current) => (locationLookupKey(current) === asked ? { ...current, ...toCoordinateFields(place.latitude, place.longitude), address: place.address || current.address } : current));
         clearCoordinateErrors();
         setHeldMapPoint(null);
         toast.success(t(messages.found));
@@ -563,7 +581,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
     setHeldMapPoint((held) => held ?? { point: mapLocation });
 
     if (pasted.ok) {
-      setValues((current) => ({ ...current, ...toCoordinateFields(pasted.latitude, pasted.longitude) }));
+      edit((current) => ({ ...current, ...toCoordinateFields(pasted.latitude, pasted.longitude) }));
       clearCoordinateErrors();
     } else {
       set(key, text);
@@ -592,7 +610,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
 
   const applyTemplate = (template: CallQuickTemplateResultData) => {
     if (priorities.some((priority) => priority.id === template.CallPriority)) priorityChosen.current = true;
-    setValues((current) =>
+    edit((current) =>
       applyCallTemplate(
         current,
         template,
@@ -607,6 +625,8 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   const leave = () => goBackOr(homeHref());
 
   const done = (outcome: 'saved' | 'pending' = 'saved') => {
+    unsaved.release();
+
     if (onDone) onDone();
     // Saved for later: show the queue it now waits in (Dispatch).
     else if (outcome === 'pending' && calls.queues) router.replace(PENDING_CALLS_ROUTE);
@@ -675,9 +695,12 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
       const request = toCreateCallRequest(values, pickers);
 
       if (correctingId) {
-        const ok = await correctQueuedCall(correctingId, request);
+        const result = await correctQueuedCall(correctingId, request);
 
-        if (ok) {
+        if (result?.outcome === 'rejected') {
+          // Refused again: the form stays open on it, as after the first refusal.
+          toast.error(t('calls.queued.rejected_on_create'));
+        } else if (result) {
           toast.success(t('calls.queued.resubmitted'));
           // The corrected call is the one this form created (a desk item links it through this, as after a direct create).
           const syncedCallId = useCallsStore.getState().syncedCalls[correctingId]?.callId ?? null;
@@ -732,7 +755,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   }
 
   if (isEdit && startedFrom !== 'source') {
-    return detailRead && !(detail?.call && detail.extraData) ? (
+    return detailRead && (detailReadFailed || !(detail?.call && detail.extraData)) ? (
       <ZeroState isError heading={t('calls.edit_load_error')} onRetry={() => readDetail({ bypassCache: true })} retryTestID="call-form-load-retry" testID="call-form-load-error" />
     ) : (
       <Loading text={t('call_detail.loading')} />
@@ -764,8 +787,10 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   const isPendingCall = isEdit ? detail?.call?.State === CallState.Pending : values.isPending;
   // Like "Everyone", All Call is not offered for a pending call: the dispatcher who sends it picks its recipients.
   const allCallOffered = allCall && !isPendingCall;
-  const pendingSwitchShown = !isEdit && policy.isVisible(NewCallFieldKeys.PendingCall);
-  const scheduleShown = isEdit ? policy.isVisible(NewCallFieldKeys.DispatchOn) : show(NewCallFieldKeys.DispatchOn);
+  const canSchedule = calls.queues && isFull;
+  const pendingSwitchShown = canSchedule && !isEdit && policy.isVisible(NewCallFieldKeys.PendingCall);
+  // An app without the queues offers no scheduling, except where the policy requires a dispatch time: hidden, no call could be saved.
+  const scheduleShown = isEdit ? canSchedule && policy.isVisible(NewCallFieldKeys.DispatchOn) : canSchedule ? show(NewCallFieldKeys.DispatchOn) : policy.isRequired(NewCallFieldKeys.DispatchOn);
   const storedContactName = isEdit && values.contactId ? detail?.call?.Contacts?.find((contact) => contact.ContactId === values.contactId)?.Name : undefined;
 
   const linkedContactName = !values.contactId
@@ -884,6 +909,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
 
   return (
     <View style={styles.screen} className="bg-background-50" testID="call-form-screen">
+      {unsaved.dialog}
       <ScreenHeader title={title} onBack={leave} />
       {!isOnline ? isEdit ? <Text className="mx-3 my-2 text-warning-700">{t('calls.edit.offline')}</Text> : <OfflineCallBanner context="form" /> : null}
       {isEdit ? <ProtectedRevealBar onRefresh={() => readDetail({ bypassCache: true })} testID="call-form-reveal-bar" /> : null}
@@ -1128,7 +1154,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
                       variant="outline"
                       size="sm"
                       className="ml-2"
-                      onPress={() => setValues((current) => ({ ...current, ...NO_INDOOR_LOCATION }))}
+                      onPress={() => edit((current) => ({ ...current, ...NO_INDOOR_LOCATION }))}
                       accessibilityLabel={t('calls.indoor_location_clear')}
                       testID="call-form-indoor-location-clear"
                     >
@@ -1161,7 +1187,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
                 <CallDestinationFields
                   values={values}
                   update={(change) => {
-                    setValues(change);
+                    edit(change);
                     clearErrors([NewCallFieldKeys.DestinationPoi]);
                   }}
                   poisAvailable={destinationPois.length > 0}
@@ -1186,7 +1212,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
                     hasFreeDestination={hasFreeDestination(values)}
                     selectedPoiId={values.destinationPoiId}
                     onApplied={(poiId) => {
-                      setValues((current) => withDestinationPoi(current, poiId));
+                      edit((current) => withDestinationPoi(current, poiId));
                       clearErrors(DESTINATION_ERROR_KEYS);
                     }}
                     testID="call-form-ai-advice"
@@ -1325,9 +1351,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
                     <RunCardRecommendation
                       call={{ type: values.type, priority: values.priority, latitude: location?.latitude, longitude: location?.longitude, address: values.address }}
                       selection={values.dispatch}
-                      onApply={(selection, decision) =>
-                        setValues((current) => ({ ...current, dispatch: selection, runCardOutcomeNodeKey: decision.outcomeNodeKey ?? '', unitResponseCodes: decision.unitResponseCodes ?? '' }))
-                      }
+                      onApply={(selection, decision) => edit((current) => ({ ...current, dispatch: selection, runCardOutcomeNodeKey: decision.outcomeNodeKey ?? '', unitResponseCodes: decision.unitResponseCodes ?? '' }))}
                     />
                   </View>
                 ) : null}
@@ -1383,7 +1407,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
               )
             : null}
 
-        {calls.queues && isFull && (pendingSwitchShown || scheduleShown)
+        {pendingSwitchShown || scheduleShown
           ? section(
               'calls.scheduling.title',
               <>
@@ -1477,7 +1501,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
             const fillName = policy.isVisible(NewCallFieldKeys.ContactName);
             const fillInfo = policy.isVisible(NewCallFieldKeys.ContactInfo);
 
-            setValues((current) => {
+            edit((current) => {
               const next = {
                 ...current,
                 contactId: contact.contactId,
@@ -1516,7 +1540,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
         onSelect={(poiId) => {
           // A pick by hand is the dispatcher's, even of the POI "Suggest and fill" put there: the next suggestion keeps it.
           destinationFill.current = pickedDestinationByHand();
-          setValues((current) => withDestinationPoi(current, poiId));
+          edit((current) => withDestinationPoi(current, poiId));
           clearErrors([NewCallFieldKeys.DestinationPoi]);
           setOpen(null);
         }}

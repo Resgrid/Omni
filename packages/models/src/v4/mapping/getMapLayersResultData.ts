@@ -13,6 +13,8 @@ export class GetMapLayersData {
   public Color: string = '';
   public IsSearchable: boolean = false;
   public IsOnByDefault: boolean = false;
+  /** Whether the call form's map starts with the layer on (Core's "Layers on call maps"). Absent from older servers. */
+  public IsOnForCallMaps?: boolean;
   public AddedById: string = '';
   public AddedOn: string = '';
   public UpdatedById: string = '';

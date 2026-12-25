@@ -2,6 +2,7 @@
 import '../../calls/__tests__/test-setup';
 
 import { useCustomMapsStore, useMapMarkersStore } from '@resgrid/data';
+import type { MapMakerInfoData } from '@resgrid/models';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
 
@@ -22,6 +23,8 @@ jest.mock('@resgrid/maps', () => {
 
   return {
     ...jest.requireActual('@resgrid/maps/lib/pixel-frame'),
+    ...jest.requireActual('@resgrid/maps/lib/pin-ids'),
+    ...jest.requireActual('@resgrid/maps/lib/poi'),
     isSafeMapUrl: jest.requireActual('@resgrid/maps/provider/url-safety').isSafeMapUrl,
     MapView: ({ children, testID }: { children?: unknown; testID?: string }) => mockReact.createElement(View, { testID }, children),
     // Exposes the camera's fitBounds (a facility map switched on is framed).
@@ -30,7 +33,7 @@ jest.mock('@resgrid/maps', () => {
 
       return null;
     }),
-    MapPins: () => null,
+    MapPins: ({ pins }: { pins: { Id: string }[] }) => mockReact.createElement(Text, { testID: 'mock-pins' }, pins.map((pin) => pin.Id).join(',')),
     TrafficLayer: () => null,
     MapTrafficButton: () => null,
     GeoJsonMapLayer: ({ id, color }: { id: string; color?: string | null }) => mockReact.createElement(Text, { testID: `mock-${id}` }, color ?? ''),
@@ -52,9 +55,15 @@ jest.mock('@resgrid/maps', () => {
     MapLayersButton: ({ onPress, testID }: { onPress: () => void; testID?: string }) => mockReact.createElement(Pressable, { onPress, testID }),
     MapLayersSheet: ({
       isOpen,
+      layers,
+      toggles,
+      onToggle,
       facilityMaps,
     }: {
       isOpen: boolean;
+      layers: { Id: string; Name: string }[];
+      toggles: Record<string, boolean>;
+      onToggle: (id: string) => void;
       facilityMaps?: {
         items: { Id: string; Name: string; Levels?: { Id: string; Name: string }[]; LevelId?: string | null }[];
         toggles: Record<string, boolean>;
@@ -66,6 +75,13 @@ jest.mock('@resgrid/maps', () => {
         ? mockReact.createElement(
             View,
             { testID: 'mock-layers-sheet' },
+            layers.map((layer) =>
+              mockReact.createElement(
+                Pressable,
+                { key: layer.Id, testID: `layer-toggle-${layer.Id}`, onPress: () => onToggle(layer.Id) },
+                mockReact.createElement(Text, null, `${layer.Name}:${toggles[layer.Id] ? 'on' : 'off'}`)
+              )
+            ),
             (facilityMaps?.items ?? []).map((item) =>
               mockReact.createElement(
                 View,
@@ -164,7 +180,7 @@ beforeEach(() => {
 });
 
 describe('ConsoleMap facility maps', () => {
-  it('draws a facility map switched on this session under the layers and names a tapped room', async () => {
+  it('draws a facility map switched on under the layers and names a tapped room', async () => {
     useMapViewStore.getState().toggleFacilityMap('indoor:bldg-a');
     await render(<ConsoleMap />);
     // The default floor, from its own read (the map's floor list has no zones).
@@ -264,6 +280,46 @@ describe('ConsoleMap facility maps', () => {
     expect(screen.queryByTestId('console-map-layers-button')).toBeNull();
     expect(screen.queryByTestId('mock-indoor-floor-floor-1')).toBeNull();
     expect(mocks.fetchCustomMaps).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConsoleMap pins', () => {
+  const at = { Latitude: 39, Longitude: -105 };
+
+  // SAFETY: these pins carry every field the pin filters read; the rest of the DTO is not used here.
+  const markers = [
+    { Id: 'c1', Type: 0, ...at },
+    { Id: 'c2', Type: 0, ...at },
+    { Id: 'u7', Type: 1, ...at },
+    { Id: 'h1', Type: 5, ...at },
+    { Id: 'o3', Type: 4, PoiTypeId: 9, PoiTypeName: 'Gates', ...at },
+  ] as MapMakerInfoData[];
+
+  beforeEach(() => useMapMarkersStore.setState({ markers }));
+
+  it('switches hydrants, POI types and department layers from its Layers button', async () => {
+    await render(<ConsoleMap />);
+    expect(screen.getByTestId('mock-pins')).toHaveTextContent('c1,c2,u7,h1,o3');
+    await fireEvent.press(screen.getByTestId('console-map-layers-button'));
+    expect(screen.getByTestId('layer-toggle-kind:hydrant')).toHaveTextContent('map.layer_hydrants:on');
+
+    await fireEvent.press(screen.getByTestId('layer-toggle-kind:hydrant'));
+    await fireEvent.press(screen.getByTestId('layer-toggle-poi:9'));
+    expect(screen.getByTestId('layer-toggle-kind:hydrant')).toHaveTextContent('map.layer_hydrants:off');
+    expect(screen.getByTestId('layer-toggle-poi:9')).toHaveTextContent('Gates:off');
+    expect(screen.getByTestId('mock-pins')).toHaveTextContent('c1,c2,u7');
+
+    await fireEvent.press(screen.getByTestId('layer-toggle-E1'));
+    expect(screen.queryByTestId('mock-console-layer-E1')).toBeNull();
+    await fireEvent.press(screen.getByTestId('layer-toggle-kind:hydrant'));
+    expect(screen.getByTestId('mock-pins')).toHaveTextContent('c1,c2,u7,h1');
+  });
+
+  it('keeps the filtered call and the selected pin on the map while their kind is off', async () => {
+    useMapViewStore.getState().toggleKind('call');
+    useMapViewStore.getState().toggleKind('unit');
+    await render(<ConsoleMap callFilter={{ callId: '2', dispatches: [] }} selectedPinId="u7" />);
+    expect(screen.getByTestId('mock-pins')).toHaveTextContent('c2,u7,h1,o3');
   });
 });
 

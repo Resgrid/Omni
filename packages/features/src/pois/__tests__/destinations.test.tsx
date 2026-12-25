@@ -173,7 +173,16 @@ describe('POI availability on screen', () => {
 
   it('shows availability on the detail screen and lets a dispatcher change it', async () => {
     activateVariant('dispatch');
-    const setPoiAvailability = jest.fn(async () => ({ ok: true as const, poi: { ...CATH_DIVERSION, AvailabilityStatus: PoiAvailabilityStatuses.Closed } }));
+
+    const setPoiAvailability = jest.fn(async () => {
+      const poi = { ...CATH_DIVERSION, AvailabilityStatus: PoiAvailabilityStatuses.Closed };
+
+      // As the store does: every loaded copy of the destination becomes what the server returned.
+      usePoisStore.setState({ poiDetailsById: { [poi.PoiId]: poi } });
+
+      return { ok: true as const, poi };
+    });
+
     usePoisStore.setState({ setPoiAvailability });
 
     await render(

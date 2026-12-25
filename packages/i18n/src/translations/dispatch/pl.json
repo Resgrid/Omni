@@ -128,8 +128,7 @@
   },
   "common": {
     "creating": "Tworzenie...",
-    "saving": "Zapisywanie...",
-    "unsaved_changes": "Niezapisane zmiany"
+    "saving": "Zapisywanie..."
   },
   "contacts": {
     "files": {

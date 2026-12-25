@@ -13,6 +13,7 @@ import { activateTestVariant } from '../../settings/__tests__/variant';
 import { setDevicePreferencesKv } from '../lib/device-kv';
 import { AccessDeniedScreen } from '../screens/access-denied-screen';
 import { MaintenanceScreen } from '../screens/maintenance-screen';
+import { NotFoundScreen } from '../screens/not-found-screen';
 import { isOnboardingComplete, OnboardingScreen } from '../screens/onboarding-screen';
 import { PersonalLockScreen } from '../screens/personal-lock-screen';
 import { fakeAuthStore, resetFakeAuth } from './auth-fake';
@@ -35,6 +36,16 @@ describe('MaintenanceScreen', () => {
     expect(screen.getByTestId('maintenance-downtime')).toBeTruthy();
     expect(screen.getByTestId('maintenance-support-email')).toHaveTextContent('support@resgrid.com');
     expect(screen.getByTestId('maintenance-version')).toHaveTextContent('settings.version_value [version=8.12,build=100012]');
+  });
+});
+
+describe('NotFoundScreen', () => {
+  it('says the link leads nowhere in this app and goes to its home', async () => {
+    activateTestVariant('responder');
+    await render(<NotFoundScreen />);
+    expect(screen.getByText('not_found.heading')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('not-found-home'));
+    expect(router.replace).toHaveBeenCalledWith('/home');
   });
 });
 

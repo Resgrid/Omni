@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { VStack } from '../vstack';
@@ -8,8 +8,15 @@ import { ToastMessage } from './toast-message';
 
 // gluestack overlays (Actionsheet, Modal, Drawer…) render at zIndex 9999 on web; toasts must clear them.
 export const TOAST_LAYER_Z_INDEX = 10000;
+
 // Status bar inset plus a generous navigation-header allowance, so toasts never sit under the header.
 const HEADER_ALLOWANCE = 70;
+
+/** Space beside a toast, inside the safe area (a landscape phone's cutout). */
+const SIDE_GAP = 16;
+
+/** A toast is a phone-width card: on a tablet, desktop or wall display it stays this wide, centred, not edge to edge. */
+export const TOAST_MAX_WIDTH = 560;
 
 interface ToastContainerProps {
   /**
@@ -35,6 +42,7 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ placement = 'roo
     }
 
     registerModalHost(modalHostId);
+
     return () => unregisterModalHost(modalHostId);
   }, [isModalHost, modalHostId, registerModalHost, unregisterModalHost]);
 
@@ -44,14 +52,16 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ placement = 'roo
 
   return (
     <VStack
-      className="absolute inset-x-0 px-4"
+      className="absolute inset-x-0 items-center"
       space="sm"
-      style={StyleSheet.flatten([styles.layer, { top: insets.top + HEADER_ALLOWANCE }])}
+      style={StyleSheet.flatten([styles.layer, { top: insets.top + HEADER_ALLOWANCE, paddingLeft: insets.left + SIDE_GAP, paddingRight: insets.right + SIDE_GAP }])}
       pointerEvents="box-none"
       testID={isModalHost ? 'modal-toast-host' : 'toast-host'}
     >
       {toasts.map((toast) => (
-        <ToastMessage key={toast.id} {...toast} />
+        <View key={toast.id} style={styles.toast} pointerEvents="box-none">
+          <ToastMessage {...toast} />
+        </View>
       ))}
     </VStack>
   );
@@ -66,4 +76,5 @@ export const ModalToastHost: React.FC = () => <ToastContainer placement="modal" 
 
 const styles = StyleSheet.create({
   layer: { zIndex: TOAST_LAYER_Z_INDEX },
+  toast: { width: '100%', maxWidth: TOAST_MAX_WIDTH },
 });

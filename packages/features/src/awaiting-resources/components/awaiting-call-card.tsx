@@ -2,8 +2,9 @@ import { awaitingDismissKey, awaitingDispatchKey } from '@resgrid/data';
 import { callDisplayName, revealedCallText } from '@resgrid/features/calls';
 import { formatResponseSeconds, minutesSinceUtc, ResponseCodeChip } from '@resgrid/features/runcards';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import type { AwaitingResourceRequirementData, AwaitingResourcesCallData, DispatchResponseCodeData } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, HStack, Pressable, Text, VStack } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, HStack, Pressable, Text, useThemeColors, VStack } from '@resgrid/ui';
 import { MapPin, Send } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -28,6 +29,7 @@ const FALLBACK_PRIORITY_COLOR = '#6b7280';
 
 /** One requirement of a waiting call: what is awaited, what went instead, and the units that could go now. */
 const RequirementBlock: React.FC<Omit<AwaitingCallCardProps, 'onOpenCall'> & { requirement: AwaitingResourceRequirementData }> = ({ call, requirement, canAct, busyKeys, responseCodes, now, onDispatch, onDismiss }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const waiting = minutesSinceUtc(requirement.CreatedOn, now);
   const testID = `awaiting-requirement-${requirement.CallOutstandingRequirementId}`;
@@ -85,7 +87,7 @@ const RequirementBlock: React.FC<Omit<AwaitingCallCardProps, 'onOpenCall'> & { r
                       <ButtonSpinner />
                     ) : (
                       <View>
-                        <Send size={14} color="#ffffff" />
+                        <Send size={14} color={colors.textInverse} />
                       </View>
                     )}
                     <ButtonText>{t('awaiting_resources.dispatch')}</ButtonText>
@@ -106,6 +108,7 @@ const RequirementBlock: React.FC<Omit<AwaitingCallCardProps, 'onOpenCall'> & { r
 
 /** A call awaiting resources: number, name, priority, age and address, then each open requirement. */
 export const AwaitingCallCard: React.FC<AwaitingCallCardProps> = (props) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const { call, now, onOpenCall } = props;
   const age = minutesSinceUtc(call.LoggedOn, now);
@@ -129,7 +132,7 @@ export const AwaitingCallCard: React.FC<AwaitingCallCardProps> = (props) => {
               {call.PriorityName ? (
                 <HStack space="xs" className="items-center">
                   <View style={StyleSheet.flatten([styles.dot, { backgroundColor: priorityColor }])} />
-                  <Text className="text-xs text-typography-600">{call.PriorityName}</Text>
+                  <Text className="text-xs text-typography-600">{builtInName(call.PriorityName)}</Text>
                 </HStack>
               ) : null}
               {age !== null ? <Text className="text-xs text-typography-500">{t('awaiting_resources.call_age', { minutes: age })}</Text> : null}
@@ -140,7 +143,7 @@ export const AwaitingCallCard: React.FC<AwaitingCallCardProps> = (props) => {
         {address !== '' ? (
           <HStack space="xs" className="mt-1 items-center">
             <View>
-              <MapPin size={12} color="#6b7280" />
+              <MapPin size={12} color={colors.token('typography-500')} />
             </View>
             <Text className="flex-1 text-xs text-typography-500" numberOfLines={1}>
               {address ?? protectedLabel}

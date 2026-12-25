@@ -1,11 +1,12 @@
 import { summarizeUnitAlerts, useUnitAlerts } from '@resgrid/features/unit-status-alerts';
 import { useTranslation } from '@resgrid/i18n';
-import { contentOnFill, HStack, Pressable, ScrollRow, Text, useResolvedColorScheme, useThemeColors, VStack } from '@resgrid/ui';
+import { HStack, Pressable, readableOnSurface, ScrollRow, Text, TEXT_CONTRAST, useResolvedColorScheme, useThemeColors, VStack } from '@resgrid/ui';
 import type { LucideIcon } from 'lucide-react-native';
 import { AlertTriangle, CalendarClock, Clock, CloudLightning, Phone, Timer, Truck, User, Users } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useDashboardViewStore } from '../hooks/use-dashboard-view-store';
 import type { ConsoleStats } from '../lib/console-stats';
 
 /** A tile's colour on a light and a dark surface: the icon square and value, and the tile's wash behind them. */
@@ -16,13 +17,12 @@ interface TileTone {
   darkBackground: string;
 }
 
-// Dispatch's stats bar colours (Tailwind 500/400 for the mark). As on Dispatch, the call and unit tiles keep a pastel
-// wash in dark mode too (its dark-mode 950 tokens), while the personnel and weather tiles turn deep indigo and purple.
+// Dispatch's stats bar colours: Tailwind 500/400 for the mark, on a pastel wash in light mode and a deep one (950) in dark.
 const TONES = {
-  active: { color: '#ef4444', darkColor: '#f87171', background: '#fef2f2', darkBackground: '#fee9e9' },
-  pending: { color: '#f59e0b', darkColor: '#fbbf24', background: '#fffbeb', darkBackground: '#fffdfb' },
-  scheduled: { color: '#0ea5e9', darkColor: '#38bdf8', background: '#f0f9ff', darkBackground: '#ecf8fe' },
-  units: { color: '#22c55e', darkColor: '#4ade80', background: '#f0fdf4', darkBackground: '#e4fff4' },
+  active: { color: '#ef4444', darkColor: '#f87171', background: '#fef2f2', darkBackground: '#450a0a' },
+  pending: { color: '#f59e0b', darkColor: '#fbbf24', background: '#fffbeb', darkBackground: '#451a03' },
+  scheduled: { color: '#0ea5e9', darkColor: '#38bdf8', background: '#f0f9ff', darkBackground: '#082f49' },
+  units: { color: '#22c55e', darkColor: '#4ade80', background: '#f0fdf4', darkBackground: '#052e16' },
   personnel: { color: '#6366f1', darkColor: '#818cf8', background: '#f8f9ff', darkBackground: '#1e1b4b' },
   onDuty: { color: '#8b5cf6', darkColor: '#a78bfa', background: '#faf8ff', darkBackground: '#2e1065' },
   weather: { color: '#7b1fa2', darkColor: '#ba68c8', background: '#f3e5f5', darkBackground: '#4a148c' },
@@ -39,15 +39,14 @@ interface StatTileProps {
   testID: string;
 }
 
-// Labels on a pastel wash stay dark and on a deep one light, whatever the scheme, so every tile reads.
 const LABEL_ON_LIGHT = '#4b5563';
 const LABEL_ON_DARK = '#d1d5db';
 
 const StatTile: React.FC<StatTileProps> = React.memo(({ compact = false, icon: Icon, label, value, tone, onPress, testID }) => {
-  const isDark = useResolvedColorScheme() === 'dark';
+  const scheme = useResolvedColorScheme();
+  const isDark = scheme === 'dark';
   const background = isDark ? tone.darkBackground : tone.background;
-  const isLightWash = contentOnFill(background) !== '#ffffff';
-  const color = isLightWash ? tone.color : tone.darkColor;
+  const color = isDark ? tone.darkColor : tone.color;
 
   // `grow`, not `flex-1`: the tile has no height of its own, and flex-1's zero basis and shrink can squash this row to its
   // padding on a relayout. `grow` keeps the content height and still fills a taller neighbour's row.
@@ -57,10 +56,10 @@ const StatTile: React.FC<StatTileProps> = React.memo(({ compact = false, icon: I
         <Icon size={16} color="#ffffff" />
       </View>
       <VStack className="flex-1">
-        <Text className="text-lg font-bold" style={{ color }} testID={`${testID}-value`}>
+        <Text className="text-lg font-bold" style={{ color: readableOnSurface(color, scheme, TEXT_CONTRAST, background) }} testID={`${testID}-value`}>
           {value}
         </Text>
-        <Text className="text-xs" style={{ color: isLightWash ? LABEL_ON_LIGHT : LABEL_ON_DARK }} numberOfLines={1}>
+        <Text className="text-xs" style={{ color: isDark ? LABEL_ON_DARK : LABEL_ON_LIGHT }} numberOfLines={1}>
           {label}
         </Text>
       </VStack>
@@ -103,7 +102,8 @@ LiveClock.displayName = 'LiveClock';
  */
 const UnitTimersTile: React.FC<{ compact: boolean; onPress?: () => void }> = React.memo(({ compact, onPress }) => {
   const { t } = useTranslation();
-  const { annotated } = useUnitAlerts();
+  const showExternal = useDashboardViewStore((state) => state.showExternal);
+  const { annotated } = useUnitAlerts({ hideExternal: !showExternal });
   const summary = useMemo(() => summarizeUnitAlerts(annotated), [annotated]);
 
   if (summary.unacknowledged === 0) return null;

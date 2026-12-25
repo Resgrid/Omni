@@ -1,4 +1,4 @@
-import { refreshEngine, useAuthStore } from '../session/auth-store';
+import { refreshEngine, restoreSession, useAuthStore } from '../session/auth-store';
 import { clientHeaders } from '../session/client-headers';
 import { readSharedInstallation, saveSharedInstallation } from '../session/shared-installation';
 import {
@@ -10,7 +10,7 @@ import {
   reportOperatorActivity,
   sharedSessionsEnabled,
 } from '../shared-session/shared-session-controller';
-import { applySharedSessionStatus, markSharedSessionLocked, resetSharedSession, sharedLockGeneration, useSharedSessionStore } from '../shared-session/shared-session-store';
+import { applySharedSessionStatus, markSharedSessionLocked, resetSharedSession, SHARED_SESSION_MARK_KEY, sharedLockGeneration, useSharedSessionStore } from '../shared-session/shared-session-store';
 import { v4 } from './helpers/fake-server';
 import { flush, type Harness, setupHarness } from './helpers/harness';
 import { tokenResponse } from './helpers/jwt';
@@ -162,5 +162,68 @@ describe('shared session controller (Unit)', () => {
     expect(useSharedSessionStore.getState().locked).toBe(true);
     expect(useAuthStore.getState().status).toBe('signedIn');
     expect(h.wipeScope).not.toHaveBeenCalled();
+  });
+});
+
+describe('a restart of a session the department’s policy shares (this installation is not set as shared)', () => {
+  let h: Harness;
+
+  beforeEach(async () => {
+    h = setupHarness('unit');
+    await signIn(h);
+    h.server.on('POST', '/sessions/lock', { data: v4({ Locked: true, LockVersion: 7 }) });
+  });
+  afterEach(() => refreshEngine.endSession());
+
+  /** A new process: nothing in memory, the same storage. */
+  const relaunch = (): void => {
+    const marked = h.storage.main.getBoolean(SHARED_SESSION_MARK_KEY);
+    resetSharedSession();
+
+    if (marked) h.storage.main.set(SHARED_SESSION_MARK_KEY, true);
+    restoreSession();
+  };
+
+  it('opens locked from the first frame when the last run knew the session was shared', () => {
+    applySharedSessionStatus(current());
+    relaunch();
+    expect(useSharedSessionStore.getState()).toMatchObject({ shared: true, locked: true });
+  });
+
+  it('locks on the first answer when the last run had not learned it yet, and only once', async () => {
+    relaunch();
+    expect(useSharedSessionStore.getState().locked).toBe(false);
+    h.server.on('GET', '/sessions/current', { data: v4(current()) });
+    await checkSharedSession();
+    await flush(10);
+    expect(useSharedSessionStore.getState()).toMatchObject({ locked: true, lockVersion: 7 });
+    expect(h.server.requestsTo('POST', '/sessions/lock')).toHaveLength(1);
+
+    applySharedSessionStatus(current({ LockVersion: 7 }));
+    await checkSharedSession();
+    await flush(10);
+    expect(useSharedSessionStore.getState().locked).toBe(false);
+  });
+
+  it('leaves a personal session open, and a session signed in during this run', async () => {
+    h.server.on('GET', '/sessions/current', { data: v4(current({ Shared: false })) });
+    relaunch();
+    await checkSharedSession();
+    expect(useSharedSessionStore.getState().locked).toBe(false);
+
+    relaunch();
+    await useAuthStore.getState().logout();
+    await signIn(h);
+    h.server.on('GET', '/sessions/current', { data: v4(current()) });
+    await checkSharedSession();
+    await flush(10);
+    expect(useSharedSessionStore.getState()).toMatchObject({ shared: true, locked: false });
+  });
+
+  it('forgets the mark at sign-out', async () => {
+    applySharedSessionStatus(current());
+    expect(h.storage.main.getBoolean(SHARED_SESSION_MARK_KEY)).toBe(true);
+    await useAuthStore.getState().logout();
+    expect(h.storage.main.getBoolean(SHARED_SESSION_MARK_KEY)).toBeUndefined();
   });
 });

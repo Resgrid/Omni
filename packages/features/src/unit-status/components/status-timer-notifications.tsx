@@ -1,6 +1,7 @@
 import { useStatusContext } from '@resgrid/features/status';
 import { useUnitStatusTimerSchedule } from '@resgrid/features/unit-status-alerts';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { hasStatusTimerNotifications, type LocalNotificationSet, syncLocalNotifications, useExactAlarmAccess } from '@resgrid/notifications';
 import type React from 'react';
 import { useEffect, useMemo } from 'react';
@@ -19,7 +20,7 @@ const ActiveUnitTimerNotifications: React.FC<{ unitId: string | null }> = ({ uni
     if (!view.known) return { known: false };
 
     if (!view.schedule || !view.unit) return { known: true, set: null };
-    const names = { unit: view.unit.Name, status: view.unit.CurrentStatus || t('common.unknown') };
+    const names = { unit: view.unit.Name, status: builtInName(view.unit.CurrentStatus) || t('common.unknown') };
 
     return { known: true, set: { scope: view.unit.UnitId, episode: view.schedule.episode, notifications: unitTimerNotifications(t, view.schedule, names) } };
   }, [t, view]);

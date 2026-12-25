@@ -1,6 +1,7 @@
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { recurringScheduleKey, useCallsStore, useRecurringCallsStore } from '@resgrid/data';
+import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { CallConfirmDialog, callDisplayName, callRoutes, resolvePriority, useCallDispatchNow, useDispatchRecipients } from '@resgrid/features/calls';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
@@ -103,7 +104,7 @@ export default function RecurringCallDetailScreen({ recurringCallId: idProp }: R
 
   useRealtimeRefetch(DETAIL_REFRESH_EVENTS, refresh, isEnabled && !!recurringCallId);
 
-  const back = () => router.back();
+  const back = () => goBackOr(recurringCallsRoutes.list());
   const schedule = detail?.RecurringCall ?? null;
   const title = schedule ? scheduleName(schedule) : t('recurring_calls.detail_title');
   const header = <ScreenHeader title={title} onBack={back} />;
@@ -187,7 +188,7 @@ export default function RecurringCallDetailScreen({ recurringCallId: idProp }: R
 
     if (report(outcome.ok, outcome.message, 'recurring_calls.delete_success', 'recurring_calls.delete_error')) {
       setModal(null);
-      router.back();
+      goBackOr(recurringCallsRoutes.list());
     }
   };
 

@@ -15,6 +15,10 @@ import { Platform } from 'react-native';
  * So Android gets a concrete height plus a lineHeight near the font size, and drops the extra font
  * padding. iOS keeps the zero lineHeight that upstream applied through `ios:leading-[0px]`; that class
  * is gone from the base style so the value can be chosen per platform here.
+ *
+ * Android also needs its padding named here. Tailwind's `px-3` and `py-0` compile to `paddingInline` and `paddingBlock`,
+ * which its text field does not count as padding, so it used the system's 4 pt instead and text sat against the edge.
+ * With these two present it keeps the class's own values, which win over them.
  */
 const ANDROID_FIELD_METRICS: Record<string, { height: number; lineHeight: number }> = {
   sm: { height: 36, lineHeight: 18 },
@@ -30,7 +34,7 @@ export const useTextFieldVerticalFix = (size: string | undefined) =>
     }
     if (Platform.OS === 'android') {
       const metrics = ANDROID_FIELD_METRICS[size ?? 'md'] ?? ANDROID_FIELD_METRICS.md;
-      return { height: metrics.height, lineHeight: metrics.lineHeight, includeFontPadding: false, textAlignVertical: 'center' } as const;
+      return { height: metrics.height, lineHeight: metrics.lineHeight, includeFontPadding: false, textAlignVertical: 'center', paddingHorizontal: 12, paddingVertical: 0 } as const;
     }
     return undefined;
   }, [size]);

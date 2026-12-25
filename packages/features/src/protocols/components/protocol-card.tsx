@@ -1,7 +1,7 @@
 import type { ProtocolLibraryEntry } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { CallProtocolsResultData } from '@resgrid/models';
-import { htmlToPlainText, Pressable, Text } from '@resgrid/ui';
+import { htmlToPlainText, Pressable, Text, useThemeColors } from '@resgrid/ui';
 import { BookOpen } from 'lucide-react-native';
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -17,6 +17,7 @@ export interface ProtocolCardProps {
 
 /** A protocol row: name, code, kind and version stamp, and a plain-text preview of the description (no HTML in list rows). */
 export const ProtocolCard: React.FC<ProtocolCardProps> = ({ protocol, entry, onPress }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const preview = useMemo(() => (protocol.Description ? htmlToPlainText(protocol.Description) : ''), [protocol.Description]);
   const meta = [protocol.Code, entry?.Number, entry ? t(protocolKindKey(entry.Kind)) : null, entry?.VersionLabel ? t('protocols.version_label', { label: entry.VersionLabel }) : null].filter(Boolean).join(' · ');
@@ -32,7 +33,7 @@ export const ProtocolCard: React.FC<ProtocolCardProps> = ({ protocol, entry, onP
     >
       <View style={styles.row}>
         <View style={styles.icon}>
-          <BookOpen size={20} color="#2563EB" />
+          <BookOpen size={20} color={colors.primaryStrong} />
         </View>
         <View style={styles.body}>
           <Text className="font-semibold text-typography-900">{protocol.Name}</Text>

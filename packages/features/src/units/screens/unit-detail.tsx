@@ -6,7 +6,7 @@ import { CurrentStatusBadge, UnitStatusSheet } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import { type UnitInfoResultData } from '@resgrid/models';
 import { useRealtimeEvent } from '@resgrid/realtime';
-import { Box, Button, ButtonText, Heading, HStack, Loading, ScreenHeader, ScrollView, Text, TypeIcon, View, VStack, ZeroState } from '@resgrid/ui';
+import { Box, Button, ButtonText, Heading, HStack, Loading, ScreenHeader, ScrollView, Text, TypeIcon, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Building2, Truck } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
@@ -27,6 +27,7 @@ const Row: React.FC<{ label: string; value?: string | null; testID?: string }> =
 
 /** A unit's detail page (Dispatch baseline): status, destination, crew, vehicle details and set-status on its behalf. */
 export default function UnitDetailScreen({ unitId: unitIdProp, renderMap }: UnitDetailScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const rawId = unitIdProp ?? (Array.isArray(params.id) ? params.id[0] : params.id);
@@ -68,19 +69,21 @@ export default function UnitDetailScreen({ unitId: unitIdProp, renderMap }: Unit
   const hasPosition = !!unit.Latitude && !!unit.Longitude;
   const crew = unit.Roles.filter((role) => !!role.UserId);
 
+  const hasDetails = !!(unit.PlateNumber || unit.Vin || unit.FourWheelDrive || unit.SpecialPermit);
+
   return (
     <View className="flex-1 bg-background-50" testID="unit-detail-screen">
       <ScreenHeader title={unit.Name} onBack={back} />
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
         <Box className="mx-4 mt-4 items-center rounded-xl border border-outline-200 bg-background-0 p-5">
-          <TypeIcon iconUrl={unit.TypeIconUrl ?? null} mapIcon={unit.TypeMapIcon ?? null} size={48} fallback={<Truck size={40} color="#6b7280" />} />
+          <TypeIcon iconUrl={unit.TypeIconUrl ?? null} mapIcon={unit.TypeMapIcon ?? null} size={48} fallback={<Truck size={40} color={colors.token('typography-500')} />} />
           <Heading size="lg" className="mt-3 text-typography-900">
             {unit.Name}
           </Heading>
           {unit.Type ? <Text className="mt-1 text-sm text-typography-500">{unit.Type}</Text> : null}
           {unit.GroupName ? (
             <HStack className="mt-1 items-center" space="xs">
-              <Building2 size={14} color="#9ca3af" />
+              <Building2 size={14} color={colors.token('typography-500')} />
               <Text className="text-sm text-typography-500">{unit.GroupName}</Text>
             </HStack>
           ) : null}
@@ -99,7 +102,7 @@ export default function UnitDetailScreen({ unitId: unitIdProp, renderMap }: Unit
           </HStack>
           <CurrentStatusBadge text={unit.CurrentStatus} color={unit.CurrentStatusColor} baseType={unit.CurrentStatusBaseType} isPending={hasPending} showAvailability testID="unit-detail-status" />
           <Row label={t('units.destination')} value={unit.CurrentDestinationName || t('status.no_destination')} />
-          <Row label={t('units.status_updated')} value={unit.CurrentStatusTimestampUtc ? safeFormatDate(unit.CurrentStatusTimestampUtc, 'MMM d, yyyy h:mm a') : null} />
+          <Row label={t('units.status_updated')} value={unit.CurrentStatusTimestampUtc ? safeFormatDate(unit.CurrentStatusTimestampUtc, 'MMM d, yyyy h:mm a', '--', { utc: true }) : null} />
           <Row label={t('units.note')} value={unit.Note} />
         </Box>
 
@@ -110,15 +113,17 @@ export default function UnitDetailScreen({ unitId: unitIdProp, renderMap }: Unit
           {crew.length === 0 ? <Text className="text-sm text-typography-500">{t('units.no_crew')}</Text> : crew.map((role) => <Row key={`${role.RoleId}-${role.UserId}`} label={role.RoleName} value={role.Name} />)}
         </Box>
 
-        <Box className="mx-4 mt-4 rounded-xl border border-outline-200 bg-background-0 p-4">
-          <Heading size="sm" className="mb-2 text-typography-900">
-            {t('units.details')}
-          </Heading>
-          <Row label={t('units.plate_number')} value={unit.PlateNumber} />
-          <Row label={t('units.vin')} value={unit.Vin} />
-          <Row label={t('units.four_wheel_drive')} value={unit.FourWheelDrive ? t('units.yes') : null} />
-          <Row label={t('units.special_permit')} value={unit.SpecialPermit ? t('units.yes') : null} />
-        </Box>
+        {hasDetails ? (
+          <Box className="mx-4 mt-4 rounded-xl border border-outline-200 bg-background-0 p-4" testID="unit-detail-info">
+            <Heading size="sm" className="mb-2 text-typography-900">
+              {t('units.details')}
+            </Heading>
+            <Row label={t('units.plate_number')} value={unit.PlateNumber} />
+            <Row label={t('units.vin')} value={unit.Vin} />
+            <Row label={t('units.four_wheel_drive')} value={unit.FourWheelDrive ? t('units.yes') : null} />
+            <Row label={t('units.special_permit')} value={unit.SpecialPermit ? t('units.yes') : null} />
+          </Box>
+        ) : null}
 
         {hasPosition && renderMap ? <VStack className="mx-4 mt-4 h-56 overflow-hidden rounded-xl">{renderMap(unit)}</VStack> : null}
       </ScrollView>

@@ -192,7 +192,7 @@ export const useProtocolAcknowledgmentsStore = create<ProtocolAcknowledgmentsSta
             async () => unwrapList(await getMyProtocolAcknowledgments(ctx(), includeCompleted ? { includeCompleted: true } : {})),
             (acknowledgments) => ({ acknowledgments }),
             // The two forms never share an answer; both fill one list, so the request made last wins (one race lane).
-            { flightKey: includeCompleted ? 'mine:all' : 'mine:owed', trailing: options?.bypassCache === true }
+            { flightKey: includeCompleted ? 'mine:all' : 'mine:owed', raceKey: 'mine', trailing: options?.bypassCache === true }
           );
         },
         fetchWeekly: async (options) => {

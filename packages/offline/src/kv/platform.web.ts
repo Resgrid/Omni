@@ -1,3 +1,6 @@
+import type { VariantManifest } from '@resgrid/config';
+
+import { importLegacyWebStorage } from './legacy-web-import';
 import type { KvBackendFactory, KvPlatform, KvStorageFiles } from './types';
 import { createWebKvBackendFactory, type WebKeyLayout } from './web-backend';
 
@@ -11,4 +14,9 @@ export function createDefaultKvBackendFactory(options: { webLayout: WebKeyLayout
 /** Web storage is never encrypted, so legacy web data always carries over: nothing is deleted. */
 export function createDefaultKvStorageFiles(): KvStorageFiles | null {
   return null;
+}
+
+/** Moves what the legacy Dispatch and BigBoard web builds stored in their own key formats to where Omni reads it. */
+export function importLegacyPlatformStorage(manifest: Pick<VariantManifest, 'id' | 'storage'>): void {
+  importLegacyWebStorage(manifest);
 }

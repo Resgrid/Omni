@@ -5,45 +5,16 @@
 // RNTL registers its Jest matchers when it is imported (v14 has no extend-expect entry).
 import '@testing-library/react-native';
 
+import type { FlatListProps } from 'react-native';
+
 // react-aria (pulled in by gluestack) probes window.screen at import time; the RN test window has none.
 const mockGlobalWindow = globalThis as unknown as { window?: { screen?: object } };
+
 if (mockGlobalWindow.window && !mockGlobalWindow.window.screen) {
   mockGlobalWindow.window.screen = {};
 }
 
-// Reanimated 4's own mock loads react-native-worklets' native build, which needs the worklets Jest resolver the features
-// config does not set; this stand-in covers what gluestack and these features touch.
-jest.mock('react-native-worklets', () => ({ __esModule: true, scheduleOnRN: (fn: () => void) => fn(), runOnJS: (fn: unknown) => fn }));
-jest.mock('react-native-reanimated', () => {
-  const RN = require('react-native');
-  const passthrough = (value: unknown) => value;
-  const animated = { View: RN.View, Text: RN.Text, Image: RN.Image, ScrollView: RN.ScrollView, FlatList: RN.FlatList, createAnimatedComponent: passthrough };
-  const layoutAnimation = new Proxy({}, { get: () => layoutAnimation, apply: () => layoutAnimation }) as unknown;
-  return {
-    __esModule: true,
-    default: animated,
-    ...animated,
-    useSharedValue: (value: unknown) => ({ value }),
-    useAnimatedStyle: () => ({}),
-    useDerivedValue: (fn: () => unknown) => ({ value: fn() }),
-    useAnimatedProps: () => ({}),
-    useAnimatedReaction: () => undefined,
-    withTiming: passthrough,
-    withSpring: passthrough,
-    withRepeat: passthrough,
-    withSequence: (...values: unknown[]) => values[values.length - 1],
-    withDelay: (_delay: number, value: unknown) => value,
-    cancelAnimation: () => undefined,
-    runOnJS: (fn: unknown) => fn,
-    interpolate: () => 0,
-    Extrapolation: { CLAMP: 'clamp' },
-    Easing: { linear: passthrough, ease: passthrough, in: passthrough, out: passthrough, inOut: passthrough, bezier: () => passthrough },
-    FadeIn: layoutAnimation,
-    FadeOut: layoutAnimation,
-    Layout: layoutAnimation,
-    LinearTransition: layoutAnimation,
-  };
-});
+jest.mock('react-native-reanimated', () => require('../../../../../tooling/jest-preset/reanimated-mock'));
 
 jest.mock('react-native-keyboard-controller', () => require('react-native-keyboard-controller/jest'));
 
@@ -51,6 +22,7 @@ jest.mock('react-native-safe-area-context', () => {
   const mockReact = require('react');
   const mockInsets = { top: 0, bottom: 0, left: 0, right: 0 };
   const mockFrame = { x: 0, y: 0, width: 375, height: 667 };
+
   return {
     SafeAreaView: ({ children, ...props }: { children?: unknown }) => mockReact.createElement(require('react-native').View, props, children),
     SafeAreaProvider: ({ children }: { children?: unknown }) => children,
@@ -71,30 +43,38 @@ jest.mock('nativewind', () => ({
 jest.mock('react-native-webview', () => {
   const mockReact = require('react');
   const { View, Text } = require('react-native');
+
   const MockWebView = ({ source, ...rest }: { source: { html?: string; uri?: string } }) =>
     mockReact.createElement(View, { testID: 'native-webview', ...rest }, mockReact.createElement(Text, { testID: 'webview-html' }, source.html ?? source.uri ?? ''));
+
   return { __esModule: true, default: MockWebView, WebView: MockWebView };
 });
 
 jest.mock('expo-image', () => {
   const mockReact = require('react');
   const { View } = require('react-native');
+
   return { Image: (props: Record<string, unknown>) => mockReact.createElement(View, { ...props, testID: props.testID ?? 'expo-image' }) };
 });
 
 jest.mock('@shopify/flash-list', () => {
+  const mockReact = require('react');
   const { FlatList } = require('react-native');
-  return { FlashList: FlatList };
+
+  // React Native's list mounts ten rows until it is laid out, which never happens here: mount them all.
+  return { FlashList: (props: FlatListProps<object>) => mockReact.createElement(FlatList, { initialNumToRender: Number.MAX_SAFE_INTEGER, ...props }) };
 });
 
 jest.mock('expo-router', () => {
   const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: jest.fn(() => true) };
+
   return {
     useIsFocused: jest.fn(() => true),
     router: mockRouter,
     useRouter: () => mockRouter,
     useLocalSearchParams: jest.fn(() => ({})),
     useFocusEffect: jest.fn(),
+    usePreventRemove: jest.fn(() => jest.fn()),
   };
 });
 
@@ -113,8 +93,10 @@ jest.mock('@resgrid/i18n', () => {
   const mockT = (key: string, options?: Record<string, unknown>) => {
     if (options && typeof options.defaultValue === 'string' && !key.includes('.')) return options.defaultValue;
     const values = options ? Object.entries(options).filter(([name]) => name !== 'defaultValue') : [];
+
     return values.length > 0 ? `${key}:${values.map(([, value]) => String(value)).join(',')}` : key;
   };
+
   return {
     useTranslation: () => ({ t: mockT, i18n: { language: 'en', exists: () => true } }),
     translate: mockT,

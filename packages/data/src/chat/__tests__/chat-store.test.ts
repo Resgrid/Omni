@@ -4,6 +4,7 @@ import { defaultResetRegistry } from '@resgrid/offline';
 
 import { createDataTestRuntime, type DataTestRuntime, httpError, networkError, ok, persisted } from '../../__tests__/helpers';
 import { setDataStorage } from '../../core/persist';
+import { applyReactionEvent, chatChannelEventSchema } from '../chat-channel-event';
 import { CHAT_MESSAGE_SEND_EVENT, PENDING_SEQ_BASE, upsertChatMessage, useChatStore } from '../chat-store';
 
 jest.mock('@resgrid/api', () => ({
@@ -51,6 +52,59 @@ describe('chat store (IC + Dispatch call filter)', () => {
     const merged = upsertChatMessage([message('a', 1), optimistic], { ...message('srv', 2, { ClientMessageId: 'c1' }), Reactions: undefined as never });
     expect(merged.map((m) => m.ChatMessageId)).toEqual(['a', 'srv']);
     expect(merged[1].Reactions).toHaveLength(1);
+  });
+
+  it('applies edits, deletions and reactions from the chat hub to loaded messages, and fetches new ones', () => {
+    const { loadInitialMessages: readPage, loadNewerMessages: readNewer } = useChatStore.getState();
+    const loadNewerMessages = jest.fn(async () => undefined);
+    const loadInitialMessages = jest.fn(async () => undefined);
+
+    useChatStore.setState({ loadNewerMessages, loadInitialMessages, messagesByChannel: { 'ch-1': [message('a', 1, { SenderDisplayName: 'Sam' }), message('b', 2)] } });
+    const { handleChannelEvent } = useChatStore.getState();
+
+    const event = (fields: Partial<ChatMessageResultData> & { BodyTruncated?: boolean; Emoji?: string; UserId?: string; Added?: boolean }) =>
+      chatChannelEventSchema.parse(JSON.stringify({ ChatChannelId: 'ch-1', ...fields }));
+
+    const bodies = () => useChatStore.getState().messagesByChannel['ch-1'].map((m) => [m.ChatMessageId, m.Body]);
+
+    expect(chatChannelEventSchema.safeParse('not json').success).toBe(false);
+    expect(chatChannelEventSchema.safeParse(JSON.stringify({ ChatMessageId: 'x', Body: 'no channel' })).success).toBe(false);
+    handleChannelEvent('chatMessageReceived', event(message('c', 3)));
+    expect(loadNewerMessages).toHaveBeenCalledWith('ch-1');
+
+    // An edit of a message this device never loaded comes with that message's page.
+    handleChannelEvent('chatMessageEdited', event(message('unknown', 7, { Body: 'edited' })));
+    handleChannelEvent('chatMessageEdited', event({ ChatMessageId: 'a', Body: 'edited a', EditedOn: '2026-11-01T10:00:00Z' }));
+    expect(bodies()).toEqual([
+      ['a', 'edited a'],
+      ['b', 'b'],
+    ]);
+    expect(useChatStore.getState().messagesByChannel['ch-1'][0]).toMatchObject({ SenderDisplayName: 'Sam', EditedOn: '2026-11-01T10:00:00Z' });
+
+    // A body the hub cut is never shown: the message is read again.
+    handleChannelEvent('chatMessageEdited', event({ ChatMessageId: 'a', Body: 'cut', BodyTruncated: true }));
+    expect(bodies()[0]).toEqual(['a', 'edited a']);
+    expect(loadInitialMessages).toHaveBeenCalledWith('ch-1', { bypassCache: true });
+
+    handleChannelEvent('chatReactionUpdated', event({ ChatMessageId: 'b', Emoji: '👍', UserId: 'u1', Added: true }));
+    expect(useChatStore.getState().messagesByChannel['ch-1'][1].Reactions).toEqual([{ Emoji: '👍', ParticipantType: 0, UserId: 'u1', UnitId: null }]);
+
+    handleChannelEvent('chatMessageDeleted', event({ ChatMessageId: 'a', MessageSeq: 1 }));
+    expect(bodies()).toEqual([['b', 'b']]);
+    useChatStore.setState({ loadInitialMessages: readPage, loadNewerMessages: readNewer });
+  });
+
+  it('keeps one reaction per participant, a unit apart from its member', () => {
+    const base = message('a', 1, { Reactions: [{ Emoji: '👍', ParticipantType: 0, UserId: 'u1', UnitId: null }] });
+    const both = applyReactionEvent(base, { Emoji: '👍', UserId: 'u1', UnitId: 4, Added: true });
+
+    expect(both.Reactions).toEqual([
+      { Emoji: '👍', ParticipantType: 0, UserId: 'u1', UnitId: null },
+      { Emoji: '👍', ParticipantType: 1, UserId: 'u1', UnitId: 4 },
+    ]);
+    expect(applyReactionEvent(both, { Emoji: '👍', UserId: 'u1', UnitId: 4, Added: true }).Reactions).toHaveLength(2);
+    expect(applyReactionEvent(both, { Emoji: '👍', UserId: 'u1', UnitId: null, Added: false }).Reactions).toEqual([{ Emoji: '👍', ParticipantType: 1, UserId: 'u1', UnitId: 4 }]);
+    expect(applyReactionEvent(base, { Added: true })).toBe(base);
   });
 
   it('composes offline: optimistic pending message, delivered on reconnect with ClientMessageId = outbox id', async () => {

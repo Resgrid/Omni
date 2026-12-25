@@ -1,7 +1,7 @@
 import { useCallsStore, useProtocolsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { CallQuickTemplateResultData } from '@resgrid/models';
-import { Button, ButtonText, Input, InputField, Pressable, Text } from '@resgrid/ui';
+import { Button, ButtonText, Pressable, SearchInput, Text } from '@resgrid/ui';
 import { Check } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -68,9 +68,7 @@ export const LinkedCallModal: React.FC<{ isOpen: boolean; onClose: () => void; s
   return (
     <CallModalFrame isOpen={isOpen} onClose={onClose} title={t('calls.linked_call')} testID="linked-call">
       <View style={styles.panel}>
-        <Input variant="outline" size="sm" className="mb-2">
-          <InputField value={query} onChangeText={setQuery} placeholder={t('calls.search')} accessibilityLabel={t('calls.search')} />
-        </Input>
+        <SearchInput size="sm" className="mb-2" value={query} onChangeText={setQuery} placeholder={t('calls.search')} />
         {selectedCallId ? (
           <Button
             variant="outline"

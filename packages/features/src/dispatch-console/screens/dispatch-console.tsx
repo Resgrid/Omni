@@ -1,5 +1,6 @@
 import { useTerm } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
+import { ownUnlessShown } from '@resgrid/core/utils/external-resources';
 import { personnelFullName, useCallsStore, usePersonnelStore, useUnitsStore, useWeatherAlertsStore } from '@resgrid/data';
 import { callQueuesRoutes } from '@resgrid/features/call-queues';
 import { callDisplayName, callDisplayText, CallNotesModal, type CallRelease, callRoutes, CloseCallSheet, isPersonReleasableFromCall, isUnitDispatchedToCall, useReleaseFromCall } from '@resgrid/features/calls';
@@ -94,6 +95,7 @@ export default function DispatchConsoleScreen({ realtime = true, mapHref = '/map
   const formFactor = useFormFactor();
   const layout = resolveConsoleLayout(formFactor);
   const singleList = useDashboardViewStore((state) => state.singleList);
+  const showExternal = useDashboardViewStore((state) => state.showExternal);
   const calls = useCallsStore((state) => state.calls);
   const pendingCount = useCallsStore((state) => state.pendingCalls.length);
   const units = useUnitsStore((state) => state.unitInfos);
@@ -129,7 +131,7 @@ export default function DispatchConsoleScreen({ realtime = true, mapHref = '/map
   useConsoleData({ realtime });
   useRadioLog(realtime);
 
-  const stats = useMemo(() => computeConsoleStats(calls, units, personnel, now()), [calls, now, personnel, units]);
+  const stats = useMemo(() => computeConsoleStats(calls, ownUnlessShown(units, showExternal), ownUnlessShown(personnel, showExternal), now()), [calls, now, personnel, showExternal, units]);
   const extremeAlerts = useMemo(() => weatherAlerts.filter((alert) => alert.Severity === WeatherAlertSeverity.Extreme).length, [weatherAlerts]);
   const severeAlerts = useMemo(() => weatherAlerts.filter((alert) => alert.Severity === WeatherAlertSeverity.Severe).length, [weatherAlerts]);
   const filteredCall = isCallFilterActive ? selectedCall : null;
@@ -285,7 +287,11 @@ export default function DispatchConsoleScreen({ realtime = true, mapHref = '/map
   );
 
   const notesPanel = (sizing: { flex?: number; maxHeight?: number }) => <NotesPanel callId={filteredCall ? filteredCall.CallId : null} onNewNote={() => setIsAddNoteOpen(true)} {...sizing} />;
-  const mapPanel = (sizing: { flex?: number; maxHeight?: number }) => <MapPanel selectedCall={filteredCall} onExpand={mapHref ? () => router.push(mapHref as Href) : undefined} mapSlot={mapSlot} {...sizing} />;
+
+  const mapPanel = (sizing: { flex?: number; maxHeight?: number }) => (
+    <MapPanel selectedCall={filteredCall} callFilter={callFilter} onExpand={mapHref ? () => router.push(mapHref as Href) : undefined} mapSlot={mapSlot} {...sizing} />
+  );
+
   const activityPanel = (sizing: { flex?: number; maxHeight?: number }) => <ActivityPanel selectedCall={filteredCall} callActivity={extraData?.Activity ?? []} {...handlers} {...sizing} />;
 
   const renderLayout = () => {

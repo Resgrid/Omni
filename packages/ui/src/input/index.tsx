@@ -7,6 +7,7 @@ import React from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
 import { useTextFieldVerticalFix } from '../text-field-metrics';
+import { textFieldName } from '../text-field-name';
 
 const SCOPE = 'INPUT';
 
@@ -125,9 +126,13 @@ const InputIcon = React.forwardRef<React.ComponentRef<typeof UIInput.Icon>, IInp
 type IInputSlotProps = React.ComponentProps<typeof UIInput.Slot> & VariantProps<typeof inputSlotStyle> & { className?: string };
 
 const InputSlot = React.forwardRef<React.ComponentRef<typeof UIInput.Slot>, IInputSlotProps>(function InputSlot({ className, ...props }, ref) {
+  // Gluestack hides every slot from screen readers, which is right for an icon and wrong for a button (clear, show password).
+  const access = props.onPress ? ({ accessibilityElementsHidden: false, importantForAccessibility: 'yes' } as const) : undefined;
+
   return (
     <UIInput.Slot
       ref={ref}
+      {...access}
       {...props}
       className={inputSlotStyle({
         class: className,
@@ -146,6 +151,7 @@ const InputField = React.forwardRef<React.ComponentRef<typeof UIInput.Input>, II
     <UIInput.Input
       ref={ref}
       {...props}
+      aria-label={textFieldName(props)}
       className={inputFieldStyle({
         parentVariants: {
           variant: parentVariant,

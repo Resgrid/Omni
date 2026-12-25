@@ -1,10 +1,10 @@
-import { HUB_JOIN_MAX_ATTEMPTS, HUB_JOIN_RETRY_MS, reconnectDelayForAttempt } from '../constants';
+import { HUB_JOIN_MAX_ATTEMPTS, HUB_JOIN_RETRY_MS, LIVE_LOCATION_FLUSH_MS, reconnectDelayForAttempt } from '../constants';
 import { type HubJoinInfo, onRealtimeEvent } from '../event-bus';
 import { COMMON_EVENTING_EVENTS, NAVIGATION_ETA_MODULES, resolveRealtimeFeatures, SHIFT_ROSTER_MODULES, showsNavigationEtas, showsShiftRosters, showsUnitStatusAlerts, UNIT_STATUS_ALERT_MODULES } from '../events';
 import { getWantedHubs, teardownRealtime, useRealtimeStore } from '../realtime-store';
 import { signalRService } from '../signalr-service';
 import { type FakeHubConnection, fakeSignalR } from './fakes/signalr';
-import { createTestConnectivity, flush, resetRealtime, setupRealtime, VARIANTS } from './helpers/realtime-test-env';
+import { createTestConnectivity, flush, REBUILD_LOOP_MS, resetRealtime, setupRealtime, VARIANTS } from './helpers/realtime-test-env';
 
 const EVENTING = 'eventingHub';
 const GEO = 'geolocationHub';
@@ -16,6 +16,7 @@ const state = () => useRealtimeStore.getState();
 const acknowledgeJoins = () => {
   fakeSignalR.invokeImpl = (method, _args, connection) => {
     if (method === 'GeolocationConnect') connection.serverPush('onGeolocationConnect', connection.connectionId);
+
     return undefined;
   };
 };
@@ -363,6 +364,7 @@ describe('realtime store', () => {
       connection.serverPush('onUnitLocationUpdated', { UnitId: 12, Latitude: 1, Longitude: 1, Timestamp: '2026-10-31T10:00:00Z' });
       connection.serverPush('onUnitLocationUpdated', { UnitId: 13, Latitude: 0, Longitude: 0 });
 
+      jest.advanceTimersByTime(LIVE_LOCATION_FLUSH_MS);
       const live = state().liveLocations;
       expect(Object.keys(live).sort()).toEqual(['pabc', 'u12']);
       expect(live.u12).toMatchObject({ latitude: 39.5, longitude: -104.9 });
@@ -370,6 +372,36 @@ describe('realtime store', () => {
 
       state().clearLiveLocations();
       expect(state().liveLocations).toEqual({});
+    });
+
+    it('writes a busy fleet’s positions once a second, the first at once, and none after the map was cleared', async () => {
+      setupRealtime(VARIANTS.bigboard);
+      await state().connectGeolocationHub();
+      const connection = fakeSignalR.latest(GEO);
+      const push = (unitId: number, latitude: number) => connection.serverPush('onUnitLocationUpdated', { UnitId: unitId, Latitude: latitude, Longitude: -104.9 });
+      let writes = 0;
+
+      const stop = useRealtimeStore.subscribe((next, previous) => {
+        if (next.liveLocations !== previous.liveLocations) writes += 1;
+      });
+
+      push(1, 39);
+      expect(state().liveLocations.u1).toMatchObject({ latitude: 39 });
+
+      for (let unit = 2; unit <= 50; unit++) push(unit, 40);
+      push(1, 41);
+      expect(writes).toBe(1);
+
+      jest.advanceTimersByTime(LIVE_LOCATION_FLUSH_MS);
+      expect(writes).toBe(2);
+      expect(Object.keys(state().liveLocations)).toHaveLength(50);
+      expect(state().liveLocations.u1).toMatchObject({ latitude: 41 });
+
+      push(60, 39);
+      state().clearLiveLocations();
+      jest.advanceTimersByTime(LIVE_LOCATION_FLUSH_MS * 2);
+      expect(state().liveLocations).toEqual({});
+      stop();
     });
   });
 
@@ -487,11 +519,12 @@ describe('realtime store', () => {
       const connectivity = createTestConnectivity(true);
       setupRealtime(VARIANTS.responder, { connectivity });
       await state().connectEventingHub();
+
       for (let i = 0; i < 10; i += 1) fakeSignalR.startBehaviors.push(new Error('down'));
 
       fakeSignalR.latest(EVENTING).simulateClose();
       const since = state().outages.eventing?.since;
-      await jest.advanceTimersByTimeAsync(11 * 60 * 1000);
+      await jest.advanceTimersByTimeAsync(REBUILD_LOOP_MS);
       expect(state().outages.eventing).toEqual({ since, exhausted: true });
 
       connectivity.setOnline(false);

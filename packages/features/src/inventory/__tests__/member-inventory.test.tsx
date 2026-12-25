@@ -4,7 +4,9 @@ import '../../unit-status/__tests__/test-setup';
 import { terminologyStore, useAuthStore } from '@resgrid/auth';
 import { parseVariantManifest, resetActiveVariantForTests, setActiveVariant } from '@resgrid/config';
 import { type InventoryWriteOutcome, MEMBER_ACCESS_KEY, type RecordUsageInput, useInventoryStore } from '@resgrid/data';
+import { useDepartmentConfigStore } from '@resgrid/features/department-config';
 import {
+  type GetConfigResultData,
   type InventoryAsset,
   InventoryAssetStatus,
   type InventoryIssuance,
@@ -26,6 +28,7 @@ import { hidden } from '../../unit-status/__tests__/test-helpers';
 import { RETURN_LOCATIONS_SHOWN } from '../components/inventory-action-sheet';
 import { isOutstanding, quantityProblem, remainingQuantity, searchInventory } from '../lib/member';
 import { inventoryRoutes } from '../routes';
+import InventoryAssetScreen from '../screens/inventory-asset';
 import InventoryHomeScreen from '../screens/inventory-home';
 import InventoryItemScreen from '../screens/inventory-item';
 import InventoryLookupScreen from '../screens/inventory-lookup';
@@ -387,6 +390,16 @@ describe('member inventory screens', () => {
       useInventoryStore.setState({ errors: {}, fetchedAt: { issuances: 1 } });
     });
     expect(screen.getByTestId('inventory-no-gear')).toHaveTextContent('inventory.member.no_gear');
+  });
+
+  it('shows the calendar day an asset expires, not the evening before in the department’s zone', async () => {
+    // SAFETY: the screen reads only TimeZoneId from the department config.
+    useDepartmentConfigStore.setState({ config: { TimeZoneId: 'America/Los_Angeles' } as GetConfigResultData });
+    useInventoryStore.setState({ assets: [{ ...asset('a1', 'i2'), ExpiresOn: '2026-12-01T00:00:00Z' }], fetchAsset: jest.fn(async () => null) });
+    jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'a1' });
+    await render(<InventoryAssetScreen />);
+    await waitFor(() => expect(screen.getByText(/inventory\.member\.expires.*Dec 1, 2026/)).toBeTruthy());
+    useDepartmentConfigStore.setState({ config: null });
   });
 
   it('asks for the catalog lists each screen shows, read again when one is missing', async () => {

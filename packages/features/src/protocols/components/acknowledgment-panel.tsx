@@ -215,7 +215,7 @@ export const AcknowledgmentPanel: React.FC<AcknowledgmentPanelProps> = ({ acknow
                 </Text>
               )}
               <Button onPress={() => void sign()} isDisabled={isSigning || !contentHash} testID={`${testID}-sign`}>
-                {isSigning ? <ButtonSpinner color={colors.textInverse} /> : <ButtonText>{t('protocols.ack.sign')}</ButtonText>}
+                {isSigning ? <ButtonSpinner /> : <ButtonText>{t('protocols.ack.sign')}</ButtonText>}
               </Button>
             </VStack>
           )}

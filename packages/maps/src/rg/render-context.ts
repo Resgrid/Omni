@@ -1,5 +1,7 @@
 import { createContext, useContext } from 'react';
 
+import type { MapStyle } from '../types';
+
 export interface MapRenderContextValue {
   /**
    * Bumped after every style swap (theme change, online/offline switch) and whenever `MapView.styleRevision` changes.
@@ -12,6 +14,11 @@ export interface MapRenderContextValue {
    * everything the app draws). Null on web, which finds the labels in the live style.
    */
   belowLabelsLayerId?: string | null;
+  /**
+   * Native: false while the style is not known to have a label font (`useStyleDrawsText`). MapLibre then draws no symbol that
+   * carries text, so symbol layers leave it out and keep their icons. Web draws the text with a local font.
+   */
+  hasGlyphs?: boolean;
 }
 
 export const MapRenderContext = createContext<MapRenderContextValue>({ styleRevision: 0 });
@@ -22,13 +29,11 @@ export const useStyleRevision = (): number => useContext(MapRenderContext).style
 /** See `MapRenderContextValue.belowLabelsLayerId`. */
 export const useBelowLabelsLayerId = (): string | null => useContext(MapRenderContext).belowLabelsLayerId ?? null;
 
+export const useHasGlyphs = (): boolean => useContext(MapRenderContext).hasGlyphs !== false;
+
 /** The id of a style document's first symbol layer (labels), or null for a URL or a style without labels. */
-export const firstSymbolLayerId = (style: unknown): string | null => {
-  if (!style || typeof style !== 'object') return null;
-  const layers = (style as { layers?: unknown }).layers;
-  if (!Array.isArray(layers)) return null;
-  for (const layer of layers) {
-    if (layer && typeof layer === 'object' && (layer as { type?: unknown }).type === 'symbol' && typeof (layer as { id?: unknown }).id === 'string') return (layer as { id: string }).id;
-  }
-  return null;
+export const firstSymbolLayerId = (style: MapStyle | null | undefined): string | null => {
+  if (!style || typeof style === 'string' || !Array.isArray(style.layers)) return null;
+
+  return style.layers.find((layer) => layer?.type === 'symbol')?.id ?? null;
 };

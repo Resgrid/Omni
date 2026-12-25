@@ -9,7 +9,7 @@ import { CurrentStatusBadge, PersonnelStatusSheet, type StatusPickerTab } from '
 import { useTranslation } from '@resgrid/i18n';
 import { type PersonnelInfoResultData } from '@resgrid/models';
 import { useRealtimeEvent } from '@resgrid/realtime';
-import { Box, Button, ButtonText, Heading, HStack, Loading, ScreenHeader, ScrollView, Text, View, VStack, ZeroState } from '@resgrid/ui';
+import { Box, Button, ButtonText, Heading, HStack, Loading, ScreenHeader, ScrollView, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { MailIcon, SmartphoneIcon, Users } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -34,6 +34,7 @@ const Row: React.FC<{ label: string; children: React.ReactNode; testID?: string 
  * `status.onBehalf`), group, roles, and contact details — email, phone and id number only with `CanViewPII`.
  */
 export default function PersonnelDetailScreen({ userId: userIdProp, renderMap }: PersonnelDetailScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const rawId = userIdProp ?? (Array.isArray(params.id) ? params.id[0] : params.id);
@@ -135,8 +136,8 @@ export default function PersonnelDetailScreen({ userId: userIdProp, renderMap }:
                 <ProtectedText value={person.IdentificationNumber} fieldId={ProtectedFieldIds.personnelIdentificationNumber} size="sm" />
               </Row>
             ) : null}
-            <ContactField label={t('contacts.email')} value={person.EmailAddress} action="email" icon={<MailIcon size={18} color="#6b7280" />} testID="personnel-detail-email" />
-            <ContactField label={t('contacts.mobile')} value={person.MobilePhone} action="phone" icon={<SmartphoneIcon size={18} color="#6b7280" />} testID="personnel-detail-phone" />
+            <ContactField label={t('contacts.email')} value={person.EmailAddress} action="email" icon={<MailIcon size={18} color={colors.token('typography-500')} />} testID="personnel-detail-email" />
+            <ContactField label={t('contacts.mobile')} value={person.MobilePhone} action="phone" icon={<SmartphoneIcon size={18} color={colors.token('typography-500')} />} testID="personnel-detail-phone" />
           </Box>
         ) : null}
 

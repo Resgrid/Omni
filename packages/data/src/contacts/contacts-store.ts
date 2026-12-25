@@ -3,11 +3,14 @@ import type { ContactCategoryResultData, ContactFileResultData, ContactHazardDat
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { concealLocationHistory } from '../calls/protected-calls';
 import { unwrapItem, unwrapList } from '../core/envelope';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
+import { concealList, concealRecord, orMissing, registerProtectedStore } from '../core/protected-rows';
 import { registerDataStoreReset } from '../core/reset';
 import { getDataApiContext } from '../core/runtime';
 import { cacheOptions, createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
+import { concealContact, concealContactFile, concealContactNote, concealHazard, concealPreplan } from './protected-contacts';
 
 type ContactsSlice = 'contacts' | 'categories' | 'detail' | 'notes' | 'preplan' | 'hazards' | 'files' | 'callHistory';
 
@@ -32,8 +35,6 @@ export interface ContactsState extends ContactsData {
   fetchHazards: (contactId: string, options?: FetchOptions) => Promise<void>;
   fetchFiles: (contactId: string, options?: FetchOptions) => Promise<void>;
   fetchCallHistory: (contactId: string, options?: FetchOptions) => Promise<void>;
-  /** Drops one contact's cached detail rows (after an edit elsewhere). */
-  invalidateContact: (contactId: string) => void;
 }
 
 const initialData = (): ContactsData => ({
@@ -48,11 +49,13 @@ const initialData = (): ContactsData => ({
   callHistoryByContact: {},
 });
 
-const omitKey = <T>(record: Record<string, T>, key: string): Record<string, T> => {
-  const next = { ...record };
-  delete next[key];
-  return next;
-};
+const concealContacts = concealList(concealContact);
+const concealDetails = concealRecord(concealContact);
+const concealNotes = concealRecord(concealList(concealContactNote));
+const concealPreplans = concealRecord(orMissing(concealPreplan));
+const concealHazards = concealRecord(concealList(concealHazard));
+const concealFiles = concealRecord(concealList(concealContactFile));
+const concealHistory = concealRecord(orMissing(concealLocationHistory));
 
 let runner: SliceRunner<ContactsSlice, ContactsState>;
 
@@ -60,17 +63,21 @@ export const useContactsStore = create<ContactsState>()(
   persist(
     (set, get) => {
       runner = createSliceRunner<ContactsSlice, ContactsState>('contacts', set);
+
       const perContact =
         <T>(slice: ContactsSlice, field: keyof ContactsData, load: (contactId: string) => Promise<T>) =>
+        // The stored copy is what an offline crew reads, never a reason to skip the server: a pre-plan, hazard or alert note
+        // written after a contact was first opened would otherwise not reach this device. A failure keeps the copy and is in
+        // `errors[slice]`.
         async (contactId: string, options?: FetchOptions): Promise<void> => {
-          const existing = get()[field] as Record<string, unknown>;
-          if (!options?.bypassCache && contactId in existing) return;
           await runner.run(
             slice,
             () => load(contactId),
             (value, state) => ({ [field]: { ...(state[field] as Record<string, unknown>), [contactId]: value } }) as Partial<ContactsState>,
             {
               flightKey: `${slice}:${contactId}`,
+              // After a reveal or conceal the read in flight has the other grant: its answer must not be the last one.
+              trailing: options?.bypassCache === true,
             }
           );
         };
@@ -95,12 +102,12 @@ export const useContactsStore = create<ContactsState>()(
           );
         },
 
-        fetchContactDetails: async (contactId) => {
+        fetchContactDetails: async (contactId, options) => {
           await runner.run(
             'detail',
             async () => unwrapItem(await getContact(getDataApiContext(), { contactId })),
             (contact, state) => (contact ? { detailsById: { ...state.detailsById, [contactId]: contact } } : {}),
-            { flightKey: `detail:${contactId}` }
+            { flightKey: `detail:${contactId}`, trailing: options?.bypassCache === true }
           );
         },
 
@@ -109,27 +116,17 @@ export const useContactsStore = create<ContactsState>()(
         fetchHazards: perContact('hazards', 'hazardsByContact', async (contactId) => unwrapList(await getContactHazards(getDataApiContext(), { contactId }))),
         fetchFiles: perContact('files', 'filesByContact', async (contactId) => unwrapList(await getContactFiles(getDataApiContext(), { contactId, includeData: false }))),
         fetchCallHistory: perContact('callHistory', 'callHistoryByContact', async (contactId) => unwrapItem(await getContactCallHistory(getDataApiContext(), { contactId }))),
-
-        invalidateContact: (contactId) =>
-          set((state) => ({
-            detailsById: omitKey(state.detailsById, contactId),
-            notesByContact: omitKey(state.notesByContact, contactId),
-            preplansByContact: omitKey(state.preplansByContact, contactId),
-            hazardsByContact: omitKey(state.hazardsByContact, contactId),
-            filesByContact: omitKey(state.filesByContact, contactId),
-            callHistoryByContact: omitKey(state.callHistoryByContact, contactId),
-          })),
       };
     },
     dataPersistOptions<ContactsState, Pick<ContactsData, 'contacts' | 'categories' | 'notesByContact' | 'preplansByContact' | 'hazardsByContact' | 'fetchedAt'>>({
       name: 'omni-contacts-storage',
       // Files carry signed links and call history is re-read online; neither is persisted.
       partialize: (state) => ({
-        contacts: state.contacts,
+        contacts: concealContacts(state.contacts),
         categories: state.categories,
-        notesByContact: state.notesByContact,
-        preplansByContact: state.preplansByContact,
-        hazardsByContact: state.hazardsByContact,
+        notesByContact: concealNotes(state.notesByContact),
+        preplansByContact: concealPreplans(state.preplansByContact),
+        hazardsByContact: concealHazards(state.hazardsByContact),
         fetchedAt: state.fetchedAt,
       }),
     })
@@ -137,4 +134,15 @@ export const useContactsStore = create<ContactsState>()(
 );
 
 registerPersistedStore('omni-contacts-storage', useContactsStore);
+
+registerProtectedStore<ContactsState>(useContactsStore, (state) => ({
+  contacts: concealContacts(state.contacts),
+  detailsById: concealDetails(state.detailsById),
+  notesByContact: concealNotes(state.notesByContact),
+  preplansByContact: concealPreplans(state.preplansByContact),
+  hazardsByContact: concealHazards(state.hazardsByContact),
+  filesByContact: concealFiles(state.filesByContact),
+  callHistoryByContact: concealHistory(state.callHistoryByContact),
+}));
+
 registerDataStoreReset<ContactsState>('contacts', useContactsStore, initialData, () => runner.invalidate());

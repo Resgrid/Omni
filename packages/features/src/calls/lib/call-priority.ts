@@ -1,3 +1,4 @@
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import type { CallPriorityResultData } from '@resgrid/models';
 
 /**
@@ -13,7 +14,7 @@ export const BUILT_IN_PRIORITIES = [
 
 export interface PriorityOption {
   id: number;
-  /** Department name, or a translation key for a built-in priority. */
+  /** The priority's name (a built-in one in the app's language), or a translation key when the API sent none. */
   label: string;
   isLabelKey: boolean;
   color: string;
@@ -24,7 +25,9 @@ export interface PriorityOption {
 export function priorityOptions(priorities: readonly CallPriorityResultData[]): PriorityOption[] {
   const department = priorities.filter((priority) => !priority.IsDeleted);
   if (department.length > 0) {
-    return [...department].sort((a, b) => a.Sort - b.Sort || a.Id - b.Id).map((priority) => ({ id: priority.Id, label: priority.Name, isLabelKey: false, color: priority.Color || '', isDefault: priority.IsDefault }));
+    return [...department]
+      .sort((a, b) => a.Sort - b.Sort || a.Id - b.Id)
+      .map((priority) => ({ id: priority.Id, label: builtInName(priority.Name), isLabelKey: false, color: priority.Color || '', isDefault: priority.IsDefault }));
   }
   return BUILT_IN_PRIORITIES.map((priority) => ({ id: priority.id, label: priority.labelKey, isLabelKey: true, color: priority.color, isDefault: priority.id === 0 }));
 }

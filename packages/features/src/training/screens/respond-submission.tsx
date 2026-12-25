@@ -3,7 +3,7 @@ import { FormField } from '@resgrid/features/certifications/components/form-fiel
 import { SectionCard } from '@resgrid/features/certifications/components/section-card';
 import { hoursOf } from '@resgrid/features/certifications/lib/certification-format';
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonSpinner, ButtonText, Input, InputField, KeyboardAwareScrollView, Loading, ScreenHeader, showToast, Text, Textarea, TextareaInput, useThemeColors, View, ZeroState } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, Input, InputField, KeyboardAwareScrollView, Loading, ScreenHeader, showToast, Text, Textarea, TextareaInput, View, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { FileQuestion } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -30,7 +30,6 @@ export function respondProblem(note: string, hours: string, files: readonly Pick
  */
 export default function RespondSubmissionScreen() {
   const { t } = useTranslation();
-  const colors = useThemeColors();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const recordId = parseTrainingRouteId(params.id);
   const record = useTrainingStore((state) => (recordId ? state.transcript.find((item) => item.Id === recordId) : undefined));
@@ -131,7 +130,7 @@ export default function RespondSubmissionScreen() {
           </Text>
         ) : null}
         <Button size="lg" onPress={() => void send()} isDisabled={isSending} testID="respond-submission-send">
-          {isSending ? <ButtonSpinner color={colors.textInverse} /> : <ButtonText>{t('training.respond.send')}</ButtonText>}
+          {isSending ? <ButtonSpinner /> : <ButtonText>{t('training.respond.send')}</ButtonText>}
         </Button>
       </KeyboardAwareScrollView>
     </View>

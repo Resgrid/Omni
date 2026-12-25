@@ -193,7 +193,7 @@ export const useTimeOffStore = create<TimeOffState>()((set, get) => {
 
   /** A list read: an answer says the feature is on, a 404 that it is off. */
   const readList = async <T>(slice: TimeOffSlice, fetcher: () => Promise<T>, apply: (value: T, state: TimeOffState) => Partial<TimeOffState>, flightKey?: string): Promise<void> => {
-    const result = await runner.run(slice, fetcher, (value, state) => ({ ...apply(value, state), availability: 'available' }), flightKey ? { flightKey } : undefined);
+    const result = await runner.run(slice, fetcher, (value, state) => ({ ...apply(value, state), availability: 'available' }), flightKey ? { flightKey, raceKey: slice } : undefined);
 
     if (!result.ok && !result.stale && LIST_SLICES.includes(slice) && isTimeOffUnavailable(result.error)) set({ availability: 'unavailable' });
   };

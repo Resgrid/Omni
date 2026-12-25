@@ -1,3 +1,4 @@
+import { parseDecimalText } from '@resgrid/core/utils/decimal-text';
 import { OptionChips } from '@resgrid/features/calls';
 import { useTranslation } from '@resgrid/i18n';
 import { type Expense, ExpenseType, type SaveExpenseInput } from '@resgrid/models';
@@ -14,6 +15,8 @@ export interface ExpensesPanelProps {
   dateKey: string;
   currency?: string | null;
   expenses: Expense[];
+  /** Expenses saved on this device that the server does not have yet. */
+  waiting?: Expense[];
   /** The open report the expense belongs to, when the person may act on it. */
   reportId: string | null;
   userId: string | null;
@@ -31,16 +34,19 @@ interface Receipt {
 }
 
 const amountOf = (text: string): number | null => {
-  const value = Number(text.replace(',', '.'));
-  return text.trim() !== '' && Number.isFinite(value) && value >= 0 ? Math.round(value * 100) / 100 : null;
+  const value = parseDecimalText(text);
+
+  return value !== null && value >= 0 ? Math.round(value * 100) / 100 : null;
 };
+
+const NONE: Expense[] = [];
 
 /**
  * Field expenses against the deployment (fuel, meals, lodging, restock) with an optional receipt photo, filed by the
  * server as a Receipt attachment. Expenses queue offline (Unit offline scope) and replay once; a member removes only
  * the expenses they added (a manager any), after an inline confirmation.
  */
-export const ExpensesPanel: React.FC<ExpensesPanelProps> = ({ dateKey, currency, expenses, reportId, userId, canManage, canAdd, busy, onAdd, onRemove }) => {
+export const ExpensesPanel: React.FC<ExpensesPanelProps> = ({ dateKey, currency, expenses, waiting = NONE, reportId, userId, canManage, canAdd, busy, onAdd, onRemove }) => {
   const { t } = useTranslation();
   const [type, setType] = useState(String(ExpenseType.Fuel));
   const [amount, setAmount] = useState('');
@@ -50,23 +56,29 @@ export const ExpensesPanel: React.FC<ExpensesPanelProps> = ({ dateKey, currency,
   const [message, setMessage] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const typeOptions = Object.values(ExpenseType).map((value) => ({ value: String(value), label: t(`operations.expenses.type.${value}`) }));
-  const day = expenses.filter((expense) => dateOf(expense.ExpenseDate) === dateKey);
-  const others = expenses.filter((expense) => dateOf(expense.ExpenseDate) !== dateKey);
+  const listed = [...waiting, ...expenses];
+  const day = listed.filter((expense) => dateOf(expense.ExpenseDate) === dateKey);
+  const others = listed.filter((expense) => dateOf(expense.ExpenseDate) !== dateKey);
 
   const pick = async (source: 'camera' | 'library') => {
     setMessage(null);
+
     try {
       if (source === 'camera') {
         const permission = await ImagePicker.requestCameraPermissionsAsync();
+
         if (!permission.granted) {
           setMessage(t('operations.expenses.photoDenied'));
+
           return;
         }
       }
+
       // exif: false — no GPS or device metadata travels with the receipt.
       const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7, base64: true, exif: false };
       const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
       const asset = result.canceled ? null : result.assets[0];
+
       if (asset?.base64) setReceipt({ base64: asset.base64, name: `receipt-${dateKey}.jpg`, contentType: asset.mimeType ?? 'image/jpeg' });
     } catch {
       setMessage(t('operations.expenses.photoDenied'));
@@ -75,10 +87,13 @@ export const ExpensesPanel: React.FC<ExpensesPanelProps> = ({ dateKey, currency,
 
   const add = async () => {
     const value = amountOf(amount);
+
     if (value == null) {
       setMessage(t('operations.expenses.amountInvalid'));
+
       return;
     }
+
     const outcome = await onAdd({
       ExpenseDate: dateKey,
       ExpenseType: Number(type),
@@ -91,10 +106,13 @@ export const ExpensesPanel: React.FC<ExpensesPanelProps> = ({ dateKey, currency,
       ReceiptFileName: receipt?.name ?? null,
       ReceiptContentType: receipt?.contentType ?? null,
     });
+
     if (outcome === 'rejected') {
       setMessage(t('operations.errors.validation'));
+
       return;
     }
+
     setReceipt(null);
     setAmount('');
     setDescription('');
@@ -103,7 +121,9 @@ export const ExpensesPanel: React.FC<ExpensesPanelProps> = ({ dateKey, currency,
   };
 
   const row = (expense: Expense) => {
-    const canRemove = canManage || (!!userId && expense.AddedByUserId === userId);
+    const isWaiting = waiting.includes(expense);
+    const canRemove = !isWaiting && (canManage || (!!userId && expense.AddedByUserId === userId));
+
     return (
       <View key={expense.Id} className="mb-2 rounded-lg border border-outline-200 p-2" testID={`operations-expense-${expense.Id}`}>
         <View style={styles.row}>
@@ -112,6 +132,11 @@ export const ExpensesPanel: React.FC<ExpensesPanelProps> = ({ dateKey, currency,
             <Text size="sm" className="text-typography-500">
               {[dateOf(expense.ExpenseDate), expense.Description, expense.City, expense.ReceiptAttachmentId ? t('operations.expenses.hasReceipt') : null].filter(Boolean).join(' · ')}
             </Text>
+            {isWaiting ? (
+              <Text size="sm" className="text-warning-700" testID={`operations-expense-waiting-${expense.Id}`}>
+                {t('status.pending_sync')}
+              </Text>
+            ) : null}
           </View>
           {canRemove && confirmingId !== expense.Id ? (
             <Button variant="link" action="negative" size="sm" onPress={() => setConfirmingId(expense.Id)} isDisabled={busy} testID={`operations-expense-remove-${expense.Id}`}>

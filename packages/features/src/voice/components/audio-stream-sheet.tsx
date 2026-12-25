@@ -1,5 +1,5 @@
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonText, CustomBottomSheet, HStack, Pressable, Spinner, Text, View, VStack } from '@resgrid/ui';
+import { Button, ButtonText, CustomBottomSheet, HStack, Pressable, Spinner, Text, useThemeColors, View, VStack } from '@resgrid/ui';
 import { type AudioStream, useAudioStreamStore } from '@resgrid/voice';
 import { Check, Volume2, VolumeX } from 'lucide-react-native';
 import React, { useCallback, useEffect } from 'react';
@@ -20,6 +20,7 @@ const NONE_ID = 'none';
  * picking "None" stops it. The stream keeps playing after the sheet closes.
  */
 export const AudioStreamSheet: React.FC<AudioStreamSheetProps> = ({ testID = 'audio-stream-sheet' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const isOpen = useAudioStreamStore((state) => state.isBottomSheetVisible);
   const streams = useAudioStreamStore((state) => state.availableStreams);
@@ -64,13 +65,13 @@ export const AudioStreamSheet: React.FC<AudioStreamSheetProps> = ({ testID = 'au
 
   // A stream paused from the lock screen / notification keeps its place: Paused, not Stopped.
   const playback = isReconnecting
-    ? { label: t('audio_streams.reconnecting'), className: 'text-warning-600' }
+    ? { label: t('audio_streams.reconnecting'), className: 'text-warning-700' }
     : isBusy
       ? { label: isLoading ? t('audio_streams.loading') : t('audio_streams.buffering'), className: 'text-primary-600' }
       : isPlaying
         ? { label: t('audio_streams.playing'), className: 'text-success-600' }
         : currentStream
-          ? { label: t('audio_streams.paused'), className: 'text-warning-600' }
+          ? { label: t('audio_streams.paused'), className: 'text-warning-700' }
           : { label: t('audio_streams.stopped'), className: 'text-error-600' };
 
   const rows: { id: string; name: string; stream: AudioStream | null }[] = [{ id: NONE_ID, name: t('audio_streams.none'), stream: null }, ...streams.map((stream) => ({ id: stream.Id, name: stream.Name, stream }))];
@@ -79,7 +80,7 @@ export const AudioStreamSheet: React.FC<AudioStreamSheetProps> = ({ testID = 'au
   return (
     <CustomBottomSheet isOpen={isOpen} onClose={close} snapPoints={[70]} testID={testID}>
       <VStack space="sm" className="items-center">
-        <View>{isBusy ? <Spinner size="large" /> : currentStream && isPlaying ? <Volume2 size={32} color="#16a34a" /> : <VolumeX size={32} color="#9ca3af" />}</View>
+        <View>{isBusy ? <Spinner size="large" /> : currentStream && isPlaying ? <Volume2 size={32} color="#16a34a" /> : <VolumeX size={32} color={colors.token('typography-500')} />}</View>
         <Text className="text-center text-lg font-semibold text-typography-900" accessibilityRole="header">
           {t('audio_streams.title')}
         </Text>
@@ -117,7 +118,7 @@ export const AudioStreamSheet: React.FC<AudioStreamSheetProps> = ({ testID = 'au
                   </Text>
                   {isSelected ? (
                     <View>
-                      <Check size={20} color="#2563eb" />
+                      <Check size={20} color={colors.primaryStrong} />
                     </View>
                   ) : null}
                 </HStack>

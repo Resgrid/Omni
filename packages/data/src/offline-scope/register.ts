@@ -1,6 +1,7 @@
 import type { VariantManifest } from '@resgrid/config';
 import { type HydrationStep, type OutboxHandler, registerOutboxHandler } from '@resgrid/offline';
 
+import { announcementAcknowledgeHandler } from '../announcements';
 import { useCalendarStore } from '../calendar/calendar-store';
 import { callCreateHandler } from '../calls/call-create-handler';
 import { callFileUploadHandler, callNoteAddHandler } from '../calls/call-write-handlers';
@@ -9,7 +10,7 @@ import { checkInPerformHandler } from '../calls/check-in-timers-store';
 import { chatMessageSendHandler, useChatStore } from '../chat/chat-store';
 import { checklistRunSaveHandler, checklistRunStartHandler } from '../checklists/checklists-store';
 import { useContactsStore } from '../contacts/contacts-store';
-import { dataNow, getDataSessionScope } from '../core/runtime';
+import { dataNow, getDataSessionScope, isDataFlagOff } from '../core/runtime';
 import { type SliceMeta } from '../core/slices';
 import { fireWatchRoundHandler, useFireProtectionStore } from '../fire-protection/fire-protection-store';
 import { incidentCommandHandlers } from '../incident-command/command-handlers';
@@ -36,6 +37,9 @@ import { useUnitsStore } from '../units/units-store';
 import { useWeatherAlertsStore } from '../weather-alerts/weather-alerts-store';
 import { workOrderReportHandler } from '../work-orders/work-orders-store';
 import { type DataHydrationStepId, type DataOutboxType, resolveDataOfflineScope } from './scope';
+
+/** `FeatureFlagKeys.FireWatch` in `@resgrid/auth`, which the data layer does not import. */
+const FIRE_WATCH_FLAG = 'Readiness.FireWatch';
 
 /** Handlers per scope entry. Typed handlers register into the untyped registry (offline's method-syntax contract). */
 const HANDLERS: Record<DataOutboxType, OutboxHandler[]> = {
@@ -67,6 +71,8 @@ const HANDLERS: Record<DataOutboxType, OutboxHandler[]> = {
   'tasks.write': [taskCreateHandler, taskStepHandler, taskCommentHandler] as OutboxHandler[],
   // Workforce Pro shift log entries (encrypted, ordered per log). SAFETY: as above.
   'shiftLogs.entry.add': [shiftLogEntryHandler as OutboxHandler],
+  // Closing a department announcement, in every app. SAFETY: as above.
+  'announcements.acknowledge': [announcementAcknowledgeHandler as OutboxHandler],
   ic: incidentCommandHandlers as unknown as OutboxHandler[],
 };
 
@@ -109,7 +115,7 @@ const STEPS: Record<DataHydrationStepId, StepDefinition> = {
       const store = useCallsStore.getState();
       await store.init(bypass);
       const openIds = useCallsStore.getState().calls.map((call) => call.CallId);
-      await Promise.all([store.fetchCallDispatches(openIds, bypass), store.prefetchCallExtras(openIds)]);
+      await store.fetchCallDispatches(openIds, bypass);
     },
     isCurrent: () => fresh(useCallsStore.getState(), ['calls', 'priorities', 'types']),
   },
@@ -189,6 +195,8 @@ const STEPS: Record<DataHydrationStepId, StepDefinition> = {
   // watches feed the round reminders and the watch screens offline. An unavailable module ends the step quietly.
   'data.fire-watch': {
     run: async () => {
+      // Core answers 404 for a department without the flag; asking on every launch would only fill its logs.
+      if (isDataFlagOff(FIRE_WATCH_FLAG)) return;
       const store = useFireProtectionStore.getState();
       await store.fetchBoard(bypass);
 
@@ -196,6 +204,7 @@ const STEPS: Record<DataHydrationStepId, StepDefinition> = {
     },
     // A stored "unavailable" ages out like the rest: the department may have turned the module on since.
     isCurrent: () => {
+      if (isDataFlagOff(FIRE_WATCH_FLAG)) return true;
       const state = useFireProtectionStore.getState();
 
       return state.availability === 'unavailable' ? fresh(state, ['board']) : fresh(state, ['board', 'mine']);

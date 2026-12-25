@@ -2,6 +2,7 @@ import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
 import React, { forwardRef, useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, View, type ViewStyle } from 'react-native';
 
+import { useReduceMotion } from '../utils/reduce-motion';
 import { skeletonStyle, skeletonTextStyle } from './styles';
 
 // Module-level (BigBoard): Easing.bezier returns a new function each call, so a per-render easing restarted the
@@ -23,6 +24,8 @@ type ISkeletonTextProps = React.ComponentProps<typeof View> &
 
 const Skeleton = forwardRef<React.ElementRef<typeof View>, ISkeletonProps>(({ className, variant, children, startColor = 'bg-background-200', isLoaded = false, speed = 2, ...props }, ref) => {
   const isWeb = Platform.OS === 'web';
+  // Reduced motion: the placeholder shows, still, without its pulse.
+  const isStill = useReduceMotion();
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const animRef = useRef<Animated.CompositeAnimation | null>(null);
   const fadeDuration = 0.6;
@@ -32,7 +35,7 @@ const Skeleton = forwardRef<React.ElementRef<typeof View>, ISkeletonProps>(({ cl
     // On web, use CSS animation instead to avoid Animated.loop JS driver overhead
     if (isWeb) return;
 
-    if (!isLoaded) {
+    if (!isLoaded && !isStill) {
       const pulse = Animated.sequence([
         Animated.timing(pulseAnim, {
           toValue: 1,
@@ -53,25 +56,27 @@ const Skeleton = forwardRef<React.ElementRef<typeof View>, ISkeletonProps>(({ cl
           useNativeDriver: true,
         }),
       ]);
+
       animRef.current = Animated.loop(pulse);
       animRef.current.start();
     } else {
       animRef.current?.stop();
       animRef.current = null;
+      pulseAnim.setValue(1);
     }
 
     return () => {
       animRef.current?.stop();
       animRef.current = null;
     };
-  }, [isLoaded, isWeb, animationDuration, pulseAnim]);
+  }, [isLoaded, isStill, isWeb, animationDuration, pulseAnim]);
 
   if (!isLoaded) {
     // On web, use a CSS keyframe animation to avoid JS-driven Animated.loop
     if (isWeb) {
       return (
         <View
-          style={{ animation: `skeleton-pulse ${animationDuration * 1.5}ms ease-in-out infinite` } as unknown as ViewStyle}
+          style={isStill ? undefined : ({ animation: `skeleton-pulse ${animationDuration * 1.5}ms ease-in-out infinite` } as unknown as ViewStyle)}
           className={`${startColor} ${skeletonStyle({
             variant,
             class: className,
@@ -81,6 +86,7 @@ const Skeleton = forwardRef<React.ElementRef<typeof View>, ISkeletonProps>(({ cl
         />
       );
     }
+
     return (
       <Animated.View
         style={{ opacity: pulseAnim }}
@@ -135,6 +141,7 @@ const SkeletonText = forwardRef<React.ElementRef<typeof View>, ISkeletonTextProp
 });
 
 Skeleton.displayName = 'Skeleton';
+
 SkeletonText.displayName = 'SkeletonText';
 
 export { Skeleton, SkeletonText };

@@ -7,6 +7,7 @@ import { NativeModal } from '../native-modal';
 import { Text } from '../text';
 import { useThemeColors } from '../theme/use-theme-colors';
 import { useTranslation } from '../utils/i18n';
+import { touchHitSlop } from '../utils/touch-target';
 import { fromZonedPickerDate, parsePickerValue, pickerDate, type PickerMode, pickerTime, serializePickerValue, toZonedPickerDate } from './date-time-picker';
 
 export type { PickerMode };
@@ -151,10 +152,10 @@ export const DateTimeField = ({ value, onChange, label, mode = 'date', disabled 
       onPress={onPress}
       className={
         chosen
-          ? 'min-h-11 items-center justify-center rounded-lg bg-primary-600 px-2 py-3'
+          ? 'min-h-11 items-center justify-center rounded-lg bg-primary-600 px-2 py-3 active:opacity-70'
           : current
-            ? 'min-h-11 items-center justify-center rounded-lg border border-primary-600 px-2 py-3'
-            : 'min-h-11 items-center justify-center rounded-lg px-2 py-3'
+            ? 'min-h-11 items-center justify-center rounded-lg border border-primary-600 px-2 py-3 active:opacity-70'
+            : 'min-h-11 items-center justify-center rounded-lg px-2 py-3 active:opacity-70'
       }
     >
       <Text className={chosen ? 'text-center font-semibold text-typography-0' : current ? 'text-center font-semibold text-primary-600' : 'text-center text-typography-900'}>{text}</Text>
@@ -167,7 +168,7 @@ export const DateTimeField = ({ value, onChange, label, mode = 'date', disabled 
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={() => move(id === 'next' ? 1 : -1)}
-      className="h-11 w-11 items-center justify-center rounded-full border border-outline-200 bg-background-0"
+      className="h-11 w-11 items-center justify-center rounded-full border border-outline-200 bg-background-0 active:opacity-70"
     >
       <View>
         <Icon size={20} color={colors.icon} />
@@ -186,7 +187,7 @@ export const DateTimeField = ({ value, onChange, label, mode = 'date', disabled 
         accessibilityLabel={text}
         accessibilityState={{ expanded }}
         onPress={onPress}
-        className={expanded ? 'mx-0.5 min-h-11 flex-row items-center rounded-full bg-background-200 px-3' : 'mx-0.5 min-h-11 flex-row items-center rounded-full px-3'}
+        className={expanded ? 'mx-0.5 min-h-11 flex-row items-center rounded-full bg-background-200 px-3 active:opacity-70' : 'mx-0.5 min-h-11 flex-row items-center rounded-full px-3 active:opacity-70'}
       >
         <Text className="text-base font-semibold text-typography-900">{text}</Text>
         <View className="ml-1">
@@ -228,7 +229,7 @@ export const DateTimeField = ({ value, onChange, label, mode = 'date', disabled 
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={show}
-        className="min-h-11 flex-row items-center rounded border border-outline-300 bg-background-0 px-3 py-2"
+        className={`min-h-11 flex-row items-center rounded border border-outline-300 bg-background-0 px-3 py-2 ${disabled ? '' : 'active:opacity-70'}`}
       >
         <View className="flex-1">
           {value ? <Text className="text-xs text-typography-500">{label}</Text> : null}
@@ -266,7 +267,8 @@ export const DateTimeField = ({ value, onChange, label, mode = 'date', disabled 
                       accessibilityRole="button"
                       accessibilityLabel={t('dateTimePicker.today', { defaultValue: 'Today' })}
                       onPress={goToday}
-                      className="ml-2 min-h-9 justify-center rounded-full border border-typography-0 px-3"
+                      hitSlop={touchHitSlop(36)}
+                      className="ml-2 min-h-9 justify-center rounded-full border border-typography-0 px-3 active:opacity-70"
                     >
                       <Text className="text-sm font-semibold text-typography-0">{t('dateTimePicker.today', { defaultValue: 'Today' })}</Text>
                     </Pressable>
@@ -346,7 +348,7 @@ export const DateTimeField = ({ value, onChange, label, mode = 'date', disabled 
                                 accessibilityState={{ selected: chosen }}
                                 aria-pressed={chosen}
                                 onPress={() => setDraft(date)}
-                                className="min-h-11 items-center justify-center"
+                                className="min-h-11 items-center justify-center active:opacity-70"
                               >
                                 <View
                                   className={
@@ -382,7 +384,7 @@ export const DateTimeField = ({ value, onChange, label, mode = 'date', disabled 
                     accessibilityRole="button"
                     accessibilityLabel={t('dateTimePicker.clear', { defaultValue: 'Clear' })}
                     onPress={() => commit('')}
-                    className="min-h-11 justify-center rounded-lg px-3"
+                    className="min-h-11 justify-center rounded-lg px-3 active:opacity-70"
                   >
                     <Text className="font-medium text-typography-700">{t('dateTimePicker.clear', { defaultValue: 'Clear' })}</Text>
                   </Pressable>
@@ -393,7 +395,7 @@ export const DateTimeField = ({ value, onChange, label, mode = 'date', disabled 
                   accessibilityRole="button"
                   accessibilityLabel={t('common.cancel', { defaultValue: 'Cancel' })}
                   onPress={() => setOpen(false)}
-                  className="min-h-11 justify-center rounded-lg border border-outline-300 bg-background-0 px-4"
+                  className="min-h-11 justify-center rounded-lg border border-outline-300 bg-background-0 px-4 active:opacity-70"
                 >
                   <Text className="font-medium text-typography-900">{t('common.cancel', { defaultValue: 'Cancel' })}</Text>
                 </Pressable>
@@ -402,7 +404,7 @@ export const DateTimeField = ({ value, onChange, label, mode = 'date', disabled 
                   accessibilityRole="button"
                   accessibilityLabel={t('common.done', { defaultValue: 'Done' })}
                   onPress={() => commit(toValue(draft))}
-                  className="ml-2 min-h-11 justify-center rounded-lg bg-primary-600 px-5"
+                  className="ml-2 min-h-11 justify-center rounded-lg bg-primary-600 px-5 active:opacity-70"
                 >
                   <Text className="font-semibold text-typography-0">{t('common.done', { defaultValue: 'Done' })}</Text>
                 </Pressable>

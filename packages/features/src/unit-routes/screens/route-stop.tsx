@@ -2,7 +2,7 @@ import { pushRoutePath, replaceRoutePath } from '@resgrid/core/navigation/route-
 import { RouteInstanceStatus, useRoutesStore } from '@resgrid/data';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonSpinner, ButtonText, HStack, KeyboardAwareScrollView, Pressable, ScreenHeader, Text, Textarea, TextareaInput, useFormFactor, useToast, View, VStack, ZeroState } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, HStack, KeyboardAwareScrollView, Pressable, ScreenHeader, Text, Textarea, TextareaInput, useFormFactor, useThemeColors, useToast, View, VStack, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronRight, Clock, MapPin, User } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -37,6 +37,7 @@ const Chip: React.FC<{ label: string; color: string; testID?: string }> = ({ lab
  * offline). Works from the persisted stop list, so it opens without a connection.
  */
 export default function RouteStopScreen({ stopId: stopIdProp, renderMap }: RouteStopScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const toast = useToast();
@@ -85,6 +86,7 @@ export default function RouteStopScreen({ stopId: stopIdProp, renderMap }: Route
 
   const onAction = (kind: StopActionKind) => {
     if (!id) return;
+
     if (kind === 'checkIn') void checkIn(id);
     else if (kind === 'checkOut') void checkOut(id);
     else setIsSkipOpen(true);
@@ -95,6 +97,7 @@ export default function RouteStopScreen({ stopId: stopIdProp, renderMap }: Route
     setIsSaving(true);
     const ok = await useRoutesStore.getState().updateNotes(id, notes.trim());
     setIsSaving(false);
+
     if (ok) toast.success(t('unit_routes.notes_saved'));
     else toast.error(t(useRoutesStore.getState().actionError?.messageKey ?? 'common.errorOccurred'));
   };
@@ -118,7 +121,7 @@ export default function RouteStopScreen({ stopId: stopIdProp, renderMap }: Route
           <VStack space="xs" className="mt-2 bg-background-0 p-4" testID="route-stop-schedule">
             <HStack space="xs" className="items-center">
               <View>
-                <Clock size={14} color="#6b7280" />
+                <Clock size={14} color={colors.token('typography-500')} />
               </View>
               <Text className="text-sm font-medium text-typography-900">{t('routes.schedule')}</Text>
             </HStack>
@@ -157,7 +160,7 @@ export default function RouteStopScreen({ stopId: stopIdProp, renderMap }: Route
                 <Text className="text-sm font-semibold text-typography-900">{stop.ContactName || t('routes.contact')}</Text>
                 <Text className="text-xs text-typography-500">{stop.ContactNumber || t('routes.contact_details')}</Text>
               </VStack>
-              <ChevronRight size={18} color="#9ca3af" />
+              <ChevronRight size={18} color={colors.token('typography-500')} />
             </HStack>
           </Pressable>
         ) : null}
@@ -199,6 +202,7 @@ export default function RouteStopScreen({ stopId: stopIdProp, renderMap }: Route
         onCancel={() => setIsSkipOpen(false)}
         onConfirm={(reason) => {
           setIsSkipOpen(false);
+
           if (id) void skip(id, reason);
         }}
       />

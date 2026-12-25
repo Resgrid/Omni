@@ -1,7 +1,7 @@
 import { TermKeys, useTerm } from '@resgrid/auth';
 import { useCapability } from '@resgrid/config';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
-import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
+import { formatUtcInDepartmentTime, zonedToday } from '@resgrid/core/utils/dates';
 import { generateDataId, selectUnitById, useInventoryStore, useUnitsStore } from '@resgrid/data';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useStatusContext } from '@resgrid/features/status';
@@ -13,13 +13,14 @@ import { Package } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { InventoryMemberActions } from '../components/inventory-member-actions';
-import { contentOf, groupEquipment, inventoryErrorKey, locationNames, orderLocations, todayKey } from '../lib/count';
+import { contentOf, groupEquipment, inventoryErrorKey, locationNames, orderLocations } from '../lib/count';
 import { inventoryRoutes } from '../routes';
 import MemberInventoryHome from './member-inventory-home';
 
 const NO_EQUIPMENT: InventoryEquipment[] = [];
 const NO_COUNTS: InventoryCount[] = [];
 const NO_LOCATIONS: InventoryFieldLocation[] = [];
+
 /** Recent counts shown on the screen (the store keeps a few more). */
 const RECENT_COUNTS_SHOWN = 10;
 
@@ -66,6 +67,7 @@ function UnitInventoryHome() {
       if (!activeUnitId) return;
       const store = useInventoryStore.getState();
       await Promise.all([store.fetchAccess(activeUnitId, { bypassCache }), store.fetchEquipment(activeUnitId, { bypassCache })]);
+
       if (!useUnitsStore.getState().units.length) void useUnitsStore.getState().fetchUnits();
     },
     [activeUnitId]
@@ -83,35 +85,42 @@ function UnitInventoryHome() {
   const refresh = async () => {
     setIsRefreshing(true);
     await load(true);
+
     if (activeUnitId && access?.CanCount && locationIdsKey) await useInventoryStore.getState().fetchCounts(activeUnitId, locationIdsKey.split('|'));
     setIsRefreshing(false);
   };
 
   const start = async () => {
     const location = locations.find((candidate) => candidate.Id === selected);
+
     if (!location || isStarting) return;
     setIsStarting(true);
+
     const detail: InventoryCountDetail | null = await useInventoryStore.getState().startCount({
       Id: generateDataId(),
       LocationId: location.Id,
-      Name: t('inventory.countName', { name: labelOf(location), date: todayKey() }),
+      Name: t('inventory.countName', { name: labelOf(location), date: zonedToday(timeZone) }),
       Note: null,
       // A field count covers this location and its compartments only; padding in the whole catalog would exceed the 100-line limit.
       IncludeCatalogItems: false,
       IncludeChildLocations: true,
     });
+
     setIsStarting(false);
+
     if (detail) {
       if (activeUnitId) void useInventoryStore.getState().fetchCounts(activeUnitId, locationIdsKey.split('|'));
       pushRoutePath(router, inventoryRoutes.count(detail.Count.Id));
+
       return;
     }
+
     toast.error(t(inventoryErrorKey(useInventoryStore.getState().actionError), { defaultValue: t('inventory.errors.retry') }));
   };
 
   if (!activeUnitId) {
     return (
-      <View className="flex-1 bg-background-0" testID="inventory-home-screen">
+      <View className="flex-1 bg-background-50" testID="inventory-home-screen">
         <ZeroState icon={Package} heading={title} description={t('inventory.selectUnit')} testID="inventory-no-unit" />
       </View>
     );
@@ -119,14 +128,14 @@ function UnitInventoryHome() {
 
   if (!access && isLoading) {
     return (
-      <View className="flex-1 bg-background-0" testID="inventory-home-screen">
+      <View className="flex-1 bg-background-50" testID="inventory-home-screen">
         <Loading text={t('common.loading')} />
       </View>
     );
   }
 
   return (
-    <View className="flex-1 bg-background-0" testID="inventory-home-screen">
+    <View className="flex-1 bg-background-50" testID="inventory-home-screen">
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void refresh()} />}>
         <VStack space="md">
           <Text className="text-xl font-bold text-typography-900" accessibilityRole="header" testID="inventory-heading">
@@ -148,6 +157,7 @@ function UnitInventoryHome() {
                 <VStack space="xs" accessibilityLabel={t('inventory.pickLocation')}>
                   {locations.map((location) => {
                     const isSelected = location.Id === selected;
+
                     return (
                       <Pressable
                         key={location.Id}
@@ -178,6 +188,7 @@ function UnitInventoryHome() {
               {counts.slice(0, RECENT_COUNTS_SHOWN).map((count) => {
                 const unsaved = Object.keys(drafts[count.Id] ?? {}).length;
                 const when = formatUtcInDepartmentTime(count.CompletedOn ?? count.SnapshotOn, timeZone);
+
                 return (
                   <Pressable
                     key={count.Id}
@@ -205,6 +216,7 @@ function UnitInventoryHome() {
 
           {locations.map((location) => {
             const rows = groups[location.Id] ?? [];
+
             return (
               <VStack key={location.Id} space="xs" testID={`inventory-location-${location.Id}`}>
                 <Text className="font-semibold text-typography-900">{labelOf(location)}</Text>
@@ -215,7 +227,7 @@ function UnitInventoryHome() {
                       <Text className="text-typography-900">{row.name}</Text>
                       {row.serial ? <Text className="text-sm text-typography-500">{t('inventory.serial', { serial: row.serial })}</Text> : null}
                     </VStack>
-                    <Text className={isNeedsAttention(row.assetStatus) ? 'text-warning-600' : 'text-typography-600'}>
+                    <Text className={isNeedsAttention(row.assetStatus) ? 'text-warning-700' : 'text-typography-600'}>
                       {row.assetStatus !== null ? t(`inventory.assetStatus.${row.assetStatus}`) : t('inventory.quantity', { quantity: row.quantity })}
                     </Text>
                   </HStack>

@@ -16,5 +16,5 @@ export const filterUnits = (units: readonly UnitInfoResultData[], { query, avail
   });
 };
 
-/** Server-side filter string (`GetAllUnitsInfos?activeFilter=`): the selected filter option ids joined with commas. */
-export const toActiveFilter = (selected: readonly string[]): string => selected.join(',');
+/** Server-side filter string (`GetAllUnitsInfos?activeFilter=`): the selected filter option ids joined with `|`, which Core splits on. */
+export const toActiveFilter = (selected: readonly string[]): string => selected.join('|');

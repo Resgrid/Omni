@@ -2,7 +2,7 @@ import { Env } from '@resgrid/core/env/env';
 import { logger } from '@resgrid/core/logging/logger';
 import { create } from 'zustand';
 
-import { CHAT_HEARTBEAT_INTERVAL_MS, HUB_JOIN_MAX_ATTEMPTS, HUB_JOIN_RETRY_MS, REALTIME_HUB_KEYS, type RealtimeHubKey } from './constants';
+import { CHAT_HEARTBEAT_INTERVAL_MS, HUB_JOIN_MAX_ATTEMPTS, HUB_JOIN_RETRY_MS, LIVE_LOCATION_FLUSH_MS, REALTIME_HUB_KEYS, type RealtimeHubKey } from './constants';
 import { emitRealtimeEvent, type HubJoinInfo, type RealtimeEventMap, type RealtimeEventName, toRealtimeId } from './event-bus';
 import { ALL_EVENTING_EVENTS, CHAT_CONNECTED_ACK, CHAT_EVENTS, type ChatEventName, EVENTING_CONNECTED_ACK, type EventingEventName, GEOLOCATION_CONNECTED_ACK, GEOLOCATION_HUB_EVENTS, HUB_METHODS } from './events';
 import { type LiveLocation, type LiveLocations, parsePersonnelLocationUpdate, parseUnitLocationUpdate, upsertLiveLocation } from './live-locations';
@@ -113,14 +113,21 @@ interface JoinState {
 const newJoinState = (): JoinState => ({ generation: 0, attempts: 0, timer: null, operation: null, joinedGeneration: -1 });
 
 const joinState: Record<RealtimeHubKey, JoinState> = { eventing: newJoinState(), geolocation: newJoinState(), chat: newJoinState() };
+
 /** Joined at least once this session: later joins are rejoins (catch-up), and only such hubs raise outages. */
 const everJoined: Record<RealtimeHubKey, boolean> = { eventing: false, geolocation: false, chat: false };
+
 /** The app wants this hub connected (connect* sets, disconnect* clears). The watchdog repairs only wanted hubs. */
 const wanted: Record<RealtimeHubKey, boolean> = { eventing: false, geolocation: false, chat: false };
 let handlerUnsubscribes: (() => void)[] = [];
 let chatHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
+
 /** False while the last `SetActiveChannel` (a clear included) has not reached the server; replayed after a join. */
 let activeChannelSynced = true;
+
+/** Positions received since the last write to the store (`LIVE_LOCATION_FLUSH_MS`). */
+let pendingLocations: LiveLocation[] = [];
+let locationFlushTimer: ReturnType<typeof setTimeout> | null = null;
 
 export const useRealtimeStore = create<RealtimeState>()(() => ({
   ...initialData(),
@@ -133,7 +140,10 @@ export const useRealtimeStore = create<RealtimeState>()(() => ({
   connectAll,
   disconnectAll,
   setActiveChatChannel,
-  clearLiveLocations: () => useRealtimeStore.setState({ liveLocations: {}, lastLocationAt: 0 }),
+  clearLiveLocations: () => {
+    dropPendingLocations();
+    useRealtimeStore.setState({ liveLocations: {}, lastLocationAt: 0 });
+  },
 }));
 
 /** Hubs the app currently wants connected (for the watchdog). */
@@ -146,7 +156,9 @@ function setHub(hub: RealtimeHubKey, patch: Partial<HubSnapshot>): void {
   useRealtimeStore.setState((state) => {
     const current = state.hubs[hub];
     const next = { ...current, ...patch };
+
     if (next.status === current.status && next.joined === current.joined && next.joinedAt === current.joinedAt) return state;
+
     return { hubs: { ...state.hubs, [hub]: next } };
   });
 }
@@ -155,8 +167,10 @@ function markHubLost(hub: RealtimeHubKey, exhausted: boolean): void {
   if (hub === 'geolocation' || !everJoined[hub]) return;
   useRealtimeStore.setState((state) => {
     const current = state.outages[hub];
+
     // A repeat drop keeps the original `since` (the banner's grace period); exhausted stays exhausted.
     if (current && (current.exhausted || !exhausted)) return state;
+
     return { outages: { ...state.outages, [hub]: { since: current?.since ?? Date.now(), exhausted } } };
   });
 }
@@ -167,12 +181,14 @@ function clearOutage(hub: RealtimeHubKey): void {
     if (!state.outages[hub]) return state;
     const next = { ...state.outages };
     delete next[hub];
+
     return { outages: next };
   });
 }
 
 function stopJoinRetry(hub: RealtimeHubKey): void {
   const js = joinState[hub];
+
   if (js.timer) {
     clearTimeout(js.timer);
     js.timer = null;
@@ -185,6 +201,7 @@ function newGeneration(hub: RealtimeHubKey): void {
   js.generation += 1;
   js.attempts = 0;
   stopJoinRetry(hub);
+
   if (hub === 'chat') stopChatHeartbeat();
 }
 
@@ -199,6 +216,7 @@ function startChatHeartbeat(): void {
   stopChatHeartbeat();
   chatHeartbeatTimer = setInterval(() => {
     const name = getHubName('chat');
+
     // Skipped while disconnected (Dispatch): it would only throw from inside the client.
     if (!signalRService.isHubConnected(name)) return;
     signalRService.invoke(name, HUB_METHODS.chatHeartbeat).catch((error: unknown) => {
@@ -212,9 +230,11 @@ function startChatHeartbeat(): void {
 
 async function sendActiveChannel(): Promise<void> {
   const marker = useRealtimeStore.getState().activeChatChannel;
+
   try {
     // Both arguments always: SignalR rejects invocations that omit the optional `asUnitId`.
     await signalRService.invoke(getHubName('chat'), HUB_METHODS.chatSetActiveChannel, marker?.channelId ?? null, marker?.asUnitId ?? null);
+
     if (useRealtimeStore.getState().activeChatChannel === marker) activeChannelSynced = true;
   } catch (error) {
     logger.debug({ message: 'SetActiveChannel not delivered; replayed after the next chat join', context: { error } });
@@ -223,24 +243,32 @@ async function sendActiveChannel(): Promise<void> {
 
 async function performJoin(hub: RealtimeHubKey): Promise<void> {
   const name = getHubName(hub);
+
   if (hub === 'eventing') {
     const departmentId = Number(getRealtimeDependencies()?.getDepartmentId() ?? NaN);
+
     if (!Number.isFinite(departmentId) || departmentId <= 0) throw new Error('No department id for the eventing hub');
     await signalRService.invoke(name, HUB_METHODS.eventingConnect, departmentId);
+
     return;
   }
+
   if (hub === 'geolocation') {
     // No arguments: the server rejects an invocation whose argument count differs.
     await signalRService.invoke(name, HUB_METHODS.geolocationConnect);
+
     return;
   }
+
   await signalRService.invoke(name, HUB_METHODS.chatConnect);
+
   // Active-channel state is per user on the server: replay the marker (or a clear that never arrived).
   if (useRealtimeStore.getState().activeChatChannel || !activeChannelSynced) await sendActiveChannel();
 }
 
 function markJoined(hub: RealtimeHubKey): void {
   const js = joinState[hub];
+
   if (js.joinedGeneration === js.generation && useRealtimeStore.getState().hubs[hub].joined) return;
   js.joinedGeneration = js.generation;
   const rejoin = everJoined[hub];
@@ -249,6 +277,7 @@ function markJoined(hub: RealtimeHubKey): void {
   setHub(hub, { status: 'connected', joined: true, joinedAt: at });
   useRealtimeStore.setState({ error: null });
   clearOutage(hub);
+
   if (hub === 'chat') startChatHeartbeat();
   logger.info({ message: `Joined ${hub} hub group`, context: { rejoin } });
   const info: HubJoinInfo = { hub, rejoin, at };
@@ -257,11 +286,14 @@ function markJoined(hub: RealtimeHubKey): void {
 
 async function runJoin(hub: RealtimeHubKey, generation: number): Promise<void> {
   const js = joinState[hub];
+
   try {
     await performJoin(hub);
+
     if (generation !== js.generation) return;
     stopJoinRetry(hub);
     js.attempts = 0;
+
     // The geolocation hub counts as joined only when the server acknowledges (`onGeolocationConnect`).
     if (hub !== 'geolocation') markJoined(hub);
   } catch (error) {
@@ -270,6 +302,7 @@ async function runJoin(hub: RealtimeHubKey, generation: number): Promise<void> {
     logger.warn({ message: `Failed to join ${hub} hub group`, context: { error, attempt: js.attempts, maxAttempts: HUB_JOIN_MAX_ATTEMPTS } });
     // Clearing the flag is what lets connect* (and the watchdog) repair the session later.
     setHub(hub, { joined: false });
+
     if (js.attempts < HUB_JOIN_MAX_ATTEMPTS && signalRService.isHubConnected(getHubName(hub))) {
       stopJoinRetry(hub);
       js.timer = setTimeout(() => {
@@ -285,12 +318,16 @@ async function runJoin(hub: RealtimeHubKey, generation: number): Promise<void> {
 function joinHubGroup(hub: RealtimeHubKey): Promise<void> {
   const js = joinState[hub];
   const generation = js.generation;
+
   // Reuse only a join of this connection; one left from an older generation is a dead announce.
   if (js.operation && js.operation.generation === generation) return js.operation.promise;
+
   const promise = runJoin(hub, generation).finally(() => {
     if (js.operation?.promise === promise) js.operation = null;
   });
+
   js.operation = { generation, promise };
+
   return promise;
 }
 
@@ -298,6 +335,7 @@ function joinHubGroup(hub: RealtimeHubKey): Promise<void> {
 // Hub message → consumer event
 
 type IdEventName = Exclude<EventingEventName, 'departmentUpdated' | 'outstandingRequirementsUpdated' | 'unitNavigationUpdated' | 'shiftRosterUpdated' | 'dispatcherCaptionReady'>;
+
 type PlainChatEventName = Exclude<ChatEventName, 'chatPresenceChanged'>;
 
 function noteEvent(name: RealtimeEventName): void {
@@ -306,6 +344,7 @@ function noteEvent(name: RealtimeEventName): void {
 
 function forwardEventingEvent(name: EventingEventName, args: unknown[]): void {
   noteEvent(name);
+
   if (name === 'departmentUpdated') {
     emitRealtimeEvent('departmentUpdated', ...args);
   } else if (name === 'outstandingRequirementsUpdated') {
@@ -326,6 +365,7 @@ function forwardEventingEvent(name: EventingEventName, args: unknown[]): void {
 
 function forwardChatEvent(name: ChatEventName, args: unknown[]): void {
   noteEvent(name);
+
   if (name === 'chatPresenceChanged') {
     emitRealtimeEvent('chatPresenceChanged', toRealtimeId(args[0]), args[1] === true || args[1] === 'true', ...args.slice(2));
   } else {
@@ -337,11 +377,43 @@ function forwardChatEvent(name: ChatEventName, args: unknown[]): void {
 function storeLiveLocation(event: 'personnelLocationUpdated' | 'unitLocationUpdated', payload: unknown, location: LiveLocation | null): void {
   // No payload in any log: location pushes carry precise coordinates.
   if (!location) return;
-  useRealtimeStore.setState((state) => {
-    const liveLocations = upsertLiveLocation(state.liveLocations, location);
-    return liveLocations === state.liveLocations ? state : { liveLocations, lastLocationAt: location.receivedAt };
-  });
+  pendingLocations.push(location);
+
+  // The first position shows at once; the ones of the next second are written together. Every write re-renders the maps,
+  // and a department's whole fleet reporting would otherwise redraw them many times a second.
+  if (locationFlushTimer === null) {
+    writePendingLocations();
+    locationFlushTimer = setTimeout(flushLocations, LIVE_LOCATION_FLUSH_MS);
+  }
+
   emitRealtimeEvent(event, location, payload);
+}
+
+function writePendingLocations(): void {
+  const batch = pendingLocations;
+
+  pendingLocations = [];
+  useRealtimeStore.setState((state) => {
+    const liveLocations = batch.reduce(upsertLiveLocation, state.liveLocations);
+
+    return liveLocations === state.liveLocations ? state : { liveLocations, lastLocationAt: batch[batch.length - 1].receivedAt };
+  });
+}
+
+function flushLocations(): void {
+  locationFlushTimer = null;
+
+  if (pendingLocations.length === 0) return;
+  writePendingLocations();
+  locationFlushTimer = setTimeout(flushLocations, LIVE_LOCATION_FLUSH_MS);
+}
+
+/** A cleared map or an ended session must not get positions back from the buffer. */
+function dropPendingLocations(): void {
+  pendingLocations = [];
+
+  if (locationFlushTimer !== null) clearTimeout(locationFlushTimer);
+  locationFlushTimer = null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -349,6 +421,7 @@ function storeLiveLocation(event: 'personnelLocationUpdated' | 'unitLocationUpda
 
 function onHubConnected(hubName: unknown): void {
   const hub = hubKeyOf(hubName);
+
   if (!hub) return;
   // Every new connection id (first start, rebuild, automatic reconnect) belongs to no server group yet.
   newGeneration(hub);
@@ -358,6 +431,7 @@ function onHubConnected(hubName: unknown): void {
 
 function onHubReconnecting(hubName: unknown): void {
   const hub = hubKeyOf(hubName);
+
   if (!hub) return;
   newGeneration(hub);
   setHub(hub, { status: 'reconnecting', joined: false });
@@ -366,15 +440,18 @@ function onHubReconnecting(hubName: unknown): void {
 
 function onHubDisconnected(hubName: unknown, info: unknown): void {
   const hub = hubKeyOf(hubName);
+
   if (!hub) return;
   newGeneration(hub);
   setHub(hub, { status: signalRService.isHubAvailable(getHubName(hub)) ? 'reconnecting' : 'disconnected', joined: false });
+
   if ((info as HubDisconnectInfo | undefined)?.intentional) clearOutage(hub);
   else markHubLost(hub, false);
 }
 
 function onHubExhausted(hubName: unknown): void {
   const hub = hubKeyOf(hubName);
+
   if (!hub) return;
   setHub(hub, { status: 'disconnected', joined: false });
   // Nothing arrives until the network returns: no reason to wait out the banner's grace period.
@@ -417,37 +494,48 @@ function unsubscribeHandlers(): void {
 
 function methodsFor(hub: RealtimeHubKey): string[] {
   const features = getRealtimeFeatures();
+
   if (hub === 'eventing') return [...features.eventingEvents, EVENTING_CONNECTED_ACK];
+
   if (hub === 'geolocation') return [...GEOLOCATION_HUB_EVENTS, GEOLOCATION_CONNECTED_ACK];
+
   return [...features.chatEvents, CHAT_CONNECTED_ACK];
 }
 
 async function connectHub(hub: RealtimeHubKey): Promise<void> {
   const name = getHubName(hub);
+
   if (hub === 'chat' && !isChatHubAllowed()) {
     logger.debug({ message: 'Chat hub not used by this app or disabled for the department; skipping' });
+
     return;
   }
+
   if (useRealtimeStore.getState().hubs[hub].joined && signalRService.isHubConnected(name)) return;
 
   const eventingUrl = getRealtimeDependencies()?.getEventingUrl();
+
   if (!eventingUrl) {
     const error = new Error('EventingUrl not available; load the department config before connecting realtime');
     logger.warn({ message: error.message, context: { hub } });
     useRealtimeStore.setState({ error });
+
     return;
   }
 
   wanted[hub] = true;
   ensureHandlersSubscribed();
+
   if (!signalRService.isHubConnected(name)) setHub(hub, { status: 'connecting' });
 
   try {
     await signalRService.connectToHubWithEventingUrl({ name, eventingUrl, hubName: name, methods: methodsFor(hub) });
+
     if (!signalRService.isHubConnected(name) || useRealtimeStore.getState().hubs[hub].joined) return;
     // A fresh connection already started its join from the connected event: this joins that one. When the socket
     // was already open no event fired, so this starts the only join there is — with a full budget.
     const js = joinState[hub];
+
     if (!js.operation || js.operation.generation !== js.generation) js.attempts = 0;
     await joinHubGroup(hub);
   } catch (error) {
@@ -461,6 +549,7 @@ async function disconnectHub(hub: RealtimeHubKey): Promise<void> {
   wanted[hub] = false;
   // Retire any join in flight so its completion cannot restore the joined flag after this teardown.
   newGeneration(hub);
+
   try {
     await signalRService.disconnectFromHub(getHubName(hub));
   } catch (error) {
@@ -476,7 +565,9 @@ async function disconnectHub(hub: RealtimeHubKey): Promise<void> {
 async function connectAll(options: { geolocation?: boolean } = {}): Promise<void> {
   const geolocation = options.geolocation ?? (await shouldConnectGeolocationHub());
   const tasks: Promise<void>[] = [connectHub('eventing')];
+
   if (geolocation) tasks.push(connectHub('geolocation'));
+
   if (isChatHubAllowed()) tasks.push(connectHub('chat'));
   await Promise.allSettled(tasks);
 }
@@ -488,6 +579,7 @@ async function disconnectAll(): Promise<void> {
 async function setActiveChatChannel(channelId: string | null, asUnitId: number | null = null): Promise<void> {
   useRealtimeStore.setState({ activeChatChannel: channelId ? { channelId, asUnitId: asUnitId ?? null } : null });
   activeChannelSynced = false;
+
   if (!useRealtimeStore.getState().hubs.chat.joined || !signalRService.isHubConnected(getHubName('chat'))) return;
   await sendActiveChannel();
 }
@@ -508,8 +600,10 @@ export async function teardownRealtime(): Promise<void> {
   stopChatHeartbeat();
   activeChannelSynced = true;
   unsubscribeHandlers();
+  dropPendingLocations();
   // Signing out is not an outage, and the outgoing department's positions must not move the next user's pins.
   useRealtimeStore.setState(initialData());
+
   try {
     await signalRService.disconnectAll();
   } catch (error) {

@@ -1,7 +1,7 @@
 import { type PendingRecordDraft, useRecordsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { type FieldRecordAssignmentData, type RecordSummaryData, RmsRecordState } from '@resgrid/models';
-import { Badge, BadgeText, Pressable, Text } from '@resgrid/ui';
+import { Badge, BadgeText, Pressable, Text, useThemeColors } from '@resgrid/ui';
 import { AlertTriangle, CloudOff, FileText } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -69,6 +69,7 @@ export interface RecordListItemProps {
 
 /** One record row: number (or draft reference, or type), summary and state (IC list item, the most complete). */
 export const RecordListItem: React.FC<RecordListItemProps> = ({ record, onPress, testID }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   // The record's own definition version names it; a version no longer in the catalog falls back to the key's current entry.
   const catalogName = useRecordsStore((state) => (record.DefinitionKey ? (state.entryFor(record.DefinitionKey, record.DefinitionVersion) ?? state.entryFor(record.DefinitionKey))?.Name : undefined));
@@ -80,7 +81,7 @@ export const RecordListItem: React.FC<RecordListItemProps> = ({ record, onPress,
     <RowShell
       icon={
         <View className="mr-3 items-center justify-center rounded-full bg-primary-100" style={styles.avatar}>
-          <FileText size={18} color="#2563eb" />
+          <FileText size={18} color={colors.primaryStrong} />
         </View>
       }
       title={title}

@@ -1,5 +1,7 @@
+import { ownUnlessShown } from '@resgrid/core/utils/external-resources';
 import { usePersonnelStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
+import { builtInName } from '@resgrid/i18n/built-in-names';
 import { ScrollView } from '@resgrid/ui';
 import React, { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
@@ -30,7 +32,8 @@ const PersonnelOptionSummaryWidget: React.FC<OptionSummaryProps> = ({ kind, isEd
   const isLoading = usePersonnelStore((state) => state.loading.personnel === true || state.loading[optionsSlice] === true);
   const hasError = usePersonnelStore((state) => !!state.errors.personnel || !!state.errors[optionsSlice]);
   const settings = useWidgetSettings(kind === 'status' ? 'personnelStatusSummary' : 'personnelStaffingSummary');
-  const counts = useMemo(() => countByOption(personnel, options, kind), [kind, options, personnel]);
+  const { showExternal } = useWidgetSettings('board');
+  const counts = useMemo(() => countByOption(ownUnlessShown(personnel, showExternal), options, kind), [kind, options, personnel, showExternal]);
   const stale = useStale(options.length > 0, hasError);
 
   return (
@@ -46,7 +49,7 @@ const PersonnelOptionSummaryWidget: React.FC<OptionSummaryProps> = ({ kind, isEd
           {counts.map(({ option, count }) => (
             <SummaryRow
               key={String(option.Id)}
-              label={option.Text}
+              label={builtInName(option.Text)}
               value={count}
               fontSize={settings.fontSize}
               color={settings.showColors && option.BColor ? normalizeColor(option.BColor) : undefined}

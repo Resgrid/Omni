@@ -1,6 +1,6 @@
 import { useTranslation } from '@resgrid/i18n';
 import type { InventoryCountLine } from '@resgrid/models';
-import { HStack, Input, InputField, Pressable, Text, View, VStack } from '@resgrid/ui';
+import { HStack, Input, InputField, Pressable, Text, useThemeColors, View, VStack } from '@resgrid/ui';
 import { Minus, Plus } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -45,6 +45,7 @@ const Toggle: React.FC<{ label: string; selected: boolean; disabled: boolean; ne
  * asset or − / quantity / + / Matches for stock. A line whose count differs from the expectation is outlined.
  */
 export const CountLineRow: React.FC<CountLineRowProps> = React.memo(({ line, value, editable, onChange, targetSize = 48, testID }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const rowTestId = testID ?? `inventory-line-${line.Id}`;
   const details = contentOf(line.Content);
@@ -80,7 +81,7 @@ export const CountLineRow: React.FC<CountLineRowProps> = React.memo(({ line, val
             className="items-center justify-center rounded-lg border border-outline-300 bg-background-0"
             style={StyleSheet.flatten([{ width: targetSize, height: targetSize }, !editable ? styles.disabled : null])}
           >
-            <Minus size={20} color="#2563eb" />
+            <Minus size={20} color={colors.primaryStrong} />
           </Pressable>
           <View style={styles.input}>
             <Input isDisabled={!editable} size="lg">
@@ -91,6 +92,7 @@ export const CountLineRow: React.FC<CountLineRowProps> = React.memo(({ line, val
                 onChangeText={(next) => {
                   setText(next);
                   const parsed = parseQuantityText(next);
+
                   if (parsed !== null) set(parsed);
                 }}
                 accessibilityLabel={details.ItemName || t('inventory.unnamedItem')}
@@ -107,7 +109,7 @@ export const CountLineRow: React.FC<CountLineRowProps> = React.memo(({ line, val
             className="items-center justify-center rounded-lg border border-outline-300 bg-background-0"
             style={StyleSheet.flatten([{ width: targetSize, height: targetSize }, !editable ? styles.disabled : null])}
           >
-            <Plus size={20} color="#2563eb" />
+            <Plus size={20} color={colors.primaryStrong} />
           </Pressable>
           <Pressable onPress={() => set(line.ExpectedQuantity)} disabled={!editable} accessibilityRole="button" testID={`inventory-matches-${line.Id}`} className="justify-center px-2" style={{ minHeight: targetSize }}>
             <Text className={`font-semibold ${editable ? 'text-primary-600' : 'text-typography-400'}`}>{t('inventory.matches')}</Text>

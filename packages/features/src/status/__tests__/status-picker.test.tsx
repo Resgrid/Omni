@@ -107,6 +107,22 @@ describe('StatusPicker', () => {
     await waitFor(() => expect(onSubmitStatus).toHaveBeenCalledWith(expect.objectContaining({ status: ON_SCENE, note: 'Command established' })));
   });
 
+  it('drops the note when another status is picked after going back', async () => {
+    const { onSubmitStatus } = await renderPicker();
+    await fireEvent.press(screen.getByTestId('status-option-12', q));
+    await fireEvent.press(screen.getByTestId('status-picker-next', q));
+    await fireEvent.changeText(screen.getByTestId('status-picker-note-input', q), 'Command established');
+    await fireEvent.press(screen.getByTestId('status-picker-back', q));
+    // The same status again keeps it.
+    await fireEvent.press(screen.getByTestId('status-option-12', q));
+    await fireEvent.press(screen.getByTestId('status-picker-next', q));
+    expect(screen.getByTestId('status-picker-note-input', q).props.value).toBe('Command established');
+    await fireEvent.press(screen.getByTestId('status-picker-back', q));
+    await fireEvent.press(screen.getByTestId('status-option-10', q));
+    await fireEvent.press(screen.getByTestId('status-picker-submit', q));
+    await waitFor(() => expect(onSubmitStatus).toHaveBeenCalledWith(expect.objectContaining({ note: '' })));
+  });
+
   it('waits for the destination lists before submitting a status that may carry a call', async () => {
     const { onSubmitStatus } = await renderPicker({ isLoadingDestinations: true, hasPotentialDefaultCall: true });
     await fireEvent.press(screen.getByTestId('status-option-10', q));

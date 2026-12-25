@@ -12,10 +12,13 @@ export async function flushPromises(rounds = 60): Promise<void> {
 }
 
 export const ORIGIN = { latitude: 37.7749, longitude: -122.4194 };
+
 /** ~111 m north of ORIGIN. */
 export const MOVED = { latitude: 37.7759, longitude: -122.4194 };
+
 /** ~11 m north of ORIGIN: GPS jitter. */
 export const JITTER = { latitude: 37.775, longitude: -122.4194 };
+
 /** ~222 m north of ORIGIN. */
 export const FAR = { latitude: 37.7769, longitude: -122.4194 };
 
@@ -35,12 +38,16 @@ const completedDrain = (): DrainResult => ({ status: 'completed', sent: [], fail
 export function createRecordingOutbox(): RecordingOutbox {
   const enqueued: EnqueueInput[] = [];
   let seq = 0;
+
   const enqueue = jest.fn(async (input: EnqueueInput): Promise<EnqueueResult> => {
     enqueued.push(input);
     seq += 1;
+
     return { id: `evt-${seq}`, status: 'queued', replaced: [] };
   });
+
   const drain = jest.fn(async (): Promise<DrainResult> => completedDrain());
+
   return { enqueued, enqueue: enqueue as RecordingOutbox['enqueue'], drain };
 }
 
@@ -51,8 +58,9 @@ export interface FakeApi {
 
 /** An ApiContext whose axios instance records requests and answers with a v4 success envelope. */
 export function createFakeApi(): FakeApi {
-  const request = jest.fn(async (_config: { url?: string; method?: string; data?: unknown }) => ({ data: { Id: 'loc-1', Status: 'success' } }));
+  const request = jest.fn(async (_config: { url?: string; method?: string; data?: unknown }) => ({ data: { Id: 'loc-1', Status: 'success' }, config: { headers: {} } }));
   const ctx = { http: { axios: { request }, getBaseUrl: () => 'https://api.test/api/v4' } } as unknown as ApiContext;
+
   return { ctx, request };
 }
 
@@ -68,6 +76,7 @@ export function createSettings(initial: Partial<LocationSettings> = {}): Mutable
       Object.assign(settings, next);
     },
   };
+
   return settings;
 }
 

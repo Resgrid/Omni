@@ -1,3 +1,4 @@
+import { parseDecimalText } from '@resgrid/core/utils/decimal-text';
 import { OptionChips } from '@resgrid/features/calls';
 import { useTranslation } from '@resgrid/i18n';
 import { type AddResourceUsageInput, type DeploymentUnit, type ResourceUsage, UsagePhase } from '@resgrid/models';
@@ -13,13 +14,6 @@ export interface UsageFormProps {
   busy: boolean;
   onAdd: (input: Omit<AddResourceUsageInput, 'DeploymentId' | 'CallId'>) => Promise<boolean>;
 }
-
-const numberOrNull = (text: string): number | null => {
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-  const value = Number(trimmed.replace(',', '.'));
-  return Number.isFinite(value) ? value : null;
-};
 
 /**
  * A resource usage reading (FieldCosting): odometer / meter / fuel for one unit on one day and phase. Conflicting
@@ -40,13 +34,16 @@ export const UsageForm: React.FC<UsageFormProps> = ({ dateKey, units, defaultUni
   const [saved, setSaved] = useState(false);
   const unitOptions = units.map((unit) => ({ value: String(unit.UnitId), label: unit.CallSign ? `${unit.UnitName} (${unit.CallSign})` : unit.UnitName }));
   const phaseOptions = [UsagePhase.Mobilization, UsagePhase.Standby, UsagePhase.Incident, UsagePhase.Return].map((value) => ({ value: String(value), label: t(`operations.phase.${value}`) }));
-  const start = numberOrNull(startOdometer);
-  const end = numberOrNull(endOdometer);
-  const complete = !!unitId && (start != null || end != null || numberOrNull(engineHours) != null || numberOrNull(fuelQuantity) != null) && (start == null || end == null || end >= start);
+  const start = parseDecimalText(startOdometer);
+  const end = parseDecimalText(endOdometer);
+  // A field that cannot be read is never left out of the reading on the quiet: nothing is sent until it is a number.
+  const isReadable = [startOdometer, endOdometer, engineHours, fuelQuantity].every((text) => !text.trim() || parseDecimalText(text) !== null);
+  const complete = !!unitId && isReadable && (start != null || end != null || parseDecimalText(engineHours) != null || parseDecimalText(fuelQuantity) != null) && (start == null || end == null || end >= start);
 
   const submit = async () => {
     setSaved(false);
-    const fuel = numberOrNull(fuelQuantity);
+    const fuel = parseDecimalText(fuelQuantity);
+
     const ok = await onAdd({
       UnitId: Number(unitId),
       UsageDate: `${dateKey}T00:00:00`,
@@ -55,10 +52,11 @@ export const UsageForm: React.FC<UsageFormProps> = ({ dateKey, units, defaultUni
       EndOdometer: end,
       DistanceUnit: distanceUnit,
       Distance: start != null && end != null ? end - start : null,
-      EngineHours: numberOrNull(engineHours),
+      EngineHours: parseDecimalText(engineHours),
       FuelQuantity: fuel,
       FuelUnit: fuel != null ? fuelUnit : null,
     });
+
     if (ok) {
       setStartOdometer('');
       setEndOdometer('');
@@ -148,7 +146,7 @@ export const UsageForm: React.FC<UsageFormProps> = ({ dateKey, units, defaultUni
                   .join(' · ')}
               </Text>
             </View>
-            {reading.NeedsReview ? <Text className="text-warning-600">{t('operations.usage.needsReview')}</Text> : null}
+            {reading.NeedsReview ? <Text className="text-warning-700">{t('operations.usage.needsReview')}</Text> : null}
           </View>
         </View>
       ))}

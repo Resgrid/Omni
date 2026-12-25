@@ -292,6 +292,55 @@ describe('ChatConversationScreen', () => {
     expect(loadNewerMessages).toHaveBeenCalledWith('c1');
   });
 
+  it('shows edits, deletions and reactions that arrive over the chat hub, and what a lost connection missed', async () => {
+    const loadNewerMessages = jest.fn(async () => undefined);
+
+    useChatStore.setState({ loadNewerMessages });
+    await render(<ChatConversationScreen channelId="c1" />);
+    const [first] = useChatStore.getState().messagesByChannel.c1;
+    const event = (fields: { Body?: string; Emoji?: string; UserId?: string; UnitId?: null; Added?: boolean }) => JSON.stringify({ ChatMessageId: first.ChatMessageId, ChatChannelId: 'c1', ...fields });
+
+    await act(() => emitRealtimeEvent('chatMessageEdited', event({ Body: 'Hydrant 12 in use' })));
+    expect(screen.getByText('Hydrant 12 in use')).toBeOnTheScreen();
+
+    await act(() => emitRealtimeEvent('chatReactionUpdated', event({ Emoji: '👍', UserId: 'other', UnitId: null, Added: true })));
+    expect(useChatStore.getState().messagesByChannel.c1.find((m) => m.ChatMessageId === first.ChatMessageId)?.Reactions).toContainEqual({ Emoji: '👍', ParticipantType: 0, UserId: 'other', UnitId: null });
+
+    await act(() => emitRealtimeEvent('chatMessageDeleted', event({})));
+    expect(screen.queryByText('Hydrant 12 in use')).toBeNull();
+
+    loadNewerMessages.mockClear();
+    await act(() => emitRealtimeEvent('chatHubJoined', { hub: 'chat', rejoin: true, at: 1 }));
+    expect(loadNewerMessages).toHaveBeenCalledWith('c1');
+  });
+
+  it('joins again when Core renames the channel group, and leaves when access is taken away', async () => {
+    const invoke = jest.spyOn(signalRService, 'invoke').mockResolvedValue(undefined);
+    const fetchChannels = jest.fn(async () => undefined);
+
+    useChatStore.setState({ loadNewerMessages: jest.fn(async () => undefined), fetchChannels });
+
+    try {
+      await render(<ChatConversationScreen channelId="c1" />);
+      invoke.mockClear();
+      await act(() => emitRealtimeEvent('chatChannelUpdated', JSON.stringify({ ChatChannelId: 'other' })));
+      expect(invoke).not.toHaveBeenCalled();
+      await act(() => emitRealtimeEvent('chatChannelUpdated', JSON.stringify({ ChatChannelId: 'c1' })));
+      expect(invoke).toHaveBeenCalledWith(expect.any(String), 'JoinChannel', 'c1', null);
+
+      const leaves = () => jest.mocked(router.back).mock.calls.length + jest.mocked(router.replace).mock.calls.length;
+      const before = leaves();
+
+      await act(() => emitRealtimeEvent('chatAccessRevoked', JSON.stringify({ ChannelId: 'other', UserId: 'me' })));
+      expect(leaves()).toBe(before);
+      await act(() => emitRealtimeEvent('chatAccessRevoked', JSON.stringify({ ChannelId: 'c1', UserId: 'me' })));
+      expect(fetchChannels).toHaveBeenCalledWith(undefined, { bypassCache: true });
+      expect(leaves()).toBe(before + 1);
+    } finally {
+      invoke.mockRestore();
+    }
+  });
+
   it('shows the AI prompt PII/PHI warning only on an assistant channel', async () => {
     const { unmount } = await render(<ChatConversationScreen channelId="c1" />);
     expect(screen.queryByTestId('ai-prompt-warning')).toBeNull();
@@ -355,6 +404,33 @@ describe('ChatConversationScreen', () => {
     expect(screen.getByTestId('chat-composer-input').props.value).toBe('');
     expect(useToastStore.getState().toasts).toHaveLength(0);
     expect(useChatStore.getState().markChannelRead).toHaveBeenCalledWith('c1', undefined);
+  });
+
+  it('starts another conversation empty: a draft is never sent to the wrong channel', async () => {
+    const { rerender } = await render(<ChatConversationScreen channelId="c1" />);
+    await fireEvent.changeText(screen.getByTestId('chat-composer-input'), 'For engine 1 only');
+    await rerender(<ChatConversationScreen channelId="d1" />);
+    expect(screen.getByTestId('chat-composer-input').props.value).toBe('');
+  });
+
+  it('keeps a failed edit open with its text, and closes it once saved', async () => {
+    const editMessage = jest.fn(async () => false);
+    useChatStore.setState({ editMessage });
+    await render(<ChatConversationScreen channelId="c1" />, { wrapper: ({ children }: { children?: React.ReactNode }) => <GluestackUIProvider>{children}</GluestackUIProvider> });
+    await fireEvent(screen.getByText('Message m2'), 'longPress');
+    await fireEvent.press(screen.getByTestId('message-action-edit', { includeHiddenElements: true }));
+    await fireEvent.changeText(screen.getByTestId('chat-composer-input'), 'Corrected');
+    await fireEvent.press(screen.getByTestId('chat-composer-send'));
+
+    await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.message).toBe('chat.edit_failed'));
+    expect(screen.getByTestId('chat-composer-cancel-edit')).toBeTruthy();
+    expect(screen.getByTestId('chat-composer-input').props.value).toBe('Corrected');
+
+    editMessage.mockResolvedValue(true);
+    await fireEvent.press(screen.getByTestId('chat-composer-send'));
+    await waitFor(() => expect(screen.queryByTestId('chat-composer-cancel-edit')).toBeNull());
+    expect(editMessage).toHaveBeenLastCalledWith('m2', 'c1', 'Corrected');
+    expect(screen.getByTestId('chat-composer-input').props.value).toBe('');
   });
 
   it('searches GIFs from the composer and sends the picked one as a GIF message', async () => {

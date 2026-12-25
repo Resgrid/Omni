@@ -41,6 +41,7 @@ export const RECORD_DRAFT_SAVE_EVENT = 'records.draft.save';
 export const RECORD_COMMAND_EVENT = 'records.command';
 
 const SYNC_TAKE = 200;
+
 /** The renderer contract this client implements (records.v1c). */
 export const RECORDS_CLIENT_CAPABILITY = 'records.v1c';
 
@@ -55,6 +56,7 @@ const ORIGIN_BY_VARIANT: Record<VariantId, RmsOriginClient | null> = {
 /** Records origin client from the variant manifest (each legacy app hard-coded its own). */
 export function recordsOriginClient(): RmsOriginClient | null {
   const variant = getDataVariant();
+
   return variant ? ORIGIN_BY_VARIANT[variant.id] : null;
 }
 
@@ -148,11 +150,14 @@ const catalogInput = (context: FieldRecordContextInput) => ({ OriginClient: reco
 export const mergeRecentRecords = (existing: RecordSummaryData[], page: RecordSummaryData[], tombstones: string[]): RecordSummaryData[] => {
   const dead = new Set(tombstones);
   const merged = new Map<string, RecordSummaryData>();
+
   for (const record of existing) if (!dead.has(record.RecordId)) merged.set(record.RecordId, record);
+
   for (const record of page) {
     if (record.IsTombstone || dead.has(record.RecordId)) merged.delete(record.RecordId);
     else merged.set(record.RecordId, record);
   }
+
   return [...merged.values()].sort((a, b) => (b.ModifiedOn ?? '').localeCompare(a.ModifiedOn ?? '')).slice(0, SYNC_TAKE);
 };
 
@@ -166,6 +171,7 @@ export const useRecordsStore = create<RecordsState>()(
     (set, get) => {
       runner = createSliceRunner<RecordsSlice, RecordsState>('records', set);
       const ctx = () => getDataApiContext();
+
       return {
         ...initialData(),
 
@@ -173,6 +179,7 @@ export const useRecordsStore = create<RecordsState>()(
 
         fetchCatalog: async () => {
           const context = get().context;
+
           const result = await runner.run(
             'catalog',
             async () => unwrapItem(await getFieldRecordsCatalog(ctx(), catalogInput(context))),
@@ -180,6 +187,7 @@ export const useRecordsStore = create<RecordsState>()(
               // An answer for a context that is no longer current is dropped (Unit race guard).
               contextKey(state.context) === contextKey(context) ? { catalog } : {}
           );
+
           return result.ok ? result.value : null;
         },
 
@@ -195,11 +203,14 @@ export const useRecordsStore = create<RecordsState>()(
               unwrapItem(await syncFieldRecords(ctx(), { ...catalogInput(context), Since: full ? 0 : get().lastSyncTimestampMs, ScopeStamp: full ? null : get().scopeStamp, Take: SYNC_TAKE, IncludeCatalog: true })),
             (bundle, state) => {
               if (!bundle || contextKey(state.context) !== key) return {};
+
               if (bundle.ResetRequired) {
                 // Scope changed: server lists are dropped; staged drafts survive (they are this person's unsent work).
                 resetAndRetry = !full;
+
                 return { catalog: bundle.Catalog ?? null, recent: [], drafts: [], assignments: [], scopeStamp: bundle.ScopeStamp ?? null, lastSyncTimestampMs: 0, syncedContextKey: key };
               }
+
               return {
                 catalog: bundle.Catalog ?? state.catalog,
                 recent: mergeRecentRecords(rebuild ? [] : state.recent, bundle.Records ?? [], bundle.Tombstones ?? []),
@@ -210,32 +221,38 @@ export const useRecordsStore = create<RecordsState>()(
                 syncedContextKey: key,
               };
             },
-            { flightKey: `sync:${key}` }
+            { flightKey: `sync:${key}`, raceKey: 'sync' }
           );
+
           if (resetAndRetry) await get().sync({ full: true });
         },
 
         fetchSchema: async (definitionKey, version) => {
           const key = `${definitionKey}:${version}`;
           const cached = get().schemas[key];
+
           if (cached) return cached;
+
           const result = await runner.run(
             'schema',
             async () => unwrapItem(await getRecordDefinitionVersion(ctx(), { key: definitionKey, version }))?.Schema ?? null,
             (schema, state) => (schema ? { schemas: { ...state.schemas, [key]: schema } } : {}),
             { flightKey: `schema:${key}` }
           );
+
           return result.ok ? result.value : null;
         },
 
         prefill: async (definitionKey, version) => {
           const context = get().context;
+
           const result = await runner.run(
             'prefill',
             async () => unwrapItem(await getFieldRecordPrefill(ctx(), { DefinitionKey: definitionKey, Version: version, OriginClient: recordsOriginClient(), Context: context })),
             () => ({}),
             { flightKey: `prefill:${definitionKey}:${version}` }
           );
+
           return result.ok ? result.value : null;
         },
 
@@ -245,12 +262,15 @@ export const useRecordsStore = create<RecordsState>()(
           set((state) => {
             const pendingDrafts = { ...state.pendingDrafts };
             delete pendingDrafts[clientRecordId];
+
             return { pendingDrafts };
           }),
 
         pushDraft: async (clientRecordId) => {
           const draft = get().pendingDrafts[clientRecordId];
+
           if (!draft) return null;
+
           return submitWrite<PendingRecordDraft>({ type: RECORD_DRAFT_SAVE_EVENT, payload: draft, coalesceKey: `record-draft:${clientRecordId}` });
         },
 
@@ -266,8 +286,10 @@ export const useRecordsStore = create<RecordsState>()(
             async () => unwrapItem(assertV4Success(await acknowledgeFieldRecordAssignment(ctx(), { AssignmentId: assignmentId, RowVersion: rowVersion, Context: get().context }))),
             (assignment, state) => ({
               assignments: assignment ? state.assignments.map((existing) => (existing.AssignmentId === assignmentId ? assignment : existing)) : state.assignments,
-            })
+            }),
+            { flightKey: `acknowledgeAssignment:${assignmentId}` }
           );
+
           return result.ok;
         },
 
@@ -277,8 +299,10 @@ export const useRecordsStore = create<RecordsState>()(
             async () => unwrapItem(assertV4Success(await completeFieldRecordAssignment(ctx(), { AssignmentId: assignmentId, RowVersion: rowVersion, Context: get().context }))),
             (assignment, state) => ({
               assignments: assignment ? state.assignments.map((existing) => (existing.AssignmentId === assignmentId ? assignment : existing)) : state.assignments,
-            })
+            }),
+            { flightKey: `completeAssignment:${assignmentId}` }
           );
+
           return result.ok;
         },
 
@@ -287,13 +311,16 @@ export const useRecordsStore = create<RecordsState>()(
         markDraftQueued: (clientRecordId, queued) =>
           set((state) => {
             const draft = state.pendingDrafts[clientRecordId];
+
             return draft ? { pendingDrafts: { ...state.pendingDrafts, [clientRecordId]: { ...draft, queued } } } : {};
           }),
 
         applyDraftResult: (clientRecordId, record) =>
           set((state) => {
             const draft = state.pendingDrafts[clientRecordId];
+
             if (!draft) return {};
+
             // The server copy is now the source of truth; keep the staged entry only as the continuation point.
             return { pendingDrafts: { ...state.pendingDrafts, [clientRecordId]: { ...draft, recordId: record.RecordId, rowVersion: record.RowVersion, queued: false, lastError: null, conflict: null } } };
           }),
@@ -302,6 +329,7 @@ export const useRecordsStore = create<RecordsState>()(
           set((state) => {
             const draft = state.pendingDrafts[clientRecordId];
             const conflict: FieldRecordConflictKind | null = error?.code === 'conflict' ? 'etag' : error?.code === 'forbidden' ? 'permission' : null;
+
             return draft ? { pendingDrafts: { ...state.pendingDrafts, [clientRecordId]: { ...draft, queued: false, lastError: error, conflict } } } : {};
           }),
       };
@@ -315,6 +343,7 @@ export const useRecordsStore = create<RecordsState>()(
 );
 
 registerPersistedStore('records-field-storage', useRecordsStore);
+
 // Responder sign-out reset: a send in flight at sign-out must not write the previous session's draft back.
 registerDataStoreReset<RecordsState>('records', useRecordsStore, initialData, () => runner.invalidate());
 
@@ -331,6 +360,9 @@ const draftBody = (draft: PendingRecordDraft, idempotencyKey: string): SaveRecor
     OriginClient: recordsOriginClient(),
   }) as SaveRecordDraftInput;
 
+/** Why the server refused a draft, by outbox event id: `rollback` is told only that it was refused. */
+const draftRefusals = new Map<string, DataError>();
+
 /** Draft create/save: the client record id is the idempotency key, so a replay returns the same record. */
 export const recordDraftSaveHandler = defineDataHandler<PendingRecordDraft, RecordData | null>({
   type: RECORD_DRAFT_SAVE_EVENT,
@@ -339,16 +371,29 @@ export const recordDraftSaveHandler = defineDataHandler<PendingRecordDraft, Reco
     const draft = event.payload;
     // Create keys on the draft's own client id (stable across re-queues of the same draft).
     const body = draftBody(draft, draft.clientRecordId);
-    const result = draft.recordId ? await saveRecordDraft(getDataApiContext(), body) : await createRecordDraft(getDataApiContext(), body);
-    return unwrapItem(assertV4Success(result));
+
+    try {
+      const result = draft.recordId ? await saveRecordDraft(getDataApiContext(), body) : await createRecordDraft(getDataApiContext(), body);
+
+      draftRefusals.delete(event.id);
+
+      return unwrapItem(assertV4Success(result));
+    } catch (error) {
+      draftRefusals.set(event.id, toDataError(error));
+      throw error;
+    }
   },
   afterAck: (event, record) => {
     if (record) useRecordsStore.getState().applyDraftResult(event.payload.clientRecordId, record);
     else useRecordsStore.getState().markDraftQueued(event.payload.clientRecordId, false);
   },
   rollback: (event, reason) => {
+    const refusal = draftRefusals.get(event.id) ?? toDataError(new Error('refused'));
+
+    draftRefusals.delete(event.id);
+
     if (reason === 'discarded') useRecordsStore.getState().markDraftQueued(event.payload.clientRecordId, false);
-    else useRecordsStore.getState().markDraftRefused(event.payload.clientRecordId, toDataError(new Error('refused')));
+    else useRecordsStore.getState().markDraftRefused(event.payload.clientRecordId, refusal);
   },
 });
 
@@ -359,6 +404,7 @@ export const recordCommandHandler = defineDataHandler<RecordCommandPayload, Reco
     const { kind, recordId, rowVersion, attested } = event.payload;
     const body = { RecordId: recordId, RowVersion: rowVersion, IdempotencyKey: context.idempotencyKey, OriginClient: recordsOriginClient(), ...(kind === 'finalize' ? { Attested: attested === true } : {}) };
     const result = kind === 'finalize' ? await finalizeRecord(getDataApiContext(), body) : await submitRecordForReview(getDataApiContext(), body);
+
     return unwrapItem(assertV4Success(result));
   },
   afterAck: () => useRecordsStore.getState().sync(),
@@ -366,5 +412,6 @@ export const recordCommandHandler = defineDataHandler<RecordCommandPayload, Reco
 
 export const selectOwnDrafts = (state: Pick<RecordsState, 'drafts'>): RecordSummaryData[] => state.drafts.filter((record) => record.State === RmsRecordState.Draft);
 export const selectReturnedRecords = (state: Pick<RecordsState, 'drafts'>): RecordSummaryData[] => state.drafts.filter((record) => record.State === RmsRecordState.Returned);
+
 export const selectOpenAssignments = (state: Pick<RecordsState, 'assignments'>): FieldRecordAssignmentData[] =>
   state.assignments.filter((assignment) => assignment.State === 'Open' || assignment.State === 'Acknowledged');

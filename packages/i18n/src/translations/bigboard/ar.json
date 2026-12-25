@@ -40,11 +40,6 @@
     "yellow_threshold": "عتبة الأصفر: {{value}} دقيقة",
     "zoom_level": "مستوى التكبير: {{value}}"
   },
-  "errors": {
-    "go_home": "الذهاب إلى الشاشة الرئيسية!",
-    "not_found_message": "هذه الشاشة غير موجودة.",
-    "not_found_title": "عذراً!"
-  },
   "maintenance": {
     "support_email": "support@resgrid.com"
   },

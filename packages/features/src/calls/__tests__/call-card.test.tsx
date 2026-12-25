@@ -2,8 +2,10 @@ import './test-setup';
 
 import type { CallListItem } from '@resgrid/data';
 import type { DispatchedEventResultData } from '@resgrid/models';
+import { contrastRatio, TEXT_CONTRAST } from '@resgrid/ui';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 
 import { CallCard } from '../components/call-card';
 import { makeCall } from './test-utils';
@@ -27,6 +29,28 @@ describe('CallCard', () => {
     expect(screen.getByText('calls.time.hours_ago:1')).toBeTruthy();
     // List rows never render server HTML in a WebView.
     expect(screen.queryByTestId('native-webview')).toBeNull();
+  });
+
+  it.each([
+    ['#008000', '#FFFFFF'],
+    ['#DDDD2F', '#000000'],
+  ])('keeps the nature readable on a %s card', async (priorityColor, textColor) => {
+    await render(<CallCard call={makeCall('1', { Nature: 'Automatic alarm' })} priorityColor={priorityColor} now={NOW} />);
+    const text = StyleSheet.flatten(screen.getByText('Automatic alarm').props.style);
+    const panel = StyleSheet.flatten(screen.getByTestId('call-card-1-nature').props.style);
+    const wash = panel.backgroundColor === '#ffffff40' ? 255 : 0;
+
+    // The panel's quarter wash over the card colour, as it shows on screen.
+    const shown = `#${[1, 3, 5]
+      .map((at) =>
+        Math.round(parseInt(priorityColor.slice(at, at + 2), 16) * 0.75 + wash * 0.25)
+          .toString(16)
+          .padStart(2, '0')
+      )
+      .join('')}`;
+
+    expect(String(text.color).toUpperCase()).toBe(textColor);
+    expect(contrastRatio(shown, textColor)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
   });
 
   it('compact: one dense row without nature or ticker', async () => {

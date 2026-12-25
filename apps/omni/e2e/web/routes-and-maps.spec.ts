@@ -28,6 +28,18 @@ test.describe('routes while signed out', () => {
     await login.expectForm();
     await expect(login.byTestId('shell-gate')).toHaveCount(0);
   });
+
+  // `/_sitemap` is the router's own list of every route: off, so it is an unknown address like any other.
+  for (const route of ['/no-such-page', '/_sitemap']) {
+    test(`${route} shows this app's own page, which leads home`, async ({ page }) => {
+      const login = new LoginPage(page);
+      await login.open(route);
+      await expect(login.byTestId('not-found-screen')).toBeVisible();
+      await expect(page.getByText('Sitemap')).toHaveCount(0);
+      await login.byTestId('not-found-home').click();
+      await login.expectForm();
+    });
+  }
 });
 
 // docker/nginx/csp.conf's policy, and the Electron shell's for an app served from this origin (BigBoard's loopback form).

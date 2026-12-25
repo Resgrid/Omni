@@ -5,6 +5,9 @@ import { format as formatWithDateFns } from 'date-fns';
 // `new Date()` would read those as device-local time, so they always go through parseApiUtcDate.
 
 const ZONE_DESIGNATOR = /(?:[zZ]|[+-]\d{2}(?::?\d{2})?)$/;
+
+/** .NET `DateTime.MinValue`: what Core sends for a date that was never set (a unit without a status). */
+const DOTNET_MIN_VALUE = /^0001-01-01(?:[T ]00:00:00(?:\.0+)?)?(?:[zZ]|[+-]00:?00)?$/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** True when an ISO-like timestamp carries "Z" or a ±hh[:mm] offset. */
@@ -21,7 +24,8 @@ const normalizeIso = (value: string): string =>
 
 /**
  * Parses a server UTC timestamp. Zone-less strings are UTC (not device-local); strings with Z or an offset keep
- * it; a date-only string is UTC midnight; Dates pass through; epoch milliseconds are accepted. Null when unparseable.
+ * it; a date-only string is UTC midnight; Dates pass through; epoch milliseconds are accepted. Null when unparseable or
+ * never set (.NET's year 1).
  */
 export function parseApiUtcDate(input: unknown): Date | null {
   if (input === null || input === undefined || input === '') return null;
@@ -34,7 +38,7 @@ export function parseApiUtcDate(input: unknown): Date | null {
 
   let value = normalizeIso(input);
 
-  if (!value) return null;
+  if (!value || DOTNET_MIN_VALUE.test(value)) return null;
 
   if (DATE_ONLY.test(value)) value = `${value}T00:00:00Z`;
   else if (!ZONE_DESIGNATOR.test(value)) value = `${value}Z`;

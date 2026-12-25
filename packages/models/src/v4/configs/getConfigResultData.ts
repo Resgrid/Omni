@@ -85,6 +85,11 @@ export class GetConfigResultData {
    */
   public TransportDestinationChecks?: boolean = false;
   /**
+   * Page external resources (Dispatch Settings): false when external units and people are put on calls without being paged
+   * about them. Missing on servers that predate it, which page them like everyone else (hence no default here).
+   */
+  public PageExternalResources?: boolean;
+  /**
    * Destination suggestions (Mapping -> Destination Rules, setting 127): 0 off, 1 suggest destinations beside the
    * destination field, 2 also fill a new call's empty destination. Missing on servers that predate it.
    */

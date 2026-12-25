@@ -1,8 +1,8 @@
 import { useCapability } from '@resgrid/config';
 import { useWeatherAlertsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
-import { type WeatherAlertSourceResultData, WeatherAlertSourceType, type WeatherAlertZoneResultData } from '@resgrid/models';
-import { Box, Button, ButtonText, Heading, HStack, KeyboardAwareScrollView, Pressable, ScreenHeader, Switch, Text, Textarea, TextareaInput, useToast, View, VStack, ZeroState } from '@resgrid/ui';
+import { type WeatherAlertSettingsData, type WeatherAlertSourceResultData, WeatherAlertSourceType, type WeatherAlertZoneResultData } from '@resgrid/models';
+import { Box, Button, ButtonText, CHIP_HIT_SLOP, Heading, HStack, KeyboardAwareScrollView, Pressable, ScreenHeader, Spinner, Switch, Text, Textarea, TextareaInput, useToast, View, VStack, ZeroState } from '@resgrid/ui';
 import { router } from 'expo-router';
 import { Lock } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
@@ -21,6 +21,7 @@ const SOURCE_TYPE_KEYS: Record<number, string> = {
 
 const SeverityPicker: React.FC<{ value: number; onChange: (value: number) => void; testID: string }> = ({ value, onChange, testID }) => {
   const { t } = useTranslation();
+
   return (
     <HStack space="sm" className="flex-wrap">
       {SEVERITY_OPTIONS.map((severity) => (
@@ -30,6 +31,7 @@ const SeverityPicker: React.FC<{ value: number; onChange: (value: number) => voi
           onPress={() => onChange(severity)}
           accessibilityRole="radio"
           accessibilityState={{ checked: value === severity }}
+          hitSlop={CHIP_HIT_SLOP}
           className={`mb-1 rounded-full px-3 py-1.5 ${value === severity ? 'bg-primary-500' : 'bg-background-100'}`}
         >
           <Text className={`text-sm ${value === severity ? 'text-typography-0' : 'text-typography-700'}`}>{t(severityKey(severity))}</Text>
@@ -39,10 +41,35 @@ const SeverityPicker: React.FC<{ value: number; onChange: (value: number) => voi
   );
 };
 
+type SettingsForm = Pick<WeatherAlertSettingsData, 'WeatherAlertsEnabled' | 'MinimumSeverity' | 'AutoMessageSeverity' | 'CallIntegrationEnabled' | 'ExcludedEvents'>;
+
+const formOf = (settings: WeatherAlertSettingsData): SettingsForm => ({
+  WeatherAlertsEnabled: settings.WeatherAlertsEnabled,
+  MinimumSeverity: settings.MinimumSeverity,
+  AutoMessageSeverity: settings.AutoMessageSeverity,
+  CallIntegrationEnabled: settings.CallIntegrationEnabled,
+  ExcludedEvents: settings.ExcludedEvents ?? '',
+});
+
+/** What a failed read shows in place of (or above) its section, with a way to read it again. */
+const LoadError: React.FC<{ onRetry: () => Promise<void>; testID: string }> = ({ onRetry, testID }) => {
+  const { t } = useTranslation();
+
+  return (
+    <HStack space="sm" className="mb-2 items-center rounded-lg bg-error-50 p-2" testID={testID}>
+      <Text className="flex-1 text-sm text-error-600">{t('weather_alerts.settings.load_error')}</Text>
+      <Button variant="outline" action="secondary" onPress={() => void onRetry()} testID={`${testID}-retry`}>
+        <ButtonText>{t('common.retry')}</ButtonText>
+      </Button>
+    </HStack>
+  );
+};
+
 /** Two-tap delete: the first tap asks, the second confirms (works the same on native, web and Electron). */
 const DeleteButton: React.FC<{ onConfirm: () => void; testID: string }> = ({ onConfirm, testID }) => {
   const { t } = useTranslation();
   const [armed, setArmed] = useState(false);
+
   return armed ? (
     <HStack space="xs">
       <Button size="xs" action="negative" onPress={onConfirm} testID={`${testID}-confirm`}>
@@ -72,11 +99,13 @@ export default function WeatherAlertSettingsScreen() {
   const sources = useWeatherAlertsStore((state) => state.sources);
   const zones = useWeatherAlertsStore((state) => state.zones);
   const adminError = useWeatherAlertsStore((state) => state.adminError);
-  const [enabled, setEnabled] = useState(true);
-  const [minimumSeverity, setMinimumSeverity] = useState(2);
-  const [autoMessageSeverity, setAutoMessageSeverity] = useState(1);
-  const [callIntegration, setCallIntegration] = useState(false);
-  const [excludedEvents, setExcludedEvents] = useState('');
+  const loading = useWeatherAlertsStore((state) => state.loading);
+  const errors = useWeatherAlertsStore((state) => state.errors);
+  // Only what was changed here, over the department's settings: a read that lands late never undoes it, and nothing can be
+  // saved from made-up defaults before the settings are known.
+  const [edits, setEdits] = useState<Partial<SettingsForm>>({});
+  const form = settings ? { ...formOf(settings), ...edits } : null;
+  const edit = (change: Partial<SettingsForm>) => setEdits((current) => ({ ...current, ...change }));
   const [isSaving, setIsSaving] = useState(false);
   const [sourceSheet, setSourceSheet] = useState<{ open: boolean; source: WeatherAlertSourceResultData | null }>({ open: false, source: null });
   const [zoneSheet, setZoneSheet] = useState<{ open: boolean; zone: WeatherAlertZoneResultData | null }>({ open: false, zone: null });
@@ -88,15 +117,6 @@ export default function WeatherAlertSettingsScreen() {
     void store.fetchSources();
     void store.fetchZones();
   }, [admin]);
-
-  useEffect(() => {
-    if (!settings) return;
-    setEnabled(settings.WeatherAlertsEnabled);
-    setMinimumSeverity(settings.MinimumSeverity);
-    setAutoMessageSeverity(settings.AutoMessageSeverity);
-    setCallIntegration(settings.CallIntegrationEnabled);
-    setExcludedEvents(settings.ExcludedEvents ?? '');
-  }, [settings]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/weather-alerts'));
 
@@ -110,16 +130,14 @@ export default function WeatherAlertSettingsScreen() {
   }
 
   const save = async () => {
+    if (!settings || !form) return;
     setIsSaving(true);
-    const ok = await useWeatherAlertsStore.getState().saveSettings({
-      WeatherAlertsEnabled: enabled,
-      MinimumSeverity: minimumSeverity,
-      AutoMessageSeverity: autoMessageSeverity,
-      CallIntegrationEnabled: callIntegration,
-      AutoMessageSchedule: settings?.AutoMessageSchedule ?? [],
-      ExcludedEvents: excludedEvents.trim(),
-    });
+    const ok = await useWeatherAlertsStore.getState().saveSettings({ ...form, AutoMessageSchedule: settings.AutoMessageSchedule ?? [], ExcludedEvents: form.ExcludedEvents.trim() });
     setIsSaving(false);
+
+    // What was sent is saved; a field changed again meanwhile stays an unsaved change.
+    if (ok) setEdits((current) => (current === edits ? {} : current));
+
     if (ok) toast.success(t('weather_alerts.settings.saved'));
     else toast.error(t('weather_alerts.settings.save_error'));
   };
@@ -143,25 +161,47 @@ export default function WeatherAlertSettingsScreen() {
           <Heading size="sm" className="mb-2 text-typography-900">
             {t('weather_alerts.settings.general')}
           </Heading>
-          <HStack className="items-center justify-between py-2">
-            <Text className="flex-1 text-sm text-typography-900">{t('weather_alerts.settings.enabled')}</Text>
-            <Switch value={enabled} onValueChange={setEnabled} testID="weather-settings-enabled" />
-          </HStack>
-          <Text className="mb-1 mt-2 text-sm text-typography-500">{t('weather_alerts.settings.minimum_severity')}</Text>
-          <SeverityPicker value={minimumSeverity} onChange={setMinimumSeverity} testID="weather-settings-minimum" />
-          <Text className="mb-1 mt-2 text-sm text-typography-500">{t('weather_alerts.settings.auto_message_severity')}</Text>
-          <SeverityPicker value={autoMessageSeverity} onChange={setAutoMessageSeverity} testID="weather-settings-auto-message" />
-          <HStack className="items-center justify-between py-2">
-            <Text className="flex-1 pr-2 text-sm text-typography-900">{t('weather_alerts.settings.call_integration')}</Text>
-            <Switch value={callIntegration} onValueChange={setCallIntegration} testID="weather-settings-call-integration" />
-          </HStack>
-          <Text className="mb-1 mt-2 text-sm text-typography-500">{t('weather_alerts.settings.excluded_events')}</Text>
-          <Textarea size="sm">
-            <TextareaInput testID="weather-settings-excluded" value={excludedEvents} onChangeText={setExcludedEvents} placeholder={t('weather_alerts.settings.excluded_events_placeholder')} />
-          </Textarea>
-          <Button className="mt-3" onPress={() => void save()} isDisabled={isSaving} testID="weather-settings-save">
-            <ButtonText>{t('common.save')}</ButtonText>
-          </Button>
+          {errors.settings && !loading.settings ? <LoadError onRetry={() => useWeatherAlertsStore.getState().fetchSettings()} testID="weather-settings-load-error" /> : null}
+          {form ? (
+            <>
+              <HStack className="items-center justify-between py-2">
+                <Text className="flex-1 text-sm text-typography-900">{t('weather_alerts.settings.enabled')}</Text>
+                <Switch
+                  value={form.WeatherAlertsEnabled}
+                  onValueChange={(WeatherAlertsEnabled) => edit({ WeatherAlertsEnabled })}
+                  accessibilityLabel={t('weather_alerts.settings.enabled')}
+                  testID="weather-settings-enabled"
+                />
+              </HStack>
+              <Text className="mb-1 mt-2 text-sm text-typography-500">{t('weather_alerts.settings.minimum_severity')}</Text>
+              <SeverityPicker value={form.MinimumSeverity} onChange={(MinimumSeverity) => edit({ MinimumSeverity })} testID="weather-settings-minimum" />
+              <Text className="mb-1 mt-2 text-sm text-typography-500">{t('weather_alerts.settings.auto_message_severity')}</Text>
+              <SeverityPicker value={form.AutoMessageSeverity} onChange={(AutoMessageSeverity) => edit({ AutoMessageSeverity })} testID="weather-settings-auto-message" />
+              <HStack className="items-center justify-between py-2">
+                <Text className="flex-1 pr-2 text-sm text-typography-900">{t('weather_alerts.settings.call_integration')}</Text>
+                <Switch
+                  value={form.CallIntegrationEnabled}
+                  onValueChange={(CallIntegrationEnabled) => edit({ CallIntegrationEnabled })}
+                  accessibilityLabel={t('weather_alerts.settings.call_integration')}
+                  testID="weather-settings-call-integration"
+                />
+              </HStack>
+              <Text className="mb-1 mt-2 text-sm text-typography-500">{t('weather_alerts.settings.excluded_events')}</Text>
+              <Textarea size="sm">
+                <TextareaInput
+                  testID="weather-settings-excluded"
+                  value={form.ExcludedEvents}
+                  onChangeText={(ExcludedEvents) => edit({ ExcludedEvents })}
+                  placeholder={t('weather_alerts.settings.excluded_events_placeholder')}
+                />
+              </Textarea>
+              <Button className="mt-3" onPress={() => void save()} isDisabled={isSaving} testID="weather-settings-save">
+                <ButtonText>{t('common.save')}</ButtonText>
+              </Button>
+            </>
+          ) : errors.settings ? null : (
+            <Spinner testID="weather-settings-loading" />
+          )}
         </Box>
 
         <Box className="mx-4 mt-4 rounded-xl border border-outline-200 bg-background-0 p-4" testID="weather-settings-zones">
@@ -173,7 +213,8 @@ export default function WeatherAlertSettingsScreen() {
               <ButtonText>{t('weather_alerts.settings.add_zone')}</ButtonText>
             </Button>
           </HStack>
-          {zones.length === 0 ? <Text className="text-sm text-typography-500">{t('weather_alerts.settings.no_zones')}</Text> : null}
+          {errors.zones && !loading.zones ? <LoadError onRetry={() => useWeatherAlertsStore.getState().fetchZones()} testID="weather-zones-load-error" /> : null}
+          {zones.length === 0 && !errors.zones && !loading.zones ? <Text className="text-sm text-typography-500">{t('weather_alerts.settings.no_zones')}</Text> : null}
           {zones.map((zone) => (
             <HStack key={zone.WeatherAlertZoneId} space="sm" className="items-center border-b border-outline-100 py-2" testID={`weather-zone-${zone.WeatherAlertZoneId}`}>
               <Pressable className="flex-1" onPress={() => setZoneSheet({ open: true, zone })} accessibilityRole="button">
@@ -196,7 +237,8 @@ export default function WeatherAlertSettingsScreen() {
               <ButtonText>{t('weather_alerts.settings.add_source')}</ButtonText>
             </Button>
           </HStack>
-          {sources.length === 0 ? <Text className="text-sm text-typography-500">{t('weather_alerts.settings.no_sources')}</Text> : null}
+          {errors.sources && !loading.sources ? <LoadError onRetry={() => useWeatherAlertsStore.getState().fetchSources()} testID="weather-sources-load-error" /> : null}
+          {sources.length === 0 && !errors.sources && !loading.sources ? <Text className="text-sm text-typography-500">{t('weather_alerts.settings.no_sources')}</Text> : null}
           {sources.map((source) => (
             <HStack key={source.WeatherAlertSourceId} space="sm" className="items-center border-b border-outline-100 py-2" testID={`weather-source-${source.WeatherAlertSourceId}`}>
               <Pressable className="flex-1" onPress={() => setSourceSheet({ open: true, source })} accessibilityRole="button">

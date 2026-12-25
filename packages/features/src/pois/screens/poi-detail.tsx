@@ -5,7 +5,7 @@ import { useNavigationHandoff } from '@resgrid/features/contacts';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { type PoiResultData } from '@resgrid/models';
-import { Box, Button, ButtonText, Heading, HStack, Loading, ScreenHeader, ScrollView, Text, TypeIcon, View, VStack, ZeroState } from '@resgrid/ui';
+import { Box, Button, ButtonText, Heading, HStack, Loading, ScreenHeader, ScrollView, Text, TypeIcon, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Activity, MapPinned, Navigation } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
@@ -25,6 +25,7 @@ const hasPosition = (poi: PoiResultData): boolean => Number.isFinite(poi.Latitud
 
 /** A POI at the canonical `/poi/[id]` (Responder/Dispatch): type, address, note, capabilities, directions hand-off and a map slot. */
 export default function PoiDetailScreen({ poiId: poiIdProp, renderMap }: PoiDetailScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const poiId = poiIdProp ?? parsePoiId(params.id);
@@ -49,6 +50,7 @@ export default function PoiDetailScreen({ poiId: poiIdProp, renderMap }: PoiDeta
       .finally(() => {
         if (active) setIsLoading(false);
       });
+
     return () => {
       active = false;
     };
@@ -57,7 +59,8 @@ export default function PoiDetailScreen({ poiId: poiIdProp, renderMap }: PoiDeta
   }, [poiId]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/pois'));
-  const current = poi ?? cached;
+  // The store's copy first: it is the one an availability change and a list refresh keep up to date.
+  const current = cached ?? (poi?.PoiId === poiId ? poi : null);
 
   const reload = async () => {
     if (!poiId) return;
@@ -86,7 +89,7 @@ export default function PoiDetailScreen({ poiId: poiIdProp, renderMap }: PoiDeta
         {positioned && renderMap ? <VStack className="mx-4 mt-4 h-56 overflow-hidden rounded-xl">{renderMap(current)}</VStack> : null}
         <Box className="mx-4 mt-4 rounded-xl border border-outline-200 bg-background-0 p-4">
           <HStack space="md" className="items-center">
-            <TypeIcon iconUrl={current.IconUrl ?? null} size={36} fallback={<MapPinned size={28} color="#6b7280" />} />
+            <TypeIcon iconUrl={current.IconUrl ?? null} size={36} fallback={<MapPinned size={28} color={colors.token('typography-500')} />} />
             <VStack className="flex-1">
               <Heading size="md" className="text-typography-900">
                 {poiLabel(current)}
@@ -139,7 +142,7 @@ export default function PoiDetailScreen({ poiId: poiIdProp, renderMap }: PoiDeta
             onPress={() => void handoff.navigateTo(positioned ? { latitude: current.Latitude, longitude: current.Longitude, label: poiLabel(current) } : { address: current.Address, label: poiLabel(current) })}
             testID="poi-detail-directions"
           >
-            <Navigation size={16} color="#ffffff" />
+            <Navigation size={16} color={colors.textInverse} />
             <ButtonText>{t('common.route')}</ButtonText>
           </Button>
         ) : null}

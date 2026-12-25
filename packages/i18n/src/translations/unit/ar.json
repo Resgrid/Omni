@@ -91,6 +91,7 @@
     "remove_failed_count": "فشل حذف الإشعارات",
     "remove_failed_one": "فشل حذف الإشعار",
     "removed_count": "تم حذف {{count}} إشعارات",
+    "removed_count_one": "تم حذف {{count}} إشعار",
     "removed_one": "تم حذف الإشعار",
     "unable_to_load": "تعذر تحميل الإشعارات"
   },

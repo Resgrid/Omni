@@ -1,6 +1,24 @@
 import { useNotesStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
-import { Button, ButtonSpinner, ButtonText, HStack, Input, InputField, KeyboardAwareScrollView, NativeModal, NativeModalScreen, Pressable, Text, Textarea, TextareaInput, useToast, VStack } from '@resgrid/ui';
+import {
+  Button,
+  ButtonSpinner,
+  ButtonText,
+  CHIP_HIT_SLOP,
+  HStack,
+  Input,
+  InputField,
+  KeyboardAwareScrollView,
+  NativeModal,
+  NativeModalScreen,
+  Pressable,
+  Text,
+  Textarea,
+  TextareaInput,
+  useThemeColors,
+  useToast,
+  VStack,
+} from '@resgrid/ui';
 import { X } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -17,6 +35,7 @@ export interface AddNoteSheetProps {
  * sheet open with the text.
  */
 export const AddNoteSheet: React.FC<AddNoteSheetProps> = ({ isOpen, onClose, onNoteAdded }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const toast = useToast();
   const categories = useNotesStore((state) => state.categories);
@@ -63,7 +82,7 @@ export const AddNoteSheet: React.FC<AddNoteSheetProps> = ({ isOpen, onClose, onN
           <Text className="text-lg font-bold">{t('dispatch.add_note_title')}</Text>
           <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('common.close')} testID="add-note-sheet-close">
             <View>
-              <X size={22} color="#6b7280" />
+              <X size={22} color={colors.token('typography-500')} />
             </View>
           </Pressable>
         </HStack>
@@ -91,6 +110,7 @@ export const AddNoteSheet: React.FC<AddNoteSheetProps> = ({ isOpen, onClose, onN
                       onPress={() => setCategory((current) => (current === entry.Category ? '' : entry.Category))}
                       accessibilityRole="button"
                       accessibilityState={{ selected: category === entry.Category }}
+                      hitSlop={CHIP_HIT_SLOP}
                       className={`mb-2 mr-2 rounded-full border px-3 py-1 ${category === entry.Category ? 'border-primary-500 bg-primary-500' : 'border-outline-300'}`}
                       testID={`add-note-category-${entry.Category}`}
                     >

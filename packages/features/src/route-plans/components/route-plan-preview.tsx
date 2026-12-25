@@ -1,13 +1,14 @@
 import { useRoutesStore, useUnitsStore } from '@resgrid/data';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { RouteStats } from '@resgrid/features/unit-routes/components/route-stats';
+import { StatusLookBadge } from '@resgrid/features/unit-routes/components/status-look-badge';
 import { formatDistance, formatDuration, formatRouteTime } from '@resgrid/features/unit-routes/lib/route-format';
 import { mapBounds, planMapStops, routeColor } from '@resgrid/features/unit-routes/lib/route-map';
 import { sortStops } from '@resgrid/features/unit-routes/lib/route-status';
 import { type RenderRouteMap, RouteMapSlot } from '@resgrid/features/unit-routes/map-slot';
 import { useTranslation } from '@resgrid/i18n';
 import type { RouteStopResultData } from '@resgrid/models';
-import { Divider, HStack, Loading, ScrollView, Text, View, VStack, ZeroState } from '@resgrid/ui';
+import { Divider, HStack, Loading, ScrollView, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
 import { AlertTriangle, Clock, Flag, MapPin, Navigation, Route, Truck } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -31,6 +32,7 @@ export interface RoutePlanPreviewProps {
  * its own store slot, so a preview never replaces the unit's running route. Read only.
  */
 export const RoutePlanPreview: React.FC<RoutePlanPreviewProps> = ({ planId, renderMap, mapHeight = 260, footer, testID = 'route-plan-preview' }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const preview = useRoutesStore((state) => (planId ? state.planPreviewsById[planId] : undefined)) ?? null;
@@ -108,7 +110,7 @@ export const RoutePlanPreview: React.FC<RoutePlanPreviewProps> = ({ planId, rend
             {stop.Address ? (
               <HStack space="xs" className="items-center">
                 <View>
-                  <MapPin size={12} color="#9ca3af" />
+                  <MapPin size={12} color={colors.token('typography-500')} />
                 </View>
                 <Text className="flex-1 text-sm text-typography-600">{stop.Address}</Text>
               </HStack>
@@ -117,7 +119,7 @@ export const RoutePlanPreview: React.FC<RoutePlanPreviewProps> = ({ planId, rend
             {stop.EstimatedDwellMinutes && stop.EstimatedDwellMinutes > 0 ? (
               <HStack space="xs" className="items-center">
                 <View>
-                  <Clock size={12} color="#9ca3af" />
+                  <Clock size={12} color={colors.token('typography-500')} />
                 </View>
                 <Text className="text-xs text-typography-500">{`${t('routes.dwell_time')}: ${t('unit_routes.duration_minutes', { minutes: stop.EstimatedDwellMinutes })}`}</Text>
               </HStack>
@@ -151,16 +153,12 @@ export const RoutePlanPreview: React.FC<RoutePlanPreviewProps> = ({ planId, rend
               <Navigation size={20} color="#3b82f6" />
             </View>
             <Text className="flex-1 text-xl font-bold text-typography-900">{plan.Name}</Text>
-            <View style={StyleSheet.flatten([styles.badge, { backgroundColor: `${status.color}26` }])} testID={`${testID}-status`}>
-              <Text className="text-xs font-semibold" style={{ color: status.color }}>
-                {t(status.labelKey)}
-              </Text>
-            </View>
+            <StatusLookBadge look={status} testID={`${testID}-status`} />
           </HStack>
           {plan.Description ? <Text className="text-sm text-typography-600">{plan.Description}</Text> : null}
           <HStack space="xs" className="items-center">
             <View>
-              <Truck size={14} color={unitName ? '#3b82f6' : '#9ca3af'} />
+              <Truck size={14} color={unitName ? colors.primaryStrong : colors.token('typography-500')} />
             </View>
             <Text className={`text-sm font-medium ${unitName ? 'text-primary-600' : 'text-typography-400'}`}>{unitName || t('routes.unassigned')}</Text>
           </HStack>
@@ -187,7 +185,7 @@ export const RoutePlanPreview: React.FC<RoutePlanPreviewProps> = ({ planId, rend
         <VStack className="rounded-xl bg-background-0 p-4">
           <HStack space="sm" className="mb-2 items-center">
             <View>
-              <Flag size={16} color="#6b7280" />
+              <Flag size={16} color={colors.token('typography-500')} />
             </View>
             <Text className="text-lg font-bold text-typography-900">{`${t('routes.stops')} (${stops.length})`}</Text>
           </HStack>
@@ -203,7 +201,6 @@ export const RoutePlanPreview: React.FC<RoutePlanPreviewProps> = ({ planId, rend
 const styles = StyleSheet.create({
   content: { paddingBottom: 24 },
   header: { borderLeftWidth: 4 },
-  badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   order: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   endpointDot: { width: 10, height: 10, borderRadius: 5 },
 });

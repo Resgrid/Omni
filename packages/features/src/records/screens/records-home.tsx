@@ -3,7 +3,7 @@ import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { selectOwnDrafts, selectReturnedRecords, useRecordDeploymentsStore, useRecordsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { FieldRecordContextInput } from '@resgrid/models';
-import { Button, ButtonText, Fab, Loading, RefreshControl, Text, useFabListPadding, useFormFactor, ZeroState } from '@resgrid/ui';
+import { Button, ButtonText, Fab, Loading, RefreshControl, Text, useFabListPadding, useFormFactor, useThemeColors, ZeroState } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
 import { FileText, Globe, Plus, RadioTower } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo } from 'react';
@@ -32,6 +32,7 @@ export interface RecordsHomeScreenProps {
  * author. Landscape boards and desktop windows show the work lists beside the reference lists.
  */
 export default function RecordsHomeScreen({ context: contextProp }: RecordsHomeScreenProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const router = useRouter();
   const { isPhone, isLandscapeBoard, isDesktop } = useFormFactor();
@@ -58,9 +59,11 @@ export default function RecordsHomeScreen({ context: contextProp }: RecordsHomeS
   const reconciliation = useDepartmentReconciliation(isAdmin && flagStatus === 'enabled');
 
   const { CallId, UnitId, GroupId, CommandRole, ContactId } = context;
+
   const load = useCallback(async () => {
     setContext({ CallId, UnitId, GroupId, CommandRole, ContactId });
     const loaded = await fetchCatalog();
+
     if (loaded && !loaded.Ok) return;
     await sync();
     await settlePendingDrafts();
@@ -79,6 +82,7 @@ export default function RecordsHomeScreen({ context: contextProp }: RecordsHomeS
   const twoColumns = !isPhone && (isLandscapeBoard || isDesktop);
 
   if (flagStatus === 'disabled') return <ZeroState icon={FileText} heading={t('records.unavailable')} testID="records-home-disabled" />;
+
   if (flagStatus === 'unknown') return <Loading text={t('records.loading')} />;
 
   const workLists = (
@@ -120,7 +124,7 @@ export default function RecordsHomeScreen({ context: contextProp }: RecordsHomeS
     <>
       <RecordsSection title={t('records.deployments')} testID="records-section-deployments">
         <RecordsEntryRow
-          icon={<Globe size={18} color="#2563eb" />}
+          icon={<Globe size={18} color={colors.primaryStrong} />}
           title={t('records.deployments')}
           subtitle={t('records.deployments_home_hint')}
           count={openDeploymentCount(deployments)}
@@ -129,7 +133,7 @@ export default function RecordsHomeScreen({ context: contextProp }: RecordsHomeS
         />
         {isAdmin ? (
           <RecordsEntryRow
-            icon={<RadioTower size={18} color="#2563eb" />}
+            icon={<RadioTower size={18} color={colors.primaryStrong} />}
             title={t('records.connectors')}
             subtitle={t('records.connectors_home_hint')}
             count={reconciliation.items.length}
@@ -152,7 +156,7 @@ export default function RecordsHomeScreen({ context: contextProp }: RecordsHomeS
   );
 
   return (
-    <View style={styles.screen} className="bg-background-0" testID="records-home-screen">
+    <View style={styles.screen} className="bg-background-50" testID="records-home-screen">
       <ScrollView refreshControl={<RefreshControl refreshing={isSyncing} onRefresh={() => void load()} />} contentContainerStyle={{ paddingBottom: fabListPadding }}>
         <ContentFrame maxWidth={twoColumns ? 1280 : undefined}>
           <Text className="px-4 pt-3 text-xl font-bold text-typography-900" accessibilityRole="header">
@@ -205,7 +209,7 @@ export default function RecordsHomeScreen({ context: contextProp }: RecordsHomeS
       {canCreate ? (
         <Fab size="lg" placement="bottom right" onPress={() => pushRoutePath(router, recordNew())} accessibilityLabel={t('records.new_record')} testID="records-new-fab">
           <View>
-            <Plus size={24} color="#FFFFFF" />
+            <Plus size={24} color={colors.textInverse} />
           </View>
         </Fab>
       ) : null}

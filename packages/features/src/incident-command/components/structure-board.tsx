@@ -162,6 +162,7 @@ export const StructureBoard: React.FC<StructureBoardProps> = ({
   laneChatAvailable,
   onOpenLaneChat,
 }) => {
+  const colors = useThemeColors();
   const { t } = useTranslation();
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [columnsWidth, setColumnsWidth] = useState(0);
@@ -287,7 +288,7 @@ export const StructureBoard: React.FC<StructureBoardProps> = ({
               <IconPress
                 label={t('incident_command.assign_to_lane', { lane: node.Name })}
                 icon={UserPlus}
-                color="#2563eb"
+                color={colors.primaryStrong}
                 onPress={() => onAssignToLane(node.CommandStructureNodeId)}
                 testID={`lane-assign-${node.CommandStructureNodeId}`}
               />

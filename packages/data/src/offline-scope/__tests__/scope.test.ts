@@ -1,8 +1,9 @@
-import { getActiveCalls, getAllCallPriorities, getAllCallTypes, getCallExtraData } from '@resgrid/api';
+import { getActiveCalls, getAllCallPriorities, getAllCallTypes, getCallExtraData, getFireProtectionBoard } from '@resgrid/api';
 import type { HydrationStep } from '@resgrid/offline';
 import { createOutboxHandlerRegistry } from '@resgrid/offline/testing';
 
 import { createDataTestRuntime, manifest, ok } from '../../__tests__/helpers';
+import { setDataFlagLookup } from '../../core/runtime';
 import { ALL_DATA_OUTBOX_HANDLERS, HYDRATION_MAX_AGE_MS, registerDataHydrationSteps, registerDataOutboxHandlers } from '../register';
 import { resolveDataOfflineScope } from '../scope';
 
@@ -12,6 +13,7 @@ jest.mock('@resgrid/api', () => ({
   getAllCallPriorities: jest.fn(),
   getAllCallTypes: jest.fn(),
   getCallExtraData: jest.fn(),
+  getFireProtectionBoard: jest.fn(),
 }));
 
 describe('per-variant offline scope (plan §8.5)', () => {
@@ -69,9 +71,9 @@ describe('per-variant offline scope (plan §8.5)', () => {
     expect(registry.has('calls.file.upload')).toBe(true);
   });
 
-  it('BigBoard: read-only working set, no write handlers', () => {
+  it('BigBoard: read-only working set; its one write is closing an announcement', () => {
     const scope = resolveDataOfflineScope(manifest('bigboard'));
-    expect(scope.handlers).toEqual([]);
+    expect(scope.handlers).toEqual(['announcements.acknowledge']);
     expect(scope.hydration).toEqual(['data.calls', 'data.units', 'data.personnel', 'data.weather-alerts']);
   });
 
@@ -112,5 +114,24 @@ describe('hydration steps', () => {
     expect(await calls.isCurrent()).toBe(true);
     runtime.clock.advance(HYDRATION_MAX_AGE_MS + 1);
     expect(await calls.isCurrent()).toBe(false);
+  });
+
+  it('does not ask for fire watches once the department is known not to have them', async () => {
+    await createDataTestRuntime({ variant: 'responder' });
+    const steps: HydrationStep[] = [];
+
+    registerDataHydrationSteps({ registerHydrationStep: (step) => (steps.push(step), () => undefined) }, manifest('responder'));
+    const fireWatch = steps.find((step) => step.id === 'data.fire-watch');
+    const context = { reportProgress: () => undefined, isCancelled: () => false };
+
+    jest.mocked(getFireProtectionBoard).mockRejectedValue(new Error('unavailable'));
+    setDataFlagLookup((key) => key === 'Readiness.FireWatch');
+    await fireWatch?.run(context);
+    expect(getFireProtectionBoard).not.toHaveBeenCalled();
+    expect(await fireWatch?.isCurrent()).toBe(true);
+
+    setDataFlagLookup(null);
+    await fireWatch?.run(context);
+    expect(getFireProtectionBoard).toHaveBeenCalledTimes(1);
   });
 });

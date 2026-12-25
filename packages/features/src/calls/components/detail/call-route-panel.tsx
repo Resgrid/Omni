@@ -4,6 +4,7 @@ import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { useRoutesStore, useUnitsStore } from '@resgrid/data';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { routePlansRoutes } from '@resgrid/features/route-plans/routes';
+import { StatusLookBadge } from '@resgrid/features/unit-routes/components/status-look-badge';
 import { instanceStatusLook } from '@resgrid/features/unit-routes/lib/route-status';
 import { useTranslation } from '@resgrid/i18n';
 import type { CallExtraDataResultData, CallResultData, CallRouteInstanceResultData } from '@resgrid/models';
@@ -67,11 +68,7 @@ export const CallRoutePanel: React.FC<CallRoutePanelProps> = ({ call, extraData 
           <Text className="flex-1 font-semibold text-typography-900" numberOfLines={1}>
             {unitName}
           </Text>
-          <View style={StyleSheet.flatten([styles.badge, { backgroundColor: `${look.color}26` }])} testID={`call-route-run-${run.RouteInstanceId}-status`}>
-            <Text size="xs" className="font-semibold" style={{ color: look.color }}>
-              {t(look.labelKey)}
-            </Text>
-          </View>
+          <StatusLookBadge look={look} testID={`call-route-run-${run.RouteInstanceId}-status`} />
         </View>
         <Text size="xs" className="mt-1 text-typography-600">
           {details.join(' · ')}
@@ -132,5 +129,4 @@ const styles = StyleSheet.create({
   run: { paddingVertical: 8, borderBottomWidth: 1 },
   runHeader: { flexDirection: 'row', alignItems: 'center' },
   icon: { marginRight: 6 },
-  badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
 });

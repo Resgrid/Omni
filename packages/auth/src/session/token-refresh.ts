@@ -49,6 +49,10 @@ export const refreshDelayMs = (expiresInSeconds: number): number => {
 export const transientRetryDelayMs = (failures: number): number => Math.min(TRANSIENT_RETRY_BASE_MS * 2 ** Math.max(0, failures - 1), TRANSIENT_RETRY_MAX_MS);
 
 export interface TokenRefreshHandlers {
+  /** Runs one refresh at a time across the tabs that share the stored session (web); absent: run it at once. */
+  exclusively?: (run: () => Promise<boolean>) => Promise<boolean>;
+  /** Takes over tokens another tab stored since; true when they are still good, so nothing is sent. */
+  adoptStoredSession?: () => boolean;
   /** Sends the refresh grant (with the variant's client_id). */
   requestRefresh: (refreshToken: string) => Promise<AuthResponse>;
   getRefreshToken: () => string | null;
@@ -112,6 +116,11 @@ export function createTokenRefreshEngine(handlers: TokenRefreshHandlers): TokenR
   };
 
   const run = async (startedGeneration: number): Promise<boolean> => {
+    // The session can end, or another tab renew it, while this refresh waits for its turn.
+    if (startedGeneration !== generation) return false;
+
+    if (handlers.adoptStoredSession?.()) return true;
+
     const refreshToken = handlers.getRefreshToken();
     if (!refreshToken) {
       authLogger.warn({ message: 'Token refresh skipped: no refresh token available' });
@@ -173,7 +182,10 @@ export function createTokenRefreshEngine(handlers: TokenRefreshHandlers): TokenR
     if (inFlight) {
       return inFlight;
     }
-    const operation = run(generation).catch((error: unknown) => {
+    const startedGeneration = generation;
+    const exclusively = handlers.exclusively ?? ((task: () => Promise<boolean>) => task());
+
+    const operation = exclusively(() => run(startedGeneration)).catch((error: unknown) => {
       authLogger.error({ message: 'Token refresh crashed', context: describeError(error) });
       return false;
     });

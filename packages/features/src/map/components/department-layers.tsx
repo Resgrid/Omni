@@ -1,7 +1,7 @@
 import { GeoJsonMapLayer, OfflineDepartmentLayers, useMapCapabilities } from '@resgrid/maps';
 import React, { useMemo } from 'react';
 
-import { type DepartmentMapLayer, useDepartmentLayers } from '../hooks/use-department-layers';
+import { type DepartmentLayerChoices, type DepartmentMapLayer, useDepartmentLayers } from '../hooks/use-department-layers';
 
 export interface DepartmentLayersProps {
   /** The department layers (`useDepartmentLayers`); only the ones that are on are drawn. */
@@ -14,6 +14,10 @@ export interface DepartmentLayersProps {
   offlineIdPrefix: string;
   /** Name labels under point shapes (vendors, stops). */
   showLabels?: boolean;
+  /** Draw the shapes below this layer (a `MapLayerAnchor`), also when they load after what is above it. */
+  belowLayerID?: string;
+  /** The same for the name labels, which can go above content the shapes go under. */
+  labelsBelowLayerID?: string;
   onFeaturePress?: (layer: DepartmentMapLayer, features: readonly GeoJSON.Feature[]) => void;
 }
 
@@ -23,7 +27,7 @@ export interface DepartmentLayersProps {
  * layers whose GeoJSON is not on the device (§19.2; with no layer list on the device, the on-by-default ones). Every map
  * that shows the department draws its layers through this, so an imported KML/KMZ/GeoJSON layer looks the same on all.
  */
-export const DepartmentLayers: React.FC<DepartmentLayersProps> = ({ layers, enabled, layerIdPrefix, offlineIdPrefix, showLabels = true, onFeaturePress }) => {
+export const DepartmentLayers: React.FC<DepartmentLayersProps> = ({ layers, enabled, layerIdPrefix, offlineIdPrefix, showLabels = true, belowLayerID, labelsBelowLayerID, onFeaturePress }) => {
   const offlineLayerIds = useMemo(() => (layers.length > 0 ? layers.filter((layer) => layer.isOn).map((layer) => layer.id) : null), [layers]);
   const onlineLayerIds = useMemo(() => layers.filter((layer) => layer.isOn && layer.data).map((layer) => layer.id), [layers]);
 
@@ -39,11 +43,13 @@ export const DepartmentLayers: React.FC<DepartmentLayersProps> = ({ layers, enab
             data={layer.data}
             color={layer.color}
             showLabels={showLabels}
+            belowLayerID={belowLayerID}
+            labelsBelowLayerID={labelsBelowLayerID}
             onFeaturePress={onFeaturePress ? (_feature, features) => onFeaturePress(layer, features) : undefined}
           />
         ) : null
       )}
-      <OfflineDepartmentLayers visibleLayerIds={offlineLayerIds} excludeLayerIds={onlineLayerIds} showLabels={showLabels} idPrefix={offlineIdPrefix} />
+      <OfflineDepartmentLayers visibleLayerIds={offlineLayerIds} excludeLayerIds={onlineLayerIds} showLabels={showLabels} idPrefix={offlineIdPrefix} belowLayerID={belowLayerID} labelsBelowLayerID={labelsBelowLayerID} />
     </>
   );
 };
@@ -52,16 +58,17 @@ export interface DepartmentLayersOverlayProps {
   /** Prefix for the style ids this overlay adds to its map (unique per map). */
   idPrefix: string;
   showLabels?: boolean;
+  /** The map's own layer choices (the BigBoard map widget's settings); omit for the member's, from the Map screen. */
+  choices?: DepartmentLayerChoices;
 }
 
 /**
- * The department layers for a map that has no layers sheet of its own (Dispatch console, BigBoard map widget): the
- * layers the department switched on, plus the member's own toggles from the Map screen this session. Rendered inside a
- * `MapView`; reads `maps.layers` from the map provider.
+ * The department layers for a map that has no layers sheet of its own (the BigBoard map widget): the layers the
+ * department switched on, changed by `choices`. Rendered inside a `MapView`; reads `maps.layers` from the map provider.
  */
-export const DepartmentLayersOverlay: React.FC<DepartmentLayersOverlayProps> = ({ idPrefix, showLabels = true }) => {
+export const DepartmentLayersOverlay: React.FC<DepartmentLayersOverlayProps> = ({ idPrefix, showLabels = true, choices }) => {
   const { layers: enabled } = useMapCapabilities();
-  const { layers } = useDepartmentLayers(enabled);
+  const { layers } = useDepartmentLayers(enabled, choices);
 
   return <DepartmentLayers layers={layers} enabled={enabled} layerIdPrefix={`${idPrefix}-layer`} offlineIdPrefix={`${idPrefix}-offline-layers`} showLabels={showLabels} />;
 };

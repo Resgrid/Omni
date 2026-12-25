@@ -1,4 +1,4 @@
-import { isV4Failure, isV4NotFound, type V4Envelope, V4FailureError } from '@resgrid/api';
+import { isProtectedRead, isV4Failure, isV4NotFound, markProtectedRead, type V4Envelope, V4FailureError } from '@resgrid/api';
 
 /** Any Core v4 result: `Data` plus the string `Status` (`not_found` arrives with HTTP 200). */
 export interface Enveloped<T> {
@@ -15,7 +15,12 @@ export function unwrapList<T>(result: Enveloped<T[]> | null | undefined): T[] {
   if (!result) return [];
   if (isV4Failure(result)) fail(result);
   if (isV4NotFound(result)) return [];
-  return Array.isArray(result.Data) ? result.Data : [];
+  const rows = Array.isArray(result.Data) ? result.Data : [];
+
+  // What the grant revealed stays marked once it leaves its envelope (`protected-rows`).
+  if (isProtectedRead(result)) markProtectedRead(rows).forEach(markProtectedRead);
+
+  return rows;
 }
 
 /** `Data` as a single item: `not_found` / missing → `null`; a `failure` envelope throws `V4FailureError`. */
@@ -23,7 +28,9 @@ export function unwrapItem<T>(result: Enveloped<T> | null | undefined): T | null
   if (!result) return null;
   if (isV4Failure(result)) fail(result);
   if (isV4NotFound(result)) return null;
-  return result.Data ?? null;
+  const item = result.Data ?? null;
+
+  return isProtectedRead(result) ? markProtectedRead(item) : item;
 }
 
 /**

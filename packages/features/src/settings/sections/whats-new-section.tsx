@@ -11,6 +11,7 @@ import { AppState, Image, Linking, Platform } from 'react-native';
 
 import { SettingsRow } from '../components/settings-row';
 
+/** The languages release notes are written in. Without Dutch: a server from before Dutch refuses the request. */
 const SUPPORTED_LOCALES = ['en', 'ar', 'de', 'el', 'es', 'fr', 'it', 'pl', 'sv', 'uk'];
 
 function resolveLocale(language: string | undefined): string {

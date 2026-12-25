@@ -3,7 +3,7 @@ import { OptionSheet } from '@resgrid/features/auth-ui/components/option-sheet';
 import { useTranslation } from '@resgrid/i18n';
 import type { CallProtocolChecklistResultData, ProtocolStepResultData, ProtocolStepStateValue } from '@resgrid/models';
 import { ProtocolStepState } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, HStack, Pressable, Spinner, Text, useThemeColors, useToast, VStack, ZeroState } from '@resgrid/ui';
+import { Button, ButtonSpinner, ButtonText, CHIP_HIT_SLOP, HStack, Pressable, Spinner, Text, useThemeColors, useToast, VStack, ZeroState } from '@resgrid/ui';
 import { Ban, Check, ListChecks, Plus, SkipForward } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -59,6 +59,7 @@ const StepRow: React.FC<{ step: ProtocolStepResultData; index: number; enabled: 
                 accessibilityState={{ selected: active }}
                 accessibilityLabel={`${t(action.labelKey)}: ${step.Text ?? ''}`}
                 testID={`${testID}-set-${action.state}`}
+                hitSlop={CHIP_HIT_SLOP}
                 className={`flex-row items-center rounded-md border px-2 py-1 ${active ? 'border-primary-500 bg-primary-50' : 'border-outline-200'}`}
               >
                 <View>
@@ -185,7 +186,7 @@ export const CallProtocolSteps: React.FC<CallProtocolStepsProps> = ({ callId, ca
               ))}
               {enabled ? (
                 <Button variant="outline" className="mt-3" onPress={() => void complete(checklist)} isDisabled={busy !== null} testID={`call-checklist-${checklist.CallProtocolId}-complete`}>
-                  {busy === checklist.CallProtocolId ? <ButtonSpinner color={colors.primary} /> : <ButtonText>{t('protocols.steps.complete')}</ButtonText>}
+                  {busy === checklist.CallProtocolId ? <ButtonSpinner /> : <ButtonText>{t('protocols.steps.complete')}</ButtonText>}
                 </Button>
               ) : null}
             </View>
@@ -195,7 +196,7 @@ export const CallProtocolSteps: React.FC<CallProtocolStepsProps> = ({ callId, ca
       {canEdit && startable.length > 0 ? (
         <Button variant="outline" onPress={() => setPickerOpen(true)} isDisabled={busy !== null} testID="call-protocol-steps-start">
           {busy === 'start' ? (
-            <ButtonSpinner color={colors.primary} />
+            <ButtonSpinner />
           ) : (
             <>
               <View>

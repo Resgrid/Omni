@@ -1,20 +1,24 @@
-import { isApiError, V4FailureError } from '@resgrid/api';
+import { isActionRefusal, isApiError, isDepartmentLocked, V4FailureError } from '@resgrid/api';
 import { defaultClassify, type EnqueueInput, type OutboxErrorClass, type OutboxHandler } from '@resgrid/offline';
 
 import { getDataOutbox } from './runtime';
 
 /**
  * Outbox classification for `@resgrid/api` errors (plan §8.3): no answer → `network` (wait, do not spend
- * attempts); 401 / no session → `auth`; 408 / 429 / 5xx → `retry`; any other 4xx or a v4 `failure`
- * envelope → `permanent` (dead-letter: shown in Pending sync, never replayed silently).
+ * attempts), and so does a department lock (423): it ends by itself; no answer in time → `timeout` (the same, but only this
+ * write waits); 401 / no session → `auth`, unless Core refused the
+ * action itself (`isActionRefusal`), which no refresh changes and which would hold back everything queued after it;
+ * 408 / 429 / 5xx → `retry`; any other 4xx or a v4 `failure` envelope → `permanent` (dead-letter: shown in Pending
+ * sync, never replayed silently).
  */
 export function classifyDataWriteError(error: unknown): OutboxErrorClass {
   if (error instanceof V4FailureError) return 'permanent';
 
   if (isApiError(error)) {
     switch (error.kind) {
-      case 'network':
       case 'timeout':
+        return 'timeout';
+      case 'network':
       case 'canceled':
         return 'network';
       case 'no_session':
@@ -22,7 +26,9 @@ export function classifyDataWriteError(error: unknown): OutboxErrorClass {
       case 'http': {
         const status = error.status ?? 0;
 
-        if (status === 401) return 'auth';
+        if (status === 401) return isActionRefusal(error) ? 'permanent' : 'auth';
+
+        if (isDepartmentLocked(error)) return 'network';
 
         if (status === 408 || status === 429) return 'retry';
 

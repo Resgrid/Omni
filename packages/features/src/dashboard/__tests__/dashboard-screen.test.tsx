@@ -4,6 +4,7 @@ import { emitRealtimeEvent } from '@resgrid/realtime';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import React from 'react';
+import { Dimensions } from 'react-native';
 
 import { useDashboardStore } from '../hooks/use-dashboard-store';
 import { useDashboardViewStore } from '../hooks/use-dashboard-view-store';
@@ -51,6 +52,15 @@ describe('DashboardScreen', () => {
     await fireEvent.press(screen.getByTestId('time-widget-remove-button'));
     expect(useDashboardStore.getState().widgets).toEqual([]);
     expect(screen.getByTestId('dashboard-empty')).toBeTruthy();
+  });
+
+  it('leaves the grid info out on a phone, where it would cut the title off', async () => {
+    const dimensions = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 393, height: 852, scale: 3, fontScale: 1 });
+    useDashboardViewStore.setState({ isEditMode: true });
+    await render(<DashboardScreen />);
+    expect(screen.getByTestId('dashboard-edit-button')).toBeTruthy();
+    expect(screen.queryByTestId('dashboard-grid-info')).toBeNull();
+    dimensions.mockRestore();
   });
 
   it('opens Configure from the toolbar (or the caller’s handler) and can hide the toolbar', async () => {

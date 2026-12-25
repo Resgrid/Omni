@@ -65,6 +65,39 @@ describe('weather alerts store (Dispatch baseline)', () => {
     expect(getActiveWeatherAlerts).toHaveBeenCalled();
   });
 
+  it('reads past the API cache on refresh (pull to refresh, realtime), and uses it otherwise', async () => {
+    jest.mocked(getActiveWeatherAlerts).mockRejectedValue(networkError());
+    await useWeatherAlertsStore.getState().fetchActiveAlerts();
+    expect(getActiveWeatherAlerts).toHaveBeenLastCalledWith(expect.anything(), { forceRefresh: false });
+    await useWeatherAlertsStore.getState().fetchActiveAlerts({ bypassCache: true });
+    expect(getActiveWeatherAlerts).toHaveBeenLastCalledWith(expect.anything(), { forceRefresh: true });
+  });
+
+  it('keeps the details of the active alerts and only the last few others, stored ones included', async () => {
+    const store = useWeatherAlertsStore.getState();
+    const details = () => Object.keys(useWeatherAlertsStore.getState().alertDetailsById);
+
+    for (let index = 0; index < 15; index += 1) {
+      // SAFETY: a GetWeatherAlert envelope.
+      jest.mocked(getWeatherAlert).mockResolvedValueOnce(ok(alert(`w-${index}`, 1, '2026-10-31T10:00:00Z')) as never);
+      await store.handleAlertReceived(`w-${index}`);
+    }
+
+    // All of them are active: none is dropped.
+    expect(details()).toHaveLength(15);
+
+    for (let index = 1; index < 15; index += 1) store.handleAlertExpired(`w-${index}`);
+    // The active one and ten others.
+    expect(details()).toHaveLength(11);
+    expect(details()).toContain('w-0');
+
+    // SAFETY: a GetActiveAlerts envelope.
+    jest.mocked(getActiveWeatherAlerts).mockResolvedValue(ok([]) as never);
+    await store.fetchActiveAlerts({ bypassCache: true });
+    expect(details()).toHaveLength(10);
+    expect(persisted(runtime.kv, 'omni-weather-alerts-storage')?.state.alertDetailsById).toEqual(useWeatherAlertsStore.getState().alertDetailsById);
+  });
+
   it('refuses the admin slice locally without weatherAlerts.admin, and allows it on Dispatch', async () => {
     expect(await useWeatherAlertsStore.getState().saveZone({ Name: 'Z' } as never)).toBe(false);
     expect(useWeatherAlertsStore.getState().adminError?.code).toBe('forbidden');

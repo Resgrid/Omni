@@ -1,5 +1,6 @@
 import { replaceRoutePath } from '@resgrid/core/navigation/route-paths';
 import { type TimeOffActionOutcome, type TimeOffRefusalCode, useTimeOffStore } from '@resgrid/data';
+import { goBackOr, useUnsavedChanges } from '@resgrid/features/auth-ui';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { type TimeOffPreviewResultData, TimeOffRefusal, type TimeOffRequestInput, type TimeOffTypeResultData } from '@resgrid/models';
@@ -167,6 +168,8 @@ function RequestTimeOffContent() {
   const previewRefused = preview !== null && preview.Refusal !== TimeOffRefusal.None;
   const canSubmit = input !== null && !reasonMissing && !busy && !previewRefused;
 
+  const unsaved = useUnsavedChanges(!sent && (hasReason || fromTime !== '' || toTime !== '' || start !== today || end !== today));
+
   const submit = async () => {
     if (!input || !canSubmit) return;
     setBusy(true);
@@ -190,13 +193,13 @@ function RequestTimeOffContent() {
 
   const done = () => {
     if (sent) replaceRoutePath(router, timeOffRoutes.detail(sent.requestId));
-    else router.back();
+    else goBackOr(timeOffRoutes.list());
   };
 
   if (types.length === 0) {
     return (
       <View style={styles.fill} className="bg-background-0" testID="request-time-off-screen">
-        <ScreenHeader title={t('time_off.request')} onBack={() => router.back()} testID="request-time-off-header" />
+        <ScreenHeader title={t('time_off.request')} onBack={() => goBackOr(timeOffRoutes.list())} testID="request-time-off-header" />
         {typesLoading ? (
           <Loading testID="request-time-off-loading" />
         ) : (
@@ -214,7 +217,8 @@ function RequestTimeOffContent() {
 
   return (
     <View style={styles.fill} className="bg-background-0" testID="request-time-off-screen">
-      <ScreenHeader title={t('time_off.request')} onBack={() => router.back()} testID="request-time-off-header" />
+      {unsaved.dialog}
+      <ScreenHeader title={t('time_off.request')} onBack={() => goBackOr(timeOffRoutes.list())} testID="request-time-off-header" />
       <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {sent ? (
           <SentStep requestId={sent.requestId} required={sent.required} onDone={done} />

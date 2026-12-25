@@ -18,6 +18,7 @@ import {
   type WriteResult,
 } from '@resgrid/data';
 import { useDepartmentConfigStore } from '@resgrid/features/department-config';
+import { NoteResultData } from '@resgrid/models';
 import { emitRealtimeEvent } from '@resgrid/realtime';
 import { useToastStore } from '@resgrid/ui';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
@@ -27,6 +28,7 @@ import { Dimensions } from 'react-native';
 
 import { activateVariant, hidden, makeCall, setRights } from '../../calls/__tests__/test-utils';
 import { ActivityPanel } from '../components/activity-panel';
+import { NotesPanel } from '../components/notes-panel';
 import { useConsoleStore } from '../hooks/use-console-store';
 import { useDashboardViewStore } from '../hooks/use-dashboard-view-store';
 import DispatchConsoleScreen from '../screens/dispatch-console';
@@ -36,6 +38,8 @@ jest.mock('@resgrid/maps', () => {
   const mockReact = require('react');
 
   return {
+    ...jest.requireActual('@resgrid/maps/lib/pin-ids'),
+    ...jest.requireActual('@resgrid/maps/lib/poi'),
     MapView: ({ children, testID }: { children?: unknown; testID?: string }) => mockReact.createElement(View, { testID }, children),
     Camera: () => null,
     MapPins: ({ pins }: { pins: unknown[] }) => mockReact.createElement(View, { testID: `map-pins-${pins.length}` }),
@@ -232,6 +236,21 @@ describe('DispatchConsoleScreen layout', () => {
       expect(className).toMatch(/\bgrow\b/);
       expect(className).not.toMatch(/\bflex-1\b/);
     }
+  });
+
+  it('gives a call’s nature and dispatched resources the card’s full width, under its corner buttons', async () => {
+    useCallsStore.setState({ calls: [makeCall('9', { Name: 'Kitchen fire', Nature: 'Smoke from the stove' })] });
+    await setWindow(390, 844);
+    await renderConsole();
+    const top = within(screen.getByTestId('console-call-9-top'));
+
+    // Only the lines beside the buttons leave room for them.
+    expect(top.getByText('Kitchen fire')).toBeTruthy();
+    expect(top.queryByText('Smoke from the stove')).toBeNull();
+    expect(top.queryByTestId('console-call-9-ticker')).toBeNull();
+    expect(screen.getByText('Smoke from the stove')).toBeTruthy();
+    expect(screen.getByTestId('console-call-9')).not.toHaveStyle({ paddingRight: 84 });
+    expect(screen.getByTestId('console-call-9')).toHaveStyle({ padding: 8 });
   });
 
   it('flags a unit taking a patient somewhere other than its call’s destination in the units panel and the single list', async () => {
@@ -577,6 +596,10 @@ describe('DispatchConsoleScreen realtime, PTT and map', () => {
     await act(() => emitRealtimeEvent('unitStatusUpdated', '1'));
     expect(mocks.fetchUnitInfos).toHaveBeenCalledWith({ bypassCache: true });
     expect(useConsoleStore.getState().activityLog[0]).toMatchObject({ type: 'unit', description: 'dispatch.unit_status_updated' });
+    // Crew changes read the units again too: their rows show the roles.
+    mocks.fetchUnitInfos.mockClear();
+    await act(() => emitRealtimeEvent('unitActiveRolesUpdated', '1'));
+    expect(mocks.fetchUnitInfos).toHaveBeenCalledWith({ bypassCache: true });
     await act(() => emitRealtimeEvent('callAdded', '11'));
     expect(mocks.fetchCalls).toHaveBeenCalledWith({ bypassCache: true });
     expect(mocks.refreshQueuedCallLists).toHaveBeenCalled();
@@ -745,5 +768,26 @@ describe('DispatchConsoleScreen unit status timers', () => {
 
     await act(() => useUnitsStore.setState({ unitInfos: [timed('1', 400), timed('2', 600), timed('3', 150)] }));
     expect(timerLines()).toEqual([expect.objectContaining({ type: 'unit', action: 'dispatch_console.unit_timer_alert', description: 'E1 · unitAlerts.inStatusFor:Responding,6m', metadata: { unitId: '1' } })]);
+  });
+});
+
+describe('NotesPanel', () => {
+  it('offers delete only on the notes the member may delete, and removes a note after confirming', async () => {
+    const deleteNote = jest.fn(async (_noteId: string) => true);
+    useNotesStore.setState({
+      notes: [
+        Object.assign(new NoteResultData(), { NoteId: 'n1', Title: 'Hydrant out', CanDelete: true }),
+        Object.assign(new NoteResultData(), { NoteId: 'n2', Title: 'Gate code', CanDelete: false }),
+        Object.assign(new NoteResultData(), { NoteId: 'n3', Title: 'Older server' }),
+      ],
+      deleteNote,
+    });
+    await render(<NotesPanel callId={null} />);
+    expect(screen.queryByTestId('note-delete-n2')).toBeNull();
+    expect(screen.queryByTestId('note-delete-n3')).toBeNull();
+    await fireEvent.press(screen.getByTestId('note-delete-n1'));
+    expect(deleteNote).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('note-delete-confirm-confirm', hidden));
+    expect(deleteNote).toHaveBeenCalledWith('n1');
   });
 });

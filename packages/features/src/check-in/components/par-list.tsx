@@ -1,6 +1,6 @@
 import { useTranslation } from '@resgrid/i18n';
 import type { CallPersonnelCheckInStatusResultData } from '@resgrid/models';
-import { Button, ButtonText, Text } from '@resgrid/ui';
+import { Button, ButtonText, readableOnSurface, Text, useResolvedColorScheme } from '@resgrid/ui';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -15,6 +15,7 @@ export interface ParListProps {
 /** Personnel accountability on the call (PAR): overdue, needs a check-in, or ok (Dispatch/IC). */
 export const ParList: React.FC<ParListProps> = ({ rows, onCheckIn }) => {
   const { t } = useTranslation();
+  const scheme = useResolvedColorScheme();
   if (rows.length === 0) return null;
   return (
     <View testID="check-in-par-list">
@@ -31,7 +32,7 @@ export const ParList: React.FC<ParListProps> = ({ rows, onCheckIn }) => {
               <Text size="sm" className="font-medium text-typography-900">
                 {row.FullName}
               </Text>
-              <Text size="xs" style={{ color: PAR_STATE_COLORS[state] }}>
+              <Text size="xs" style={{ color: readableOnSurface(PAR_STATE_COLORS[state], scheme) }}>
                 {row.NeedsCheckIn && row.MinutesRemaining > 0 ? `${label} · ${t('check_in.par.minutes_remaining', { count: row.MinutesRemaining })}` : label}
               </Text>
             </View>

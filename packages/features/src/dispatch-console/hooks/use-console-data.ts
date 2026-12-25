@@ -10,7 +10,7 @@ import type { ActivityLogEntry } from '../lib/console-types';
 import { useConsoleStore } from './use-console-store';
 
 export const CONSOLE_PERSONNEL_EVENTS: readonly RealtimeEventName[] = ['personnelStatusUpdated', 'personnelStaffingUpdated', 'eventingHubJoined'];
-export const CONSOLE_UNIT_EVENTS: readonly RealtimeEventName[] = ['unitStatusUpdated', 'eventingHubJoined'];
+export const CONSOLE_UNIT_EVENTS: readonly RealtimeEventName[] = ['unitStatusUpdated', 'unitActiveRolesUpdated', 'eventingHubJoined'];
 
 const EVENT_KEYS: Partial<Record<RealtimeEventName, { key: string; type: ActivityLogEntry['type'] }>> = {
   personnelStatusUpdated: { key: 'dispatch.personnel_status_updated', type: 'personnel' },

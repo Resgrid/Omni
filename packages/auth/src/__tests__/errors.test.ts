@@ -103,9 +103,9 @@ describe('describeLoginFailure', () => {
     expect(describeLoginFailure(t, { code: 'account_locked_out' }, 'x').title).toBe('login.errors.account_locked.title');
   });
 
-  it('has a translation for every code in all ten languages (common namespace)', () => {
+  it('has a translation for every code in all eleven languages (common namespace)', () => {
     const dir = join(__dirname, '..', '..', '..', 'i18n', 'src', 'translations', 'common');
-    for (const language of ['ar', 'de', 'el', 'en', 'es', 'fr', 'it', 'pl', 'sv', 'uk']) {
+    for (const language of ['ar', 'de', 'el', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'uk']) {
       const tree = JSON.parse(readFileSync(join(dir, `${language}.json`), 'utf8')) as { login: { errors: Record<string, { title?: string; message?: string }> } };
       for (const key of [...ALL_CODES, 'account_locked']) {
         expect([language, key, typeof tree.login.errors[key]?.title, typeof tree.login.errors[key]?.message]).toEqual([language, key, 'string', 'string']);

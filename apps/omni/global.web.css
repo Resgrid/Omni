@@ -39,3 +39,18 @@
   outline-offset: 2px;
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
+
+/* Reduced motion, the web half: Reanimated and useReduceMotion() read the system setting themselves, but Tailwind's
+   animate-* classes and the keyframes named in inline styles keep running. A loop stops on its resting frame. The spinner
+   keeps turning, slowly: a still one would read as a hung page. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse,
+  .animate-ping,
+  .animate-bounce {
+    animation: none !important;
+  }
+
+  .animate-spin {
+    animation-duration: 3s !important;
+  }
+}
