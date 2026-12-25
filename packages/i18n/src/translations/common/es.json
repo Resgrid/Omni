@@ -638,6 +638,7 @@
       "nearest": "Más cercano #{{rank}}",
       "no_crew": "Sin dotación asignada",
       "no_location": "Sin ubicación",
+      "not_paged": "Sin aviso",
       "on_unit": "En {{unit}}",
       "ranked_from_location": "Ordenados por tiempo de respuesta a la ubicación de la llamada.",
       "run_card_pick": "Plan de respuesta",
@@ -4685,6 +4686,7 @@
     "move_up_line": "{{station}}: {{available}} de {{minimum}} tras el despacho — se sugiere {{resource}}",
     "move_up_no_donor": "no se encontró origen",
     "move_ups_section": "Reubicaciones de cobertura",
+    "not_paged": "Externo, no recibe aviso: solicítelo a su organización",
     "notes_section": "Cómo se decidió",
     "personnel_section": "Personal recomendado ({{count}})",
     "reason": {
@@ -4701,6 +4703,7 @@
     "shortfall_line": "{{name}}: {{filled}} de {{required}} — {{reason}}",
     "shortfall": {
       "all_in_rest_period": "todos en periodo de descanso",
+      "external_not_paged": "externo, no recibe aviso: solicítelo a su organización",
       "locations_stale": "ubicaciones demasiado antiguas",
       "no_candidates": "nada disponible",
       "no_location_data": "sin datos de ubicación",

@@ -564,6 +564,7 @@ common,calls.dispatch_board.map_units,Available units,Beschikbare eenheden,machi
 common,calls.dispatch_board.nearest,Nearest #{{rank}},Dichtstbij #{{rank}},machine
 common,calls.dispatch_board.no_crew,No crew assigned,Geen bemanning toegewezen,machine
 common,calls.dispatch_board.no_location,No location,Geen locatie,machine
+common,calls.dispatch_board.not_paged,Not paged,Niet gealarmeerd,machine
 common,calls.dispatch_board.on_unit,On {{unit}},Op {{unit}},machine
 common,calls.dispatch_board.ranked_from_location,Ranked by response time to the call location.,Gerangschikt op opkomsttijd tot de interventielocatie.,machine
 common,calls.dispatch_board.run_card_pick,Run card,Inzetvoorstel,machine
@@ -4164,6 +4165,7 @@ common,run_cards.mode.station_based,Station based,Op basis van post,machine
 common,run_cards.move_up_line,{{station}}: {{available}} of {{minimum}} after dispatch — suggest {{resource}},{{station}}: {{available}} van {{minimum}} na alarmering — voorstel: {{resource}},machine
 common,run_cards.move_up_no_donor,no donor found,geen donor gevonden,machine
 common,run_cards.move_ups_section,Coverage move-ups,Herverdeling voor dekking,machine
+common,run_cards.not_paged,"External, not paged: request from their organization","Extern, wordt niet gealarmeerd: vraag aan bij hun organisatie",machine
 common,run_cards.notes_section,How this was decided,Hoe dit is beslist,machine
 common,run_cards.personnel_section,Recommended personnel ({{count}}),Aanbevolen personeel ({{count}}),machine
 common,run_cards.reason.cascade_station,Nearest station,Dichtstbijzijnde post,machine
@@ -4177,6 +4179,7 @@ common,run_cards.reason.substitute_package,Substitute package,Vervangpakket,mach
 common,run_cards.reason.unknown,Selected,Geselecteerd,machine
 common,run_cards.shortfall_line,{{name}}: {{filled}} of {{required}} — {{reason}},{{name}}: {{filled}} van {{required}} — {{reason}},machine
 common,run_cards.shortfall.all_in_rest_period,all in rest period,allemaal in rustperiode,machine
+common,run_cards.shortfall.external_not_paged,"external, not paged: request from their organization","extern, wordt niet gealarmeerd: vraag aan bij hun organisatie",machine
 common,run_cards.shortfall.locations_stale,locations too old,locaties te oud,machine
 common,run_cards.shortfall.no_candidates,nothing available,niets beschikbaar,machine
 common,run_cards.shortfall.no_location_data,no location data,geen locatiegegevens,machine
@@ -4343,9 +4346,9 @@ common,home.active_call.no_active_call,No active call selected,Geen actieve inte
 common,home.active_call.view_details,View Call Details,Interventiedetails bekijken,machine
 common,home.status.no_options_available,No status options available,Geen statusopties beschikbaar,machine
 common,home.summary.active_calls,Active Calls,Actieve interventies,machine
-common,home.summary.active_severe_weather_alerts,Weather Alerts,Weerwaarschuwingen,machine
+common,home.summary.active_severe_weather_alerts,Weather Alerts,Weeralerts,machine
 common,home.summary.calls_im_on,Calls I'm On,Mijn interventies,machine
-common,home.summary.pending_missed_checkins,Check-Ins,Veiligheidsmeldingen,machine
+common,home.summary.pending_missed_checkins,Check-Ins,Veiligheid,machine
 common,home.tabs.call,Call,Interventie,machine
 common,home.tabs.staffing,Staffing,Beschikbaarheid,machine
 common,home.tabs.status,Status,Status,machine

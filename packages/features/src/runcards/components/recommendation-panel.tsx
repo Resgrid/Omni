@@ -260,6 +260,11 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
                         {showConditions && conditions ? <UnitResponseCodePicker unit={unit} conditions={conditions} testID={`${testID}-unit-${unit.UnitId}`} /> : null}
                         <Text className="text-xs text-typography-500">{t(selectionReasonKey(unit.SelectionReason))}</Text>
                         {unit.LocationIsStale ? <Text className="text-xs text-warning-700">{t('run_cards.stale_location')}</Text> : null}
+                        {unit.NotPaged ? (
+                          <Text className="text-xs text-warning-700" testID={`${testID}-unit-${unit.UnitId}-not-paged`}>
+                            {t('run_cards.not_paged')}
+                          </Text>
+                        ) : null}
                       </VStack>
                     </HStack>
                   </View>
@@ -291,6 +296,11 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
                         {showConditions ? <ResponseCodeChip code={person.ResponseCode} name={person.ResponseCodeName} color={person.ResponseCodeColor} testID={`${testID}-person-${person.UserId}-code`} /> : null}
                         <Text className="text-xs text-typography-500">{t(selectionReasonKey(person.SelectionReason))}</Text>
                         {person.LocationIsStale ? <Text className="text-xs text-warning-700">{t('run_cards.stale_location')}</Text> : null}
+                        {person.NotPaged ? (
+                          <Text className="text-xs text-warning-700" testID={`${testID}-person-${person.UserId}-not-paged`}>
+                            {t('run_cards.not_paged')}
+                          </Text>
+                        ) : null}
                       </VStack>
                     </HStack>
                   </View>

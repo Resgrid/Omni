@@ -638,6 +638,7 @@
       "nearest": "Найближчий №{{rank}}",
       "no_crew": "Екіпаж не призначено",
       "no_location": "Немає розташування",
+      "not_paged": "Без сповіщення",
       "on_unit": "На {{unit}}",
       "ranked_from_location": "Упорядковано за часом прибуття до місця виклику.",
       "run_card_pick": "План реагування",
@@ -4685,6 +4686,7 @@
     "move_up_line": "{{station}}: {{available}} з {{minimum}} після висилання — пропозиція {{resource}}",
     "move_up_no_donor": "джерела не знайдено",
     "move_ups_section": "Переміщення для покриття",
+    "not_paged": "Зовнішній, не сповіщається: запитайте в його організації",
     "notes_section": "Як це було вирішено",
     "personnel_section": "Рекомендований персонал ({{count}})",
     "reason": {
@@ -4701,6 +4703,7 @@
     "shortfall_line": "{{name}}: {{filled}} з {{required}} — {{reason}}",
     "shortfall": {
       "all_in_rest_period": "усі на відпочинку",
+      "external_not_paged": "зовнішній, не сповіщається: запитайте в його організації",
       "locations_stale": "місцезнаходження занадто старі",
       "no_candidates": "немає доступних",
       "no_location_data": "немає даних про місцезнаходження",

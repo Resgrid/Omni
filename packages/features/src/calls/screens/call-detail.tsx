@@ -25,6 +25,7 @@ import {
   useRouteTab,
   useThemeColors,
   useToast,
+  VStack,
   ZeroState,
 } from '@resgrid/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -295,11 +296,11 @@ function ServerCallDetail({ callId, mapSlot, menuItems, onMenuAction, onClosed, 
         ) : null}
         {/* A call an external intake created (Core M0323): which channel it came through. */}
         {callIntakeSource(call) ? (
-          <View style={styles.source}>
+          <VStack space="xs" style={styles.source}>
             <IntakeSourceBadge call={call} testID="call-detail-intake-source" />
             {/* Core M0326: why the call is flagged (likely not an incident, repeat sender, dismissed as spam). */}
             <IntakeScreeningBadge call={call} testID="call-detail-intake-screening" />
-          </View>
+          </VStack>
         ) : null}
         {nature === null ? (
           <Text className="mt-2 italic text-typography-500">{protectedLabel}</Text>
@@ -438,7 +439,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: 12, padding: 12, marginBottom: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center' },
   priority: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2, marginTop: 6 },
-  source: { marginTop: 6, gap: 4 },
+  source: { marginTop: 6 },
   // A floor in case a document reports no height: the text is never hidden in a 1 pt box.
   nature: { minHeight: 48, marginTop: 8 },
   map: { height: 200, borderRadius: 12, overflow: 'hidden', marginBottom: 12 },

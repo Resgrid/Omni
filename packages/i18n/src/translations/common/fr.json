@@ -638,6 +638,7 @@
       "nearest": "Plus proche n°{{rank}}",
       "no_crew": "Aucun équipage affecté",
       "no_location": "Aucune position",
+      "not_paged": "Non alerté",
       "on_unit": "Sur {{unit}}",
       "ranked_from_location": "Classés par temps d'intervention jusqu'au lieu de l'appel.",
       "run_card_pick": "Plan de réponse",
@@ -4685,6 +4686,7 @@
     "move_up_line": "{{station}} : {{available}} sur {{minimum}} après envoi — suggestion {{resource}}",
     "move_up_no_donor": "aucune source trouvée",
     "move_ups_section": "Redéploiements de couverture",
+    "not_paged": "Externe, non alerté : à demander à son organisation",
     "notes_section": "Comment cela a été décidé",
     "personnel_section": "Personnel recommandé ({{count}})",
     "reason": {
@@ -4701,6 +4703,7 @@
     "shortfall_line": "{{name}} : {{filled}} sur {{required}} — {{reason}}",
     "shortfall": {
       "all_in_rest_period": "tous en période de repos",
+      "external_not_paged": "externe, non alerté : à demander à son organisation",
       "locations_stale": "positions trop anciennes",
       "no_candidates": "rien de disponible",
       "no_location_data": "aucune donnée de position",

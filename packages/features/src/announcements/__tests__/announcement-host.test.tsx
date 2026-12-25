@@ -98,7 +98,7 @@ describe('AnnouncementHost', () => {
     expect(close).toHaveBeenCalledTimes(2);
   });
 
-  it.each(['/call/1234', '/call/1234/edit', '/call/new', '/approve-sign-in'])('never covers %s, and comes back after it', async (urgent) => {
+  it.each(['/call/1234', '/call/1234/edit', '/call/new', '/navigate', '/approve-sign-in'])('never covers %s, and comes back after it', async (urgent) => {
     jest.mocked(usePathname).mockReturnValue(urgent);
     await show(parseVariantManifest(responder), item('1'));
     expect(screen.queryByTestId('announcement-screen')).toBeNull();

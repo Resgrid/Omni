@@ -638,6 +638,7 @@
       "nearest": "Nächste #{{rank}}",
       "no_crew": "Keine Besatzung zugewiesen",
       "no_location": "Kein Standort",
+      "not_paged": "Nicht alarmiert",
       "on_unit": "Auf {{unit}}",
       "ranked_from_location": "Nach Ausrückzeit zum Einsatzort sortiert.",
       "run_card_pick": "Alarmierungsplan",
@@ -4685,6 +4686,7 @@
     "move_up_line": "{{station}}: {{available}} von {{minimum}} nach der Alarmierung — Vorschlag {{resource}}",
     "move_up_no_donor": "keine Quelle gefunden",
     "move_ups_section": "Nachrücken zur Abdeckung",
+    "not_paged": "Extern, wird nicht alarmiert: bei der Organisation anfordern",
     "notes_section": "Wie das entschieden wurde",
     "personnel_section": "Empfohlenes Personal ({{count}})",
     "reason": {
@@ -4701,6 +4703,7 @@
     "shortfall_line": "{{name}}: {{filled}} von {{required}} — {{reason}}",
     "shortfall": {
       "all_in_rest_period": "alle in Ruhezeit",
+      "external_not_paged": "extern, wird nicht alarmiert: bei der Organisation anfordern",
       "locations_stale": "Standorte zu alt",
       "no_candidates": "nichts verfügbar",
       "no_location_data": "keine Standortdaten",

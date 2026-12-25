@@ -638,6 +638,7 @@
       "nearest": "Närmast #{{rank}}",
       "no_crew": "Ingen besättning tilldelad",
       "no_location": "Ingen position",
+      "not_paged": "Larmas inte",
       "on_unit": "På {{unit}}",
       "ranked_from_location": "Sorterade efter insatstid till samtalets plats.",
       "run_card_pick": "Insatsplan",
@@ -4685,6 +4686,7 @@
     "move_up_line": "{{station}}: {{available}} av {{minimum}} efter larm — förslag {{resource}}",
     "move_up_no_donor": "ingen källa hittad",
     "move_ups_section": "Omflyttningar för täckning",
+    "not_paged": "Extern, larmas inte: begär från dess organisation",
     "notes_section": "Så här beslutades det",
     "personnel_section": "Rekommenderad personal ({{count}})",
     "reason": {
@@ -4701,6 +4703,7 @@
     "shortfall_line": "{{name}}: {{filled}} av {{required}} — {{reason}}",
     "shortfall": {
       "all_in_rest_period": "alla i vilotid",
+      "external_not_paged": "extern, larmas inte: begär från dess organisation",
       "locations_stale": "positioner för gamla",
       "no_candidates": "inget tillgängligt",
       "no_location_data": "inga positionsdata",

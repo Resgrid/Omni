@@ -638,6 +638,7 @@
       "nearest": "Più vicino n. {{rank}}",
       "no_crew": "Nessun equipaggio assegnato",
       "no_location": "Nessuna posizione",
+      "not_paged": "Non allertato",
       "on_unit": "Su {{unit}}",
       "ranked_from_location": "Ordinati per tempo di intervento verso il luogo della chiamata.",
       "run_card_pick": "Piano di risposta",
@@ -4685,6 +4686,7 @@
     "move_up_line": "{{station}}: {{available}} su {{minimum}} dopo l'invio — si suggerisce {{resource}}",
     "move_up_no_donor": "nessuna origine trovata",
     "move_ups_section": "Ricollocazioni di copertura",
+    "not_paged": "Esterno, non allertato: richiederlo alla sua organizzazione",
     "notes_section": "Come è stato deciso",
     "personnel_section": "Personale consigliato ({{count}})",
     "reason": {
@@ -4701,6 +4703,7 @@
     "shortfall_line": "{{name}}: {{filled}} su {{required}} — {{reason}}",
     "shortfall": {
       "all_in_rest_period": "tutti in periodo di riposo",
+      "external_not_paged": "esterno, non allertato: richiederlo alla sua organizzazione",
       "locations_stale": "posizioni troppo vecchie",
       "no_candidates": "nulla disponibile",
       "no_location_data": "nessun dato di posizione",

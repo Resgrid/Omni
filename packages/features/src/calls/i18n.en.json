@@ -150,6 +150,7 @@
   "calls.dispatch_board.no_location": "No location",
   "calls.dispatch_board.on_unit": "On {{unit}}",
   "calls.dispatch_board.ranked_from_location": "Ranked by response time to the call location.",
+  "calls.dispatch_board.not_paged": "Not paged",
   "calls.dispatch_board.run_card_pick": "Run card",
   "calls.dispatch_board.set_location_to_rank": "Set the call location to see who is closest.",
   "calls.dispatch_board.sort_closest": "Closest",

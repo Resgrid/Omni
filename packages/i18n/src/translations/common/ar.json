@@ -638,6 +638,7 @@
       "nearest": "الأقرب رقم {{rank}}",
       "no_crew": "لا يوجد طاقم معيّن",
       "no_location": "لا يوجد موقع",
+      "not_paged": "دون تنبيه",
       "on_unit": "على {{unit}}",
       "ranked_from_location": "مرتبة حسب زمن الاستجابة إلى موقع البلاغ.",
       "run_card_pick": "خطة الاستجابة",
@@ -4685,6 +4686,7 @@
     "move_up_line": "{{station}}: {{available}} من {{minimum}} بعد الإرسال — اقتراح {{resource}}",
     "move_up_no_donor": "لم يُعثر على مصدر",
     "move_ups_section": "إعادة توزيع التغطية",
+    "not_paged": "خارجي ولا يُنبَّه: اطلبه من جهته",
     "notes_section": "كيف تم اتخاذ القرار",
     "personnel_section": "الأفراد الموصى بهم ({{count}})",
     "reason": {
@@ -4701,6 +4703,7 @@
     "shortfall_line": "{{name}}: {{filled}} من {{required}} — {{reason}}",
     "shortfall": {
       "all_in_rest_period": "الجميع في فترة راحة",
+      "external_not_paged": "خارجي ولا يُنبَّه: اطلبه من جهته",
       "locations_stale": "المواقع قديمة جدًا",
       "no_candidates": "لا يوجد متاح",
       "no_location_data": "لا توجد بيانات موقع",

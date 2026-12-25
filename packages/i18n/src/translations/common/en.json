@@ -638,6 +638,7 @@
       "nearest": "Nearest #{{rank}}",
       "no_crew": "No crew assigned",
       "no_location": "No location",
+      "not_paged": "Not paged",
       "on_unit": "On {{unit}}",
       "ranked_from_location": "Ranked by response time to the call location.",
       "run_card_pick": "Run card",
@@ -4685,6 +4686,7 @@
     "move_up_line": "{{station}}: {{available}} of {{minimum}} after dispatch — suggest {{resource}}",
     "move_up_no_donor": "no donor found",
     "move_ups_section": "Coverage move-ups",
+    "not_paged": "External, not paged: request from their organization",
     "notes_section": "How this was decided",
     "personnel_section": "Recommended personnel ({{count}})",
     "reason": {
@@ -4701,6 +4703,7 @@
     "shortfall_line": "{{name}}: {{filled}} of {{required}} — {{reason}}",
     "shortfall": {
       "all_in_rest_period": "all in rest period",
+      "external_not_paged": "external, not paged: request from their organization",
       "locations_stale": "locations too old",
       "no_candidates": "nothing available",
       "no_location_data": "no location data",

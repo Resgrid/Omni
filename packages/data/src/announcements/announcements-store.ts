@@ -1,11 +1,11 @@
-import { acknowledgeAnnouncement, type ApiError, getActiveAnnouncements, isApiError } from '@resgrid/api';
+import { acknowledgeAnnouncement, getActiveAnnouncements, isApiError } from '@resgrid/api';
 import { parseUtcMs } from '@resgrid/core/utils/dates';
 import type { ActiveAnnouncementResultData } from '@resgrid/models';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import { unwrapList } from '../core/envelope';
-import { defineDataHandler, submitWrite } from '../core/outbox';
+import { classifyDataWriteError, defineDataHandler, submitWrite } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
 import { registerDataStoreReset } from '../core/reset';
 import { dataNow, getDataApiContext } from '../core/runtime';
@@ -51,8 +51,6 @@ export function selectCurrentAnnouncement(state: Pick<AnnouncementsData, 'announ
   );
 }
 
-const hasStatus = (error: unknown, ...statuses: number[]): error is ApiError => isApiError(error) && error.kind === 'http' && error.status !== undefined && statuses.includes(error.status);
-
 let runner: SliceRunner<AnnouncementsSlice, AnnouncementsState>;
 
 /**
@@ -74,7 +72,7 @@ export const useAnnouncementsStore = create<AnnouncementsState>()(
                 return unwrapList(await getActiveAnnouncements(getDataApiContext()));
               } catch (error) {
                 // A server older than this feature has no announcements.
-                if (hasStatus(error, 404)) return [];
+                if (isApiError(error) && error.kind === 'http' && error.status === 404) return [];
                 throw error;
               }
             },
@@ -127,7 +125,7 @@ export const announcementAcknowledgeHandler = defineDataHandler<AnnouncementAckn
         AcknowledgedOn: event.payload.closedOnDevice,
       });
     } catch (error) {
-      if (!hasStatus(error, 400, 403, 404)) throw error;
+      if (classifyDataWriteError(error) !== 'permanent') throw error;
     }
   },
 });

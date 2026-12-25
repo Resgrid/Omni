@@ -15,6 +15,7 @@ import { RecommendationPanel } from '../components/recommendation-panel';
 import { RunCardCallSection } from '../components/run-card-call-section';
 import { RunCardDecisionSection } from '../components/run-card-decision-section';
 import { RunCardRecommendation } from '../components/run-card-recommendation';
+import { shortfallReasonKey } from '../lib/run-cards';
 import { registerRunCardCallDetailTab, registerRunCardHookPoints, RUN_CARD_CALL_DETAIL_TAB_ID } from '../register';
 
 const recommendation = (overrides: Record<string, unknown> = {}) =>
@@ -77,6 +78,20 @@ describe('RecommendationPanel', () => {
     expect(screen.queryByTestId('run-card-recommendation-panel-shortfall-4-awaiting')).toBeNull();
     await fireEvent.press(screen.getByTestId('run-card-recommendation-panel-apply'));
     expect(onApply).toHaveBeenCalled();
+  });
+
+  it('says which external resources are proposed but not paged, and names that as a shortfall', async () => {
+    const units = [
+      { UnitId: 1, UnitName: 'E1', SelectionReason: 1, IsExternal: true, NotPaged: true },
+      { UnitId: 2, UnitName: 'E2', SelectionReason: 1, IsExternal: true, NotPaged: false },
+    ];
+
+    const Shortfalls = [{ IsUnitRequirement: true, RequirementId: 4, TypeOrRoleName: 'Engine', AlarmLevel: 1, RequiredCount: 1, FilledCount: 0, Reason: 9 }];
+    await render(<RecommendationPanel {...base} recommendation={recommendation({ Units: units, Shortfalls })} />);
+
+    expect(screen.getByTestId('run-card-recommendation-panel-unit-1-not-paged')).toBeTruthy();
+    expect(screen.queryByTestId('run-card-recommendation-panel-unit-2-not-paged')).toBeNull();
+    expect(shortfallReasonKey(9)).toBe('run_cards.shortfall.external_not_paged');
   });
 
   it('hides the auto-dispatch badge for a call already out and shows the covered message', async () => {

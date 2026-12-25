@@ -4,6 +4,7 @@
 import { getShellApiContext, getShellOfflineRuntime, setActiveCallId, setActiveUnitId, useActiveCallId, useActiveUnitId, useShellStore } from '@resgrid/app-shell';
 import { useActiveVariant } from '@resgrid/config';
 import { isNative, logger } from '@resgrid/core';
+import { ExternalPagingProvider } from '@resgrid/features/calls';
 import { ChatIdentityProvider } from '@resgrid/features/chat';
 import { type NavigationHandoff, NavigationHandoffProvider, type NavigationTarget } from '@resgrid/features/contacts';
 import { useInAppNavigationAvailable } from '@resgrid/features/navigation/hooks/use-in-app-navigation';
@@ -33,9 +34,11 @@ const MAP_SERVICES: Partial<MapServices> = {
     try {
       const result = await acquireLocationFix();
       const coords = result.location?.coords;
+
       return coords ? { latitude: coords.latitude, longitude: coords.longitude, heading: coords.heading, accuracy: coords.accuracy } : null;
     } catch (error) {
       logger.warn({ message: 'Map location fix failed', context: { error: error instanceof Error ? error.name : typeof error } });
+
       return null;
     }
   },
@@ -51,6 +54,7 @@ export function ShellMapProvider({ children }: ProviderProps) {
   const config = useShellStore((state) => state.departmentConfig);
   const colorScheme = useResolvedColorScheme();
   const offline = useOfflineMapOptions(useOfflineMapsController(), { connectivity: getShellOfflineRuntime()?.connectivity ?? null });
+
   return (
     <MapProvider config={config} colorScheme={colorScheme} apiContext={getShellApiContext()} icons={MAP_ICONS} overlays={MAP_OVERLAYS} services={MAP_SERVICES} offline={offline} webWorkerUrl={MAP_WORKER_URL}>
       {children}
@@ -74,6 +78,7 @@ export function ShellStatusProvider({ children }: ProviderProps) {
   const holdToConfirm = statusHoldApplies({ departmentEnabled, appAllowsHold, isNativeApp: isNative() });
   const activeUnitId = useActiveUnitId();
   const activeCallId = useActiveCallId();
+
   return (
     <StatusProvider holdToConfirm={holdToConfirm} transportDestinationChecks={transportDestinationChecks} activeUnitId={activeUnitId} activeCallId={activeCallId} onActiveCallChange={changeActiveCall}>
       {children}
@@ -81,8 +86,16 @@ export function ShellStatusProvider({ children }: ProviderProps) {
   );
 }
 
+/** Whether the dispatch picker marks external units and people "Not paged" (older servers send no setting and page them). */
+export function ShellExternalPagingProvider({ children }: ProviderProps) {
+  const pagesExternal = useShellStore((state) => state.departmentConfig?.PageExternalResources !== false);
+
+  return <ExternalPagingProvider pagesExternal={pagesExternal}>{children}</ExternalPagingProvider>;
+}
+
 const toPositiveInt = (value: string | null): number | null => {
   const parsed = Number(value);
+
   return value !== null && Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 };
 
@@ -91,6 +104,7 @@ export function ShellChatIdentityProvider({ children }: ProviderProps) {
   const variant = useActiveVariant();
   const activeUnitId = useActiveUnitId();
   const asUnitId = variant.capabilities.status.subject === 'unit' ? toPositiveInt(activeUnitId) : null;
+
   return <ChatIdentityProvider asUnitId={asUnitId}>{children}</ChatIdentityProvider>;
 }
 
@@ -101,6 +115,7 @@ const openExternalNavigation = openNavigationTarget;
 const openInAppNavigation = (target: NavigationTarget): Promise<boolean> => {
   if ('address' in target) return openExternalNavigation(target);
   navigateInAppTo(router, target);
+
   return Promise.resolve(true);
 };
 
@@ -113,6 +128,7 @@ export function ShellNavigationHandoffProvider({ children }: ProviderProps) {
   usePreferencesVersion();
   const prefersInApp = inApp && getNavigationApp({ inApp }) === 'resgrid';
   const value = useMemo<NavigationHandoff>(() => ({ navigateTo: prefersInApp ? openInAppNavigation : openExternalNavigation, openExternal: openExternalNavigation }), [prefersInApp]);
+
   return <NavigationHandoffProvider value={value}>{children}</NavigationHandoffProvider>;
 }
 
@@ -130,5 +146,6 @@ export const ACTIVE_UNIT_ADAPTER: ActiveUnitAdapter = {
 /** Settings → Advanced → Storage & sync, from the offline runtime startup opened (null before startup.offline ran). */
 export function storageSyncServices(): StorageSyncServices | null {
   const offline = getShellOfflineRuntime();
+
   return offline ? { storage: offline.storageManager, outbox: offline.outbox, sync: offline.sync } : null;
 }

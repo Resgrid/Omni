@@ -638,6 +638,7 @@
       "nearest": "Dichtstbij #{{rank}}",
       "no_crew": "Geen bemanning toegewezen",
       "no_location": "Geen locatie",
+      "not_paged": "Niet gealarmeerd",
       "on_unit": "Op {{unit}}",
       "ranked_from_location": "Gerangschikt op opkomsttijd tot de interventielocatie.",
       "run_card_pick": "Inzetvoorstel",
@@ -4685,6 +4686,7 @@
     "move_up_line": "{{station}}: {{available}} van {{minimum}} na alarmering — voorstel: {{resource}}",
     "move_up_no_donor": "geen donor gevonden",
     "move_ups_section": "Herverdeling voor dekking",
+    "not_paged": "Extern, wordt niet gealarmeerd: vraag aan bij hun organisatie",
     "notes_section": "Hoe dit is beslist",
     "personnel_section": "Aanbevolen personeel ({{count}})",
     "reason": {
@@ -4701,6 +4703,7 @@
     "shortfall_line": "{{name}}: {{filled}} van {{required}} — {{reason}}",
     "shortfall": {
       "all_in_rest_period": "allemaal in rustperiode",
+      "external_not_paged": "extern, wordt niet gealarmeerd: vraag aan bij hun organisatie",
       "locations_stale": "locaties te oud",
       "no_candidates": "niets beschikbaar",
       "no_location_data": "geen locatiegegevens",
@@ -4886,9 +4889,9 @@
     },
     "summary": {
       "active_calls": "Actieve interventies",
-      "active_severe_weather_alerts": "Weerwaarschuwingen",
+      "active_severe_weather_alerts": "Weeralerts",
       "calls_im_on": "Mijn interventies",
-      "pending_missed_checkins": "Veiligheidsmeldingen"
+      "pending_missed_checkins": "Veiligheid"
     },
     "tabs": {
       "call": "Interventie",

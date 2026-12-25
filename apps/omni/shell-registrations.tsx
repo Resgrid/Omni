@@ -49,7 +49,17 @@ import { playAudioClip } from '@resgrid/voice';
 import { usePathname } from 'expo-router';
 
 import { appUpdatesModule } from './app-updates';
-import { ACTIVE_UNIT_ADAPTER, clearActiveCall, ShellChatIdentityProvider, ShellMapProvider, ShellNavigationHandoffProvider, ShellRouteMapProvider, ShellStatusProvider, storageSyncServices } from './feature-providers';
+import {
+  ACTIVE_UNIT_ADAPTER,
+  clearActiveCall,
+  ShellChatIdentityProvider,
+  ShellExternalPagingProvider,
+  ShellMapProvider,
+  ShellNavigationHandoffProvider,
+  ShellRouteMapProvider,
+  ShellStatusProvider,
+  storageSyncServices,
+} from './feature-providers';
 import { wireLocationSettings } from './location-settings-wiring';
 import { registerMapConfigRefreshStep } from './map-config-refresh';
 import { registerNavigationSteps } from './navigation-wiring';
@@ -237,6 +247,8 @@ registerShellProvider('status', ShellStatusProvider, { order: 30 });
 registerShellProvider('chat-identity', ShellChatIdentityProvider, { order: 40 });
 
 registerShellProvider('unit-routes-map', ShellRouteMapProvider, { order: 50 });
+
+registerShellProvider('external-paging', ShellExternalPagingProvider, { order: 60 });
 
 // Call detail tabs from other modules — Records (Records.System + the app's field flag), Incident command (by tier),
 // Run card and Awaiting (calls.runCards + Dispatch.RunCards*) — and run-card recommendations in the new-call form.

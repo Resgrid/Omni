@@ -638,6 +638,7 @@
       "nearest": "Najbliższy nr {{rank}}",
       "no_crew": "Brak przypisanej załogi",
       "no_location": "Brak lokalizacji",
+      "not_paged": "Bez powiadomienia",
       "on_unit": "Na {{unit}}",
       "ranked_from_location": "Uporządkowane według czasu dotarcia na miejsce zgłoszenia.",
       "run_card_pick": "Plan zadysponowania",
@@ -4685,6 +4686,7 @@
     "move_up_line": "{{station}}: {{available}} z {{minimum}} po zadysponowaniu — sugestia {{resource}}",
     "move_up_no_donor": "nie znaleziono źródła",
     "move_ups_section": "Przesunięcia dla pokrycia",
+    "not_paged": "Zewnętrzny, bez powiadomienia: zamów w jego organizacji",
     "notes_section": "Jak to ustalono",
     "personnel_section": "Zalecany personel ({{count}})",
     "reason": {
@@ -4701,6 +4703,7 @@
     "shortfall_line": "{{name}}: {{filled}} z {{required}} — {{reason}}",
     "shortfall": {
       "all_in_rest_period": "wszyscy w okresie odpoczynku",
+      "external_not_paged": "zewnętrzny, bez powiadomienia: zamów w jego organizacji",
       "locations_stale": "lokalizacje zbyt stare",
       "no_candidates": "brak dostępnych",
       "no_location_data": "brak danych lokalizacji",

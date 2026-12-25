@@ -2,7 +2,7 @@ import { useCapability } from '@resgrid/config';
 import { useAnnouncementsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { ActiveAnnouncementResultData } from '@resgrid/models';
-import { Button, ButtonText, ScrollView, Text, useFormFactor } from '@resgrid/ui';
+import { Button, ButtonText, HStack, ScrollView, Text, useFormFactor, VStack } from '@resgrid/ui';
 import { usePathname } from 'expo-router';
 import { Megaphone } from 'lucide-react-native';
 import React, { useCallback, useEffect } from 'react';
@@ -11,8 +11,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAnnouncementsSync, useCurrentAnnouncement } from '../hooks/use-announcements';
 
-/** Work an announcement waits for: an open call or the new call form (`/call/…`), and a sign-in approval, which expires. */
-const URGENT_SCREEN = /^\/(?:call\/[^/]+|approve-sign-in(?:\/|$))/;
+/**
+ * Work an announcement waits for: an open call or the new call form (`/call/…`), turn-by-turn guidance (`/navigate`), which
+ * a driver must not lose, and a sign-in approval, which expires.
+ */
+const URGENT_SCREEN = /^\/(?:call\/[^/]+|(?:navigate|approve-sign-in)(?:\/|$))/;
 
 interface AnnouncementScreenProps {
   announcement: ActiveAnnouncementResultData;
@@ -53,18 +56,18 @@ const AnnouncementScreen: React.FC<AnnouncementScreenProps> = ({ announcement, a
       testID="announcement-screen"
     >
       <ScrollView style={styles.fill} contentContainerStyle={styles.content}>
-        <View style={styles.column}>
-          <View style={styles.label}>
+        <VStack space="lg" style={styles.column}>
+          <HStack space="sm" className="items-center">
             <Megaphone size={isPhone ? 24 : 32} color="#B45309" />
             <Text className="text-base font-semibold text-typography-600">{t('announcements.label')}</Text>
-          </View>
+          </HStack>
           <Text className={isPhone ? 'text-2xl font-bold text-typography-900' : 'text-4xl font-bold text-typography-900'} accessibilityRole="header" selectable testID="announcement-title">
             {announcement.Title}
           </Text>
           <Text className={isPhone ? 'text-lg text-typography-900' : 'text-2xl text-typography-900'} selectable testID="announcement-body">
             {announcement.Body}
           </Text>
-        </View>
+        </VStack>
       </ScrollView>
       <View style={styles.footer} className="border-outline-200">
         <Button size="xl" style={styles.button} onPress={() => close(true)} testID="announcement-continue">
@@ -79,7 +82,7 @@ const AnnouncementScreen: React.FC<AnnouncementScreenProps> = ({ announcement, a
  * Department announcements, mounted once as a shell overlay in every app: each one the member has not closed covers the app
  * until they tap to continue (the oldest first). It is a view inside the app's own window, so an incoming call or push, which
  * is drawn in a window of its own, always comes up over it; and it stays away while a call is open or being
- * taken, so a dispatch opened from its notification is what the member sees first.
+ * taken, so a dispatch opened from its notification is what the member sees first, and while a unit is being guided.
  */
 export const AnnouncementHost: React.FC = () => {
   useAnnouncementsSync();
@@ -96,8 +99,7 @@ const styles = StyleSheet.create({
   screen: { zIndex: 1000, elevation: 1000 },
   fill: { flex: 1 },
   content: { flexGrow: 1, justifyContent: 'center', padding: 24 },
-  column: { width: '100%', maxWidth: 880, alignSelf: 'center', gap: 16 },
-  label: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  column: { width: '100%', maxWidth: 880, alignSelf: 'center' },
   footer: { padding: 16, borderTopWidth: StyleSheet.hairlineWidth, alignItems: 'center' },
   button: { width: '100%', maxWidth: 880 },
 });

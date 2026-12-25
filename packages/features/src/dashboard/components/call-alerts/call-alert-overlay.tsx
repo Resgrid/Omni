@@ -329,9 +329,12 @@ export const CallAlertOverlay: React.FC<CallAlertOverlayProps> = ({ settings }) 
             </ScrollView>
           ) : (
             <View style={styles.columns}>
-              <ScrollView style={styles.detailsColumn} contentContainerStyle={styles.columnContent}>
-                {details}
-              </ScrollView>
+              {/* The column's share sits on a View: a ScrollView's own flexGrow of 1 wins over the `flex` it is given. */}
+              <View style={styles.detailsColumn} testID="call-alert-details-column">
+                <ScrollView style={styles.fill} contentContainerStyle={styles.columnContent}>
+                  {details}
+                </ScrollView>
+              </View>
               <View style={styles.routeColumn}>{routePanel}</View>
             </View>
           )}

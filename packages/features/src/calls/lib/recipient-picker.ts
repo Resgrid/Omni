@@ -1,7 +1,7 @@
-/** A small pill beside an entry's name: "Nearest #1", "Run card". */
+/** A small pill beside an entry's name: "Nearest #1", "Run card", "Not paged". */
 export interface RecipientPickerBadge {
   label: string;
-  tone: 'nearest' | 'runCard';
+  tone: 'nearest' | 'runCard' | 'notPaged';
 }
 
 /** A status or staffing label in the department's colour. */

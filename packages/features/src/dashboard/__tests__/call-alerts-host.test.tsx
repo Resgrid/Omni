@@ -7,6 +7,7 @@ import { CallResultData, DispatchedEventResultData, GroupResultData } from '@res
 import { parseNavRoute } from '@resgrid/navigation/engine/route-model';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 
 import bigboardManifest from '../../../../../apps/omni/variants/bigboard/variant.json';
 import responderManifest from '../../../../../apps/omni/variants/responder/variant.json';
@@ -172,6 +173,8 @@ describe('CallAlertsHost', () => {
     expect(screen.getByTestId('call-alert-address')).toHaveTextContent('1 Main St');
     expect(screen.getByTestId('call-alert-map-page')).toHaveTextContent('calls.map_page: 12B');
     expect(screen.getByTestId('call-alert-note')).toHaveTextContent('Caller on scene');
+    // The share of the width sits on the column itself; a ScrollView would keep its own flexGrow of 1 and squeeze the details.
+    expect(StyleSheet.flatten(screen.getByTestId('call-alert-details-column').props.style)).toMatchObject({ flex: 5 });
     expect(screen.getByText(/^call_alerts\.title · #101/)).toBeTruthy();
     expect(screen.queryByTestId('call-alert-position')).toBeNull();
     expect(mocks.fetchCallDispatches).toHaveBeenCalledWith(['1']);

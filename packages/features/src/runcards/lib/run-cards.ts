@@ -39,6 +39,7 @@ const SHORTFALL_REASON_KEYS: Record<number, string> = {
   [RequirementShortfallReason.AllInRestPeriod]: 'run_cards.shortfall.all_in_rest_period',
   [RequirementShortfallReason.StationsExhausted]: 'run_cards.shortfall.stations_exhausted',
   [RequirementShortfallReason.NoUnitMatchingStatusFilter]: 'run_cards.shortfall.no_unit_matching_status_filter',
+  [RequirementShortfallReason.ExternalNotPaged]: 'run_cards.shortfall.external_not_paged',
 };
 
 /** Translation key explaining why a requirement could not be filled. */

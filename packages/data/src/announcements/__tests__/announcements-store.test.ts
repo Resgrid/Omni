@@ -108,11 +108,13 @@ describe('announcements store', () => {
     expect(store().errors.active).toBeNull();
   });
 
-  it('a refused acknowledgement ends quietly; a server in trouble is tried again and never lands in Pending sync', async () => {
-    mockAck.mockRejectedValueOnce(httpError(404));
+  it.each([400, 403, 404, 405, 410, 422])('an acknowledgement refused with %i ends quietly, never in Pending sync', async (status) => {
+    mockAck.mockRejectedValueOnce(httpError(status));
     await store().close({ AnnouncementId: '1', Revision: 1 }, { acknowledge: true });
     expect(await runtime.rows()).toHaveLength(0);
+  });
 
+  it('a server in trouble is tried again for as long as it takes', async () => {
     mockAck.mockRejectedValue(httpError(503));
     await store().close({ AnnouncementId: '2', Revision: 1 }, { acknowledge: true });
 

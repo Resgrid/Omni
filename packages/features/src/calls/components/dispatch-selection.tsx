@@ -1,5 +1,5 @@
 import { useCapability } from '@resgrid/config';
-import { hasExternal, isExternal } from '@resgrid/core/utils/external-resources';
+import { type ExternalFlag, hasExternal, isExternal } from '@resgrid/core/utils/external-resources';
 import { boardKeyFor, personnelFullName, useDispatchBoardStore } from '@resgrid/data';
 import { isStaffingOnDuty, isStatusAvailable } from '@resgrid/features/status/lib/base-types';
 import { useTranslation } from '@resgrid/i18n';
@@ -9,6 +9,7 @@ import { Switch, Text } from '@resgrid/ui';
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { usePagesExternal } from '../external-paging';
 import type { DispatchRecipients } from '../hooks/use-call-form-data';
 import { type DispatchSelection, EMPTY_DISPATCH_SELECTION } from '../lib/call-form';
 import { type BoardRank, formatDistanceEta, NEAREST_BADGE_COUNT, orderByBoard, positionNote, rankBoardPersonnel, rankBoardUnits, type RecipientSort, unitResponseSeconds } from '../lib/dispatch-board';
@@ -88,7 +89,8 @@ const fromPickerSelection = (value: RecipientPickerSelection<Section>): Dispatch
  * board as well: rows closest first by response time (Core ranks to the second), "Nearest #n" on the closest available,
  * distance and ETA, status and staffing in the department's colours, crew, stale or hidden positions, and "Run card" on
  * what the run card proposes. There, other organizations' (external) personnel, units and groups are listed only once
- * picked, proposed by the run card, or with "Show external" on. A department can hide each list (`lists`); with all four hidden only All Call is left.
+ * picked, proposed by the run card, or with "Show external" on. In every app those units and people say "Not paged" when the
+ * department does not page external resources: someone has to request them from their organization. A department can hide each list (`lists`); with all four hidden only All Call is left.
  */
 export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
   isOpen,
@@ -115,6 +117,7 @@ export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
   const [sort, setSort] = useState<RecipientSort>('closest');
   const [availableOnly, setAvailableOnly] = useState(false);
   const [showExternal, setShowExternal] = useState(false);
+  const pagesExternal = usePagesExternal();
   const offersExternal = boardEnabled && (hasExternal(recipients.units) || hasExternal(recipients.personnel) || hasExternal(recipients.groups));
 
   const latitude = callLocation?.latitude ?? null;
@@ -131,7 +134,16 @@ export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
     const entries = dispatchEntries(recipients);
     const shown = SECTIONS.filter((key) => lists.includes(key));
 
-    if (!boardEnabled) return shown.map((key) => ({ key, label: t(SECTION_KEYS[key]), entries: entries[key] }));
+    const notPagedBadge = (row: ExternalFlag): RecipientPickerBadge[] => (!pagesExternal && isExternal(row) ? [{ label: t('calls.dispatch_board.not_paged'), tone: 'notPaged' }] : []);
+
+    if (!boardEnabled) {
+      const badges: Partial<Record<Section, Map<string, RecipientPickerBadge[]>>> = {
+        users: new Map(recipients.personnel.map((person) => [person.UserId, notPagedBadge(person)])),
+        units: new Map(recipients.units.map((unit) => [unit.UnitId, notPagedBadge(unit)])),
+      };
+
+      return shown.map((key) => ({ key, label: t(SECTION_KEYS[key]), entries: entries[key].map((entry) => ({ ...entry, badges: badges[key]?.get(entry.id) })) }));
+    }
 
     const personRanks = rankBoardPersonnel(currentBoard, showExternal);
     const unitRanks = rankBoardUnits(currentBoard, showExternal);
@@ -161,7 +173,7 @@ export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
         id: person.UserId,
         name: personnelFullName(person) || person.UserId,
         detail: [entry?.GroupName || person.GroupName, (roles ?? []).join(', '), entry?.UnitName ? t('calls.dispatch_board.on_unit', { unit: entry.UnitName }) : null].filter(Boolean).join(' · ') || null,
-        badges: badgesFor(rank?.nearestRank, runCardUsers.has(person.UserId)),
+        badges: [...badgesFor(rank?.nearestRank, runCardUsers.has(person.UserId)), ...notPagedBadge(person)],
         metric: entry ? formatDistanceEta(entry.DistanceMeters, entry.EtaSeconds, entry.EtaSource) : null,
         chips: [
           { label: builtInName(entry?.StatusText || person.Status), color: entry?.StatusColor || person.StatusColor },
@@ -191,7 +203,7 @@ export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
         name: unit.Name,
         detail: [entry?.UnitType || unit.Type, entry?.GroupName || unit.GroupName, turnout].filter(Boolean).join(' · ') || null,
         subDetail: entry ? (crew.length ? t('calls.dispatch_board.crew', { names: crew.join(', ') }) : t('calls.dispatch_board.no_crew')) : null,
-        badges: badgesFor(rank?.nearestRank, runCardUnits.has(unit.UnitId)),
+        badges: [...badgesFor(rank?.nearestRank, runCardUnits.has(unit.UnitId)), ...notPagedBadge(unit)],
         // A unit shows the time it is ranked on: turnout plus travel.
         metric: entry ? formatDistanceEta(entry.DistanceMeters, unitResponseSeconds(entry), entry.EtaSource) : null,
         chips: entry?.StatusText ? [{ label: builtInName(entry.StatusText), color: entry.StatusColor }] : [],
@@ -206,7 +218,7 @@ export const DispatchSelectionModal: React.FC<DispatchSelectionModalProps> = ({
     const byKey: Record<Section, RecipientPickerEntry[]> = { ...entries, users: people, groups, units };
 
     return shown.map((key) => ({ key, label: t(SECTION_KEYS[key]), entries: byKey[key] }));
-  }, [recipients, t, lists, boardEnabled, currentBoard, recommended, sort, availableOnly, showExternal]);
+  }, [recipients, t, lists, boardEnabled, currentBoard, recommended, sort, availableOnly, showExternal, pagesExternal]);
 
   const selection = useMemo(() => toPickerSelection(value), [value]);
 

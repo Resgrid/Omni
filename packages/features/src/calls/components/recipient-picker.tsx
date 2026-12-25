@@ -57,6 +57,7 @@ export interface RecipientPickerModalProps<K extends string> {
 const BADGE_CLASSES: Record<RecipientPickerBadge['tone'], { box: string; text: string }> = {
   nearest: { box: 'bg-success-100', text: 'text-success-800' },
   runCard: { box: 'bg-info-100', text: 'text-info-800' },
+  notPaged: { box: 'bg-warning-100', text: 'text-warning-800' },
 };
 
 /** A coloured dot and the label in a readable version of the same colour. */

@@ -638,6 +638,7 @@
       "nearest": "Πλησιέστερος #{{rank}}",
       "no_crew": "Δεν έχει οριστεί πλήρωμα",
       "no_location": "Χωρίς θέση",
+      "not_paged": "Χωρίς ειδοποίηση",
       "on_unit": "Στο {{unit}}",
       "ranked_from_location": "Ταξινόμηση κατά χρόνο απόκρισης προς τη θέση της κλήσης.",
       "run_card_pick": "Σχέδιο απόκρισης",
@@ -4685,6 +4686,7 @@
     "move_up_line": "{{station}}: {{available}} από {{minimum}} μετά την αποστολή — πρόταση {{resource}}",
     "move_up_no_donor": "δεν βρέθηκε πηγή",
     "move_ups_section": "Μετακινήσεις κάλυψης",
+    "not_paged": "Εξωτερικός πόρος, δεν ειδοποιείται: ζητήστε τον από τον οργανισμό του",
     "notes_section": "Πώς αποφασίστηκε",
     "personnel_section": "Προτεινόμενο προσωπικό ({{count}})",
     "reason": {
@@ -4701,6 +4703,7 @@
     "shortfall_line": "{{name}}: {{filled}} από {{required}} — {{reason}}",
     "shortfall": {
       "all_in_rest_period": "όλοι σε ανάπαυση",
+      "external_not_paged": "εξωτερικός πόρος, δεν ειδοποιείται: ζητήστε τον από τον οργανισμό του",
       "locations_stale": "πολύ παλιές θέσεις",
       "no_candidates": "καμία διαθέσιμη",
       "no_location_data": "χωρίς δεδομένα θέσης",

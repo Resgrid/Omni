@@ -101,6 +101,8 @@ export enum RequirementShortfallReason {
   StationsExhausted = 7,
   /** Conditional run cards: resources of the kind exist, but none in the row's status filter. */
   NoUnitMatchingStatusFilter = 8,
+  /** Only other organizations' resources fit, and the department does not page those: a dispatcher has to request them. */
+  ExternalNotPaged = 9,
 }
 
 /** Mirrors `DispatchRecommendationModes`. */
@@ -143,6 +145,10 @@ export interface UnitRecommendationData {
   ResponseCode?: string | null;
   ResponseCodeName?: string | null;
   ResponseCodeColor?: string | null;
+  /** In an external group: another organization's. Absent from servers that predate it. */
+  IsExternal?: boolean;
+  /** External, and the department does not page external resources: a dispatcher has to request it there. */
+  NotPaged?: boolean;
 }
 
 /** Shared by unit and personnel rows: the conditional run card fields a recommended resource can carry. */
@@ -171,6 +177,10 @@ export interface PersonnelRecommendationData {
   ResponseCode?: string | null;
   ResponseCodeName?: string | null;
   ResponseCodeColor?: string | null;
+  /** In an external group: another organization's. Absent from servers that predate it. */
+  IsExternal?: boolean;
+  /** External, and the department does not page external resources: a dispatcher has to request it there. */
+  NotPaged?: boolean;
 }
 
 export interface RequirementShortfallData {

@@ -1,7 +1,7 @@
 {
   "rules": "see header of packages/i18n/scripts/merge-legacy-translations.mjs",
   "namespaces": {
-    "common": 7803,
+    "common": 7806,
     "responder": 437,
     "unit": 85,
     "ic": 700,

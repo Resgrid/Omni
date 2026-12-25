@@ -6,6 +6,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
 
 import { DispatchSelectionModal } from '../components/dispatch-selection';
+import { ExternalPagingProvider } from '../external-paging';
 import { EMPTY_DISPATCH_SELECTION } from '../lib/call-form';
 import { activateVariant, hidden, setRights } from './test-utils';
 
@@ -184,6 +185,25 @@ describe('dispatch picker with the nearest-unit board (Dispatch)', () => {
 
       await open({ recipients: mixed, value: { ...EMPTY_DISPATCH_SELECTION, units: ['1'] } });
       expect(rowOrder('units')).toContain('1');
+    });
+
+    it.each(['dispatch', 'responder'] as const)('marks only the external ones "Not paged", and only when the department does not page them (%s)', async (variant) => {
+      activateVariant(variant);
+
+      const picker = (pagesExternal: boolean) => (
+        <ExternalPagingProvider pagesExternal={pagesExternal}>
+          <DispatchSelectionModal isOpen onClose={jest.fn()} onConfirm={jest.fn()} recipients={mixed} value={{ ...EMPTY_DISPATCH_SELECTION, units: ['1'], users: ['free'] }} callLocation={CALL} />
+        </ExternalPagingProvider>
+      );
+
+      const { rerender } = await render(picker(false));
+
+      expect(screen.getByTestId('dispatch-option-units-1-badge-notPaged', hidden)).toBeTruthy();
+      expect(screen.getByTestId('dispatch-option-users-free-badge-notPaged', hidden)).toBeTruthy();
+      expect(screen.queryByTestId('dispatch-option-units-4-badge-notPaged', hidden)).toBeNull();
+
+      await rerender(picker(true));
+      expect(screen.queryByTestId('dispatch-option-units-1-badge-notPaged', hidden)).toBeNull();
     });
 
     it('has no switch without external resources, and lists everyone in apps without the board', async () => {
