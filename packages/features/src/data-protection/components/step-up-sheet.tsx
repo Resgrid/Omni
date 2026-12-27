@@ -10,6 +10,7 @@ import {
   type StepUpMethod,
   stepUpStore,
   useIsStepUpPromptOpen,
+  useIsSystemCeremonyRunning,
   useStepUpPending,
   verifyStepUpCode,
   verifyStepUpPasskey,
@@ -23,6 +24,7 @@ import { useTranslation } from '@resgrid/i18n';
 import { Button, ButtonSpinner, ButtonText, Heading, Input, InputField, Modal, ModalBackdrop, ModalBody, ModalContent, ModalFooter, ModalHeader, Spinner, Text, VStack } from '@resgrid/ui';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 
 /** Refusal codes from `StepUp/Verify` (and the sheet's own) that have their own message. */
 const ERROR_KEYS = new Map<string, string>([
@@ -72,6 +74,8 @@ export const StepUpSheet: React.FC = () => {
   const pending = useStepUpPending();
   const isVerifying = stepUpStore((state) => state.isVerifying);
   const lastError = stepUpStore((state) => state.lastError);
+  // iOS opens the sign-in browser below what is above everything: the sheet steps aside, and is back with the outcome.
+  const isAside = useIsSystemCeremonyRunning() && Platform.OS === 'ios';
   const [secret, setSecret] = useState('');
   const [secretMethod, setSecretMethod] = useState<StepUpMethod | null>(null);
   const [approvalNumber, setApprovalNumber] = useState<string | null>(null);
@@ -145,8 +149,8 @@ export const StepUpSheet: React.FC = () => {
   };
 
   return (
-    // A native window (useRNModal): a step-up can start inside a bottom sheet, which is its own window above the app.
-    <Modal isOpen onClose={close} useRNModal testID="step-up-sheet">
+    // The host is mounted once at the app's root, and a step-up can start inside a sheet that stays open.
+    <Modal isOpen={!isAside} onClose={close} aboveEverything testID="step-up-sheet">
       <ModalBackdrop />
       <ModalContent>
         <ModalHeader>

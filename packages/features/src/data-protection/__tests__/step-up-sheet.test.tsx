@@ -1,6 +1,6 @@
 import '../../status/__tests__/test-setup';
 
-import { type AreaStepUpOptionsData, cancelStepUp, dataProtectionStore, resetStepUp, type StepUpRequirement, stepUpStore } from '@resgrid/auth';
+import { type AreaStepUpOptionsData, cancelStepUp, dataProtectionStore, duringSystemCeremony, resetStepUp, type StepUpRequirement, stepUpStore } from '@resgrid/auth';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import React from 'react';
@@ -73,6 +73,20 @@ beforeEach(() => {
 });
 
 describe('StepUpSheet', () => {
+  // iOS presents the sign-in browser below what is drawn above every sheet, so it would open where nobody can reach it.
+  it('steps aside while the sign-in browser is up, and comes back with what was typed', async () => {
+    let finish: () => void = () => undefined;
+
+    await render(<StepUpSheet />);
+    await open();
+    await fireEvent.changeText(screen.getByTestId('step-up-code-input', hidden), '1234');
+    await act(() => void duringSystemCeremony(() => new Promise<void>((resolve) => (finish = resolve))));
+    expect(screen.queryByTestId('step-up-sheet', hidden)).toBeNull();
+
+    await act(async () => finish());
+    expect(screen.getByTestId('step-up-code-input', hidden).props.value).toBe('1234');
+  });
+
   it('renders nothing until a step-up is asked for', async () => {
     await render(<StepUpSheet />);
     expect(screen.queryByTestId('step-up-sheet', hidden)).toBeNull();

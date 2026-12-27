@@ -159,7 +159,7 @@ describe('inbox items', () => {
     expect(inboxItemTarget({ data })).toEqual(target);
   });
 
-  it.each([{ data: null }, { data: {} }, { data: { eventCode: 'C:1/2' } }, { data: { eventCode: 5 } }, null])('points %p nowhere', (item) => {
+  it.each([{ data: null }, { data: {} }, { data: { eventCode: 'C:1/2' } }, { data: { eventCode: 'M0' } }, { data: { eventCode: 5 } }, null])('points %p nowhere', (item) => {
     expect(inboxItemTarget(item)).toBeNull();
   });
 

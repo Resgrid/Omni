@@ -145,6 +145,10 @@ describe('parseEventCode', () => {
     expect(parseEventCode('BT123').kind).toBe('unknown');
   });
 
+  it.each(['M0', 'M:0', 'M:abc'])('gives %p no target: there is no such message to open', (eventCode) => {
+    expect(parseEventCode(eventCode)).toMatchObject({ kind: 'message', target: null });
+  });
+
   it('falls back to the first character for unknown multi-letter prefixes', () => {
     expect(parseEventCode('NX:5').kind).toBe('notification');
     expect(parseEventCode('MSG:5').kind).toBe('message');

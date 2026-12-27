@@ -1,4 +1,4 @@
-import { defineNav, defineRoutes, featureNav } from '@resgrid/app-shell';
+import { defineNav, defineRoutes, featureNav, type NavEntry, type NavGroup } from '@resgrid/app-shell';
 import { FeatureFlagKeys } from '@resgrid/auth';
 import { approveSignInNav } from '@resgrid/features/approve-sign-in/nav';
 import { authNavEntries } from '@resgrid/features/auth-ui/nav';
@@ -40,16 +40,16 @@ import { trainingNav } from '@resgrid/features/training/nav';
 import { vacanciesNav } from '@resgrid/features/vacancies/nav';
 import { weatherAlertsNav } from '@resgrid/features/weather-alerts/nav';
 import { workOrdersNav } from '@resgrid/features/work-orders/nav';
+import { BookOpenText, CalendarClock, ClipboardList, GraduationCap, MapIcon, Package } from 'lucide-react-native';
 
 import { detailNav } from '../../detail-nav';
 import variant from './variant';
 
 // responder navigation and route contract (omni-plan §5.3.4, §5.4). Only routes with a file in ./app belong here; the
 // per-variant route contract test (packages/app-shell) fails otherwise. Feature entries come from each feature's nav.ts
-// (imported directly so this file stays light); the menu follows the legacy Responder side menu, with chat beside
-// messages and no notifications entry (the app bar bell opens the inbox): home, messages, chat, contacts, map, notes,
-// protocols, calendar, shifts, time off, callbacks, callback lists, recall, crews, availability, coverage, my timecard, bids, tasks, my reviews, my crew's log, weather alerts, checklists, records, operations, work orders, certifications, training, fire watches,
-// inventory, scan a label, settings.
+// (imported directly so this file stays light). The menu keeps the daily entries at the top level (home, messages, chat,
+// calendar, weather alerts, settings) and folds the rest into the groups below; a new module joins the group it belongs to.
+// Chat sits beside messages and there is no notifications entry (the app bar bell opens the inbox).
 // Personnel, units and calls are the member home's nested tabs (/home/*).
 
 export const routes = defineRoutes([
@@ -164,43 +164,53 @@ export const routes = defineRoutes([
   'maintenance',
 ]);
 
-export const nav = defineNav([
+/** The menu's expandable parents. Everything of Shifts and Workforce, tasks and reviews included, goes under `shifts`. */
+const groups: readonly NavGroup[] = [
+  { id: 'information', icon: BookOpenText, labelKey: 'shell.nav.information', defaultLabel: 'Information' },
+  { id: 'maps', icon: MapIcon, labelKey: 'maps.title', defaultLabel: 'Maps' },
+  { id: 'shifts', icon: CalendarClock, labelKey: 'shifts.title', defaultLabel: 'Shifts', termKey: 'module.shifts' },
+  { id: 'operations', icon: ClipboardList, labelKey: 'shell.nav.operations', defaultLabel: 'Operations' },
+  { id: 'equipment', icon: Package, labelKey: 'shell.nav.equipment', defaultLabel: 'Equipment' },
+  { id: 'qualifications', icon: GraduationCap, labelKey: 'shell.nav.qualifications', defaultLabel: 'Qualifications' },
+];
+
+const entries: readonly NavEntry[] = [
   // `/` hands over to the member home (shell.homeRoute); the home's Personnel / Units / Calls tabs are top-level screens.
   { id: 'root', href: '/', placement: 'hidden', labelKey: 'tabs.home', defaultLabel: 'Home' },
   ...featureNav(memberHomeNav, 'sidebar', { order: 0, overrides: { home: { nestedTabs: true } } }),
   ...featureNav(messagesNav, 'sidebar', { order: 10 }),
   ...featureNav(chatNav, { chat: 'sidebar', chatbot: 'hidden' }, { order: 11 }),
-  ...featureNav(contactsNav, 'sidebar', { order: 20 }),
-  ...featureNav(mapNav, 'sidebar', { order: 25 }),
-  ...featureNav(customMapsNav, { maps: 'sidebar', 'maps-search': 'hidden' }, { order: 26 }),
-  ...featureNav(notesNav, 'sidebar', { order: 30 }),
-  ...featureNav(protocolsNav, 'sidebar', { order: 31 }),
+  ...featureNav(contactsNav, 'sidebar', { order: 20, group: 'information' }),
+  ...featureNav(notesNav, 'sidebar', { order: 21, group: 'information' }),
+  ...featureNav(protocolsNav, 'sidebar', { order: 22, group: 'information' }),
+  ...featureNav(mapNav, 'sidebar', { order: 25, group: 'maps' }),
+  ...featureNav(customMapsNav, { maps: 'sidebar', 'maps-search': 'hidden' }, { order: 26, group: 'maps' }),
   ...featureNav(calendarNav, 'sidebar', { order: 40 }),
-  ...featureNav(shiftsNav, 'sidebar', { order: 41 }),
-  ...featureNav(timeOffNav, 'sidebar', { order: 41 }),
-  ...featureNav(tradeLedgerNav, 'sidebar', { order: 41 }),
-  ...featureNav(vacanciesNav, 'sidebar', { order: 41 }),
-  ...featureNav(callbackListsNav, 'sidebar', { order: 41 }),
-  ...featureNav(recallNav, 'sidebar', { order: 41 }),
-  ...featureNav(rotationsNav, 'sidebar', { order: 41 }),
-  ...featureNav(availabilityNav, 'sidebar', { order: 41 }),
-  ...featureNav(coverageNav, 'sidebar', { order: 41 }),
-  ...featureNav(timecardsNav, 'sidebar', { order: 41 }),
-  ...featureNav(shiftBidsNav, 'sidebar', { order: 41 }),
-  ...featureNav(tasksNav, 'sidebar', { order: 42 }),
-  ...featureNav(reviewsNav, 'sidebar', { order: 43 }),
-  ...featureNav(shiftLogsNav, 'sidebar', { order: 44 }),
-  ...featureNav(signaturesNav, 'sidebar', { order: 45 }),
+  ...featureNav(shiftsNav, 'sidebar', { order: 41, group: 'shifts', overrides: { shifts: { groupLabelKey: 'shell.nav.schedule' } } }),
+  ...featureNav(timeOffNav, 'sidebar', { order: 41, group: 'shifts' }),
+  ...featureNav(tradeLedgerNav, 'sidebar', { order: 41, group: 'shifts' }),
+  ...featureNav(vacanciesNav, 'sidebar', { order: 41, group: 'shifts' }),
+  ...featureNav(callbackListsNav, 'sidebar', { order: 41, group: 'shifts' }),
+  ...featureNav(recallNav, 'sidebar', { order: 41, group: 'shifts' }),
+  ...featureNav(rotationsNav, 'sidebar', { order: 41, group: 'shifts' }),
+  ...featureNav(availabilityNav, 'sidebar', { order: 41, group: 'shifts' }),
+  ...featureNav(coverageNav, 'sidebar', { order: 41, group: 'shifts' }),
+  ...featureNav(timecardsNav, 'sidebar', { order: 41, group: 'shifts' }),
+  ...featureNav(shiftBidsNav, 'sidebar', { order: 41, group: 'shifts' }),
+  ...featureNav(tasksNav, 'sidebar', { order: 42, group: 'shifts' }),
+  ...featureNav(reviewsNav, 'sidebar', { order: 43, group: 'shifts' }),
+  ...featureNav(shiftLogsNav, 'sidebar', { order: 44, group: 'shifts' }),
   ...featureNav(weatherAlertsNav, { 'weather-alerts': 'sidebar' }, { order: 50 }),
-  ...featureNav(checklistsNav, 'sidebar', { order: 60 }),
-  ...featureNav(recordsNav, 'sidebar', { order: 61, overrides: { records: { requiresFlag: [FeatureFlagKeys.RecordsSystem, FeatureFlagKeys.RecordsFieldResponder] } } }),
-  ...featureNav(operationsNav, 'sidebar', { order: 62 }),
-  ...featureNav(workOrdersNav, 'sidebar', { order: 63 }),
-  ...featureNav(certificationsNav, 'sidebar', { order: 64 }),
-  ...featureNav(trainingNav, 'sidebar', { order: 65 }),
-  ...featureNav(fireWatchNav, 'sidebar', { order: 66 }),
-  ...featureNav(inventoryNav, 'sidebar', { order: 67 }),
-  ...featureNav(scannerNav, 'sidebar', { order: 68 }),
+  ...featureNav(checklistsNav, 'sidebar', { order: 60, group: 'operations' }),
+  ...featureNav(recordsNav, 'sidebar', { order: 61, group: 'operations', overrides: { records: { requiresFlag: [FeatureFlagKeys.RecordsSystem, FeatureFlagKeys.RecordsFieldResponder] } } }),
+  ...featureNav(operationsNav, 'sidebar', { order: 62, group: 'operations' }),
+  ...featureNav(fireWatchNav, 'sidebar', { order: 63, group: 'operations' }),
+  ...featureNav(signaturesNav, 'sidebar', { order: 64, group: 'operations' }),
+  ...featureNav(workOrdersNav, 'sidebar', { order: 70, group: 'equipment' }),
+  ...featureNav(inventoryNav, 'sidebar', { order: 71, group: 'equipment' }),
+  ...featureNav(scannerNav, 'sidebar', { order: 72, group: 'equipment' }),
+  ...featureNav(certificationsNav, 'sidebar', { order: 75, group: 'qualifications' }),
+  ...featureNav(trainingNav, 'sidebar', { order: 76, group: 'qualifications' }),
   // The inbox is the app bar bell (with its unread count); the route stays for the bell and for push taps.
   ...featureNav(notificationsNav, 'hidden', { order: 80 }),
   ...featureNav(callsNav, { 'call-new': 'hidden' }),
@@ -219,4 +229,6 @@ export const nav = defineNav([
   detailNav.poiDetail,
   detailNav.weatherAlertDetail,
   detailNav.chatChannel,
-]);
+];
+
+export const nav = defineNav(entries, groups);

@@ -518,12 +518,11 @@
     "anti-slop/no-unknown-parameters": 1
   },
   "packages/app-shell/src/nav/__tests__/nav.test.ts": {
-    "anti-slop/no-shape-in-symbol-names": 11,
-    "anti-slop/require-readable-spacing": 4
+    "anti-slop/no-shape-in-symbol-names": 11
   },
   "packages/app-shell/src/nav/define-nav.ts": {
     "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/require-readable-spacing": 13
+    "anti-slop/require-readable-spacing": 12
   },
   "packages/app-shell/src/nav/feature-nav.ts": {
     "anti-slop/no-conditional-empty-object-spread": 7,
@@ -1197,7 +1196,7 @@
     "anti-slop/no-known-value-widening": 1,
     "anti-slop/no-runtime-typeof": 2,
     "anti-slop/no-unsafe-dictionary-type": 1,
-    "anti-slop/require-readable-spacing": 14
+    "anti-slop/require-readable-spacing": 11
   },
   "packages/core/src/sentry/sentry.ts": {
     "anti-slop/no-conditional-empty-object-spread": 4,
@@ -4937,7 +4936,7 @@
     "anti-slop/require-safety-comment-for-type-assertion": 7
   },
   "packages/ui/src/modal/index.tsx": {
-    "anti-slop/require-readable-spacing": 8
+    "anti-slop/require-readable-spacing": 7
   },
   "packages/ui/src/popover/index.tsx": {
     "anti-slop/require-readable-spacing": 10

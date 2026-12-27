@@ -79,7 +79,7 @@ describe('needs, notes and ad-hoc resources', () => {
     expect(mockDispatch).toHaveBeenLastCalledWith(IC_EVENT.saveNeed, expect.objectContaining({ body: expect.objectContaining({ Name: 'Water tender', QuantityRequested: 2, Status: IncidentNeedStatus.Open }) }));
 
     await fireEvent.press(screen.getByTestId('command-needs-item-nd1'));
-    await fireEvent.press(screen.getByTestId('need-status-sheet-status-1', hidden));
+    await fireEvent.press(await screen.findByTestId('need-status-sheet-status-1', hidden));
     await fireEvent.changeText(screen.getByTestId('need-status-sheet-fulfilled', hidden), '2');
     await fireEvent.changeText(screen.getByTestId('need-status-sheet-note', hidden), 'Mutual aid');
     await act(async () => fireEvent.press(screen.getByTestId('need-status-sheet-submit', hidden)));
@@ -95,7 +95,7 @@ describe('needs, notes and ad-hoc resources', () => {
     expect(mockDispatch).toHaveBeenLastCalledWith(IC_EVENT.addNote, expect.objectContaining({ body: expect.objectContaining({ Body: 'Fire under control', Visibility: 1 }) }));
 
     await fireEvent.press(screen.getByTestId('command-add-adhoc'));
-    await fireEvent.changeText(screen.getByTestId('adhoc-sheet-name', hidden), 'County Engine 5');
+    await fireEvent.changeText(await screen.findByTestId('adhoc-sheet-name', hidden), 'County Engine 5');
     await fireEvent.changeText(screen.getByTestId('adhoc-sheet-agency', hidden), 'County FD');
     await act(async () => fireEvent.press(screen.getByTestId('adhoc-sheet-submit', hidden)));
     expect(mockDispatch).toHaveBeenLastCalledWith(IC_EVENT.createAdHocUnit, expect.objectContaining({ body: expect.objectContaining({ Name: 'County Engine 5', ExternalAgencyName: 'County FD' }) }));

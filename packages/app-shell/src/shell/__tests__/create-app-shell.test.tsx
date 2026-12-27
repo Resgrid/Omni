@@ -952,6 +952,85 @@ describe('badge counts', () => {
   });
 });
 
+describe('menu groups', () => {
+  const groupNav = defineNav(
+    [
+      { id: 'home', href: '/', placement: 'sidebar', labelKey: 'tabs.home', defaultLabel: 'Home' },
+      { id: 'shifts', href: '/shifts', placement: 'sidebar', labelKey: 'shifts.title', defaultLabel: 'Shifts', badge: ['shifts', 'shiftTrades'], group: 'shifts', groupLabelKey: 'shell.nav.schedule' },
+      { id: 'time-off', href: '/time-off', placement: 'sidebar', labelKey: 'time_off.title', defaultLabel: 'Time off', requiresFlag: 'Shifts.TimeOff', group: 'shifts' },
+      { id: 'settings', href: '/settings', placement: 'sidebar', labelKey: 'tabs.settings', defaultLabel: 'Settings' },
+    ],
+    [{ id: 'shifts', icon: MapIcon, labelKey: 'shifts.title', defaultLabel: 'Shifts', termKey: 'module.shifts' }]
+  );
+
+  const renderGroupShell = async () => {
+    const Shell = createAppShell(activateVariant('responder'), { nav: groupNav });
+    await render(<Shell />);
+    await act(async () => undefined);
+  };
+
+  beforeEach(async () => {
+    resetMockNavigation();
+    resetShellStateForTests();
+    resetShellSlotsForTests();
+    setRouteContract(defineRoutes(['home']));
+    setShellState({ onboardingRequired: false });
+    featureFlagsStore.setState({ flags: { 'Shifts.TimeOff': { enabled: true } } });
+    terminologyStore.setState({ names: {} });
+    useAuthStore.setState({ status: 'signedIn', accessToken: 'access', userId: 'user-1', authMethod: 'sso' });
+    useBadgeCountsStore.setState({ counts: {}, wanted: [], unsupported: false, unreadNotifications: 0 });
+    startupInit.reset();
+    await startupInit.run();
+    sessionInit.reset();
+    await sessionInit.run();
+    setFormFactor('tabletLandscape');
+  });
+
+  it('starts closed, opens and closes on a press without navigating, and its entries open their screens', async () => {
+    await renderGroupShell();
+    expect(screen.queryByTestId('nav-shifts')).toBeNull();
+    expect(screen.getByTestId('nav-settings')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('nav-group-shifts'));
+    expect(screen.getByTestId('nav-shifts')).toBeTruthy();
+    expect(router.navigate).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('nav-time-off'));
+    expect(router.navigate).toHaveBeenCalledWith('/time-off');
+
+    await fireEvent.press(screen.getByTestId('nav-group-shifts'));
+    expect(screen.queryByTestId('nav-time-off')).toBeNull();
+  });
+
+  it('is open while one of its screens shows, until the member closes it', async () => {
+    mockNavigationState.pathname = '/time-off/12';
+    await renderGroupShell();
+    expect(screen.getByTestId('nav-time-off')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('nav-group-shifts'));
+    expect(screen.queryByTestId('nav-time-off')).toBeNull();
+  });
+
+  it('closed, it carries the count of its entries; open, they show their own', async () => {
+    useBadgeCountsStore.setState({ counts: { shifts: 1, shiftTrades: 2 } });
+    await renderGroupShell();
+    expect(screen.getByTestId('nav-group-shifts-badge')).toHaveTextContent('3');
+
+    await fireEvent.press(screen.getByTestId('nav-group-shifts'));
+    expect(screen.queryByTestId('nav-group-shifts-badge')).toBeNull();
+    expect(screen.getByTestId('nav-shifts-badge')).toHaveTextContent('3');
+  });
+
+  it("uses the department's name, and gives way to its only available entry", async () => {
+    terminologyStore.setState({ names: { 'module.shifts': 'Tours' } });
+    await renderGroupShell();
+    expect(screen.getByTestId('nav-group-shifts')).toHaveTextContent('Tours');
+
+    await act(async () => featureFlagsStore.setState({ flags: {} }));
+    expect(screen.queryByTestId('nav-group-shifts')).toBeNull();
+    expect(screen.getByTestId('nav-shifts')).toHaveTextContent('Shifts');
+  });
+});
+
 describe('activity at a desk', () => {
   it('counts typing, clicking and scrolling on web, wherever the focus is, and stops with the shell', async () => {
     const page = new EventTarget();

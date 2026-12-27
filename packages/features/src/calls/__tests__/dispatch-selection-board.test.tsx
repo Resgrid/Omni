@@ -131,10 +131,11 @@ describe('dispatch picker with the nearest-unit board (Dispatch)', () => {
   });
 
   it('ignores a board for another spot and asks the dispatcher for a location', async () => {
-    await open({ callLocation: { latitude: 50.9, longitude: 3.6 } });
+    const { unmount } = await open({ callLocation: { latitude: 50.9, longitude: 3.6 } });
 
     expect(screen.queryByTestId('dispatch-option-units-1-metric', hidden)).toBeNull();
     expect(rowOrder('units')).toEqual(['9', '1', '4', '7']);
+    await unmount();
 
     await open({ callLocation: null });
     expect(screen.getAllByText('calls.dispatch_board.set_location_to_rank', hidden).length).toBeGreaterThan(0);

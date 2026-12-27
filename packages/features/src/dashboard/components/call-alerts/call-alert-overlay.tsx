@@ -282,7 +282,7 @@ export const CallAlertOverlay: React.FC<CallAlertOverlayProps> = ({ settings }) 
   const routePanel = settings.showDirections ? <RoutePanel call={call} station={station} large={large} stacked={isPhone} /> : null;
 
   return (
-    <NativeModal visible animationType="fade" onRequestClose={dismiss} testID="call-alert-overlay">
+    <NativeModal visible aboveEverything animationType="fade" onRequestClose={dismiss} testID="call-alert-overlay">
       <NativeModalScreen className="bg-background-0">
         <DashboardMapProvider>
           <View style={StyleSheet.flatten([styles.header, { backgroundColor: band.backgroundColor }])} accessibilityRole="alert" accessibilityLiveRegion="assertive" testID="call-alert-header">

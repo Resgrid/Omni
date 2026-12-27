@@ -46,6 +46,32 @@ describe('sentryBeforeSend (Unit/IC noise filters + Dispatch web tag)', () => {
     expect(sentryBeforeSend(errorEvent({ exception: { values: [{ type: 'Error', value: 'ResizeObserver loop completed with undelivered notifications.' }] } }), 'web')).toBeNull();
   });
 
+  describe('scripts injected into the page (browser extensions)', () => {
+    // As Safari reports it once the SDK has rewritten the frames (Dispatch, Sentry issue 3878): `webkit-masked-url://hidden/` → `app:///`.
+    const extensionFrames = [
+      { function: 'fulfilled', filename: 'app:///', lineno: 6810, colno: 62 },
+      { function: '?', filename: 'app:///', lineno: 7105, colno: 42 },
+      { function: 'insertBefore', filename: '[native code]' },
+    ];
+
+    const notFound = (frames: { function: string; filename?: string }[]): ErrorEvent =>
+      errorEvent({ exception: { values: [{ type: 'NotFoundError', value: 'The object can not be found here.', stacktrace: { frames } }] } });
+
+    it('drops an error whose whole stack is outside the app', () => {
+      expect(sentryBeforeSend(notFound(extensionFrames), 'web')).toBeNull();
+    });
+
+    it('keeps the same error when any frame comes from the app bundle', () => {
+      expect(sentryBeforeSend(notFound([{ function: 'commitPlacement', filename: 'app:///index-f517b0ab.js' }, ...extensionFrames]), 'web')).not.toBeNull();
+    });
+
+    it('keeps errors with no usable frame, and native bundle errors', () => {
+      expect(sentryBeforeSend(notFound([]), 'web')).not.toBeNull();
+      expect(sentryBeforeSend(notFound([{ function: 'insertBefore', filename: '[native code]' }]), 'web')).not.toBeNull();
+      expect(sentryBeforeSend(notFound([{ function: 'render', filename: 'app:///main.jsbundle' }]), 'ios')).not.toBeNull();
+    });
+  });
+
   it('removes request bodies, cookies and query strings', () => {
     const event = errorEvent({ request: { url: 'https://app/x?token=1', data: 'password=hunter2', cookies: { a: 'b' }, query_string: 'token=1', method: 'POST' } });
     const sent = sentryBeforeSend(event, 'ios');

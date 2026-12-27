@@ -3842,6 +3842,13 @@
     "offline": "Offline",
     "offline_changes_waiting": "Offline: oczekuje {{count}}",
     "nav_item_with_count": "{{label}} ({{count}})",
+    "nav": {
+      "schedule": "Harmonogram",
+      "operations": "Działania",
+      "equipment": "Sprzęt",
+      "qualifications": "Kwalifikacje",
+      "information": "Informacje"
+    },
     "push_alerts_off_title": "Alerty zgłoszeń są wyłączone na tym urządzeniu",
     "push_alerts_off_message": "Powiadomienia aplikacji {{appName}} są wyłączone, więc zgłoszenia i wiadomości nie będą Cię alarmować. Włącz je w ustawieniach systemu.",
     "push_alerts_off_open": "Otwórz ustawienia",

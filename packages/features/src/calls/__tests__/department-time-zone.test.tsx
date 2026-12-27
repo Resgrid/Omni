@@ -110,6 +110,7 @@ describe('RescheduleCallSheet in the department zone', () => {
 
     await submit('reschedule-reschedule_tomorrow_morning');
     expect(reschedule.mock.calls[0][1]).toMatch(/T08:00:00$/);
+    await screen.unmount();
 
     setDepartmentConfig(null);
     reschedule = await openSheet();

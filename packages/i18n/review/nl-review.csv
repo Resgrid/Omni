@@ -3420,6 +3420,11 @@ common,shell.changes_need_attention,Needs attention: {{count}},Vraagt aandacht: 
 common,shell.offline,Offline,Offline,machine
 common,shell.offline_changes_waiting,Offline: {{count}} waiting,Offline: {{count}} in wachtrij,machine
 common,shell.nav_item_with_count,{{label}} ({{count}}),{{label}} ({{count}}),machine
+common,shell.nav.schedule,Schedule,Planning,machine
+common,shell.nav.operations,Operations,Operaties,machine
+common,shell.nav.equipment,Equipment,Materieel,machine
+common,shell.nav.qualifications,Qualifications,Kwalificaties,machine
+common,shell.nav.information,Information,Informatie,machine
 common,shell.push_alerts_off_title,Call alerts are off on this device,Interventiewaarschuwingen staan uit op dit toestel,machine
 common,shell.push_alerts_off_message,"Notifications for {{appName}} are turned off, so calls and messages will not alert you. Turn them on in system settings.","Meldingen voor {{appName}} zijn uitgeschakeld, dus interventies en berichten zullen u niet waarschuwen. Schakel ze in via de systeeminstellingen.",machine
 common,shell.push_alerts_off_open,Open settings,Instellingen openen,machine

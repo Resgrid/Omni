@@ -1,0 +1,107 @@
+diff --git a/android/src/main/java/expo/modules/updates/db/dao/UpdateDao.kt b/android/src/main/java/expo/modules/updates/db/dao/UpdateDao.kt
+index 8852853c25101d0b568c85639abbbf27a264b6d8..520c21b515ae0159a5bf8a4ccff246c8c86edb36 100644
+--- a/android/src/main/java/expo/modules/updates/db/dao/UpdateDao.kt
++++ b/android/src/main/java/expo/modules/updates/db/dao/UpdateDao.kt
+@@ -131,6 +131,9 @@ abstract class UpdateDao {
+   @Query("UPDATE updates SET failed_launch_count = failed_launch_count + 1 WHERE id = :id;")
+   abstract fun incrementFailedLaunchCountInternal(id: UUID)
+ 
++  @Query("UPDATE updates SET failed_launch_count = 0 WHERE id = :id;")
++  abstract fun clearFailedLaunchCount(id: UUID)
++
+   fun markUpdatesWithMissingAssets(missingAssets: List<AssetEntity>) {
+     val missingAssetIds = mutableListOf<Long>()
+     for (asset in missingAssets) {
+diff --git a/android/src/main/java/expo/modules/updates/procedures/StartupProcedure.kt b/android/src/main/java/expo/modules/updates/procedures/StartupProcedure.kt
+index ecf0c0281ad10268515889b7eb27dd25b6e8658f..2ab088678e964d88b3efc8eeaed14aa7c93ef164 100644
+--- a/android/src/main/java/expo/modules/updates/procedures/StartupProcedure.kt
++++ b/android/src/main/java/expo/modules/updates/procedures/StartupProcedure.kt
+@@ -19,6 +19,7 @@ import expo.modules.updates.loader.RemoteLoader
+ import expo.modules.updates.loader.UpdateDirective
+ import expo.modules.updates.logging.UpdatesErrorCode
+ import expo.modules.updates.logging.UpdatesLogger
++import expo.modules.updates.manifest.EmbeddedManifestUtils
+ import expo.modules.updates.manifest.Update
+ import expo.modules.updates.selectionpolicy.SelectionPolicy
+ import expo.modules.updates.statemachine.UpdatesStateEvent
+@@ -85,6 +86,7 @@ class StartupProcedure(
+         launcher = NoDatabaseLauncher(context, logger, e, procedureScope)
+         emergencyLaunchException = e
+         notifyController()
++        clearFailedLaunchOfEmbeddedUpdate()
+       }
+ 
+       override fun onSuccess(launcher: Launcher, isUpToDate: Boolean) {
+@@ -225,6 +227,24 @@ class StartupProcedure(
+     callback.onFinished()
+   }
+ 
++  /**
++   * One crash before the first render, with no successful launch yet, makes the embedded update unlaunchable. An
++   * emergency launch runs that same bundle but never records a success, so without this every later start would be an
++   * emergency launch too, until another build is installed. The next start tries the embedded update normally again.
++   */
++  private fun clearFailedLaunchOfEmbeddedUpdate() {
++    procedureScope.launch {
++      try {
++        val embeddedUpdate = EmbeddedManifestUtils.getEmbeddedUpdate(context, updatesConfiguration)?.updateEntity ?: return@launch
++        database.updateDao().clearFailedLaunchCount(embeddedUpdate.id)
++      } catch (e: CancellationException) {
++        throw e
++      } catch (e: Exception) {
++        logger.error("Failed to clear the failed launch count of the embedded update", e, UpdatesErrorCode.Unknown)
++      }
++    }
++  }
++
+   fun onDidCreateDevSupportManager(devSupportManager: DevSupportManager) {
+     if (emergencyLaunchException != null) {
+       return
+diff --git a/ios/EXUpdates/Database/UpdatesDatabase.swift b/ios/EXUpdates/Database/UpdatesDatabase.swift
+index 7e5fb88f1ab80659687f03a302fbdd61ed1d09d5..3b4336711fdd7d56185089d31e441421c18640c9 100644
+--- a/ios/EXUpdates/Database/UpdatesDatabase.swift
++++ b/ios/EXUpdates/Database/UpdatesDatabase.swift
+@@ -345,6 +345,11 @@ public final class UpdatesDatabase: NSObject {
+     _ = try execute(sql: updateSql, withArgs: [update.failedLaunchCount, update.updateId])
+   }
+ 
++  public func clearFailedLaunchCount(updateId: UUID) throws {
++    let updateSql = "UPDATE updates SET failed_launch_count = 0 WHERE id = ?1;"
++    _ = try execute(sql: updateSql, withArgs: [updateId])
++  }
++
+   public func setScopeKey(_ scopeKey: String, onUpdate update: Update) throws {
+     let updateSql = "UPDATE updates SET scope_key = ?1 WHERE id = ?2;"
+     _ = try execute(sql: updateSql, withArgs: [scopeKey, update.updateId])
+diff --git a/ios/EXUpdates/Procedures/StartupProcedure.swift b/ios/EXUpdates/Procedures/StartupProcedure.swift
+index ca52648f15003c42ea52a53725e9f74132fe0d7c..9c5f05b3c51dbabc34236ef7aa6322269bf458ba 100644
+--- a/ios/EXUpdates/Procedures/StartupProcedure.swift
++++ b/ios/EXUpdates/Procedures/StartupProcedure.swift
+@@ -114,6 +114,27 @@ final class StartupProcedure: StateMachineProcedure, AppLoaderTaskDelegate, AppL
+     delegate?.startupProcedureDidLaunch(self)
+ 
+     ErrorRecovery.writeErrorOrExceptionToLog(error, logger)
++
++    clearFailedLaunchOfEmbeddedUpdate()
++  }
++
++  /**
++   One crash before the first render, with no successful launch yet, makes the embedded update unlaunchable. An
++   emergency launch runs that same bundle but never records a success, so without this every later start would be an
++   emergency launch too, until another build is installed. The next start tries the embedded update normally again.
++   */
++  private func clearFailedLaunchOfEmbeddedUpdate() {
++    database.databaseQueue.async {
++      guard let embeddedUpdate = EmbeddedAppLoader.embeddedManifest(withConfig: self.config, database: self.database) else {
++        return
++      }
++
++      do {
++        try self.database.clearFailedLaunchCount(updateId: embeddedUpdate.updateId)
++      } catch {
++        self.logger.warn(message: "Unable to clear the failed launch count of the embedded update: \(error.localizedDescription)")
++      }
++    }
+   }
+ 
+   // MARK: - AppLoaderTaskDelegate

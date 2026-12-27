@@ -26,7 +26,7 @@ export const RouteConflictDialog: React.FC<RouteConflictDialogProps> = ({ isOpen
   const keep = () => (isBusy ? undefined : onChoose('keep'));
 
   return (
-    <NativeModal visible={isOpen} transparent animationType="fade" onRequestClose={keep} testID={testID}>
+    <NativeModal visible={isOpen} aboveEverything transparent animationType="fade" onRequestClose={keep} testID={testID}>
       <Pressable style={styles.backdrop} onPress={keep} accessibilityRole="button" accessibilityLabel={t('unit_status.route.conflict_keep')} testID={`${testID}-backdrop`} />
       <Box className="flex-1 items-center justify-center p-4" pointerEvents="box-none">
         <Box className="w-full max-w-md rounded-2xl bg-background-0 p-5" accessibilityViewIsModal>

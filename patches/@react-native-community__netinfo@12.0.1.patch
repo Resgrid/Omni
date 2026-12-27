@@ -1,0 +1,62 @@
+diff --git a/android/src/main/java/com/reactnativecommunity/netinfo/NetworkCallbackConnectivityReceiver.java b/android/src/main/java/com/reactnativecommunity/netinfo/NetworkCallbackConnectivityReceiver.java
+index 252d1e7..40ba7f1 100644
+--- a/android/src/main/java/com/reactnativecommunity/netinfo/NetworkCallbackConnectivityReceiver.java
++++ b/android/src/main/java/com/reactnativecommunity/netinfo/NetworkCallbackConnectivityReceiver.java
+@@ -16,6 +16,7 @@ import android.net.NetworkInfo;
+ import android.os.Build;
+ import android.os.Handler;
+ import android.os.Looper;
++import android.util.Log;
+ 
+ import com.facebook.react.bridge.ReactApplicationContext;
+ import com.reactnativecommunity.netinfo.types.CellularGeneration;
+@@ -60,8 +61,11 @@ public class NetworkCallbackConnectivityReceiver extends ConnectivityReceiver {
+             asyncUpdateAndSend(0);
+ 
+             getConnectivityManager().registerDefaultNetworkCallback(mNetworkCallback);
+-        } catch (SecurityException e) {
+-            // TODO: Display a yellow box about this
++        } catch (RuntimeException e) {
++            // SecurityException, or ConnectivityManager.TooManyRequestsException (hidden from the SDK) when the
++            // app already holds too many callbacks. Throwing here crashes the app as soon as JS loads this
++            // module; without the callback only live connectivity changes are missing.
++            Log.w("RNCNetInfo", "Could not register the network callback", e);
+         }
+     }
+ 
+diff --git a/android/src/newarch/com/reactnativecommunity/netinfo/NetInfoModule.java b/android/src/newarch/com/reactnativecommunity/netinfo/NetInfoModule.java
+index 61e44c4..28eedf6 100644
+--- a/android/src/newarch/com/reactnativecommunity/netinfo/NetInfoModule.java
++++ b/android/src/newarch/com/reactnativecommunity/netinfo/NetInfoModule.java
+@@ -44,6 +44,13 @@ public class NetInfoModule extends NativeRNCNetInfoSpec {
+         implementation.onCatalystInstanceDestroy();
+     }
+ 
++    // React Native 0.74+ calls only this on teardown, never onCatalystInstanceDestroy. Without it every
++    // destroyed runtime leaves its network callback registered with the system.
++    @Override
++    public void invalidate() {
++        implementation.invalidate();
++    }
++
+     @Override
+     public void initialize() {
+         implementation.initialize();
+diff --git a/android/src/oldarch/com/reactnativecommunity/netinfo/NetInfoModule.java b/android/src/oldarch/com/reactnativecommunity/netinfo/NetInfoModule.java
+index 4738d63..4e9537f 100644
+--- a/android/src/oldarch/com/reactnativecommunity/netinfo/NetInfoModule.java
++++ b/android/src/oldarch/com/reactnativecommunity/netinfo/NetInfoModule.java
+@@ -36,6 +36,13 @@ public class NetInfoModule extends ReactContextBaseJavaModule {
+         implementation.onCatalystInstanceDestroy();
+     }
+ 
++    // React Native 0.74+ calls only this on teardown, never onCatalystInstanceDestroy. Without it every
++    // destroyed runtime leaves its network callback registered with the system.
++    @Override
++    public void invalidate() {
++        implementation.invalidate();
++    }
++
+ 
+     @Override
+     public void initialize() {

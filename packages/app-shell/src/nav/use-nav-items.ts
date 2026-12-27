@@ -3,13 +3,15 @@ import { type FeatureModuleId, useActiveVariant } from '@resgrid/config';
 import { useCallback, useMemo } from 'react';
 
 import { useShellTranslation } from '../i18n';
-import type { NavEntry, NavIcon, NavPlacement, NavRegistry } from './define-nav';
+import type { NavEntry, NavGroup, NavIcon, NavPlacement, NavRegistry } from './define-nav';
 import { filterNav, type NavFilterContext, resolveNavLabel } from './filter';
 
 export interface NavItem {
   id: string;
   href: string;
   label: string;
+  /** The label inside the entry's group (`NavEntry.groupLabelKey`); the same as `label` without one. */
+  groupLabel: string;
   icon?: NavIcon;
   testID: string;
   entry: NavEntry;
@@ -30,10 +32,10 @@ export function useNavFilterContext(): NavFilterContext {
 }
 
 /** Label resolver: department terminology first, then the translated label. Re-renders on language/term changes. */
-export function useNavLabel(): (entry: NavEntry) => string {
+export function useNavLabel(): (entry: NavEntry | NavGroup) => string {
   const terms = terminologyStore((state) => state.names);
   const { tk } = useShellTranslation();
-  return useCallback((entry: NavEntry) => resolveNavLabel(entry, { terms, translate: tk }), [terms, tk]);
+  return useCallback((entry: NavEntry | NavGroup) => resolveNavLabel(entry, { terms, translate: tk }), [terms, tk]);
 }
 
 /** The menu (or any placement subset) for the active variant, filtered by flags, capabilities and modules. */
@@ -46,6 +48,7 @@ export function useNavItems(nav: NavRegistry, placements: readonly NavPlacement[
         id: entry.id,
         href: entry.href,
         label: label(entry),
+        groupLabel: entry.groupLabelKey ? label({ id: entry.id, labelKey: entry.groupLabelKey, defaultLabel: label(entry) }) : label(entry),
         icon: entry.icon,
         testID: entry.testID ?? `nav-${entry.id}`,
         entry,

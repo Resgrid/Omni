@@ -3842,6 +3842,13 @@
     "offline": "Sin conexión",
     "offline_changes_waiting": "Sin conexión: {{count}} en espera",
     "nav_item_with_count": "{{label}} ({{count}})",
+    "nav": {
+      "schedule": "Horario",
+      "operations": "Operaciones",
+      "equipment": "Equipamiento",
+      "qualifications": "Cualificaciones",
+      "information": "Información"
+    },
     "push_alerts_off_title": "Las alertas de llamadas están desactivadas en este dispositivo",
     "push_alerts_off_message": "Las notificaciones de {{appName}} están desactivadas, por lo que no recibirá alertas de llamadas ni mensajes. Actívelas en los ajustes del sistema.",
     "push_alerts_off_open": "Abrir ajustes",
