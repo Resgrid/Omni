@@ -361,7 +361,9 @@ describe('CallDetailScreen', () => {
     await fireEvent.press(screen.getByTestId('call-detail-menu-button'));
     await fireEvent.press(screen.getByTestId('call-menu-delete', hidden));
     expect(deleteCall).not.toHaveBeenCalled();
-    await act(async () => fireEvent.press(screen.getByTestId('call-delete-confirm-confirm', hidden)));
+    // The question opens once the menu's sheet has gone: iOS drops a modal opened while another is still up.
+    const confirm = await screen.findByTestId('call-delete-confirm-confirm', hidden);
+    await act(async () => fireEvent.press(confirm));
     expect(deleteCall).toHaveBeenCalledWith('10');
     expect(lastToast().message).toBe('call_detail.delete_call_success');
     expect(router.back).toHaveBeenCalled();
@@ -374,7 +376,7 @@ describe('CallDetailScreen', () => {
     const { rerender } = await render(<CallDetailScreen />);
     await fireEvent.press(screen.getByTestId('call-detail-menu-button'));
     await fireEvent.press(screen.getByTestId('call-menu-delete', hidden));
-    expect(screen.getByTestId('call-delete-confirm-confirm', hidden)).toBeTruthy();
+    expect(await screen.findByTestId('call-delete-confirm-confirm', hidden)).toBeTruthy();
     jest.mocked(useLocalSearchParams).mockReturnValue({ id: '11' });
     await rerender(<CallDetailScreen />);
     expect(screen.queryByTestId('call-delete-confirm-confirm', hidden)).toBeNull();

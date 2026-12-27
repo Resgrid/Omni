@@ -3842,6 +3842,13 @@
     "offline": "Offline",
     "offline_changes_waiting": "Offline: {{count}} väntar",
     "nav_item_with_count": "{{label}} ({{count}})",
+    "nav": {
+      "schedule": "Schema",
+      "operations": "Verksamhet",
+      "equipment": "Utrustning",
+      "qualifications": "Kompetenser",
+      "information": "Information"
+    },
     "push_alerts_off_title": "Larmaviseringar är avstängda på den här enheten",
     "push_alerts_off_message": "Aviseringar för {{appName}} är avstängda, så du får ingen avisering om larm och meddelanden. Slå på dem i systeminställningarna.",
     "push_alerts_off_open": "Öppna inställningar",

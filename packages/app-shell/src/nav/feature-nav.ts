@@ -48,6 +48,8 @@ export type FeatureNavPlacement = NavPlacement | Readonly<Record<string, NavPlac
 export interface FeatureNavOptions {
   /** Sort order for these entries (an entry's own `order` wins). Entries sharing an order keep declaration order. */
   order?: number;
+  /** Menu group (`NavGroup.id`) for these entries; `hidden` ones have no menu row and stay out of it. */
+  group?: string;
   /** Per-entry overrides (testID, routeName, order…), by entry id. */
   overrides?: Readonly<Record<string, Partial<Omit<NavEntry, 'id'>>>>;
 }
@@ -124,6 +126,8 @@ export function featureNav(entries: readonly FeatureNavInput[], placement: Featu
 
     // A variant's override (`overrides: { calls: { badge: … } }`) wins over the feature's own value.
     if (entry.badge !== undefined && mapped.badge === undefined) mapped.badge = entry.badge;
+
+    if (options.group !== undefined && mapped.placement !== 'hidden' && mapped.group === undefined) mapped.group = options.group;
 
     if (entry.tabLabelKey !== undefined && mapped.tabLabelKey === undefined) mapped.tabLabelKey = entry.tabLabelKey;
 

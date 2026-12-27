@@ -3842,6 +3842,13 @@
     "offline": "Offline",
     "offline_changes_waiting": "Offline: {{count}} in wachtrij",
     "nav_item_with_count": "{{label}} ({{count}})",
+    "nav": {
+      "schedule": "Planning",
+      "operations": "Operaties",
+      "equipment": "Materieel",
+      "qualifications": "Kwalificaties",
+      "information": "Informatie"
+    },
     "push_alerts_off_title": "Interventiewaarschuwingen staan uit op dit toestel",
     "push_alerts_off_message": "Meldingen voor {{appName}} zijn uitgeschakeld, dus interventies en berichten zullen u niet waarschuwen. Schakel ze in via de systeeminstellingen.",
     "push_alerts_off_open": "Instellingen openen",

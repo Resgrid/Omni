@@ -69,12 +69,12 @@
       "flags": ["Operations.Deployments"]
     },
     {
-      "id": "work-orders",
-      "flags": ["Maintenance.WorkOrders"]
-    },
-    {
       "id": "fire-watches",
       "flags": ["Readiness.FireWatch"]
+    },
+    {
+      "id": "work-orders",
+      "flags": ["Maintenance.WorkOrders"]
     }
   ],
   "unit": [

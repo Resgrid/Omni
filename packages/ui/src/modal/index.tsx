@@ -7,6 +7,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 
 import { BottomAnchoredKeyboardView } from '../keyboard-avoiding-view/bottom-anchored';
+import { ModalWindowScope, useGluestackModalWindow } from '../native-modal/gluestack-window';
+import { TopWindow, useIsInTopWindow } from '../native-modal/top-window';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const AnimatedView = Animated.createAnimatedComponent(View);
@@ -68,7 +70,12 @@ const modalFooterStyle = tva({
   base: 'flex-row justify-end items-center gap-2',
 });
 
-type IModalProps = React.ComponentProps<typeof UIModal> & VariantProps<typeof modalStyle> & { className?: string };
+type IModalProps = React.ComponentProps<typeof UIModal> &
+  VariantProps<typeof modalStyle> & {
+    className?: string;
+    /** Its own window, above whatever sheet or dialog is open: for what the app shows by itself (see `NativeModal`). */
+    aboveEverything?: boolean;
+  };
 
 type IModalBackdropProps = React.ComponentProps<typeof UIModal.Backdrop> & VariantProps<typeof modalBackdropStyle> & { className?: string };
 
@@ -83,18 +90,26 @@ type IModalFooterProps = React.ComponentProps<typeof UIModal.Footer> & VariantPr
 type IModalCloseButtonProps = React.ComponentProps<typeof UIModal.CloseButton> & VariantProps<typeof modalCloseButtonStyle> & { className?: string };
 
 /**
- * A dialog over the app (or, with `useRNModal`, in its own native window). Both fill the display, so the content is
+ * A dialog over the app (or, with `useRNModal` or `aboveEverything`, in its own native window). Both fill the display, so the content is
  * centred in the space above the soft keyboard while it is up: a password or search field in the dialog stays in view.
  */
-const Modal = React.forwardRef<React.ComponentRef<typeof UIModal>, IModalProps>(function Modal({ className, size = 'md', children, testID, ...props }, ref) {
+const Modal = React.forwardRef<React.ComponentRef<typeof UIModal>, IModalProps>(function Modal({ className, size = 'md', children, testID, isOpen, useRNModal, aboveEverything, ...props }, ref) {
   const contextValue = React.useMemo(() => ({ size }), [size]);
-  return (
-    <UIModal ref={ref} {...props} testID={testID} pointerEvents="box-none" className={modalStyle({ size, class: className })} context={contextValue}>
+  const isInTopWindow = useIsInTopWindow(aboveEverything);
+  const isNativeWindow = !isInTopWindow && (aboveEverything || useRNModal);
+  const nativeWindow = useGluestackModalWindow(isOpen, isNativeWindow);
+
+  const dialog = (
+    <UIModal ref={ref} {...props} isOpen={nativeWindow.isOpen} useRNModal={isNativeWindow} testID={testID} pointerEvents="box-none" className={modalStyle({ size, class: className })} context={contextValue}>
       <BottomAnchoredKeyboardView style={styles.keyboardFrame} pointerEvents="box-none" testID={testID ? `${testID}-keyboard-frame` : undefined}>
-        {children}
+        <ModalWindowScope windowId={nativeWindow.windowId}>{children}</ModalWindowScope>
       </BottomAnchoredKeyboardView>
     </UIModal>
   );
+
+  if (!isInTopWindow) return dialog;
+
+  return isOpen ? <TopWindow>{dialog}</TopWindow> : null;
 });
 
 const ModalBackdrop = React.forwardRef<React.ComponentRef<typeof UIModal.Backdrop>, IModalBackdropProps>(function ModalBackdrop({ className, ...props }, ref) {

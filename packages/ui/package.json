@@ -27,6 +27,7 @@
     "react-native-keyboard-controller": "catalog:",
     "react-native-reanimated": "catalog:",
     "react-native-safe-area-context": "catalog:",
+    "react-native-screens": "catalog:",
     "react-native-svg": "catalog:",
     "react-native-webview": "catalog:",
     "react-native-worklets": "catalog:",

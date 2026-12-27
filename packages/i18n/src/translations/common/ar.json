@@ -3842,6 +3842,13 @@
     "offline": "غير متصل",
     "offline_changes_waiting": "غير متصل: {{count}} في الانتظار",
     "nav_item_with_count": "{{label}} ({{count}})",
+    "nav": {
+      "schedule": "جدول النوبات",
+      "operations": "العمليات",
+      "equipment": "المعدات",
+      "qualifications": "المؤهلات",
+      "information": "المعلومات"
+    },
     "push_alerts_off_title": "تنبيهات المكالمات متوقفة على هذا الجهاز",
     "push_alerts_off_message": "إشعارات {{appName}} متوقفة، لذلك لن تنبهك المكالمات والرسائل. فعّلها في إعدادات النظام.",
     "push_alerts_off_open": "فتح الإعدادات",

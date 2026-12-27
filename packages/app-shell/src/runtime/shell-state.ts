@@ -29,6 +29,11 @@ export interface ShellState {
   departmentConfig: GetConfigResultData | null;
   /** The session bootstrap reached its push step: the registration hook may register this device. */
   pushRegistrationArmed: boolean;
+  /**
+   * Menu groups the member opened (true) or closed (false), by id; one left alone is open while its section shows. Kept here
+   * because the drawer unmounts the menu every time it closes.
+   */
+  menuGroupsOpen: Readonly<Record<string, boolean>>;
 }
 
 const INITIAL: ShellState = {
@@ -40,6 +45,7 @@ const INITIAL: ShellState = {
   changesNeedingAttention: 0,
   departmentConfig: null,
   pushRegistrationArmed: false,
+  menuGroupsOpen: {},
 };
 
 export const useShellStore = create<ShellState>()(() => ({ ...INITIAL }));
@@ -53,7 +59,7 @@ export const setShellState = (patch: Partial<ShellState>): void => useShellStore
  * sync counts are the ending session's: a held outbox keeps its writes, but they are no longer this user's to act on.
  */
 export function resetShellSessionState(): void {
-  useShellStore.setState({ departmentConfig: null, pushRegistrationArmed: false, unsentChanges: 0, changesNeedingAttention: 0 });
+  useShellStore.setState({ departmentConfig: null, pushRegistrationArmed: false, unsentChanges: 0, changesNeedingAttention: 0, menuGroupsOpen: {} });
 }
 
 /** Test helper. Not for app code. */

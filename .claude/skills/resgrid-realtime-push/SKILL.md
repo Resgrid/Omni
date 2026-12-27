@@ -34,7 +34,7 @@ Server sources: `../Core/Web/Resgrid.Web.Eventing` (hubs, `Worker.cs`), `../Core
 |---|---|
 | `C{callId}` (no colon) | Call dispatch |
 | `NC:{id}` | Call closed |
-| `M{id}` | Inbox message (incl. weather alerts) |
+| `M{id}` | Inbox message (a positive id; `M0`, which Core once sent for weather alerts, has no target) |
 | `N{id}` | Notification |
 | `t:{channelId}` / `g:{channelId}` | Chat DM (incl. IncidentCommanderLine) / group channel |
 | `CT:{token}` | Communication test |

@@ -254,7 +254,8 @@ export function startAppUpdates(): void {
     const current = state.current;
     if (current?.isEmergencyLaunch) {
       logger.warn({
-        message: 'Emergency launch: a downloaded app update failed to start, so the embedded build is running',
+        // Not always an OTA update: a crash before the first screen rules out the embedded build itself (app-updates.md).
+        message: 'Emergency launch: no stored update or embedded build could start normally, so the embedded build runs without the update store',
         context: { reason: current.emergencyLaunchReason, updateId: current.updateId, channel: current.channel, runtimeVersion: current.runtimeVersion },
       });
     } else {

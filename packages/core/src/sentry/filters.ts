@@ -33,18 +33,41 @@ const MAP_GEOLOCATE_FUNCTIONS = ['_cameraForBounds', 'GeolocateControl', 'fromIn
 const NOISE_MESSAGES = [/^ResizeObserver loop (limit exceeded|completed with undelivered notifications)/];
 
 /**
+ * What the SDK's frame rewrite leaves of an address with no file: the page itself, or the `webkit-masked-url://hidden/`
+ * Safari puts in place of a browser extension's script. Omni's code always has a file name (`app:///index-<hash>.js`),
+ * because the exported HTML has no inline script.
+ */
+const FILELESS_SCRIPT = 'app:///';
+const NATIVE_CODE = '[native code]';
+
+/**
+ * True when a script that is not Omni's threw: a browser extension (password managers, translators) or code injected into
+ * the page. One frame from any script file keeps the event, so an error that passed through the app is always reported.
+ */
+const isInjectedScriptError = (frames: StackFrame[]): boolean => {
+  const scripted = frames.filter((f) => f.filename && f.filename !== NATIVE_CODE);
+
+  return scripted.length > 0 && scripted.every((f) => f.filename === FILELESS_SCRIPT);
+};
+
+/**
  * Unit/IC noise filters. The map library's GeolocateControl throws `TypeError: Cannot read properties of null
  * (reading '3')` from fitBounds when the globe projection matrix is not ready (seen with Mapbox GL JS; MapLibre GL
- * shares the code path); browsers report benign ResizeObserver loop warnings as errors.
+ * shares the code path); browsers report benign ResizeObserver loop warnings as errors; and the page's global handlers
+ * also catch what browser extensions throw.
  */
 export function isNoiseEvent(event: ErrorEvent): boolean {
   const values = event.exception?.values;
   if (!values?.length) return false;
   const top = values[values.length - 1];
   const value = top.value ?? '';
+  const frames: StackFrame[] = top.stacktrace?.frames ?? [];
+
   if (NOISE_MESSAGES.some((re) => re.test(value))) return true;
+
+  if (isInjectedScriptError(frames)) return true;
+
   if (top.type === 'TypeError' && value.includes("Cannot read properties of null (reading '3')")) {
-    const frames: StackFrame[] = top.stacktrace?.frames ?? [];
     return frames.some((f) => MAP_GEOLOCATE_FUNCTIONS.some((name) => f.function?.includes(name)));
   }
   return false;

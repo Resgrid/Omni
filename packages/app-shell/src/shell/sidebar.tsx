@@ -2,32 +2,46 @@ import { getBaseApiUrl, securityStore, useAuthStore } from '@resgrid/auth';
 import { useBadgeCount } from '@resgrid/data';
 import { Avatar, AvatarFallbackText, AvatarImage, CountBadge, leaveThrough, SideDrawer, Text, useThemeColors } from '@resgrid/ui';
 import { type Href, usePathname, useRouter } from 'expo-router';
-import React, { type ReactNode, useCallback } from 'react';
+import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react-native';
+import React, { type ReactNode, useCallback, useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useShellTranslation } from '../i18n';
-import { type NavRegistry, normalizeHref } from '../nav/define-nav';
-import { type NavItem, useNavItems } from '../nav/use-nav-items';
+import { type NavGroup, type NavRegistry, normalizeHref } from '../nav/define-nav';
+import { buildNavMenu, groupBadgeKeys, isPathInItems } from '../nav/menu';
+import { type NavItem, useNavItems, useNavLabel } from '../nav/use-nav-items';
+import { getShellState, setShellState, useShellStore } from '../runtime/shell-state';
 import { type SidebarContentProps, useSidebarContent } from '../runtime/slots';
 import { useShell } from './shell-context';
 import { isInlineSidebarShown, PANEL_SIDEBAR_WIDTH, permanentSidebarWidth } from './sidebar-mode';
 
-function MenuRow({ item, active, onPress }: { item: NavItem; active: boolean; onPress: (item: NavItem) => void }) {
+interface MenuRowProps {
+  item: NavItem;
+  active: boolean;
+  onPress: (item: NavItem) => void;
+  /** Listed under a group: set in from it, with the entry's label for that place. */
+  nested?: boolean;
+}
+
+function MenuRow({ item, active, onPress, nested = false }: MenuRowProps) {
   const colors = useThemeColors();
   const { t } = useShellTranslation();
   const Icon = item.icon;
   const color = active ? colors.primaryStrong : colors.textMuted;
   // The entry's count (open calls, unread messages / chats / notifications, severe weather alerts); null hides it.
   const count = useBadgeCount(item.entry.badge);
+  const label = nested ? item.groupLabel : item.label;
 
   return (
     <Pressable
       accessibilityRole="menuitem"
-      accessibilityLabel={count ? t('shell.nav_item_with_count', { label: item.label, count }) : item.label}
+      accessibilityLabel={count ? t('shell.nav_item_with_count', { label, count }) : label}
       accessibilityState={{ selected: active }}
       onPress={() => onPress(item)}
-      style={({ pressed }) => StyleSheet.flatten([styles.row, active ? { backgroundColor: colors.token('primary-500', 0.12) } : pressed ? { backgroundColor: colors.surfaceRaised } : null])}
+      style={({ pressed }) =>
+        StyleSheet.flatten([styles.row, nested ? styles.rowNested : null, active ? { backgroundColor: colors.token('primary-500', 0.12) } : pressed ? { backgroundColor: colors.surfaceRaised } : null])
+      }
       testID={item.testID}
     >
       {Icon ? (
@@ -36,12 +50,65 @@ function MenuRow({ item, active, onPress }: { item: NavItem; active: boolean; on
         </View>
       ) : null}
       <Text style={StyleSheet.flatten([styles.rowLabel, { color: active ? colors.primaryStrong : colors.icon }, active ? styles.rowLabelActive : null])} numberOfLines={1}>
-        {item.label}
+        {label}
       </Text>
       <View style={styles.rowBadge}>
         <CountBadge count={count} testID={`${item.testID}-badge`} />
       </View>
     </Pressable>
+  );
+}
+
+interface MenuGroupProps {
+  group: NavGroup;
+  items: readonly NavItem[];
+  /** The current screen's path. */
+  pathname: string;
+  onPress: (item: NavItem) => void;
+}
+
+/** An expandable parent row and, while open, its entries. Closed, it carries what they would show: their count and the highlight. */
+function MenuGroup({ group, items, pathname, onPress }: MenuGroupProps) {
+  const colors = useThemeColors();
+  const { t } = useShellTranslation();
+  const label = useNavLabel()(group);
+  const holdsScreen = isPathInItems(pathname, items);
+  const isOpen = useShellStore((state) => state.menuGroupsOpen[group.id]) ?? holdsScreen;
+  const badge = useMemo(() => groupBadgeKeys(items), [items]);
+  const total = useBadgeCount(badge);
+  const count = isOpen ? null : total;
+  const active = holdsScreen && !isOpen;
+  const Icon = group.icon;
+  const Chevron = isOpen ? ChevronUpIcon : ChevronDownIcon;
+  const testID = `nav-group-${group.id}`;
+
+  return (
+    <>
+      <Pressable
+        accessibilityRole="menuitem"
+        accessibilityLabel={count ? t('shell.nav_item_with_count', { label, count }) : label}
+        aria-expanded={isOpen}
+        onPress={() => setShellState({ menuGroupsOpen: { ...getShellState().menuGroupsOpen, [group.id]: !isOpen } })}
+        style={({ pressed }) => StyleSheet.flatten([styles.row, active ? { backgroundColor: colors.token('primary-500', 0.12) } : pressed ? { backgroundColor: colors.surfaceRaised } : null])}
+        testID={testID}
+      >
+        {Icon ? (
+          <View style={styles.rowIcon}>
+            <Icon size={22} color={active ? colors.primaryStrong : colors.textMuted} />
+          </View>
+        ) : null}
+        <Text style={StyleSheet.flatten([styles.rowLabel, { color: active ? colors.primaryStrong : colors.icon }, active ? styles.rowLabelActive : null])} numberOfLines={1}>
+          {label}
+        </Text>
+        <View style={styles.rowBadge}>
+          <CountBadge count={count} testID={`${testID}-badge`} />
+        </View>
+        <View style={styles.rowChevron}>
+          <Chevron size={18} color={colors.textMuted} />
+        </View>
+      </Pressable>
+      {isOpen ? items.map((item) => <MenuRow key={item.id} item={item} active={normalizeHref(item.href) === pathname} onPress={onPress} nested />) : null}
+    </>
   );
 }
 
@@ -86,9 +153,10 @@ export interface NavMenuProps extends SidebarContentProps {
   actions?: ReactNode;
 }
 
-/** The built-in `menu` sidebar content: the variant's nav entries (tab + sidebar placements), flag/capability filtered. */
+/** The built-in `menu` sidebar content: the variant's nav entries (tab + sidebar placements) in their groups, flag/capability filtered. */
 export function NavMenu({ nav, onNavigate, actions }: NavMenuProps) {
   const items = useNavItems(nav, ['tab', 'sidebar']);
+  const nodes = useMemo(() => buildNavMenu(items, nav.groups), [items, nav]);
   const pathname = normalizeHref(usePathname());
   const router = useRouter();
   const { variant } = useShell();
@@ -131,9 +199,13 @@ export function NavMenu({ nav, onNavigate, actions }: NavMenuProps) {
         </View>
       ) : null}
       <View accessibilityRole="menu" accessibilityLabel={t('shell.navigation')}>
-        {items.map((item) => (
-          <MenuRow key={item.id} item={item} active={normalizeHref(item.href) === pathname} onPress={onPress} />
-        ))}
+        {nodes.map((node) =>
+          node.kind === 'group' ? (
+            <MenuGroup key={`group-${node.group.id}`} group={node.group} items={node.items} pathname={pathname} onPress={onPress} />
+          ) : (
+            <MenuRow key={node.item.id} item={node.item} active={normalizeHref(node.item.href) === pathname} onPress={onPress} />
+          )
+        )}
       </View>
     </ScrollView>
   );
@@ -199,6 +271,9 @@ const styles = StyleSheet.create({
   profileName: { fontSize: 17, fontWeight: '600' },
   profileDepartment: { fontSize: 14, marginTop: 2 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, minHeight: 48 },
+  // Under the group's label rather than its icon; `Start` so it follows Arabic's direction.
+  rowNested: { paddingStart: 32, minHeight: 44, paddingVertical: 10 },
+  rowChevron: { marginStart: 8 },
   rowIcon: { marginRight: 12 },
   rowLabel: { fontSize: 16, fontWeight: '500', flexShrink: 1 },
   // Fills the rest of the row so the count sits at its end; the label still shrinks first.

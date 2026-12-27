@@ -5,7 +5,7 @@
  * |-----------------------|------------------------------------------|---------------------|
  * | `C{callId}` / `C:{id}`| call dispatch (critical)                 | call                |
  * | `NC:{callId}`         | call closed (ordinary notification)      | call (closed)       |
- * | `M{id}` / `M:{id}`    | inbox message (incl. weather alerts)     | message             |
+ * | `M{id}` / `M:{id}`    | inbox message                            | message             |
  * | `N{id}` / `N:{id}`    | notification                             | notification        |
  * | `t:{channelId}`       | chat DM (incl. IncidentCommanderLine)    | chat (direct)       |
  * | `g:{channelId}`       | chat group channel                       | chat (group)        |
@@ -160,6 +160,10 @@ const ROUND_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 const buildTarget = (kind: NotificationKind, prefix: string, id: string, options: ParseEventCodeOptions): NotificationTarget | null => {
   if (!isSafeRouteId(id)) return null;
+
+  // A message id is a positive integer. Core sent weather alerts as `M0` (no saved message), and those inbox items remain: without a
+  // target they show their own text instead of opening a message that does not exist.
+  if (kind === 'message') return isNumericRouteId(id) ? { kind, id } : null;
 
   // A time off request id is a positive integer (the detail route accepts nothing else).
   if (kind === 'timeOff') return isNumericRouteId(id) ? { kind, id } : null;

@@ -53,6 +53,31 @@ describe('defineNav', () => {
     expect(() => defineNav([{ id: 'a', href: '/a', placement: 'tab', labelKey: '' }])).toThrow(/labelKey/);
   });
 
+  it('rejects an undeclared or duplicate group, and keeps hidden entries out of one', () => {
+    const entry = { id: 'a', href: '/a', placement: 'sidebar' as const, labelKey: 'x', group: 'g' };
+    expect(() => defineNav([entry])).toThrow(/undeclared group/);
+    expect(() =>
+      defineNav(
+        [entry],
+        [
+          { id: 'g', labelKey: 'x' },
+          { id: 'g', labelKey: 'y' },
+        ]
+      )
+    ).toThrow(/duplicate group id/);
+
+    const mapped = featureNav(
+      [
+        { id: 'maps', href: '/maps', labelKey: 'x' },
+        { id: 'search', href: '/maps/search', labelKey: 'x' },
+      ],
+      { maps: 'sidebar', search: 'hidden' },
+      { group: 'g' }
+    );
+
+    expect(mapped.map((item) => item.group)).toEqual(['g', undefined]);
+  });
+
   it('finds entries by href (trailing slashes and queries ignored)', () => {
     expect(nav.findByHref('/settings/')?.id).toBe('settings');
     expect(nav.findByHref('/chat?x=1')?.id).toBe('chat');
@@ -88,6 +113,7 @@ describe('filterNav', () => {
         },
       },
     ]);
+
     expect(filterNav(broken.entries, contextFor({}))).toEqual([]);
   });
 
@@ -158,13 +184,16 @@ describe('findUnregisteredRoutes', () => {
 
 describe('featureNav', () => {
   const Icon = () => null;
+
   // The three feature shapes: calls (route/titleKey/isAvailable), units-style (NavEntry minus placement), settings-style
   // (placement decided per manifest).
   const callsShape = [
     { id: 'calls', route: 'calls', titleKey: 'calls.title', termKey: 'module.calls', icon: Icon },
     { id: 'call-new', route: 'call/new', titleKey: 'calls.new_call', icon: Icon, isAvailable: (caps: Capabilities) => caps.calls.create !== 'none' },
   ];
+
   const unitsShape = [{ id: 'units', href: '/units', labelKey: 'units.title', defaultLabel: 'Units', termKey: 'module.units', icon: Icon, requiresFlag: 'Units.Flag' }];
+
   const settingsShape = [
     { id: 'settings', href: '/settings', titleKey: 'settings.title', icon: Icon, order: 900, placement: (m: typeof unit) => (m.shell.kind === 'tabs' ? ('tab' as const) : ('sidebar' as const)) },
     { id: 'approve', href: '/approve-sign-in', titleKey: 'mfa.approve.title', icon: Icon, order: 920, placement: (m: typeof unit) => (m.capabilities.push.approveSignIns ? ('hidden' as const) : null) },

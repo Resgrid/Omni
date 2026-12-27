@@ -198,7 +198,19 @@ catalog:
 # @ExpoModule classes and gives up after 5 s; the build then fails ("Scanning for @ExpoModule classes didn't complete"),
 # since SDK 58 packages rely on the scan. A busy hosted macOS runner takes longer now and then, so the scan gets 120 s.
 # Drop the patch once upstream allows more time; apps/omni/__tests__/expo-module-scan-timeout.test.ts guards it.
+# expo-updates: one crash before the first screen, with no successful launch of that build yet (an app updated in the
+# background and first started by a push, say), marked the build's own bundle as unlaunchable, and every later start was an
+# "emergency launch" (Sentry: "No launchable update was found") that waits for the update server before any JavaScript runs.
+# An emergency launch now clears that mark, so the next start is a normal one (iOS and Android). Drop the patch once
+# upstream recovers by itself; apps/omni/__tests__/expo-updates-emergency-launch.test.ts guards it.
+# netinfo: its Android cleanup ran only from onCatalystInstanceDestroy, which React Native no longer calls, so every destroyed
+# runtime left a network callback registered. Each background location batch runs in its own runtime, so after about 100 of
+# them Android refused the next one (ConnectivityManager.TooManyRequestsException) and the app crashed while it loaded. The
+# cleanup now runs from invalidate() and a refusal is logged. Same bug in 12.1.5; drop the patch once upstream overrides
+# invalidate(). apps/omni/__tests__/netinfo-network-callback.test.ts guards it.
 patchedDependencies:
   '@gluestack-ui/core@5.0.15': patches/@gluestack-ui__core@5.0.15.patch
+  '@react-native-community/netinfo@12.0.1': patches/@react-native-community__netinfo@12.0.1.patch
   'expo-modules-autolinking@58.0.17': patches/expo-modules-autolinking@58.0.17.patch
+  'expo-updates@58.0.21': patches/expo-updates@58.0.21.patch
   'react-native-css@3.1.0-rc.0': patches/react-native-css@3.1.0-rc.0.patch
