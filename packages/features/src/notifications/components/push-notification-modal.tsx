@@ -143,8 +143,8 @@ const canRoute = (target: NotificationTarget | null): boolean => {
 /**
  * The foreground push modal (Responder baseline), mounted once in the shell and bound to the push modal store: a push
  * that arrives while the app is open — or a tap whose deep link could not land — stays visible here. "View" appears only
- * for a safe target this variant can route to; communication tests get "Confirm receipt". A native window
- * (`useRNModal`) so it shows above open sheets.
+ * for a safe target this variant can route to; communication tests get "Confirm receipt". It shows
+ * over open sheets (`aboveEverything`).
  */
 export const PushNotificationModal: React.FC = () => {
   const { t } = useTranslation();
@@ -203,7 +203,7 @@ export const PushNotificationModal: React.FC = () => {
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={hide} size="md" useRNModal testID="push-notification-modal">
+    <Modal isOpen={isOpen} onClose={hide} size="md" aboveEverything testID="push-notification-modal">
       <ModalBackdrop />
       <ModalContent className="mx-4">
         <ModalHeader>

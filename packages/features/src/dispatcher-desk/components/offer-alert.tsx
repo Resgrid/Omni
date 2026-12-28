@@ -47,7 +47,7 @@ export const OfferAlert: React.FC<OfferAlertProps> = ({ offer, moreOffers = 0 })
   };
 
   return (
-    <NativeModal visible transparent animationType="fade" onRequestClose={() => undefined} testID="desk-offer-alert">
+    <NativeModal visible aboveEverything transparent animationType="fade" onRequestClose={() => undefined} testID="desk-offer-alert">
       <View style={styles.backdrop} />
       <Box className="flex-1 items-center justify-center p-4" pointerEvents="box-none">
         <Box className="w-full max-w-md rounded-2xl border-2 border-warning-400 bg-background-0 p-5" accessibilityViewIsModal accessibilityRole="alert" accessibilityLiveRegion="assertive">

@@ -3842,6 +3842,13 @@
     "offline": "Offline",
     "offline_changes_waiting": "Offline: {{count}} waiting",
     "nav_item_with_count": "{{label}} ({{count}})",
+    "nav": {
+      "schedule": "Schedule",
+      "operations": "Operations",
+      "equipment": "Equipment",
+      "qualifications": "Qualifications",
+      "information": "Information"
+    },
     "push_alerts_off_title": "Call alerts are off on this device",
     "push_alerts_off_message": "Notifications for {{appName}} are turned off, so calls and messages will not alert you. Turn them on in system settings.",
     "push_alerts_off_open": "Open settings",

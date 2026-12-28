@@ -113,6 +113,9 @@ export { createPasskeyCredential, getPasskeyAssertion, passkeysSupported } from 
 export { isPasskeyCeremonyError, PasskeyCeremonyError, type PasskeyCeremonyReason } from './passkeys/passkey-errors';
 export { isRelyingPartyAssociated, passkeysEnabledForVariant, relyingPartyIdOf } from './passkeys/passkey-policy';
 
+// The system's own pages (passkey prompt, sign-in browser)
+export { duringSystemCeremony, useIsSystemCeremonyRunning } from './passkeys/system-ceremony';
+
 // SSO
 export { type DesktopLegacySso, desktopLegacySso } from './sso/legacy-sso-desktop';
 export { buildOidcRequestConfig, OIDC_SCOPES, type OidcLoginOptions, type OidcLoginResult, oidcRedirectUri, type OidcSignInOutcome, signInWithOidcIdToken, useOidcLogin } from './sso/oidc';

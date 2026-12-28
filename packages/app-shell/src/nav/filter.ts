@@ -42,7 +42,7 @@ export interface NavLabelSource {
 }
 
 /** The department's own name for the module when it renamed it, else the translated label. */
-export function resolveNavLabel(entry: NavEntry, source: NavLabelSource): string {
+export function resolveNavLabel(entry: Pick<NavEntry, 'id' | 'labelKey' | 'defaultLabel' | 'termKey'>, source: NavLabelSource): string {
   const term = entry.termKey ? source.terms[entry.termKey] : undefined;
 
   if (typeof term === 'string' && term.trim() !== '') {

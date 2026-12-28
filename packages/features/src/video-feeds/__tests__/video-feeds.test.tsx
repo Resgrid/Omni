@@ -100,7 +100,9 @@ describe('VideoFeedsTab', () => {
     expect(mockSaveFeed).toHaveBeenCalledWith(expect.objectContaining({ CallId: '10', Name: 'Traffic cam', Url: 'https://cams.example.org/stream.mpd', FeedFormat: CallVideoFeedFormat.DASH }));
 
     await fireEvent.press(screen.getByTestId('video-feed-delete-f1'));
-    await act(async () => fireEvent.press(screen.getByTestId('video-feed-delete-confirm-button', hidden)));
+    // The question opens once the form's sheet has gone.
+    const confirm = await screen.findByTestId('video-feed-delete-confirm-button', hidden);
+    await act(async () => fireEvent.press(confirm));
     expect(mockDeleteFeed).toHaveBeenCalledWith('f1', '10');
   });
 

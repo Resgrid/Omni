@@ -107,7 +107,7 @@ function PushCard({ title, body, onClose, onView, isOpening }: PushCardProps) {
   const { t } = useShellTranslation();
 
   return (
-    <NativeModal visible transparent animationType="fade" onRequestClose={onClose} testID="push-notification-modal">
+    <NativeModal visible aboveEverything transparent animationType="fade" onRequestClose={onClose} testID="push-notification-modal">
       <View style={StyleSheet.flatten([styles.backdrop, { backgroundColor: colors.backdrop }])}>
         <View accessibilityRole="alert" style={StyleSheet.flatten([styles.card, { backgroundColor: colors.background, borderColor: colors.border }])}>
           <Text style={StyleSheet.flatten([styles.title, { color: colors.text }])} accessibilityRole="header">

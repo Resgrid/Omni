@@ -443,8 +443,9 @@ describe('DispatchConsoleScreen call filter and actions', () => {
     await fireEvent.press(screen.getByTestId('console-call-9'));
     await fireEvent.press(screen.getByTestId('console-action-close-call'));
     expect(screen.getByTestId('close-call-sheet', hidden)).toBeTruthy();
+    await fireEvent(screen.getByTestId('close-call-sheet', hidden), 'requestClose');
     await fireEvent.press(screen.getByTestId('console-call-9-add-resources'));
-    expect(screen.getByTestId('add-resources-sheet', hidden)).toBeTruthy();
+    expect(await screen.findByTestId('add-resources-sheet', hidden)).toBeTruthy();
     expect(screen.getByTestId('add-resources-dispatch', hidden)).toBeDisabled();
   });
 

@@ -1,6 +1,10 @@
 import type { AudioRouteTarget } from './audio-route';
 
 /** Browsers and Electron own the audio session and output device; these are deliberate no-ops (Dispatch web). */
+export function setStreamAudioActive(_active: boolean): void {
+  // Native remembers this to hand the audio session back to the stream after a PTT call; there is no session on web.
+}
+
 export function registerLiveKitGlobals(): void {
   // livekit-client uses the browser's WebRTC directly.
 }

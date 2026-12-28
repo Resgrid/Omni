@@ -45,6 +45,13 @@ async function openMenu(page: Page): Promise<boolean> {
   return menu.isVisible();
 }
 
+/** Opens every closed menu group, so the entries listed under them are on screen. */
+async function expandMenuGroups(page: Page): Promise<void> {
+  const closed = page.locator('[data-testid^="nav-group-"][aria-expanded="false"]');
+
+  while ((await closed.count()) > 0) await closed.first().click();
+}
+
 /** Registers the QA regression tests on `test` (the web or the Electron QA fixtures). */
 export function defineQaRegression(test: typeof qaTest): void {
   test.describe('QA regression', () => {
@@ -157,6 +164,7 @@ export function defineQaRegression(test: typeof qaTest): void {
             test.skip(department.features.disabledModules.length > 0, 'module switches also hide entries here');
             expect((await signIn(department, admin)).outcome).toBe('signed-in');
             test.skip(!(await openMenu(page)), 'this app shows no navigation menu at this size');
+            await expandMenuGroups(page);
 
             for (const entry of gated) {
               const expected = flagsExpected(department, entry.flags);

@@ -3842,6 +3842,13 @@
     "offline": "Offline",
     "offline_changes_waiting": "Offline: {{count}} wartend",
     "nav_item_with_count": "{{label}} ({{count}})",
+    "nav": {
+      "schedule": "Dienstplan",
+      "operations": "Einsatzbetrieb",
+      "equipment": "Ausrüstung",
+      "qualifications": "Qualifikationen",
+      "information": "Informationen"
+    },
     "push_alerts_off_title": "Einsatzalarme sind auf diesem Gerät ausgeschaltet",
     "push_alerts_off_message": "Benachrichtigungen für {{appName}} sind ausgeschaltet. Einsätze und Nachrichten alarmieren Sie daher nicht. Schalten Sie sie in den Systemeinstellungen ein.",
     "push_alerts_off_open": "Einstellungen öffnen",

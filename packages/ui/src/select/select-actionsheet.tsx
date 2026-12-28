@@ -10,6 +10,9 @@ import { styled } from 'nativewind';
 import React from 'react';
 import { FlatList, Pressable, ScrollView, SectionList, Text, View, type ViewStyle, VirtualizedList } from 'react-native';
 
+import { ModalWindowScope, useGluestackModalWindow } from '../native-modal/gluestack-window';
+import { useIsInTopWindow } from '../native-modal/top-window';
+
 type IAnimatedPressableProps = React.ComponentProps<typeof Pressable> & MotionComponentProps<typeof Pressable, ViewStyle, unknown, unknown, unknown>;
 
 const AnimatedPressable = createMotionAnimatedComponent(Pressable) as React.ComponentType<IAnimatedPressableProps>;
@@ -255,16 +258,24 @@ type IActionsheetIconProps = VariantProps<typeof actionsheetIconStyle> &
     as?: React.ElementType;
   };
 
-const Actionsheet = React.forwardRef<React.ComponentRef<typeof UIActionsheet>, IActionsheetProps>(function Actionsheet({ className, useRNModal = true, ...props }, ref) {
+const Actionsheet = React.forwardRef<React.ComponentRef<typeof UIActionsheet>, IActionsheetProps>(function Actionsheet({ className, useRNModal = true, isOpen, children, ...props }, ref) {
+  // Above the screens there is none to present a native window from; the actionsheet is drawn in that window itself.
+  const isInTopWindow = useIsInTopWindow();
+  const isNativeWindow = useRNModal && !isInTopWindow;
+  const nativeWindow = useGluestackModalWindow(isOpen, isNativeWindow);
+
   return (
     <UIActionsheet
       className={actionsheetStyle({
         class: className,
       })}
-      useRNModal={useRNModal}
+      useRNModal={isNativeWindow}
       ref={ref}
       {...props}
-    />
+      isOpen={nativeWindow.isOpen}
+    >
+      <ModalWindowScope windowId={nativeWindow.windowId}>{children}</ModalWindowScope>
+    </UIActionsheet>
   );
 });
 

@@ -3842,6 +3842,13 @@
     "offline": "Offline",
     "offline_changes_waiting": "Offline: {{count}} in attesa",
     "nav_item_with_count": "{{label}} ({{count}})",
+    "nav": {
+      "schedule": "Programma",
+      "operations": "Operazioni",
+      "equipment": "Attrezzatura",
+      "qualifications": "Qualifiche",
+      "information": "Informazioni"
+    },
     "push_alerts_off_title": "Gli avvisi di chiamata sono disattivati su questo dispositivo",
     "push_alerts_off_message": "Le notifiche di {{appName}} sono disattivate, quindi chiamate e messaggi non ti avviseranno. Attivale nelle impostazioni di sistema.",
     "push_alerts_off_open": "Apri impostazioni",

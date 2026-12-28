@@ -3842,6 +3842,13 @@
     "offline": "Офлайн",
     "offline_changes_waiting": "Офлайн, в очікуванні: {{count}}",
     "nav_item_with_count": "{{label}} ({{count}})",
+    "nav": {
+      "schedule": "Розклад",
+      "operations": "Операції",
+      "equipment": "Обладнання",
+      "qualifications": "Кваліфікація",
+      "information": "Інформація"
+    },
     "push_alerts_off_title": "Сповіщення про виклики на цьому пристрої вимкнено",
     "push_alerts_off_message": "Сповіщення для {{appName}} вимкнено, тому ви не отримаєте сигналів про виклики та повідомлення. Увімкніть їх у системних налаштуваннях.",
     "push_alerts_off_open": "Відкрити налаштування",

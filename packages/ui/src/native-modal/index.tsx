@@ -5,11 +5,19 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 
 import { BottomInsetConsumedContext } from '../safe-area-view';
 import { ModalToastHost } from '../toast/toast-container';
+import { TopWindow, useIsInTopWindow } from './top-window';
+import { MODAL_ANIMATED_DISMISS_MS, MODAL_INSTANT_DISMISS_MS, ModalWindowContext, useModalWindowTurn } from './window-turn';
 
 /** iOS defaults a Modal to portrait-only, which rotates a landscape iPad/board back to portrait. */
 export const ALL_ORIENTATIONS: NonNullable<ModalProps['supportedOrientations']> = ['portrait', 'portrait-upside-down', 'landscape', 'landscape-left', 'landscape-right'];
 
-export type NativeModalProps = ModalProps;
+export interface NativeModalProps extends ModalProps {
+  /**
+   * For what the app shows by itself, at any moment (an incoming push, an offer, an identity check): on iOS it is drawn above
+   * whatever sheet or dialog is open. Android and the web put the newest modal on top anyway.
+   */
+  aboveEverything?: boolean;
+}
 
 /**
  * React Native's Modal with a toast host inside it. Use it instead of importing Modal from
@@ -19,21 +27,52 @@ export type NativeModalProps = ModalProps;
  * or confirmation shown while the modal is open — sit underneath it where nobody sees them.
  * All orientations are allowed unless the caller narrows them.
  *
+ * On iOS it opens once a modal closing before it is gone (`useModalWindowTurn`), so closing a menu or sheet and opening a
+ * dialog in the same press is safe. A dialog over a sheet that stays open must be rendered inside that sheet: beside it,
+ * it waits for the sheet to close. A pop-up that belongs to no screen passes `aboveEverything` instead.
+ *
  * The modal gets its own SafeAreaProvider, so safe-area insets inside it describe the modal's window
  * rather than the app's: none at the top of an iOS page sheet, the status bar and cutout on Android
  * (where every modal is drawn edge to edge). The window covers any tab bar of the screen that opened it, so the bottom
  * inset is never consumed inside it (`useBottomSafeAreaInset`).
  */
-export const NativeModal: React.FC<NativeModalProps> = ({ children, supportedOrientations = ALL_ORIENTATIONS, ...props }) => (
-  <Modal supportedOrientations={supportedOrientations} {...props}>
-    <SafeAreaProvider>
-      <BottomInsetConsumedContext.Provider value={false}>
+export const NativeModal: React.FC<NativeModalProps> = ({ children, supportedOrientations = ALL_ORIENTATIONS, visible, animationType, onShow, onDismiss, aboveEverything, ...props }) => {
+  const isAnimated = animationType === 'fade' || animationType === 'slide';
+  const isInTopWindow = useIsInTopWindow(aboveEverything);
+  const isVisible = visible !== false;
+  const { windowId, isShown, onShown, onDismissed } = useModalWindowTurn(isVisible && !isInTopWindow, { dismissMs: isAnimated ? MODAL_ANIMATED_DISMISS_MS : MODAL_INSTANT_DISMISS_MS, reportsShown: true });
+
+  const handleShow: ModalProps['onShow'] = (event) => {
+    onShown();
+    onShow?.(event);
+  };
+
+  const handleDismiss = () => {
+    onDismissed();
+    onDismiss?.();
+  };
+
+  if (isInTopWindow) {
+    return isVisible ? (
+      <TopWindow isFadingIn={isAnimated} testID={props.testID}>
         {children}
-        <ModalToastHost />
-      </BottomInsetConsumedContext.Provider>
-    </SafeAreaProvider>
-  </Modal>
-);
+      </TopWindow>
+    ) : null;
+  }
+
+  return (
+    <Modal supportedOrientations={supportedOrientations} {...props} visible={isShown} animationType={animationType} onShow={handleShow} onDismiss={handleDismiss}>
+      <SafeAreaProvider>
+        <BottomInsetConsumedContext.Provider value={false}>
+          <ModalWindowContext.Provider value={windowId}>
+            {children}
+            <ModalToastHost />
+          </ModalWindowContext.Provider>
+        </BottomInsetConsumedContext.Provider>
+      </SafeAreaProvider>
+    </Modal>
+  );
+};
 
 export interface NativeModalScreenProps extends ViewProps {
   className?: string;

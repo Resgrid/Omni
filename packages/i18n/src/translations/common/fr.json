@@ -3842,6 +3842,13 @@
     "offline": "Hors ligne",
     "offline_changes_waiting": "Hors ligne : {{count}} en attente",
     "nav_item_with_count": "{{label}} ({{count}})",
+    "nav": {
+      "schedule": "Horaire",
+      "operations": "Opérations",
+      "equipment": "Équipement",
+      "qualifications": "Qualifications",
+      "information": "Informations"
+    },
     "push_alerts_off_title": "Les alertes d'appel sont désactivées sur cet appareil",
     "push_alerts_off_message": "Les notifications de {{appName}} sont désactivées : les appels et les messages ne vous alerteront pas. Activez-les dans les paramètres du système.",
     "push_alerts_off_open": "Ouvrir les paramètres",

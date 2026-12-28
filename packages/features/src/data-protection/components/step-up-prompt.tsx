@@ -101,8 +101,8 @@ export const StepUpPrompt: React.FC<StepUpPromptProps> = ({ isOpen, onClose, onV
   const errorText = lastError ? t(ERROR_KEYS[lastError] ?? mfaErrorKey(lastError)) : null;
 
   return (
-    // A native window (useRNModal): a reveal can start inside a bottom sheet, which is its own window above the app.
-    <Modal isOpen={isOpen} onClose={onClose} useRNModal testID="step-up-prompt">
+    // A reveal can start inside a sheet that stays open.
+    <Modal isOpen={isOpen} onClose={onClose} aboveEverything testID="step-up-prompt">
       <ModalBackdrop />
       <ModalContent>
         <ModalHeader>
