@@ -864,8 +864,10 @@ jobs:
           printf 'Build %s. See the Resgrid Changelog for published changes.\n' "$VERSION" > RELEASE_NOTES.firebase.md
           cat release-summary.md >> "$GITHUB_STEP_SUMMARY"
 
+      # Merge builds too: the factory reads its versions and store packages from these releases, and ota.yml's guard reads
+      # their fingerprints.json. The packages expire as run artifacts after 7 days.
       - name: GitHub Release
-        if: steps.assemble.outputs.has_assets == 'true' && needs.plan.outputs.merge_build != 'true'
+        if: steps.assemble.outputs.has_assets == 'true'
         uses: ncipollo/release-action@v1
         with:
           tag: ${{ env.TAG }}
