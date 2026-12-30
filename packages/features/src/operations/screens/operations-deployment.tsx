@@ -4,6 +4,7 @@ import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 import { selectMarsItemsForDeployment, useCalOesMarsStore, useOperationsStore, withQueuedTimeEntries } from '@resgrid/data';
 import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { CallConfirmDialog } from '@resgrid/features/calls';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useStatusContext } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import { DeploymentFinanceMode, type Expense, type ResourceUsage, type TimeReport, TimeReportStatus } from '@resgrid/models';
@@ -64,6 +65,7 @@ export default function OperationsDeploymentScreen({ deploymentId: idProp, capab
 function DeploymentWorkspace({ id, overrides, showHeader }: { id: string; overrides?: Partial<OperationsCapabilities>; showHeader: boolean }) {
   const colors = useThemeColors();
   const { t } = useTranslation();
+  const timeZone = useDepartmentTimeZone();
   const { isPhone, isLandscapeBoard, isDesktop } = useFormFactor();
   const variant = useActiveVariant();
   const caps = useMemo(() => ({ ...resolveOperationsCapabilities(variant.capabilities), ...overrides }), [variant, overrides]);
@@ -267,7 +269,7 @@ function DeploymentWorkspace({ id, overrides, showHeader }: { id: string; overri
         >
           <ChevronLeft size={22} color={colors.primaryStrong} />
         </Pressable>
-        <DateTimeField value={dateKey} onChange={workspace.selectDay} label={t('dateTimePicker.date')} clearable={false} disabled={busy} testID="operations-day" />
+        <DateTimeField value={dateKey} onChange={workspace.selectDay} label={t('dateTimePicker.date')} clearable={false} disabled={busy} timeZone={timeZone} testID="operations-day" />
         <Pressable
           onPress={() => workspace.selectDay(shiftDateKey(dateKey, 1))}
           disabled={busy}

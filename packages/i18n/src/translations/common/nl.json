@@ -205,7 +205,14 @@
     "display": "Hoelang een interventie zichtbaar blijft",
     "display_hint": "Een interventie verdwijnt na deze tijd van het scherm, of zodra ze wordt afgesloten.",
     "show_directions": "De route en rijaanwijzingen tonen",
-    "seconds_value": "{{seconds}} s"
+    "seconds_value": "{{seconds}} s",
+    "auto_scroll": "Lange tekst automatisch scrollen",
+    "auto_scroll_note": "Notities, aard en routebeschrijving die niet op het scherm passen, schuiven traag omhoog en beginnen dan opnieuw.",
+    "auto_scroll_speed": "Scrollsnelheid",
+    "auto_scroll_slow": "Traag",
+    "auto_scroll_normal": "Normaal",
+    "auto_scroll_fast": "Snel",
+    "auto_scroll_speed_hint": "Het scrollen gaat sneller wanneer de tekst anders niet past in de tijd dat een interventie getoond wordt. Geef elke interventie meer tijd bij heel lange tekst."
   },
   "call_detail": {
     "activity_link": {
@@ -1094,6 +1101,9 @@
     "delete": "Verwijderen",
     "dismiss": "Sluiten",
     "done": "Klaar",
+    "duration_days_hours": "{{days}} d {{hours}} u",
+    "duration_hours_minutes": "{{hours}} u {{minutes}} min",
+    "duration_minutes": "{{minutes}} min",
     "edit": "Bewerken",
     "error": "Fout",
     "errorOccurred": "Er is een fout opgetreden",
@@ -3961,7 +3971,7 @@
     "available_units": "Nu beschikbaar",
     "banner": "Interventies wachten op middelen: {{count}}",
     "banner_open": "Bekijken",
-    "call_age": "{{minutes}} min geleden geregistreerd",
+    "call_age": "{{time}} geleden geregistreerd",
     "call_section_title": "Wachten op middelen",
     "call_tab": "Wachtend",
     "dismiss": "Sluiten",
@@ -3988,7 +3998,7 @@
     "subtitle": "Interventies die zonder een vereist middel zijn vertrokken. Ze blijven hier tot het is gestuurd of genegeerd.",
     "title": "Wachten op middelen",
     "unit_available_title": "{{unit}} is beschikbaar",
-    "waiting_minutes": "Wacht {{minutes}} min"
+    "waiting_minutes": "Wacht {{time}}"
   },
   "calendar": {
     "allDay": "Hele dag",
@@ -5819,7 +5829,7 @@
       "recent": "Recent",
       "recent_empty": "Geen recent werk op dit toestel.",
       "take": "Overnemen",
-      "waited": "Wacht {{minutes}} min",
+      "waited": "Wacht {{time}}",
       "waiting": "Wachtend",
       "waiting_empty": "Er wacht niets in de wachtrij."
     },
@@ -5853,7 +5863,7 @@
       "offline": "Afgemeld",
       "on_break": "Met pauze",
       "on_break_left": "In pauze · nog {{time}}",
-      "on_break_overdue": "Pauze {{minutes}} min te lang"
+      "on_break_overdue": "Pauze {{time}} te lang"
     },
     "status_bar": {
       "counts": "Aangeboden {{offered}} · In behandeling {{held}} · Wachtend {{waiting}}",
@@ -6179,6 +6189,7 @@
       "hours_hint": "Laat leeg om {{hours}} u te behouden.",
       "no_note": "De beoordelaar heeft geen opmerking achtergelaten.",
       "not_found": "Deze indiening kon niet worden gevonden",
+      "not_needed": "De beoordelaar wacht niet op een antwoord",
       "note": "Uw antwoord",
       "note_or_file": "Schrijf een antwoord of voeg een bestand bij.",
       "reviewer_asked": "De beoordelaar vroeg meer informatie:",

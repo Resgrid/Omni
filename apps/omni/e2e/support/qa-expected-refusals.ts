@@ -33,8 +33,8 @@ const EXPECTED: readonly ExpectedRefusal[] = [
     why: 'Sign-in refusals are asserted by the sign-in tests; invalid_client means the server has no OAuth client for this app id and the app retries without it (packages/auth connect.ts).',
   },
   {
-    matches: (f) => path(f).endsWith('/mfaapproval/pending') && f.status === 400 && f.code === 'approval_unavailable',
-    why: 'Approve-with-Responder is not enabled on this server; the app reads the refusal as no pending approval.',
+    matches: (f) => path(f).endsWith('/mfaapproval/pending') && f.status === 400 && (f.code === 'approval_unavailable' || f.code === null),
+    why: 'Approve-with-Responder is not enabled on this server; the app reads the refusal as no pending approval. The code is null when the test opened another page before the body was read.',
   },
   {
     matches: (f) => path(f).endsWith('/sessions/current') && f.status === 409 && f.code === 'session_required',
@@ -51,6 +51,10 @@ const EXPECTED: readonly ExpectedRefusal[] = [
   {
     matches: (f) => path(f).includes('/releasenotes/') && f.status === 404,
     why: "Release notes are switched off on this server; Settings then leaves the What's new section out.",
+  },
+  {
+    matches: (f) => path(f).endsWith('/announcements/getactive') && f.status === 404,
+    why: 'This server is older than announcements; the app reads that as none to show (packages/data announcements-store.ts).',
   },
   {
     matches: (f) => f.reason !== null && [400, 403, 404].includes(f.status),

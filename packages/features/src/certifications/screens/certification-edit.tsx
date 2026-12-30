@@ -127,6 +127,7 @@ interface Failure {
 
 const CertificationForm: React.FC<CertificationFormProps> = ({ existing, title, onBack }) => {
   const { t } = useTranslation();
+  const timeZone = useDepartmentTimeZone();
   const today = zonedToday(useDepartmentTimeZone());
   const colors = useThemeColors();
   const types = useCertificationsStore((state) => state.types);
@@ -377,7 +378,7 @@ const CertificationForm: React.FC<CertificationFormProps> = ({ existing, title, 
         <SectionCard title={t('certifications.form.sectionDates')} testID="certification-section-dates">
           {/* Date fields label themselves (the label is the placeholder, then a caption above the date). */}
           <FormField error={shown.receivedOn ? t(shown.receivedOn) : null} testID="certification-received-field">
-            <DateTimeField value={receivedOn} onChange={changeReceived} label={t('certifications.form.receivedOn')} testID="certification-received" />
+            <DateTimeField value={receivedOn} onChange={changeReceived} label={t('certifications.form.receivedOn')} timeZone={timeZone} testID="certification-received" />
           </FormField>
           {neverExpires ? (
             <Text size="sm" className="text-typography-600" testID="certification-never-expires">
@@ -385,7 +386,7 @@ const CertificationForm: React.FC<CertificationFormProps> = ({ existing, title, 
             </Text>
           ) : (
             <FormField hint={expiresHint} error={shown.expiresOn ? t(shown.expiresOn) : null} last testID="certification-expires-field">
-              <DateTimeField value={expiresOn} onChange={changeExpires} label={t('certifications.form.expiresOn')} testID="certification-expires" />
+              <DateTimeField value={expiresOn} onChange={changeExpires} label={t('certifications.form.expiresOn')} timeZone={timeZone} testID="certification-expires" />
             </FormField>
           )}
         </SectionCard>

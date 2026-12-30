@@ -48,7 +48,7 @@ export const ChannelListItem: React.FC<ChannelListItemProps> = React.memo(({ cha
               {channel.Name}
             </Text>
             {channel.IsLocked ? <Lock size={12} color={colors.token('typography-500')} /> : null}
-            {channel.LastMessageOn ? <Text className="text-xs text-typography-400">{safeFormatDate(channel.LastMessageOn, 'MMM d, h:mm a', '', { utc: true })}</Text> : null}
+            {channel.LastMessageOn ? <Text className="text-xs text-typography-500">{safeFormatDate(channel.LastMessageOn, 'MMM d, h:mm a', '', { utc: true })}</Text> : null}
           </HStack>
           {channel.Topic ? (
             <Text className="text-xs text-typography-500" numberOfLines={1}>

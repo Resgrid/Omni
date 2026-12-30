@@ -1,5 +1,6 @@
 import { fireEvent, render } from '@testing-library/react-native';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 
 import { DateTimeField } from '../date-time-field';
 import { pickerDate } from '../date-time-picker';
@@ -20,6 +21,25 @@ it('shows the pending choice in the dialog header and jumps to today without com
   await fireEvent.press(screen.getByTestId('date-done'));
   expect(onChange).toHaveBeenCalledWith(pickerDate(today));
   await screen.unmount();
+});
+
+it('takes today from the zone given for a calendar day, which is another day for a department across the date line', async () => {
+  jest.useFakeTimers({ now: new Date('2026-12-29T22:00:00Z'), doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'] });
+
+  try {
+    const onChange = jest.fn();
+    const screen = await render(<DateTimeField value="" label="First day" onChange={onChange} timeZone="India Standard Time" testID="date" />);
+    await fireEvent.press(screen.getByTestId('date'));
+    expect(screen.getByTestId('date-day-30').props.accessibilityState).toMatchObject({ selected: true });
+
+    await fireEvent.press(screen.getByTestId('date-day-15'));
+    await fireEvent.press(screen.getByTestId('date-today'));
+    await fireEvent.press(screen.getByTestId('date-done'));
+    expect(onChange).toHaveBeenCalledWith('2026-12-30');
+    await screen.unmount();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it('closes without committing when the dimmed backdrop is tapped', async () => {
@@ -177,4 +197,10 @@ it('keeps the stored instant when Done changes nothing, in an hour the zone repe
   await fireEvent.press(screen.getByTestId('date-done'));
   expect(onChange).toHaveBeenLastCalledWith('2017-11-05T06:30:00.000Z');
   await screen.unmount();
+});
+
+it('asks for the width of its text, so a row sized to its content still shows the date', async () => {
+  const screen = await render(<DateTimeField value="2026-09-26" label="Date" onChange={jest.fn()} testID="date" />);
+
+  expect(StyleSheet.flatten(screen.getByText('Date').parent?.props.style)).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 'auto' });
 });

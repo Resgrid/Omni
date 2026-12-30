@@ -101,19 +101,6 @@ export const UnitStatusPanel: React.FC<UnitStatusPanelProps> = ({ onNavigate, on
     </VStack>
   );
 
-  const screenSummary = (
-    <VStack space="md">
-      <UnitSummaryCard unit={unit} unitInfo={unitInfo} buttonSize={Math.max(44, metrics.buttonMinHeight - 8)} iconSize={metrics.iconSize} />
-      {unitId ? <CurrentStatusCard status={status} /> : null}
-      {unitId ? <StatusTimerCard unitId={unitId} /> : null}
-      {unitId ? <UnitRolesButton unitId={unitId} /> : null}
-      {activeCall}
-      <CheckInSummary activeCallId={context.activeCallId} />
-      <SharedSessionCard buttonMinHeight={metrics.buttonMinHeight} iconSize={metrics.iconSize} />
-      <QuickActions hasActiveUnit={!!unitId} onNavigate={onNavigate} exclude={excludeQuickActions} columns={wide ? 2 : 1} buttonMinHeight={metrics.buttonMinHeight} iconSize={metrics.iconSize} />
-    </VStack>
-  );
-
   const buttons =
     !unitId || statuses.length === 0 ? (
       <ZeroState
@@ -138,6 +125,21 @@ export const UnitStatusPanel: React.FC<UnitStatusPanelProps> = ({ onNavigate, on
       </VStack>
     );
 
+  // One column (phones): the buttons come right under the current status, not below the shortcuts, off the screen.
+  const screenSummary = (
+    <VStack space="md">
+      <UnitSummaryCard unit={unit} unitInfo={unitInfo} buttonSize={Math.max(44, metrics.buttonMinHeight - 8)} iconSize={metrics.iconSize} />
+      {unitId ? <CurrentStatusCard status={status} /> : null}
+      {unitId ? <StatusTimerCard unitId={unitId} /> : null}
+      {wide ? null : buttons}
+      {unitId ? <UnitRolesButton unitId={unitId} /> : null}
+      {activeCall}
+      <CheckInSummary activeCallId={context.activeCallId} />
+      <SharedSessionCard buttonMinHeight={metrics.buttonMinHeight} iconSize={metrics.iconSize} />
+      <QuickActions hasActiveUnit={!!unitId} onNavigate={onNavigate} exclude={excludeQuickActions} columns={wide ? 2 : 1} buttonMinHeight={metrics.buttonMinHeight} iconSize={metrics.iconSize} />
+    </VStack>
+  );
+
   return (
     <View testID={testID} style={styles.fill}>
       {wide ? (
@@ -148,7 +150,7 @@ export const UnitStatusPanel: React.FC<UnitStatusPanelProps> = ({ onNavigate, on
       ) : (
         <VStack space="md">
           {layout === 'sidebar' ? sidebarSummary : screenSummary}
-          {buttons}
+          {layout === 'sidebar' ? buttons : null}
         </VStack>
       )}
       <UnitStatusSheet isOpen={sheet !== null} onClose={() => setSheet(null)} unitId={unitId} initialStatusId={sheet?.statusId ?? null} initialHoldConfirmed={sheet?.holdConfirmed ?? false} />

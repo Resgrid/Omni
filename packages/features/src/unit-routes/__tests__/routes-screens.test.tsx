@@ -422,6 +422,32 @@ describe('route history', () => {
     expect(screen.getByTestId('route-stats-stops')).toHaveTextContent(/^1\/2/);
     expect(useRoutesStore.getState().activeInstance).toBeNull();
   });
+
+  // A run whose stop records are gone: Unit said "0/0" where its list said "1 of 3", over a map of the whole world.
+  it('falls back to the run’s own counts and the plan’s line when the server has no stop records', async () => {
+    const run = instance('ri-8', { StopsCompleted: 1, StopsTotal: 3 });
+    const fetchRoutePlanPreview = jest.fn(async () => null);
+    // SAFETY: a test double: only the fields and store actions the screen reads.
+    useRoutesStore.setState({
+      planPreviewsById: {},
+      instanceDetailsById: { 'ri-8': { progress: { Instance: run, TotalStops: 0, CompletedStops: 0, SkippedStops: 0, PendingStops: 0, Stops: [] }, stops: [] } },
+      fetchInstanceDetail: jest.fn(async () => null),
+      fetchRoutePlanPreview,
+    } as never);
+    mapCalls.length = 0;
+    await wrap(<RouteInstanceScreen instanceId="ri-8" />);
+
+    expect(screen.getByTestId('route-stats-stops')).toHaveTextContent(/^1\/3/);
+    expect(fetchRoutePlanPreview).toHaveBeenCalledWith('p1');
+    // Nothing to place yet: no map at all.
+    expect(mapCalls).toHaveLength(0);
+
+    await act(async () => {
+      useRoutesStore.setState({ planPreviewsById: { p1: { plan: planDetail('p1'), directions: null } } });
+    });
+    expect(mapCalls.at(-1)?.line).not.toBeNull();
+    expect(mapCalls.at(-1)?.bounds).not.toBeNull();
+  });
 });
 
 describe('RoutePoiScreen', () => {

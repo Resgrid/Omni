@@ -172,6 +172,15 @@ describe('ContactDetailScreen', () => {
     expect(screen.getByText('contacts.preplan.none')).toBeTruthy();
   });
 
+  // The server's own string ("11/23/2026 19:30:21") is one fixed format; every other date follows the device's.
+  it('writes when a contact was added like every other date', async () => {
+    useContactsStore.setState({ detailsById: { a: contact('a', { AddedOnUtc: '2026-11-23T19:30:21Z', AddedOn: '11/23/2026 19:30:21', AddedByUserName: 'Dana' }) } });
+    await render(<ContactDetailScreen contactId="a" />);
+
+    expect(screen.queryByText(/19:30:21/)).toBeNull();
+    expect(screen.getByText(/Nov 2\d, 2026.* • Dana$/)).toBeTruthy();
+  });
+
   it('never reports a failed read as "none", and marks a saved copy it could not refresh', async () => {
     const failure = { code: 'network' as const, messageKey: 'errors.data.network' };
     useContactsStore.setState({ detailsById: { a: contact('a') }, errors: { preplan: failure, notes: failure, files: failure } });

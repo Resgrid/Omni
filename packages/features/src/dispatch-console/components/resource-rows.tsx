@@ -241,7 +241,7 @@ export const ConsoleUnitRow: React.FC<ConsoleUnitRowProps> = React.memo(
                 </Text>
                 {isOnCall ? (
                   <View className="rounded bg-info-50 px-1.5 py-0.5" testID={`console-unit-${unit.UnitId}-on-call`}>
-                    <Text className="text-xs text-info-700">{t('dispatch.on_call')}</Text>
+                    <Text className="text-xs text-info-800">{t('dispatch.on_call')}</Text>
                   </View>
                 ) : null}
                 {hasPendingStatus ? <PendingSyncBadge /> : null}
@@ -262,7 +262,7 @@ export const ConsoleUnitRow: React.FC<ConsoleUnitRowProps> = React.memo(
                   <View>
                     <MapPin size={10} color={colors.token('typography-400')} />
                   </View>
-                  <Text className="text-xs text-typography-400">{t('dispatch_console.gps')}</Text>
+                  <Text className="text-xs text-typography-500">{t('dispatch_console.gps')}</Text>
                 </HStack>
               ) : null}
             </VStack>

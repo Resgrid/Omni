@@ -23,10 +23,15 @@ const COLOR_PATTERN = /^#?([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 /** A status colour from a `StateStyle` value: a known label class, a hex colour (with or without #), else null. */
 export const statusStyleColor = (style: string | null | undefined): string | null => {
   const value = style?.trim() ?? '';
+
   if (value === '') return null;
+
   if (Object.prototype.hasOwnProperty.call(STATE_STYLE_COLORS, value)) return STATE_STYLE_COLORS[value] || null;
+
   if (COLOR_PATTERN.test(value)) return value.startsWith('#') ? value : `#${value}`;
+
   if (/^rgba?\(/i.test(value)) return value;
+
   return null;
 };
 
@@ -54,6 +59,7 @@ export interface UnitStatusDisplayInput {
 
 const text = (value: string | null | undefined): string | null => {
   const trimmed = value?.trim() ?? '';
+
   return trimmed === '' ? null : trimmed;
 };
 
@@ -62,9 +68,11 @@ const numberOrNull = (value: number | null | undefined): number | null => (typeo
 /**
  * What the console shows as the unit's current status: the server's current status (`GetUnitStatus`), falling back to
  * the unit roster row (`GetUnitsInfos`), matched to the unit's status set by id and then by meaning (BaseType) — never
- * by text. The colour comes from the matched option, then the roster colour, then the legacy `StateStyle` class.
+ * by text. Just after a change the roster row can still be the previous status: it adds its meaning, destination and
+ * time only while it is the same status as the server's current one. The colour comes from the matched option, then the roster colour, then the legacy `StateStyle` class.
  */
-export function resolveUnitStatusDisplay({ statuses, unitInfo, currentStatus, pending }: UnitStatusDisplayInput): UnitStatusDisplay {
+export function resolveUnitStatusDisplay({ statuses, unitInfo: rosterRow, currentStatus, pending }: UnitStatusDisplayInput): UnitStatusDisplay {
+  const unitInfo = currentStatus && toOptionId(currentStatus.StateId) !== toOptionId(rosterRow?.CurrentStatusId) ? null : rosterRow;
   const stateId = currentStatus?.StateId ?? (text(unitInfo?.CurrentStatusId) ? unitInfo?.CurrentStatusId : null) ?? null;
   const statusId = resolveCurrentStatusId(statuses, { StateId: stateId, BaseType: unitInfo?.CurrentStatusBaseType ?? null });
   const option = statusId ? statuses.find((status) => toOptionId(status.Id) === statusId) : undefined;
@@ -77,7 +85,7 @@ export function resolveUnitStatusDisplay({ statuses, unitInfo, currentStatus, pe
     baseType: numberOrNull(unitInfo?.CurrentStatusBaseType) ?? numberOrNull(option?.BaseType),
     isPending: !!pending,
     pendingText: text(pendingOption?.Text),
-    destinationName: text(currentStatus?.DestinationName) ?? text(unitInfo?.CurrentDestinationName),
+    destinationName: currentStatus ? text(currentStatus.DestinationName) : text(unitInfo?.CurrentDestinationName),
     timestampUtc: text(currentStatus?.TimestampUtc) ?? text(unitInfo?.CurrentStatusTimestampUtc),
   };
 }

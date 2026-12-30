@@ -7,7 +7,7 @@ import { BellRing, ChevronRight } from 'lucide-react-native';
 import React from 'react';
 import { View } from 'react-native';
 
-import { describePattern, joinParts, modeLabelKey, recurringCallStatus, scheduleName, STATUS_LABEL_KEYS } from '../lib/schedule-format';
+import { describePattern, formatTimesOfDay, joinParts, modeLabelKey, recurringCallStatus, scheduleName, STATUS_LABEL_KEYS } from '../lib/schedule-format';
 import { type PillTone, StatusPill } from './status-pill';
 
 const STATUS_TONES = { active: 'success', paused: 'warning', ended: 'muted' } as const satisfies Record<string, PillTone>;
@@ -55,7 +55,7 @@ export const RecurringCallRow: React.FC<RecurringCallRowProps> = ({ schedule, on
         {schedule.UseRunCard ? <StatusPill label={t('recurring_calls.run_card')} tone="muted" /> : null}
       </View>
       <Text size="sm" className="text-typography-700" numberOfLines={2}>
-        {joinParts([describePattern(schedule, t, locale), (schedule.Times ?? []).join(', ')])}
+        {joinParts([describePattern(schedule, t, locale), formatTimesOfDay(schedule.Times, locale)])}
       </Text>
       {schedule.FacilityName ? (
         <Text size="xs" className="mt-1 text-typography-500" numberOfLines={1} testID={`${testID}-facility`}>

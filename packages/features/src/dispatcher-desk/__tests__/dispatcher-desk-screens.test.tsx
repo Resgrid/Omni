@@ -126,7 +126,7 @@ describe('desk status bar', () => {
     setDesk(board({ Me: member('me', { DisplayState: DispatcherDisplayState.OnBreak, ActiveBreak: running }) }));
     await render(<DeskStatusBar />);
 
-    expect(screen.getByTestId('desk-state-chip-overdue')).toHaveTextContent('dispatcher_desk.state.on_break_overdue:2');
+    expect(screen.getByTestId('desk-state-chip-overdue')).toHaveTextContent('dispatcher_desk.state.on_break_overdue:common.duration_minutes:2');
     await fireEvent.press(screen.getByTestId('desk-bar-end-break'));
     expect(actions.endBreak).toHaveBeenCalled();
   });

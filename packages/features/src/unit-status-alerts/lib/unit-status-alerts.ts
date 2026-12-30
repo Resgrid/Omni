@@ -30,7 +30,7 @@ export const secondsSince = (timestampUtc: string | null | undefined, now: numbe
   return at === null ? null : Math.max(0, Math.floor((now - at) / 1000));
 };
 
-/** Compact duration for status timers: "45s", "4m", "1h 12m". Empty when unknown. */
+/** Compact duration for status timers: "45s", "4m", "1h 12m", "3d 4h". Empty when unknown. */
 export const formatElapsed = (seconds: number | null | undefined): string => {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < 0) return '';
 
@@ -39,7 +39,9 @@ export const formatElapsed = (seconds: number | null | undefined): string => {
 
   if (minutes < 60) return `${minutes}m`;
 
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  const hours = Math.floor(minutes / 60);
+
+  return hours < 24 ? `${hours}h ${minutes % 60}m` : `${Math.floor(hours / 24)}d ${hours % 24}h`;
 };
 
 /** The department's timer for the unit's current status (by meaning); null when none applies. */

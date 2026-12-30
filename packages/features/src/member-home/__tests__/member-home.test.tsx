@@ -4,13 +4,21 @@ import '../../status/__tests__/test-setup';
 import { useAuthStore } from '@resgrid/auth';
 import { setDataSessionScopeProvider, useBadgeCountsStore, useCallsStore, useCheckInTimersStore, usePersonnelStatusStore, usePersonnelStore, useUnitRolesStore, useWeatherAlertsStore } from '@resgrid/data';
 import { ActionBaseTypes, StaffingBaseTypes, StatusProvider } from '@resgrid/features/status';
-import { type CallResultData, type CheckInTimerStatusResultData, DispatchedEventResultData, type PersonnelInfoResultData, type StatusesResultData, type WeatherAlertResultData } from '@resgrid/models';
+import {
+  type CallResultData,
+  type CheckInTimerStatusResultData,
+  DispatchedEventResultData,
+  GetCurrentStatusResultData,
+  type PersonnelInfoResultData,
+  type StatusesResultData,
+  type WeatherAlertResultData,
+} from '@resgrid/models';
 import { emitRealtimeEvent } from '@resgrid/realtime';
-import { AppBarTitleSlotContext, useBottomSafeAreaInset } from '@resgrid/ui';
+import { AppBarTitleSlotContext, contrastRatio, TEXT_CONTRAST, useBottomSafeAreaInset } from '@resgrid/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, usePathname } from 'expo-router';
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { activateTestVariant } from '../../settings/__tests__/variant';
@@ -103,6 +111,19 @@ describe('home statuses', () => {
 });
 
 describe('MemberHomeScreen', () => {
+  it('shows no destination once the member set a status without one, though the roster row still has the old one', async () => {
+    const [me] = usePersonnelStore.getState().personnel;
+    usePersonnelStore.setState({ personnel: [{ ...me, StatusDestinationName: 'QA-0001: Structure Fire' }] });
+    usePersonnelStatusStore.setState({ currentStatus: Object.assign(new GetCurrentStatusResultData(), { StatusType: 1 }) });
+    const view = await render(<MemberHomeScreen />);
+    expect(screen.queryByText(/Structure Fire/)).toBeNull();
+    await view.unmount();
+
+    usePersonnelStatusStore.setState({ currentStatus: null });
+    await render(<MemberHomeScreen />);
+    expect(screen.getByText(/Structure Fire/)).toBeTruthy();
+  });
+
   it('loads the working set and shows the member status, staffing and status buttons', async () => {
     await render(<MemberHomeScreen />);
     await waitFor(() => expect(fetchers.fetchPersonnel).toHaveBeenCalledWith({ bypassCache: false }));
@@ -358,11 +379,15 @@ describe('MemberHomeTabsLayout', () => {
       );
     };
 
-    MockTabs.Screen = function MockTabScreen({ name, options }: { name: string; options: { title: string; tabBarButtonTestID: string; tabBarBadge?: string } }) {
+    MockTabs.Screen = function MockTabScreen({ name, options }: { name: string; options: { title: string; tabBarButtonTestID: string; tabBarBadge?: string; tabBarBadgeStyle?: TextStyle } }) {
       return (
         <>
           <RNText testID={options.tabBarButtonTestID}>{`${name}:${options.title}`}</RNText>
-          {options.tabBarBadge ? <RNText testID={`${options.tabBarButtonTestID}-badge`}>{options.tabBarBadge}</RNText> : null}
+          {options.tabBarBadge ? (
+            <RNText testID={`${options.tabBarButtonTestID}-badge`} style={options.tabBarBadgeStyle}>
+              {options.tabBarBadge}
+            </RNText>
+          ) : null}
         </>
       );
     };
@@ -377,7 +402,12 @@ describe('MemberHomeTabsLayout', () => {
     useBadgeCountsStore.setState({ counts: { calls: 4 } });
     await render(<MemberHomeTabsLayout />);
 
-    expect(screen.getByTestId('home-calls-tab-badge')).toHaveTextContent('4');
+    const badge = screen.getByTestId('home-calls-tab-badge');
+
+    expect(badge).toHaveTextContent('4');
+    const { backgroundColor, color } = StyleSheet.flatten(badge.props.style);
+
+    expect(contrastRatio(color, backgroundColor)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
     expect(screen.queryByTestId('home-units-tab-badge')).toBeNull();
     expect(request).toHaveBeenCalledWith(['calls']);
     request.mockRestore();

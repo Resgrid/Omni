@@ -88,6 +88,16 @@ describe('PersonnelWidget', () => {
     expect(screen.queryByText('personnel.column.roles')).toBeNull();
   });
 
+  it('counts the time since a status from its UTC instant, not the department wall clock', async () => {
+    const at = new Date(Date.now() - 5 * 60000);
+    // The wall clock of a department 5½ hours ahead: read as device time it would be in the future.
+    const wall = new Date(at.getTime() + 330 * 60000).toISOString().slice(0, 19);
+    usePersonnelStore.setState({ personnel: [person('Ann', { StatusTimestamp: wall, StatusTimestampUtc: at.toISOString() })] });
+    useWidgetSettingsStore.getState().updateSettings('personnel', { showTimestamp: true });
+    await render(<PersonnelWidget {...props} />);
+    expect(screen.getByText(/dashboard\.time\.minutes_ago/)).toBeTruthy();
+  });
+
   it('makes a department’s colour readable on the widget', async () => {
     usePersonnelStore.setState({ personnel: [person('Ann', { Status: 'Standing By', StatusColor: '#ffff00' })] });
     await render(<PersonnelWidget {...props} />);

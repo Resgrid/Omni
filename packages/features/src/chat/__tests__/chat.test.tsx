@@ -393,6 +393,15 @@ describe('ChatConversationScreen', () => {
     });
   });
 
+  // Empty, it was 100 pt tall: a third of a landscape phone, and over the "Refresh" of an empty conversation.
+  it('starts the message field at one line and leaves its height to the text', async () => {
+    await render(<ChatConversationScreen channelId="c1" />);
+    const input = screen.getByTestId('chat-composer-input');
+
+    expect(StyleSheet.flatten(input.props.style)).toMatchObject({ minHeight: 38 });
+    expect(StyleSheet.flatten(input.props.style)).not.toHaveProperty('height');
+  });
+
   it('queues a message offline without an error and clears the composer; urgent sets the priority', async () => {
     await render(<ChatConversationScreen channelId="c1" />);
 

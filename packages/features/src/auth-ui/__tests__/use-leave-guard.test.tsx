@@ -3,7 +3,7 @@ import '../../calls/__tests__/test-setup';
 import { act, renderHook } from '@testing-library/react-native';
 import { router, useFocusEffect, usePreventRemove } from 'expo-router';
 import React from 'react';
-import { BackHandler } from 'react-native';
+import { BackHandler, Platform } from 'react-native';
 
 import { useLeaveGuard } from '../hooks/use-leave-guard';
 import { goBackOr } from '../lib/navigation';
@@ -54,13 +54,23 @@ describe('useLeaveGuard', () => {
     await unmount();
   });
 
+  it('adds no Back listener where there is no such button: the browser logs an error for one', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'web');
+    const { unmount } = await guard(true);
+    expect(BackHandler.addEventListener).not.toHaveBeenCalled();
+    await unmount();
+    platform.restore();
+  });
+
   it('holds back Android’s back button', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
     const { unmount } = await guard(true);
     // SAFETY: the guard does not read the event.
     expect(onHardwareBack?.({} as Parameters<NonNullable<typeof onHardwareBack>>[0])).toBe(true);
     expect(ask).toHaveBeenCalledTimes(1);
     expect(router.back).not.toHaveBeenCalled();
     await unmount();
+    platform.restore();
   });
 
   it('is off once released, and with the page gone; new work is guarded again', async () => {

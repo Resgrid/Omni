@@ -16,13 +16,29 @@ import {
   useCallFormHookPoints,
   useDispatchRecipients,
 } from '@resgrid/features/calls';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { SuggestedDestinationsPanel } from '@resgrid/features/pois/components/suggested-destinations-panel';
 import { useTranslation } from '@resgrid/i18n';
 import { type PoiResultData, RecurringCallCreationMode, type RecurringCallErrorData, RecurringCallFrequency } from '@resgrid/models';
-import { Button, ButtonSpinner, ButtonText, CHIP_HIT_SLOP, DateTimeField, KeyboardAwareScrollView, Loading, Pressable, ScreenHeader, Text, useThemeColors, useToast, ZeroState } from '@resgrid/ui';
+import {
+  Button,
+  ButtonSpinner,
+  ButtonText,
+  CHIP_HIT_SLOP,
+  DateTimeField,
+  KeyboardAwareScrollView,
+  type KeyboardAwareScrollViewRef,
+  Loading,
+  Pressable,
+  ScreenHeader,
+  Text,
+  useThemeColors,
+  useToast,
+  ZeroState,
+} from '@resgrid/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MapPin, Users, X } from 'lucide-react-native';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '../components/action-button';
@@ -91,6 +107,7 @@ export interface RecurringCallFormScreenProps {
  */
 export default function RecurringCallFormScreen({ mode }: RecurringCallFormScreenProps) {
   const { t, i18n } = useTranslation();
+  const timeZone = useDepartmentTimeZone();
   const router = useRouter();
   const toast = useToast();
   const colors = useThemeColors();
@@ -119,6 +136,7 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
   const [loadError, setLoadError] = useState<DataError | null>(null);
   const [optionsReady, setOptionsReady] = useState(false);
   const [errors, setErrors] = useState<RecurringCallErrorData[]>([]);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   const [open, setOpen] = useState<OpenPicker>(null);
   const [newTime, setNewTime] = useState('');
   // A destination picked from the suggestions, so the form can name it before the destination list has loaded.
@@ -250,6 +268,9 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
   }
 
   const update = <K extends keyof RecurringCallFormValues>(key: K, value: RecurringCallFormValues[K]) => edit((current) => (current ? { ...current, [key]: value } : current));
+  /** The list of what to fix is at the top, several screens above the save button. */
+  const showErrors = () => scrollRef.current?.scrollTo({ y: 0, animated: true });
+
   const errorsFor = (field: RecurringCallFormField): string | null => errors.flatMap((error) => (errorField(error.Key) === field ? [describeSaveError(error, t, options)] : [])).join(' ') || null;
   const dispatcher = values.creationMode === RecurringCallCreationMode.Dispatcher;
   const location = parseCoordinates(values.geoLocationData);
@@ -297,6 +318,7 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
     if (clientErrors.length > 0) {
       setErrors(clientErrors.map((key) => ({ Key: key, Message: null })));
       toast.error(t('recurring_calls.errors.fix_form'));
+      showErrors();
 
       return;
     }
@@ -319,6 +341,7 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
       if (serverErrors.length > 0) {
         setErrors(serverErrors);
         toast.error(t('recurring_calls.errors.fix_form'));
+        showErrors();
       } else {
         toast.error(t('recurring_calls.save_error'));
       }
@@ -339,7 +362,7 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
     <View style={styles.screen} className="bg-background-50" testID="recurring-call-form-screen">
       {unsaved.dialog}
       {header}
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="recurring-call-form-scroll">
+      <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="recurring-call-form-scroll">
         {errors.length > 0 ? (
           <View style={styles.errorBox} className="border border-error-300 bg-error-50" accessibilityRole="alert" testID="recurring-call-form-errors">
             <Text className="mb-1 font-semibold text-error-800">{t('recurring_calls.errors.title')}</Text>
@@ -460,10 +483,18 @@ export default function RecurringCallFormScreen({ mode }: RecurringCallFormScree
 
         <FormSection title={t('recurring_calls.section_dates')} testID="recurring-call-form-dates">
           {fieldLabel(t('recurring_calls.field_starts_on'))}
-          <DateTimeField value={values.startsOn} onChange={(date) => update('startsOn', date)} label={t('recurring_calls.field_starts_on')} mode="date" clearable={false} testID="recurring-call-form-starts-on" />
+          <DateTimeField
+            value={values.startsOn}
+            onChange={(date) => update('startsOn', date)}
+            label={t('recurring_calls.field_starts_on')}
+            mode="date"
+            clearable={false}
+            timeZone={timeZone}
+            testID="recurring-call-form-starts-on"
+          />
           <View style={styles.spacer} />
           {fieldLabel(t('recurring_calls.field_ends_on'))}
-          <DateTimeField value={values.endsOn} onChange={(date) => update('endsOn', date)} label={t('recurring_calls.ends_never')} mode="date" testID="recurring-call-form-ends-on" />
+          <DateTimeField value={values.endsOn} onChange={(date) => update('endsOn', date)} label={t('recurring_calls.ends_never')} mode="date" timeZone={timeZone} testID="recurring-call-form-ends-on" />
           {errorsFor('dates') ? <FieldError message={errorsFor('dates') ?? ''} testID="recurring-call-form-dates-error" /> : null}
         </FormSection>
 

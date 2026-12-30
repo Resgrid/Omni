@@ -32,7 +32,7 @@ import { setRouteContract } from '../../routes/href';
 import { resetShellStateForTests, setShellState } from '../../runtime/shell-state';
 import { registerShellOverlay, registerShellProvider, registerSidebarContent, resetShellSlotsForTests, type SidebarContentProps } from '../../runtime/slots';
 import { createAppShell, shellSideInsets } from '../create-app-shell';
-import { findNavEntryForPath, isTopLevelScreen, resolveHeaderLeading, SESSION_INIT_INDICATOR_DELAY_MS } from '../header';
+import { findNavEntryForPath, findParentPath, isTopLevelScreen, resolveHeaderLeading, SESSION_INIT_INDICATOR_DELAY_MS } from '../header';
 import { NavMenu } from '../sidebar';
 import { isInlineSidebarShown, permanentSidebarWidth, resolveSidebarMode } from '../sidebar-mode';
 
@@ -259,6 +259,9 @@ describe('createAppShell', () => {
       const colors = getThemeColors('light');
       expect(mockNavigationState.tabs?.screenOptions).toMatchObject({
         tabBarLabelPosition: 'beside-icon',
+        // React Navigation keeps 12 pt clear on both sides of each label, which cut "Contacts" and "Personnel" short.
+        tabBarItemStyle: { paddingHorizontal: 0 },
+        tabBarLabelStyle: { marginEnd: 0 },
         sceneStyle: { paddingLeft: 59, paddingRight: 59, backgroundColor: colors.surface },
         tabBarStyle: { paddingLeft: 59, paddingRight: 59, backgroundColor: colors.background },
       });
@@ -380,6 +383,10 @@ describe('createAppShell', () => {
     expect(screen.getByTestId('shell-nav-profile-department')).toHaveTextContent('Station 9 Fire');
     expect(screen.getByText('JD')).toBeTruthy();
     expect(screen.getByTestId('shell-nav-profile-avatar').props.source).toEqual({ uri: expect.stringMatching(/\/api\/v4\/Avatars\/Get\?id=user-1$/) });
+    // The server's default photo is see-through: the initials leave once a photo is shown, and stay when none arrives.
+    expect(screen.getByTestId('shell-nav-profile-initials')).toBeTruthy();
+    await fireEvent(screen.getByTestId('shell-nav-profile-avatar'), 'load');
+    expect(screen.queryByTestId('shell-nav-profile-initials')).toBeNull();
   });
 
   it('the drawer menu shows the profile header too', async () => {
@@ -761,6 +768,24 @@ describe('createAppShell', () => {
     expect(screen.getAllByRole('header', { name: 'Account security' })).toHaveLength(1);
   });
 
+  // A notification, a shared link or a web reload opens a detail with nothing behind it: the bar used to show the menu (or
+  // nothing beside a permanent sidebar), and no way back to the list.
+  it.each<[string, keyof typeof FORM_FACTORS]>([
+    ['phone', 'phone'],
+    ['beside a permanent sidebar', 'tabletLandscape'],
+  ])('a screen below the top level with no history and no back of its own leads to the one above — %s', async (_case, formFactor) => {
+    setFormFactor(formFactor);
+    mockNavigationState.pathname = '/settings/account-security';
+    mockNavigationState.canGoBack = false;
+    await renderShell('responder');
+    expect(screen.queryByTestId('shell-menu-button')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('shell-back-button'));
+
+    expect(router.back).not.toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledWith('/settings');
+  });
+
   it("puts a detail screen's title and actions in the app bar instead of a second header row", async () => {
     mockNavigationState.pathname = '/call/12';
     mockNavigationState.canGoBack = true;
@@ -1072,11 +1097,37 @@ describe('activity at a desk', () => {
   });
 });
 
+describe('findParentPath', () => {
+  const nav = defineNav([
+    { id: 'home', href: '/', placement: 'tab', labelKey: 'tabs.home', defaultLabel: 'Home' },
+    { id: 'settings', href: '/settings', placement: 'sidebar', labelKey: 'tabs.settings', defaultLabel: 'Settings' },
+    { id: 'offline-maps', href: '/settings/offline-maps', placement: 'hidden', labelKey: 'tabs.offline_maps', defaultLabel: 'Offline maps' },
+    { id: 'call', href: '/call/[id]', placement: 'hidden', labelKey: 'tabs.call', defaultLabel: 'Call' },
+    { id: 'call-edit', href: '/call/[id]/edit', placement: 'hidden', labelKey: 'tabs.call_edit', defaultLabel: 'Edit call' },
+    { id: 'watches', href: '/fire-watches', placement: 'sidebar', labelKey: 'tabs.watches', defaultLabel: 'Fire watches', requiresFlag: 'FireWatch' },
+    { id: 'impairment', href: '/fire-watches/impairments/[id]', placement: 'hidden', labelKey: 'tabs.impairment', defaultLabel: 'Impairment' },
+  ]);
+
+  it.each<[string, string | null]>([
+    ['/settings/offline-maps', '/settings'],
+    ['/call/12/edit', '/call/12'],
+    ['/call/12', null],
+    ['/fire-watches/impairments/7', '/fire-watches'],
+    ['/', null],
+  ])('%s → %s', (path, parent) => {
+    expect(findParentPath(nav, path, () => true)).toBe(parent);
+  });
+
+  it('passes over a section this session does not have', () => {
+    expect(findParentPath(nav, '/fire-watches/impairments/7', (entry) => entry.id !== 'watches')).toBeNull();
+  });
+});
+
 describe('resolveHeaderLeading', () => {
   it('back below the top level when there is history, else the menu (none beside a permanent sidebar)', () => {
-    expect(resolveHeaderLeading({ isTopLevel: false, canGoBack: true, sidebarMode: 'drawer' })).toBe('back');
-    expect(resolveHeaderLeading({ isTopLevel: false, canGoBack: false, sidebarMode: 'drawer' })).toBe('menu');
-    expect(resolveHeaderLeading({ isTopLevel: true, canGoBack: true, sidebarMode: 'panel' })).toBe('menu');
-    expect(resolveHeaderLeading({ isTopLevel: true, canGoBack: false, sidebarMode: 'permanent' })).toBe('none');
+    expect(resolveHeaderLeading({ isTopLevel: false, sidebarMode: 'drawer' })).toBe('back');
+    expect(resolveHeaderLeading({ isTopLevel: false, sidebarMode: 'permanent' })).toBe('back');
+    expect(resolveHeaderLeading({ isTopLevel: true, sidebarMode: 'panel' })).toBe('menu');
+    expect(resolveHeaderLeading({ isTopLevel: true, sidebarMode: 'permanent' })).toBe('none');
   });
 });

@@ -70,7 +70,7 @@ describe('TabBar', () => {
     // Inline (not pinned to a corner) and red while the tab is not selected.
     const badge = styleOf('tab-bar-tab-trades-badge');
     expect(badge.position).toBeUndefined();
-    expect(badge).toMatchObject({ marginLeft: 8, backgroundColor: lightTokens['error-500'] });
+    expect(badge).toMatchObject({ marginLeft: 8, backgroundColor: lightTokens['error-600'] });
     expect(screen.getByTestId('tab-bar-tab-trades-badge')).toHaveTextContent('2');
   });
 

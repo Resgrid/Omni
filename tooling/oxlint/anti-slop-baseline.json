@@ -611,8 +611,7 @@
     "anti-slop/no-runtime-typeof": 1
   },
   "packages/app-shell/src/shell/header.tsx": {
-    "anti-slop/no-known-value-widening": 1,
-    "anti-slop/require-safety-comment-for-type-assertion": 1
+    "anti-slop/no-known-value-widening": 1
   },
   "packages/app-shell/src/shell/registered-providers.tsx": {
     "anti-slop/require-readable-spacing": 2
@@ -2403,8 +2402,7 @@
     "anti-slop/require-readable-spacing": 27
   },
   "packages/features/src/incident-command/lib/board.ts": {
-    "anti-slop/no-runtime-typeof": 3,
-    "anti-slop/require-readable-spacing": 25
+    "anti-slop/no-runtime-typeof": 3
   },
   "packages/features/src/incident-command/lib/events.ts": {
     "anti-slop/no-chained-type-assertions": 1,
@@ -3098,7 +3096,6 @@
     "anti-slop/require-safety-comment-for-type-assertion": 7
   },
   "packages/features/src/unit-status/__tests__/unit-status-lib.test.ts": {
-    "anti-slop/require-readable-spacing": 1,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/features/src/unit-status/components/check-in-summary.tsx": {
@@ -3124,8 +3121,7 @@
   },
   "packages/features/src/unit-status/lib/status-display.ts": {
     "anti-slop/no-known-value-widening": 1,
-    "anti-slop/no-runtime-typeof": 1,
-    "anti-slop/require-readable-spacing": 6
+    "anti-slop/no-runtime-typeof": 1
   },
   "packages/features/src/units/components/filter-options-sheet.tsx": {
     "anti-slop/require-readable-spacing": 3

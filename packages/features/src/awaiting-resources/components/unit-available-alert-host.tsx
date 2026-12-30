@@ -1,5 +1,6 @@
 import { useSecurity } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
+import { formatMinutesSpan } from '@resgrid/core/utils/duration';
 import { awaitingDispatchKey, type AwaitingUnitAlert, useAwaitingResourcesStore } from '@resgrid/data';
 import { callRoutes } from '@resgrid/features/calls';
 import { formatResponseSeconds } from '@resgrid/features/runcards';
@@ -51,7 +52,7 @@ const UnitAvailableAlertCard: React.FC<{ alert: AwaitingUnitAlert; canDispatch: 
         const callLabel = awaitingCallLabel({ CallId: call.callId, CallNumber: call.callNumber });
         const response = formatResponseSeconds(call.responseSeconds);
 
-        const details = [call.label, response ? t('awaiting_resources.response_time', { time: response }) : null, t('awaiting_resources.waiting_minutes', { minutes: call.ageMinutes })].filter(
+        const details = [call.label, response ? t('awaiting_resources.response_time', { time: response }) : null, t('awaiting_resources.waiting_minutes', { time: formatMinutesSpan(call.ageMinutes, t) })].filter(
           (part): part is string => !!part
         );
 

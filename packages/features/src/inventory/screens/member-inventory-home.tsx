@@ -1,4 +1,4 @@
-import { TermKeys, useAuthStore, useTerm } from '@resgrid/auth';
+import { useAuthStore } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { MEMBER_ACCESS_KEY, useInventoryStore } from '@resgrid/data';
@@ -27,7 +27,6 @@ export default function MemberInventoryHome() {
   const router = useRouter();
   const timeZone = useDepartmentTimeZone();
   const userId = useAuthStore((state) => state.userId);
-  const renamed = useTerm(TermKeys.Inventory, '');
   const access = useInventoryStore((state) => state.accessByUnit[MEMBER_ACCESS_KEY] ?? null);
   const issuances = useInventoryStore((state) => state.myIssuances);
   const items = useInventoryStore((state) => state.items);
@@ -70,9 +69,6 @@ export default function MemberInventoryHome() {
     <View style={styles.screen} className="bg-background-50" testID="inventory-home-screen">
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
         <VStack space="md" className="w-full max-w-3xl self-center">
-          <Text className="text-xl font-bold text-typography-900" accessibilityRole="header" testID="inventory-heading">
-            {renamed || t('inventory.title')}
-          </Text>
           {loadError && !access ? (
             <Text accessibilityRole="alert" className="text-error-600" testID="inventory-error">
               {t(inventoryErrorKey(loadError), { defaultValue: t('inventory.errors.retry') })}

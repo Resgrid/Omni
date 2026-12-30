@@ -1,3 +1,4 @@
+import { formatMinutesSpan } from '@resgrid/core/utils/duration';
 import { breakDueBackMs, isOnBreak } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import type { DispatcherDeskMemberData } from '@resgrid/models';
@@ -28,7 +29,7 @@ export const useStateChipLabel = (member: Pick<DispatcherDeskMemberData, 'Displa
 
   return dueBack >= now
     ? { label: t('dispatcher_desk.state.on_break_left', { time: formatCountdown(dueBack - now) }), overdue: false }
-    : { label: t('dispatcher_desk.state.on_break_overdue', { minutes: Math.max(1, wholeMinutes(now - dueBack)) }), overdue: true };
+    : { label: t('dispatcher_desk.state.on_break_overdue', { time: formatMinutesSpan(Math.max(1, wholeMinutes(now - dueBack)), t) }), overdue: true };
 };
 
 export interface StateChipProps {

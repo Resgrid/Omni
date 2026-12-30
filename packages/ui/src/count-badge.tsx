@@ -2,13 +2,25 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { contentOnFill } from './theme/readable-color';
-import { useThemeColors } from './theme/use-theme-colors';
+import { type ThemeColors, useThemeColors } from './theme/use-theme-colors';
 
 /** Counts above this show as "99+". */
 export const MAX_BADGE_COUNT = 99;
 
 /** A badge's text: the count, or "99+" past {@link MAX_BADGE_COUNT}. */
 export const formatBadgeCount = (count: number): string => (count > MAX_BADGE_COUNT ? `${MAX_BADGE_COUNT}+` : String(count));
+
+export interface CountBadgeColors {
+  background: string;
+  text: string;
+}
+
+/** The red of every count badge and the text on it: a shade its small bold number reads on in both themes (4.5:1). */
+export const countBadgeColors = (colors: ThemeColors): CountBadgeColors => {
+  const background = colors.token(colors.isDark ? 'error-500' : 'error-600');
+
+  return { background, text: contentOnFill(background) };
+};
 
 export interface CountBadgeProps {
   /** Nothing renders for null, zero or less. */
@@ -28,10 +40,11 @@ export function CountBadge({ count, placement = 'inline', testID }: CountBadgePr
   const colors = useThemeColors();
 
   if (count == null || count <= 0) return null;
+  const { background, text } = countBadgeColors(colors);
 
   return (
-    <View style={StyleSheet.flatten([styles.pill, placement === 'corner' ? styles.corner : styles.inline, { backgroundColor: colors.error }])} testID={testID}>
-      <Text numberOfLines={1} style={StyleSheet.flatten([styles.text, { color: contentOnFill(colors.error) }])}>
+    <View style={StyleSheet.flatten([styles.pill, placement === 'corner' ? styles.corner : styles.inline, { backgroundColor: background }])} testID={testID}>
+      <Text numberOfLines={1} style={StyleSheet.flatten([styles.text, { color: text }])}>
         {formatBadgeCount(count)}
       </Text>
     </View>

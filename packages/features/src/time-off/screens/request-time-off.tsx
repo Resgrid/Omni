@@ -248,7 +248,7 @@ function RequestTimeOffContent() {
 
             {partial ? (
               <VStack space="sm" testID="time-off-partial">
-                <DateTimeField mode="date" label={t('time_off.form.date')} value={start} onChange={setStart} clearable={false} testID="time-off-date" />
+                <DateTimeField mode="date" label={t('time_off.form.date')} value={start} onChange={setStart} clearable={false} timeZone={timeZone} testID="time-off-date" />
                 <HStack space="sm">
                   <View style={styles.half}>
                     <DateTimeField mode="time" label={t('time_off.form.from')} value={fromTime} onChange={setFromTime} testID="time-off-from" />
@@ -275,11 +275,12 @@ function RequestTimeOffContent() {
                       if (value > end) setEnd(value);
                     }}
                     clearable={false}
+                    timeZone={timeZone}
                     testID="time-off-start"
                   />
                 </View>
                 <View style={styles.half}>
-                  <DateTimeField mode="date" label={t('time_off.form.end')} value={end} onChange={setEnd} clearable={false} testID="time-off-end" />
+                  <DateTimeField mode="date" label={t('time_off.form.end')} value={end} onChange={setEnd} clearable={false} timeZone={timeZone} testID="time-off-end" />
                 </View>
               </HStack>
             )}

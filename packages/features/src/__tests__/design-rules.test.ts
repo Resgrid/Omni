@@ -91,6 +91,24 @@ const isWhiteOnFill = (element: Element): boolean => {
 
 const usesPaleStatusText = (element: Element): boolean => /\btext-(?:warning|info)-600\b/.test(attributeText(element, 'className'));
 
+/** Grey text lighter than the muted tone: typography-400 is 2.8:1 on a white card, 300 less. Icons and placeholders keep their own rules. */
+const isTooFaintText = (element: Element): boolean => ['Text', 'Heading'].includes(element.tagName.getText()) && /\btext-typography-(?:200|300|400)\b/.test(attributeText(element, 'className'));
+
+/** Info text on its pastel fill: the 700 tone is 4.15:1 there, 800 is over 4.5:1. */
+const isPaleTextOnInfo = (element: Element): boolean => /\btext-info-700\b/.test(attributeText(element, 'className')) && /\bbg-info-50\b/.test(enclosingClassName(element));
+
+/** The class names of the nearest element around this one. */
+const enclosingClassName = (element: Element): string => {
+  for (let node: ts.Node = element.parent; node; node = node.parent) {
+    if (ts.isJsxElement(node) && node.openingElement !== element) return attributeText(node.openingElement, 'className');
+  }
+
+  return '';
+};
+
+/** A calendar day without the zone that decides which day is today (the department's, which can be a day ahead of the device). */
+const isDateFieldWithoutZone = (element: Element) => element.tagName.getText() === 'DateTimeField' && !attributeText(element, 'mode').includes('time') && attribute(element, 'timeZone') === undefined;
+
 const isUnnamedSwitch = (element: Element): boolean => element.tagName.getText() === 'Switch' && !attribute(element, 'accessibilityLabel');
 
 /** A pill about 26 to 34 tall: small vertical padding, a full radius, and no minimum height. */
@@ -138,8 +156,20 @@ describe('design rules', () => {
     expect(check(usesPaleStatusText)).toEqual(CLEAN);
   });
 
+  it('writes muted text in typography-500 or darker', () => {
+    expect(check(isTooFaintText)).toEqual(CLEAN);
+  });
+
+  it('writes info text on its pastel fill in the 800 tone', () => {
+    expect(check(isPaleTextOnInfo)).toEqual(CLEAN);
+  });
+
   it('names every switch for a screen reader', () => {
     expect(check(isUnnamedSwitch)).toEqual(CLEAN);
+  });
+
+  it('tells every calendar field whose today it shows', () => {
+    expect(check(isDateFieldWithoutZone)).toEqual(CLEAN);
   });
 
   it('gives small chips a touch area beyond what they draw', () => {
@@ -172,7 +202,12 @@ describe('design rules', () => {
     expect(isWhiteOnFill(elementsOf(parse('sample.tsx', '<Button><Plus color="#ffffff" /></Button>'))[1])).toBe(true);
     expect(isWhiteOnFill(elementsOf(parse('sample.tsx', '<View><Plus color="#ffffff" /></View>'))[1])).toBe(false);
     expect(usesPaleStatusText(only('<Text className="text-sm text-warning-600" />'))).toBe(true);
+    expect(isTooFaintText(only('<Text className="text-xs text-typography-400" />'))).toBe(true);
+    expect(isTooFaintText(only('<Text className="text-xs text-typography-500" />'))).toBe(false);
+    expect(isPaleTextOnInfo(elementsOf(parse('sample.tsx', '<View className="bg-info-50"><Text className="text-info-700">x</Text></View>'))[1])).toBe(true);
     expect(isUnnamedSwitch(only('<Switch value={on} />'))).toBe(true);
+    expect(isDateFieldWithoutZone(only('<DateTimeField value={day} />'))).toBe(true);
+    expect(isDateFieldWithoutZone(only('<DateTimeField mode="time" value={clock} />'))).toBe(false);
     expect(isSmallChipWithoutSlop(only('<Pressable className="rounded-full px-3 py-1.5" />'))).toBe(true);
     expect(isBareSearchField(elementsOf(parse('sample.tsx', "<Input><InputField placeholder={t('calls.search')} /></Input>"))[1])).toBe(true);
     expect(isBareSearchField(elementsOf(parse('sample.tsx', "<Input><InputIcon as={Search} /><InputField placeholder={t('calls.search')} /></Input>"))[2])).toBe(false);

@@ -222,10 +222,10 @@ function WindowForm({ existing }: WindowFormProps) {
             ) : null}
             <HStack space="sm">
               <View style={styles.half}>
-                <DateTimeField mode="date" label={t('availability.form.effective_from')} value={effectiveFrom} onChange={setEffectiveFrom} testID="availability-form-effective-from" />
+                <DateTimeField mode="date" label={t('availability.form.effective_from')} value={effectiveFrom} onChange={setEffectiveFrom} timeZone={timeZone} testID="availability-form-effective-from" />
               </View>
               <View style={styles.half}>
-                <DateTimeField mode="date" label={t('availability.form.effective_to')} value={effectiveTo} onChange={setEffectiveTo} testID="availability-form-effective-to" />
+                <DateTimeField mode="date" label={t('availability.form.effective_to')} value={effectiveTo} onChange={setEffectiveTo} timeZone={timeZone} testID="availability-form-effective-to" />
               </View>
             </HStack>
           </VStack>

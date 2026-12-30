@@ -5,7 +5,7 @@ import { Plus, Timer } from 'lucide-react-native';
 import React, { useMemo } from 'react';
 
 import { useNow } from '../hooks/use-now';
-import { formatCountdown, isLocalId, timerDueInSeconds } from '../lib/board';
+import { isLocalId, timerCountdown, timerDueInSeconds } from '../lib/board';
 import { timerStatusAction, timerStatusName, timerTypeName } from '../lib/labels';
 import { BoardButton } from './board-buttons';
 import { SectionCard, SectionEmpty } from './section-card';
@@ -51,7 +51,7 @@ export const TimersSection: React.FC<TimersSectionProps> = ({ timers, canManage,
                     </Badge>
                     {dueIn !== null ? (
                       <Text className={`text-sm ${isDue ? 'font-semibold text-error-600' : 'text-typography-700'}`} testID={`${testID}-countdown-${timer.IncidentTimerId}`}>
-                        {formatCountdown(dueIn)}
+                        {timerCountdown(dueIn, t)}
                       </Text>
                     ) : null}
                   </HStack>

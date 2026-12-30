@@ -205,7 +205,14 @@
     "display": "Durée d'affichage d'un appel",
     "display_hint": "Un appel quitte l'écran après ce délai, ou dès qu'il est clôturé.",
     "show_directions": "Afficher le trajet et l'itinéraire",
-    "seconds_value": "{{seconds}} s"
+    "seconds_value": "{{seconds}} s",
+    "auto_scroll": "Faire défiler automatiquement les textes longs",
+    "auto_scroll_note": "Les notes, la nature et l'itinéraire trop longs pour l'écran défilent lentement vers le haut, puis recommencent.",
+    "auto_scroll_speed": "Vitesse de défilement",
+    "auto_scroll_slow": "Lente",
+    "auto_scroll_normal": "Normale",
+    "auto_scroll_fast": "Rapide",
+    "auto_scroll_speed_hint": "Le défilement accélère quand le texte ne tiendrait pas dans le temps d'affichage d'un appel. Pour les textes très longs, donnez plus de temps à chaque appel."
   },
   "call_detail": {
     "activity_link": {
@@ -1094,6 +1101,9 @@
     "delete": "Supprimer",
     "dismiss": "Fermer",
     "done": "Terminé",
+    "duration_days_hours": "{{days}} j {{hours}} h",
+    "duration_hours_minutes": "{{hours}} h {{minutes}} min",
+    "duration_minutes": "{{minutes}} min",
     "edit": "Modifier",
     "error": "Erreur",
     "errorOccurred": "Une erreur s'est produite",
@@ -3961,7 +3971,7 @@
     "available_units": "Disponibles maintenant",
     "banner": "Interventions en attente de moyens : {{count}}",
     "banner_open": "Voir",
-    "call_age": "Créée il y a {{minutes}} min",
+    "call_age": "Créée il y a {{time}}",
     "call_section_title": "En attente de moyens",
     "call_tab": "En attente",
     "dismiss": "Abandonner",
@@ -3988,7 +3998,7 @@
     "subtitle": "Interventions déclenchées sans un moyen requis. Elles restent ici jusqu'à son envoi ou son abandon.",
     "title": "En attente de moyens",
     "unit_available_title": "{{unit}} est disponible",
-    "waiting_minutes": "En attente depuis {{minutes}} min"
+    "waiting_minutes": "En attente depuis {{time}}"
   },
   "calendar": {
     "allDay": "Toute la journée",
@@ -5819,7 +5829,7 @@
       "recent": "Récentes",
       "recent_empty": "Aucune tâche récente sur cet appareil.",
       "take": "Prendre",
-      "waited": "En attente depuis {{minutes}} min",
+      "waited": "En attente depuis {{time}}",
       "waiting": "En attente",
       "waiting_empty": "Rien n'attend dans la file d'attente."
     },
@@ -5853,7 +5863,7 @@
       "offline": "Déconnecté",
       "on_break": "En pause",
       "on_break_left": "En pause · reste {{time}}",
-      "on_break_overdue": "Pause dépassée de {{minutes}} min"
+      "on_break_overdue": "Pause dépassée de {{time}}"
     },
     "status_bar": {
       "counts": "Proposées {{offered}} · Prises {{held}} · En attente {{waiting}}",
@@ -6179,6 +6189,7 @@
       "hours_hint": "Laissez vide pour conserver {{hours}} h.",
       "no_note": "Le réviseur n'a pas laissé de note.",
       "not_found": "Déclaration introuvable",
+      "not_needed": "L'évaluateur n'attend pas de réponse",
       "note": "Votre réponse",
       "note_or_file": "Rédigez une réponse ou joignez un fichier.",
       "reviewer_asked": "Le réviseur a demandé plus d'informations :",

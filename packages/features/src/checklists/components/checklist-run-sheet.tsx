@@ -1,5 +1,6 @@
 import { useAuthStore } from '@resgrid/auth';
 import { toDataError, useChecklistsStore } from '@resgrid/data';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { ChecklistReviewPanel } from '@resgrid/features/reviews/components/checklist-review-panel';
 import { useTranslation } from '@resgrid/i18n';
 import type { ChecklistAnswer, ChecklistInput, ChecklistItem, ChecklistRun } from '@resgrid/models';
@@ -69,6 +70,7 @@ export const ChecklistRunSheet: React.FC<ChecklistRunSheetProps> = ({ run, onClo
 function RunBody({ run, onClose, onSaved, onOpenRun }: { run: ChecklistRun; onClose: () => void; onSaved?: (run: ChecklistRun | null) => void; onOpenRun?: (completionId: string) => void }) {
   const colors = useThemeColors();
   const { t } = useTranslation();
+  const timeZone = useDepartmentTimeZone();
   const { isPhone } = useFormFactor();
   const writer = useChecklistRunWriter();
   const attestRun = useChecklistsStore((state) => state.attestRun);
@@ -242,6 +244,7 @@ function RunBody({ run, onClose, onSaved, onOpenRun }: { run: ChecklistRun; onCl
                   onChange={(value: string) => change({ Status: value ? ChecklistAnswerStatus.Answered : ChecklistAnswerStatus.Unanswered, Value: value })}
                   label={item.Name}
                   disabled={!editable || busy}
+                  timeZone={timeZone}
                   testID="checklist-answer-date"
                 />
               ) : null}

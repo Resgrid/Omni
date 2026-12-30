@@ -98,10 +98,21 @@ export function describePattern(schedule: PatternFields, t: Translate, locale: s
   return t(`recurring_calls.pattern_weekly${every}`, { count: interval, days });
 }
 
+/** The times of day a schedule goes out ("08:00" on the wire), written like every other time on the page: "8:00 AM, 1:00 PM". */
+export const formatTimesOfDay = (times: readonly string[] | null | undefined, locale: string): string =>
+  (times ?? [])
+    .map((time) => {
+      const [hour, minute] = time.split(':').map(Number);
+      const date = new Date(2000, 0, 15, hour, minute);
+
+      return Number.isNaN(date.getTime()) ? time : date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+    })
+    .join(', ');
+
 /** The whole schedule in one line: pattern, times of day, and the dates it runs between. */
 export function describeSchedule(schedule: PatternFields & Pick<RecurringCallResultData, 'Times' | 'StartsOn' | 'EndsOn'>, t: Translate, locale: string): string {
   const pattern = describePattern(schedule, t, locale);
-  const times = (schedule.Times ?? []).join(', ');
+  const times = formatTimesOfDay(schedule.Times, locale);
   const when = times ? t('recurring_calls.pattern_at', { pattern, times }) : pattern;
   const start = formatDateKey(schedule.StartsOn, locale);
   const range = schedule.EndsOn ? t('recurring_calls.range_between', { start, end: formatDateKey(schedule.EndsOn, locale) }) : t('recurring_calls.range_from', { start });

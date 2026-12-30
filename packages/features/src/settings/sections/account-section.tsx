@@ -47,7 +47,7 @@ export const AccountSection: React.FC = () => {
 
   return (
     <>
-      <SettingsRow label={t('settings.server')} value={server.name} description={server.kind === 'custom' ? server.host : null} onPress={() => setServerOpen(true)} testID="settings-server" />
+      <SettingsRow label={t('settings.server')} value={server.name} onPress={() => setServerOpen(true)} testID="settings-server" />
       <SettingsRow label={t('settings.login_info')} value={profileName} onPress={() => setLoginInfoOpen(true)} testID="settings-login-info" />
       {auth.mfa || auth.passkeys ? <SettingsRow label={t('mfa.account.title')} onPress={() => pushRoute(settingsRoutes.accountSecurity())} testID="settings-account-security" /> : null}
       {auth.sharedDevice ? <SettingsRow label={t('shared_session.device_title')} onPress={() => pushRoute(settingsRoutes.sharedDevice())} testID="settings-shared-device" /> : null}

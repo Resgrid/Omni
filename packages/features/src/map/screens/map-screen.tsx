@@ -45,6 +45,7 @@ import { facilityFeaturePlace, FacilityMapsOverlay } from '../components/facilit
 import { LayerDetailsSheet } from '../components/layer-details-sheet';
 import { LayerFeaturePanel, type LayerFeatureSelection } from '../components/layer-feature-details';
 import { MapHighlights } from '../components/map-highlights';
+import { ABOVE_ATTRIBUTION } from '../components/map-layers-control';
 import { type MapPinAction, MapPinPanel } from '../components/map-pin-details';
 import { useActiveRouteOverlay } from '../hooks/use-active-route-overlay';
 import { type DepartmentMapLayer, useDepartmentLayers } from '../hooks/use-department-layers';
@@ -548,7 +549,7 @@ export default function MapScreen({ links = NO_LINKS, realtime = true }: MapScre
 
   // Controls move to the left while the docked details cover the right edge.
   const controlSide = docked && (selectedPin || selectedFeature) ? 'left' : 'right';
-  const legendOffset = controlSide === 'left' && mapsCapability.layers ? 140 : 80;
+  const legendOffset = controlSide === 'left' && mapsCapability.layers ? 140 : ABOVE_ATTRIBUTION + 60;
 
   return (
     <View style={styles.container} testID="map-screen">
@@ -604,7 +605,7 @@ export default function MapScreen({ links = NO_LINKS, realtime = true }: MapScre
       {mapsCapability.layers ? <MapLayersButton side="left" onPress={openLayers} testID="map-screen-layers-button" /> : null}
       <MapLegendButton side={controlSide} bottomOffset={legendOffset} onPress={openLegend} testID="map-screen-legend-button" />
       <MapTrafficButton isOn={isTrafficOn} side={controlSide} bottomOffset={legendOffset + 60} onPress={toggleTraffic} testID="map-screen-traffic-button" />
-      {showRecenter ? <MapRecenterButton side={controlSide} bottomOffset={controlSide === 'left' && mapsCapability.layers ? 80 : 20} onPress={recenter} testID="map-screen-recenter-button" /> : null}
+      {showRecenter ? <MapRecenterButton side={controlSide} bottomOffset={controlSide === 'left' && mapsCapability.layers ? 80 : ABOVE_ATTRIBUTION} onPress={recenter} testID="map-screen-recenter-button" /> : null}
 
       {selectedPin ? <MapPinPanel isOpen={true} presentation={docked ? 'docked' : 'sheet'} pin={selectedPin} kindLabel={kindLabelOf(selectedPin)} badges={pinBadges} actions={pinActions} onClose={closePin} /> : null}
       {selectedFeature && !selectedPin ? <LayerFeaturePanel isOpen={true} presentation={docked ? 'docked' : 'sheet'} feature={selectedFeature} onClose={closeFeature} /> : null}

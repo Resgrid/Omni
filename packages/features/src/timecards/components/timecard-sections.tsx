@@ -194,7 +194,7 @@ export const TimeEntryRow: React.FC<TimeEntryRowProps> = ({ view, currency, canE
     <VStack space="xs" className="border-t border-outline-50 pt-2" testID={`timecard-entry-${entry.Id}`}>
       <HStack space="sm" className="items-start">
         <VStack className="flex-1">
-          <Text size="sm" className={entry.IsExcluded ? 'font-medium text-typography-400 line-through' : 'font-medium text-typography-900'}>
+          <Text size="sm" className={entry.IsExcluded ? 'font-medium text-typography-500 line-through' : 'font-medium text-typography-900'}>
             {title}
           </Text>
           {window ? (
@@ -209,7 +209,7 @@ export const TimeEntryRow: React.FC<TimeEntryRowProps> = ({ view, currency, canE
           ) : null}
         </VStack>
         <VStack className="items-end">
-          <Text size="sm" className={entry.IsExcluded ? 'text-typography-400 line-through' : 'font-semibold text-typography-900'}>
+          <Text size="sm" className={entry.IsExcluded ? 'text-typography-500 line-through' : 'font-semibold text-typography-900'}>
             {amount}
           </Text>
           {view.Amount !== null && view.Amount !== undefined ? (

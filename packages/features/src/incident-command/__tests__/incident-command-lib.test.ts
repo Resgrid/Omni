@@ -15,6 +15,7 @@ import {
   poolAssignments,
   sceneElapsed,
   sortAccountability,
+  timerCountdown,
   timerDueInSeconds,
   workTimeLevel,
   workTimeMinutes,
@@ -101,7 +102,11 @@ describe('board rules', () => {
     expect(formatCountdown(90)).toBe('1:30');
     expect(formatCountdown(-65)).toBe('-1:05');
     expect(formatCountdown(3725)).toBe('1:02:05');
-    expect(sceneElapsed('2026-11-01T10:55:00Z', NOW)).toBe('1:05');
+    expect(sceneElapsed('2026-11-01T10:55:00Z', NOW, t)).toBe('1:05');
+    // Left open for days: "383:38" and "-383:37:07" said nothing.
+    expect(sceneElapsed('2026-10-16T12:22:00Z', NOW, t)).toBe('common.duration_days_hours:15,23');
+    expect(timerCountdown(-65, t)).toBe('-1:05');
+    expect(timerCountdown(-1_381_027, t)).toBe('-common.duration_days_hours:15,23');
     expect(parseCoordinates('39.5', '-104.9')).toEqual({ latitude: 39.5, longitude: -104.9 });
     expect(parseCoordinates('0', '0')).toBeNull();
     expect(parseCoordinates('91', '0')).toBeNull();

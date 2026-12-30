@@ -120,7 +120,7 @@ describe('MapScreen live traffic (§11.1)', () => {
     const button = screen.getByTestId('map-screen-traffic-button');
     expect(button.props.accessibilityState).toEqual({ selected: false });
     // Stacked just above the legend button.
-    expect(button.props.accessibilityHint).toBe('right:140');
+    expect(button.props.accessibilityHint).toBe('right:164');
     await fireEvent.press(button);
     expect(screen.getByTestId('mock-traffic-map-screen-traffic').props.accessibilityLabel).toBe('visible');
     expect(useMapTrafficPreferenceStore.getState().traffic).toEqual({ map: true });

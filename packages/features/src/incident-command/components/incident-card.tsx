@@ -1,4 +1,5 @@
 import { formatUtcInDepartmentTime, parseUtcMs } from '@resgrid/core/utils/dates';
+import { formatSpan, type SpanTranslate } from '@resgrid/core/utils/duration';
 import { callDisplayName, revealedCallText } from '@resgrid/features/calls';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
@@ -8,16 +9,14 @@ import { MapPin, Truck, User } from 'lucide-react-native';
 import React from 'react';
 import { View } from 'react-native';
 
-/** Whole minutes between establishment and close (or now), `Xh Ym`; null when unknown. */
-export function formatIncidentDuration(summary: Pick<IncidentCommandSummary, 'EstablishedOn' | 'ClosedOn'>, nowMs: number): string | null {
+/** Time between establishment and close (or now), in its two largest units; null when unknown. */
+export function formatIncidentDuration(summary: Pick<IncidentCommandSummary, 'EstablishedOn' | 'ClosedOn'>, nowMs: number, t: SpanTranslate): string | null {
   const start = parseUtcMs(summary.EstablishedOn);
 
   if (start === null) return null;
   const end = parseUtcMs(summary.ClosedOn) ?? nowMs;
-  const minutes = Math.max(0, Math.floor((end - start) / 60_000));
-  const hours = Math.floor(minutes / 60);
 
-  return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
+  return formatSpan(end - start, t);
 }
 
 export interface IncidentCardProps {
@@ -39,7 +38,7 @@ export const IncidentCard: React.FC<IncidentCardProps> = ({ summary, nowMs, isTr
   const callFields = { Name: summary.CallName, Address: summary.CallAddress };
   const title = summary.Name || callDisplayName(callFields, protectedLabel) || t('incident_command.call_number', { number: summary.CallNumber || String(summary.CallId) });
   const address = revealedCallText(callFields, 'Address');
-  const duration = formatIncidentDuration(summary, nowMs);
+  const duration = formatIncidentDuration(summary, nowMs, t);
 
   return (
     <Pressable

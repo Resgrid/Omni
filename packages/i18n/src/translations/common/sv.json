@@ -205,7 +205,14 @@
     "display": "Tid ett samtal visas",
     "display_hint": "Ett samtal försvinner från skärmen efter den här tiden, eller så snart det stängs.",
     "show_directions": "Visa rutt och vägbeskrivning",
-    "seconds_value": "{{seconds}} s"
+    "seconds_value": "{{seconds}} s",
+    "auto_scroll": "Rulla lång text automatiskt",
+    "auto_scroll_note": "Anteckningar, art och vägbeskrivning som inte får plats på skärmen rullar långsamt uppåt och börjar sedan om.",
+    "auto_scroll_speed": "Rullningshastighet",
+    "auto_scroll_slow": "Långsam",
+    "auto_scroll_normal": "Normal",
+    "auto_scroll_fast": "Snabb",
+    "auto_scroll_speed_hint": "Rullningen går snabbare när texten annars inte hinner visas under samtalets visningstid. Ge varje samtal mer tid om texten är mycket lång."
   },
   "call_detail": {
     "activity_link": {
@@ -1094,6 +1101,9 @@
     "delete": "Ta bort",
     "dismiss": "Stäng",
     "done": "Klar",
+    "duration_days_hours": "{{days}} d {{hours}} tim",
+    "duration_hours_minutes": "{{hours}} tim {{minutes}} min",
+    "duration_minutes": "{{minutes}} min",
     "edit": "Redigera",
     "error": "Fel",
     "errorOccurred": "Ett fel uppstod",
@@ -3961,7 +3971,7 @@
     "available_units": "Tillgängliga nu",
     "banner": "Larm som väntar på resurser: {{count}}",
     "banner_open": "Visa",
-    "call_age": "Registrerat för {{minutes}} min sedan",
+    "call_age": "Registrerat för {{time}} sedan",
     "call_section_title": "Väntar på resurser",
     "call_tab": "Väntar",
     "dismiss": "Avfärda",
@@ -3988,7 +3998,7 @@
     "subtitle": "Larm som gick ut utan en krävd resurs. De ligger kvar här tills den skickas eller avfärdas.",
     "title": "Väntar på resurser",
     "unit_available_title": "{{unit}} är tillgänglig",
-    "waiting_minutes": "Väntat {{minutes}} min"
+    "waiting_minutes": "Väntat {{time}}"
   },
   "calendar": {
     "allDay": "Hela dagen",
@@ -5819,7 +5829,7 @@
       "recent": "Senaste",
       "recent_empty": "Inga senaste uppgifter på den här enheten.",
       "take": "Ta",
-      "waited": "Väntat {{minutes}} min",
+      "waited": "Väntat {{time}}",
       "waiting": "Väntar",
       "waiting_empty": "Inget väntar i kön."
     },
@@ -5853,7 +5863,7 @@
       "offline": "Utloggad",
       "on_break": "På rast",
       "on_break_left": "På rast · {{time}} kvar",
-      "on_break_overdue": "Rasten försenad med {{minutes}} min"
+      "on_break_overdue": "Rasten försenad med {{time}}"
     },
     "status_bar": {
       "counts": "Erbjudna {{offered}} · Tagna {{held}} · Väntar {{waiting}}",
@@ -6179,6 +6189,7 @@
       "hours_hint": "Lämna tomt för att behålla {{hours}} h.",
       "no_note": "Granskaren lämnade ingen anteckning.",
       "not_found": "Den inskickade utbildningen hittades inte",
+      "not_needed": "Granskaren väntar inte på något svar",
       "note": "Ditt svar",
       "note_or_file": "Skriv ett svar eller bifoga en fil.",
       "reviewer_asked": "Granskaren bad om mer information:",

@@ -59,7 +59,7 @@ const StatTile: React.FC<StatTileProps> = React.memo(({ compact = false, icon: I
         <Text className="text-lg font-bold" style={{ color: readableOnSurface(color, scheme, TEXT_CONTRAST, background) }} testID={`${testID}-value`}>
           {value}
         </Text>
-        <Text className="text-xs" style={{ color: isDark ? LABEL_ON_DARK : LABEL_ON_LIGHT }} numberOfLines={1}>
+        <Text className="text-xs" style={{ color: isDark ? LABEL_ON_DARK : LABEL_ON_LIGHT }} numberOfLines={2}>
           {label}
         </Text>
       </VStack>

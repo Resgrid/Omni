@@ -479,7 +479,7 @@ describe('RecurringCallDetailScreen', () => {
     await render(<RecurringCallDetailScreen />);
 
     expect(actions.fetchRecurringCall).toHaveBeenCalledWith(4, { bypassCache: true });
-    expect(screen.getByTestId('recurring-call-pattern')).toHaveTextContent(/recurring_calls\.pattern_at:recurring_calls\.pattern_weekly:1,Tue, Thu,08:00, 13:00/);
+    expect(screen.getByTestId('recurring-call-pattern')).toHaveTextContent(/recurring_calls\.pattern_at:recurring_calls\.pattern_weekly:1,Tue, Thu,8:00\sAM, 1:00\sPM/);
     expect(screen.getByTestId('recurring-call-mode')).toHaveTextContent('recurring_calls.mode_automatic_summary:recurring_calls.duration_days:1');
     expect(screen.getByTestId('recurring-call-facility')).toHaveTextContent(/General Hospital · Bay 2/);
     expect(screen.getByTestId('recurring-call-contact')).toHaveTextContent(/Ward 3 · 555-0100/);

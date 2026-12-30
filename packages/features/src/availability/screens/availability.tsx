@@ -115,10 +115,10 @@ function AvailabilityContent() {
         <VStack space="xs" className="mb-2" testID="availability-team-range">
           <HStack space="sm">
             <View style={styles.rangeField}>
-              <DateTimeField mode="date" label={t('availability.team.from')} value={from} onChange={setFrom} clearable={false} testID="availability-team-from" />
+              <DateTimeField mode="date" label={t('availability.team.from')} value={from} onChange={setFrom} clearable={false} timeZone={timeZone} testID="availability-team-from" />
             </View>
             <View style={styles.rangeField}>
-              <DateTimeField mode="date" label={t('availability.team.to')} value={to} onChange={setTo} clearable={false} testID="availability-team-to" />
+              <DateTimeField mode="date" label={t('availability.team.to')} value={to} onChange={setTo} clearable={false} timeZone={timeZone} testID="availability-team-to" />
             </View>
           </HStack>
           {rangeProblem ? (

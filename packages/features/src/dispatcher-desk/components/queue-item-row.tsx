@@ -1,4 +1,5 @@
 import { parseUtcMs } from '@resgrid/core/utils/dates';
+import { formatSpan } from '@resgrid/core/utils/duration';
 import { isOfferedTo, isWaitingInQueue } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { type DispatcherQueueItemData, DispatcherQueueItemState } from '@resgrid/models';
@@ -6,7 +7,7 @@ import { Button, ButtonSpinner, ButtonText, HStack, Pressable, Text, useThemeCol
 import React from 'react';
 import { View } from 'react-native';
 
-import { formatCountdown, itemPreview, itemStateLabelKey, itemStateTone, itemTitle, kindIcon, kindLabelKey, waitingMs, wholeMinutes } from '../lib/desk-format';
+import { formatCountdown, itemPreview, itemStateLabelKey, itemStateTone, itemTitle, kindIcon, kindLabelKey, waitingMs } from '../lib/desk-format';
 import { DeskPill } from './desk-pill';
 
 export interface QueueItemRowProps {
@@ -34,7 +35,7 @@ export const QueueItemRow: React.FC<QueueItemRowProps> = ({ item, userId, now, i
   const expires = parseUtcMs(item.OfferExpiresOn);
   const heldByOther = item.State === DispatcherQueueItemState.Accepted && item.AssignedUserId !== userId;
   const stateLabel = offeredToMe && expires !== null ? t('dispatcher_desk.offer.expires_in', { time: formatCountdown(expires - now) }) : t(itemStateLabelKey(item.State));
-  const waited = wholeMinutes(waitingMs(item, now));
+  const waited = t('dispatcher_desk.queue.waited', { time: formatSpan(waitingMs(item, now), t) });
   const preview = itemPreview(item);
 
   return (
@@ -51,7 +52,7 @@ export const QueueItemRow: React.FC<QueueItemRowProps> = ({ item, userId, now, i
           heldByOther && item.AssignedUserName ? t('dispatcher_desk.queue.held_by', { name: item.AssignedUserName }) : null,
           item.CallerWaiting ? t('dispatcher_desk.voice.caller_waiting') : null,
           item.EscalatedOn && isWaitingInQueue(item) ? t('dispatcher_desk.queue.escalated') : null,
-          t('dispatcher_desk.queue.waited', { minutes: waited }),
+          waited,
         ]
           .filter((part): part is string => !!part)
           .join(', ')}
@@ -89,7 +90,7 @@ export const QueueItemRow: React.FC<QueueItemRowProps> = ({ item, userId, now, i
             {item.CallerWaiting ? <DeskPill label={t('dispatcher_desk.voice.caller_waiting')} tone="error" /> : null}
             {item.EscalatedOn && isWaitingInQueue(item) ? <DeskPill label={t('dispatcher_desk.queue.escalated')} tone="error" /> : null}
             <Text size="xs" className="text-typography-500">
-              {t('dispatcher_desk.queue.waited', { minutes: waited })}
+              {waited}
             </Text>
           </HStack>
         </VStack>

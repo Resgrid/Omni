@@ -1,4 +1,5 @@
 import { type ChipOption, OptionChips } from '@resgrid/features/calls';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { PayCodeBasis, TIME_ENTRY_MAX_HOURS, TIME_PAY_TEXT_MAX_LENGTH, TimeEntrySource, type WorkforceTimecardDetailView, type WorkforceTimeEntryInput, type WorkforceTimeEntryView } from '@resgrid/models';
 import { Button, ButtonSpinner, ButtonText, CustomBottomSheet, DateTimeField, HStack, Input, InputField, ScrollView, Switch, Text, Textarea, TextareaInput, View, VStack } from '@resgrid/ui';
@@ -67,6 +68,7 @@ const formProblem = (form: EntryFormState): string | null => {
  */
 export const TimeEntrySheet: React.FC<TimeEntrySheetProps> = ({ isOpen, detail, entry, busy, error, onSave, onClose }) => {
   const { t, i18n } = useTranslation();
+  const timeZone = useDepartmentTimeZone();
   const locale = i18n.language;
   const card = detail.Timecard;
   const row = entry?.Entry ?? null;
@@ -185,7 +187,7 @@ export const TimeEntrySheet: React.FC<TimeEntrySheetProps> = ({ isOpen, detail, 
                   </Text>
                   <OptionChips options={sourceOptions} selected={[source]} onToggle={setSource} accessibilityLabel={t('timecards.entry.kind')} testID="timecard-entry-kind" />
                 </VStack>
-                <DateTimeField mode="date" label={t('timecards.entry.date')} value={date} onChange={setDate} clearable={false} testID="timecard-entry-date" />
+                <DateTimeField mode="date" label={t('timecards.entry.date')} value={date} onChange={setDate} clearable={false} timeZone={timeZone} testID="timecard-entry-date" />
                 <VStack space="xs">
                   <Text size="sm" className="font-medium text-typography-700">
                     {t('timecards.entry.pay_code')}

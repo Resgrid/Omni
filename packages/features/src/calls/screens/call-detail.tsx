@@ -438,8 +438,9 @@ const styles = StyleSheet.create({
   content: { padding: 12, paddingBottom: 24 },
   card: { borderRadius: 12, padding: 12, marginBottom: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center' },
-  priority: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2, marginTop: 6 },
-  source: { marginTop: 6 },
+  priority: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2, marginTop: 6, marginLeft: 8 },
+  // In line with the title above and the description below, which start 8 pt into the card.
+  source: { marginTop: 6, marginLeft: 8 },
   // A floor in case a document reports no height: the text is never hidden in a 1 pt box.
   nature: { minHeight: 48, marginTop: 8 },
   map: { height: 200, borderRadius: 12, overflow: 'hidden', marginBottom: 12 },

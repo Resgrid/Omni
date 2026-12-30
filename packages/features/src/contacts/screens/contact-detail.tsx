@@ -1,7 +1,9 @@
 import { isFieldRedacted, ProtectedFieldIds, REDACTION_VALUE } from '@resgrid/auth';
+import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 import { useContactsStore } from '@resgrid/data';
 import { ProtectedLabel, ProtectedRevealBar, ProtectedText } from '@resgrid/features/data-protection';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { type ContactResultData, ContactType } from '@resgrid/models';
 import { Heading, HStack, Loading, Pressable, ScreenHeader, ScrollView, Text, useThemeColors, View, VStack, ZeroState } from '@resgrid/ui';
@@ -52,6 +54,7 @@ const FreeText: React.FC<{ value: string | null | undefined }> = ({ value }) => 
 export default function ContactDetailScreen({ contactId: contactIdProp, initialTab = 'details', renderMap }: ContactDetailScreenProps) {
   const colors = useThemeColors();
   const { t } = useTranslation();
+  const timeZone = useDepartmentTimeZone();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const rawId = contactIdProp ?? (Array.isArray(params.id) ? params.id[0] : params.id);
   const contactId = isSafeRouteId(rawId) ? rawId : null;
@@ -198,7 +201,10 @@ export default function ContactDetailScreen({ contactId: contactIdProp, initialT
               </Section>
             ) : null}
             <Section title={t('contacts.systemInformation')}>
-              <ContactField label={t('contacts.addedOn')} value={[contact.AddedOn, contact.AddedByUserName].filter((part) => !!part).join(' • ')} />
+              <ContactField
+                label={t('contacts.addedOn')}
+                value={[contact.AddedOnUtc ? formatUtcInDepartmentTime(contact.AddedOnUtc, timeZone) : contact.AddedOn, contact.AddedByUserName].filter((part) => !!part).join(' • ')}
+              />
               <ContactField label={t('contacts.editedOn')} value={[contact.EditedOn, contact.EditedByUserName].filter((part) => !!part).join(' • ')} />
             </Section>
           </VStack>

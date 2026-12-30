@@ -67,7 +67,7 @@ export const RouteCard: React.FC<RouteCardProps> = React.memo(({ route, isActive
               <View>
                 <Truck size={12} color={isMyUnit ? colors.primaryStrong : colors.token('typography-500')} />
               </View>
-              <Text className={`text-xs font-medium ${isMyUnit ? 'text-primary-600' : 'text-typography-400'}`}>{unitName || t('routes.unassigned')}</Text>
+              <Text className={`text-xs font-medium ${isMyUnit ? 'text-primary-600' : 'text-typography-500'}`}>{unitName || t('routes.unassigned')}</Text>
             </HStack>
             <HStack space="md" className="flex-wrap items-center">
               <HStack space="xs" className="items-center">

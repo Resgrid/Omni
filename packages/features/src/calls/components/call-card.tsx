@@ -107,7 +107,7 @@ export const CallCard: React.FC<CallCardProps> = React.memo(function CallCard({
         <View style={styles.headerLeft}>
           <TypeIcon iconUrl={call.TypeIconUrl} mapIcon={call.TypeMapIcon} size={isWall ? 36 : isCompact ? 18 : 24} fallback={<TriangleAlert size={isWall ? 28 : 18} color={color ?? GREY} />} />
           {numberLabel ? (
-            <Text style={StyleSheet.flatten([isWall ? styles.wallNumber : styles.number, color ? { color } : null])} className={color ? undefined : 'text-typography-900'}>
+            <Text style={StyleSheet.flatten([isWall ? styles.wallNumber : styles.number, color ? { color } : null])} className={color ? undefined : 'text-typography-900'} numberOfLines={1}>
               {numberLabel}
             </Text>
           ) : null}
@@ -122,7 +122,7 @@ export const CallCard: React.FC<CallCardProps> = React.memo(function CallCard({
             </Text>
           ) : null}
         </View>
-        <Text style={StyleSheet.flatten([isWall ? styles.wallTime : styles.time, color ? { color } : null])} className={color ? undefined : 'text-typography-500'}>
+        <Text style={StyleSheet.flatten([isWall ? styles.wallTime : styles.time, color ? { color } : null])} className={color ? undefined : 'text-typography-500'} numberOfLines={1}>
           {elapsedLabel}
         </Text>
       </View>
@@ -207,10 +207,11 @@ const styles = StyleSheet.create({
   assigned: { borderWidth: 3, borderColor: '#FDE047' },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerLeft: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-  number: { fontSize: 17, fontWeight: '700', marginLeft: 6 },
-  wallNumber: { fontSize: 28, fontWeight: '800', marginLeft: 10 },
-  time: { fontSize: 13 },
-  wallTime: { fontSize: 22, fontWeight: '600' },
+  // The number and the age keep their line and width; the call's name beside them is what gives way.
+  number: { fontSize: 17, fontWeight: '700', marginLeft: 6, flexShrink: 0 },
+  wallNumber: { fontSize: 28, fontWeight: '800', marginLeft: 10, flexShrink: 0 },
+  time: { fontSize: 13, flexShrink: 0, marginLeft: 6 },
+  wallTime: { fontSize: 22, fontWeight: '600', flexShrink: 0, marginLeft: 10 },
   inlineIcon: { marginHorizontal: 4 },
   compactName: { fontSize: 15, fontWeight: '600', marginLeft: 6, flexShrink: 1 },
   compactAddress: { fontSize: 13, marginTop: 2 },

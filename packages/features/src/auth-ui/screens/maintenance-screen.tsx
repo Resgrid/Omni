@@ -65,7 +65,7 @@ export function MaintenanceScreen() {
             {t('maintenance.footer_copyright', { year: new Date().getFullYear() })}
           </Text>
           {version ? (
-            <Text size="sm" className="text-typography-400" testID="maintenance-version">
+            <Text size="sm" className="text-typography-500" testID="maintenance-version">
               {t('settings.version_value', { version: version.version, build: version.buildNumber })}
             </Text>
           ) : null}

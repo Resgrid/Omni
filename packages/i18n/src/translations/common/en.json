@@ -205,7 +205,14 @@
     "display": "Time a call stays up",
     "display_hint": "A call leaves the screen after this long, or as soon as it is closed.",
     "show_directions": "Show the route and driving directions",
-    "seconds_value": "{{seconds}} s"
+    "seconds_value": "{{seconds}} s",
+    "auto_scroll": "Scroll long text automatically",
+    "auto_scroll_note": "Notes, nature and directions too long for the screen move up slowly, then start again.",
+    "auto_scroll_speed": "Scrolling speed",
+    "auto_scroll_slow": "Slow",
+    "auto_scroll_normal": "Normal",
+    "auto_scroll_fast": "Fast",
+    "auto_scroll_speed_hint": "Scrolling speeds up when the text would not fit in the time a call is shown. For very long text, give each call more time."
   },
   "call_detail": {
     "activity_link": {
@@ -1094,6 +1101,9 @@
     "delete": "Delete",
     "dismiss": "Close",
     "done": "Done",
+    "duration_days_hours": "{{days}} d {{hours}} h",
+    "duration_hours_minutes": "{{hours}} h {{minutes}} min",
+    "duration_minutes": "{{minutes}} min",
     "edit": "Edit",
     "error": "Error",
     "errorOccurred": "An error occurred",
@@ -3961,7 +3971,7 @@
     "available_units": "Available now",
     "banner": "Calls awaiting resources: {{count}}",
     "banner_open": "View",
-    "call_age": "Logged {{minutes}} min ago",
+    "call_age": "Logged {{time}} ago",
     "call_section_title": "Awaiting resources",
     "call_tab": "Awaiting",
     "dismiss": "Dismiss",
@@ -3988,7 +3998,7 @@
     "subtitle": "Calls that went out without a required resource. They stay here until it is sent or dismissed.",
     "title": "Awaiting Resources",
     "unit_available_title": "{{unit}} is available",
-    "waiting_minutes": "Waiting {{minutes}} min"
+    "waiting_minutes": "Waiting {{time}}"
   },
   "calendar": {
     "allDay": "All Day",
@@ -5819,7 +5829,7 @@
       "recent": "Recent",
       "recent_empty": "No recent work on this device.",
       "take": "Take",
-      "waited": "Waiting {{minutes}} min",
+      "waited": "Waiting {{time}}",
       "waiting": "Waiting",
       "waiting_empty": "Nothing is waiting in the queue."
     },
@@ -5853,7 +5863,7 @@
       "offline": "Signed off",
       "on_break": "On break",
       "on_break_left": "On break · {{time}} left",
-      "on_break_overdue": "Break overdue by {{minutes}} min"
+      "on_break_overdue": "Break overdue by {{time}}"
     },
     "status_bar": {
       "counts": "Offered {{offered}} · Held {{held}} · Waiting {{waiting}}",
@@ -6179,6 +6189,7 @@
       "hours_hint": "Leave empty to keep {{hours}} h.",
       "no_note": "The reviewer did not leave a note.",
       "not_found": "This submission could not be found",
+      "not_needed": "The reviewer is not waiting for an answer",
       "note": "Your answer",
       "note_or_file": "Write an answer or attach a file.",
       "reviewer_asked": "The reviewer asked for more information:",

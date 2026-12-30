@@ -205,7 +205,14 @@
     "display": "Anzeigedauer eines Anrufs",
     "display_hint": "Ein Anruf verschwindet nach dieser Zeit vom Bildschirm oder sobald er geschlossen wird.",
     "show_directions": "Route und Wegbeschreibung anzeigen",
-    "seconds_value": "{{seconds}} s"
+    "seconds_value": "{{seconds}} s",
+    "auto_scroll": "Lange Texte automatisch scrollen",
+    "auto_scroll_note": "Notizen, Art und Wegbeschreibung, die nicht auf den Bildschirm passen, laufen langsam nach oben und beginnen dann von vorn.",
+    "auto_scroll_speed": "Scrollgeschwindigkeit",
+    "auto_scroll_slow": "Langsam",
+    "auto_scroll_normal": "Normal",
+    "auto_scroll_fast": "Schnell",
+    "auto_scroll_speed_hint": "Das Scrollen wird schneller, wenn der Text sonst nicht in die Anzeigedauer eines Anrufs passt. Geben Sie jedem Anruf bei sehr langen Texten mehr Zeit."
   },
   "call_detail": {
     "activity_link": {
@@ -1094,6 +1101,9 @@
     "delete": "Löschen",
     "dismiss": "Schließen",
     "done": "Fertig",
+    "duration_days_hours": "{{days}} T. {{hours}} Std.",
+    "duration_hours_minutes": "{{hours}} Std. {{minutes}} Min.",
+    "duration_minutes": "{{minutes}} Min.",
     "edit": "Bearbeiten",
     "error": "Fehler",
     "errorOccurred": "Ein Fehler ist aufgetreten",
@@ -3961,7 +3971,7 @@
     "available_units": "Jetzt verfügbar",
     "banner": "Einsätze warten auf Einsatzmittel: {{count}}",
     "banner_open": "Anzeigen",
-    "call_age": "Vor {{minutes}} Min. angelegt",
+    "call_age": "Vor {{time}} angelegt",
     "call_section_title": "Wartet auf Einsatzmittel",
     "call_tab": "Ausstehend",
     "dismiss": "Verwerfen",
@@ -3988,7 +3998,7 @@
     "subtitle": "Einsätze, die ohne ein benötigtes Einsatzmittel alarmiert wurden. Sie bleiben hier, bis es entsandt oder verworfen wird.",
     "title": "Warten auf Einsatzmittel",
     "unit_available_title": "{{unit}} ist verfügbar",
-    "waiting_minutes": "Wartet seit {{minutes}} Min."
+    "waiting_minutes": "Wartet seit {{time}}"
   },
   "calendar": {
     "allDay": "Ganztägig",
@@ -5819,7 +5829,7 @@
       "recent": "Zuletzt",
       "recent_empty": "Keine kürzlichen Vorgänge auf diesem Gerät.",
       "take": "Übernehmen",
-      "waited": "Wartet seit {{minutes}} Min.",
+      "waited": "Wartet seit {{time}}",
       "waiting": "Wartend",
       "waiting_empty": "In der Warteschlange wartet nichts."
     },
@@ -5853,7 +5863,7 @@
       "offline": "Abgemeldet",
       "on_break": "In Pause",
       "on_break_left": "In Pause · noch {{time}}",
-      "on_break_overdue": "Pause {{minutes}} Min. überfällig"
+      "on_break_overdue": "Pause {{time}} überfällig"
     },
     "status_bar": {
       "counts": "Angeboten {{offered}} · Übernommen {{held}} · Wartend {{waiting}}",
@@ -6179,6 +6189,7 @@
       "hours_hint": "Leer lassen, um {{hours}} Std. beizubehalten.",
       "no_note": "Der Prüfer hat keine Notiz hinterlassen.",
       "not_found": "Diese Meldung wurde nicht gefunden",
+      "not_needed": "Der Prüfer wartet nicht auf eine Antwort",
       "note": "Ihre Antwort",
       "note_or_file": "Schreiben Sie eine Antwort oder hängen Sie eine Datei an.",
       "reviewer_asked": "Der Prüfer hat um weitere Informationen gebeten:",

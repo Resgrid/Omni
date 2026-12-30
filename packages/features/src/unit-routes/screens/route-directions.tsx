@@ -146,7 +146,7 @@ export default function RouteDirectionsScreen({ instanceId: instanceIdProp, rend
                 <HStack key={id} space="md" className="items-center border-b border-outline-100 py-3" testID={`route-directions-waypoint-${id}`}>
                   <StopOrderDot color={look.color} label={waypoint.IsRouteStart === true ? startLabel : String(waypoint.StopOrder)} />
                   <VStack className="flex-1">
-                    <Text className={`font-semibold ${isStopDone(waypoint.Status) ? 'text-typography-400' : 'text-typography-900'}`}>{waypoint.Name || t('routes.destination')}</Text>
+                    <Text className={`font-semibold ${isStopDone(waypoint.Status) ? 'text-typography-500' : 'text-typography-900'}`}>{waypoint.Name || t('routes.destination')}</Text>
                     {waypoint.Address ? <Text className="text-xs text-typography-500">{waypoint.Address}</Text> : null}
                     <Text className="text-xs" style={{ color: readable.text(look.color) }}>
                       {t(look.labelKey)}

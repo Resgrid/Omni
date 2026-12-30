@@ -53,6 +53,12 @@ describe('SettingsScreen', () => {
     expect(sectionIds()).toEqual(expected);
   });
 
+  it('names the server once: a custom server’s name already holds its host', async () => {
+    activateTestVariant('unit');
+    await render(<SettingsScreen />);
+    expect(within(screen.getByTestId('settings-server')).getAllByText(/./)).toHaveLength(2);
+  });
+
   it('hides the account, unit and sign-out sections when signed out', async () => {
     activateTestVariant('unit');
     fakeAuthStore.setState({ status: 'signedOut', accessToken: null });

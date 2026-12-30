@@ -41,10 +41,11 @@ export const dispatchKind = (type: string): DispatchKind => {
   return 'other';
 };
 
+/** Fills dark enough for the badges' small white text (4.5:1). */
 const STYLES: Record<DispatchKind, Omit<DispatchTypeStyle, 'kind'>> = {
   personnel: { backgroundColor: '#2563EB', textColor: '#FFFFFF', label: 'P' },
-  unit: { backgroundColor: '#D97706', textColor: '#FFFFFF', label: 'U' },
-  group: { backgroundColor: '#059669', textColor: '#FFFFFF', label: 'G' },
+  unit: { backgroundColor: '#B45309', textColor: '#FFFFFF', label: 'U' },
+  group: { backgroundColor: '#047857', textColor: '#FFFFFF', label: 'G' },
   role: { backgroundColor: '#7C3AED', textColor: '#FFFFFF', label: 'R' },
   other: { backgroundColor: '#6B7280', textColor: '#FFFFFF', label: '•' },
 };

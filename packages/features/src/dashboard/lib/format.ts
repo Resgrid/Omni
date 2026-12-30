@@ -23,7 +23,8 @@ export const elapsedSince = (utc: string | null | undefined, now: number): Elaps
 
 /**
  * "Time ago" since a department-local wall-clock value (personnel `StatusTimestamp`, which Core converts to the
- * department's zone). Read in device-local time: a wall board runs in the department it shows.
+ * department's zone), for servers without `StatusTimestampUtc`. Read in device-local time: a wall board runs in the
+ * department it shows.
  */
 export const elapsedSinceLocal = (local: string | null | undefined, now: number): ElapsedSince | null => elapsedFromMs(parseDateISOString(local)?.getTime() ?? null, now);
 

@@ -105,7 +105,7 @@ export const PunchCorrectionSheet: React.FC<PunchCorrectionSheetProps> = ({ targ
                 </VStack>
                 <HStack space="sm">
                   <View style={styles.half}>
-                    <DateTimeField mode="date" label={t('timecards.punches.date')} value={date} onChange={setDate} clearable={false} testID="timecard-punch-date" />
+                    <DateTimeField mode="date" label={t('timecards.punches.date')} value={date} onChange={setDate} clearable={false} timeZone={timeZone} testID="timecard-punch-date" />
                   </View>
                   <View style={styles.half}>
                     <DateTimeField mode="time" label={t('timecards.punches.time')} value={time} onChange={setTime} clearable={false} testID="timecard-punch-time" />

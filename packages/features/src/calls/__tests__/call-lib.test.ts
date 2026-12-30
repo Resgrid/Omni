@@ -13,6 +13,7 @@ import {
   createRequestToFormValues,
   dispatchSelectionFromDispatches,
   emptyCallFormValues,
+  firstErrorSection,
   isUdfFieldShown,
   missingPolicyFields,
   parseCoordinateFields,
@@ -446,6 +447,13 @@ describe('call form', () => {
       validateCallForm({ ...base, dispatchOnUtc: '2026-11-03T10:05:00.000Z' }, { policy, validPriorityIds: [1], now, edit: { call, storedProtocolCount: 0, initialDispatchOnUtc: '2026-11-03T10:05:00.000Z' } }).isValid
     ).toBe(true);
     expect(getScheduledDispatchPrefill('2026-11-03T09:00:00', now)).toBe('');
+  });
+
+  it('finds the section nearest the top that a refused form has to scroll to', () => {
+    expect(firstErrorSection({ udf: 'x', dispatchOnUtc: 'x', type: 'x' })).toBe('call-form-basics');
+    expect(firstErrorSection({ udf: 'x', indoorLocation: 'x' })).toBe('call-form-location');
+    expect(firstErrorSection({ udf: 'x' })).toBe('call-form-udf');
+    expect(firstErrorSection({})).toBeNull();
   });
 
   it('shows custom fields that are on mobile or required (Dispatch isUdfFieldShown)', () => {

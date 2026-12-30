@@ -9,7 +9,7 @@ import { WeatherAlertCard, weatherAlertsRoutes } from '@resgrid/features/weather
 import { useTranslation } from '@resgrid/i18n';
 import { builtInName } from '@resgrid/i18n/built-in-names';
 import type { CallResultData, CheckInTimerStatusResultData, DispatchedEventResultData, WeatherAlertResultData } from '@resgrid/models';
-import { FlatList, HStack, Pressable, Text, useReadableColor, useThemeColors, VStack } from '@resgrid/ui';
+import { contentOnFill, countBadgeColors, FlatList, HStack, Pressable, Text, useReadableColor, useThemeColors, VStack } from '@resgrid/ui';
 import { useRouter } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
 import { AlertTriangle, CloudLightning, Info, Mic, Radio, ShieldCheck, Timer, Truck, User, Zap } from 'lucide-react-native';
@@ -54,7 +54,7 @@ const ActivityRow: React.FC<{ entry: ActivityLogEntry }> = React.memo(({ entry }
           <Text className="flex-1 text-xs font-semibold text-typography-800" numberOfLines={1}>
             {entry.action}
           </Text>
-          <Text className="text-xs text-typography-400">{formatClock(entry.timestamp)}</Text>
+          <Text className="text-xs text-typography-500">{formatClock(entry.timestamp)}</Text>
         </HStack>
         <Text className="text-xs text-typography-600" numberOfLines={2}>
           {entry.description}
@@ -81,7 +81,7 @@ const CallActivityRow: React.FC<{ event: DispatchedEventResultData }> = React.me
       <Text className="text-xs text-typography-600" numberOfLines={1}>
         {[event.Name, event.Group].filter(Boolean).join(' — ')}
       </Text>
-      <Text className="text-xs text-typography-400">{formatUtcInDepartmentTime(event.Timestamp, timeZone, undefined, undefined, event.Timestamp)}</Text>
+      <Text className="text-xs text-typography-500">{formatUtcInDepartmentTime(event.Timestamp, timeZone, undefined, undefined, event.Timestamp)}</Text>
       {event.Note ? <Text className="text-xs text-typography-600">{event.Note}</Text> : null}
     </View>
   );
@@ -105,7 +105,7 @@ const RadioRow: React.FC<{ entry: RadioLogEntry }> = React.memo(({ entry }) => {
         </Text>
         <Text className="text-xs text-typography-500">{entry.isActive ? t('dispatch.transmitting') : formatDuration(entry.duration)}</Text>
       </VStack>
-      <Text className="text-xs text-typography-400">{formatClock(entry.startedAt)}</Text>
+      <Text className="text-xs text-typography-500">{formatClock(entry.startedAt)}</Text>
     </HStack>
   );
 });
@@ -251,7 +251,7 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ selectedCall, call
         {tabs.map((tab) => {
           const isActive = activeTab === tab.key;
           const Icon = tab.icon;
-          const badgeColor = tab.urgent ? '#ef4444' : isActive ? '#6366f1' : null;
+          const badgeColor = tab.urgent ? countBadgeColors(colors).background : isActive ? colors.token('primary-600') : null;
 
           return (
             <Pressable
@@ -269,7 +269,7 @@ export const ActivityPanel: React.FC<ActivityPanelProps> = ({ selectedCall, call
               <Text className={`ml-1 text-xs font-medium ${isActive ? 'text-primary-600' : 'text-typography-500'}`}>{tab.label}</Text>
               {tab.badge ? (
                 <View style={StyleSheet.flatten([styles.badge, badgeColor ? { backgroundColor: badgeColor } : null])} testID={`activity-tab-${tab.key}-badge`}>
-                  <Text className={`text-xs font-bold ${badgeColor ? '' : 'text-typography-600'}`} style={badgeColor ? styles.onFill : undefined}>
+                  <Text className={`text-xs font-bold ${badgeColor ? '' : 'text-typography-600'}`} style={badgeColor ? { color: contentOnFill(badgeColor) } : undefined}>
                     {tab.badge > 99 ? '99+' : tab.badge}
                   </Text>
                 </View>
@@ -292,7 +292,6 @@ const styles = StyleSheet.create({
   tab: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 10, borderBottomWidth: 2, borderBottomColor: 'transparent' },
   tabActive: { borderBottomColor: '#6366f1' },
   badge: { minWidth: 18, height: 18, borderRadius: 9, marginLeft: 4, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(107, 114, 128, 0.2)' },
-  onFill: { color: '#ffffff' },
   empty: { padding: 24, alignItems: 'center' },
   body: { flex: 1, minHeight: 160 },
 });

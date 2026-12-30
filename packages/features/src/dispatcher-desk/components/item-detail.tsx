@@ -1,5 +1,6 @@
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
+import { formatSpan } from '@resgrid/core/utils/duration';
 import { deskItemKey, isHeldBy, isOfferedTo, isOpenDeskItem, isWaitingInQueue, useDispatcherDeskStore } from '@resgrid/data';
 import { callRoutes, useCallDispatchNow } from '@resgrid/features/calls';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
@@ -32,21 +33,7 @@ import { type GestureResponderEvent, StyleSheet, View } from 'react-native';
 
 import { useDeskActions } from '../hooks/use-desk-actions';
 import { useDispatcherDeskView, useNow } from '../hooks/use-dispatcher-desk';
-import {
-  deliveryLabelKey,
-  eventTypeLabelKey,
-  isCallItem,
-  isConversationItem,
-  isVoiceItem,
-  itemPreview,
-  itemStateLabelKey,
-  itemStateTone,
-  itemTitle,
-  kindIcon,
-  kindLabelKey,
-  waitingMs,
-  wholeMinutes,
-} from '../lib/desk-format';
+import { deliveryLabelKey, eventTypeLabelKey, isCallItem, isConversationItem, isVoiceItem, itemPreview, itemStateLabelKey, itemStateTone, itemTitle, kindIcon, kindLabelKey, waitingMs } from '../lib/desk-format';
 import { dispatcherDeskRoutes } from '../routes';
 import { DeskPill } from './desk-pill';
 import { GuidedVoiceReportPanel } from './guided-voice-report';
@@ -511,7 +498,7 @@ export const DeskItemDetail: React.FC<DeskItemDetailProps> = ({ itemId, onLeave,
               </Text>
             ) : null}
             <Text size="xs" className="text-typography-500">
-              {t('dispatcher_desk.queue.waited', { minutes: wholeMinutes(waitingMs(item, now)) })}
+              {t('dispatcher_desk.queue.waited', { time: formatSpan(waitingMs(item, now), t) })}
             </Text>
           </HStack>
           {item.Subject && isConversationItem(item) ? (

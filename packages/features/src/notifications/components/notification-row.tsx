@@ -49,7 +49,7 @@ export const NotificationRow: React.FC<NotificationRowProps> = React.memo(({ ite
           <Text className={`text-sm ${item.isRead ? 'text-typography-700' : 'text-typography-900'}`} numberOfLines={3}>
             {item.body}
           </Text>
-          <Text className="text-xs text-typography-400">{safeFormatDate(item.createdAt, 'MMM d, yyyy h:mm a', '')}</Text>
+          <Text className="text-xs text-typography-500">{safeFormatDate(item.createdAt, 'MMM d, yyyy h:mm a', '')}</Text>
         </VStack>
         {selectionMode ? null : <View>{target ? <ExternalLink size={18} color={colors.primary} /> : <ChevronRight size={18} color={colors.textSubtle} />}</View>}
       </HStack>

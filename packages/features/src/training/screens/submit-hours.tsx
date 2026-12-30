@@ -92,7 +92,7 @@ export default function SubmitHoursScreen() {
             </Input>
           </FormField>
           <FormField error={message(errors.completedOn)} testID="submit-hours-date">
-            <DateTimeField label={t('training.submit.completed_on')} value={completedOn} onChange={setCompletedOn} mode="date" testID="submit-hours-date-input" />
+            <DateTimeField label={t('training.submit.completed_on')} value={completedOn} onChange={setCompletedOn} mode="date" timeZone={timeZone} testID="submit-hours-date-input" />
           </FormField>
           <FormField label={t('training.submit.hours')} error={message(errors.hours)} testID="submit-hours-hours">
             <Input>

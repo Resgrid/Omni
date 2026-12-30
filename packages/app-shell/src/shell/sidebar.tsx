@@ -3,7 +3,7 @@ import { useBadgeCount } from '@resgrid/data';
 import { Avatar, AvatarFallbackText, AvatarImage, CountBadge, leaveThrough, SideDrawer, Text, useThemeColors } from '@resgrid/ui';
 import { type Href, usePathname, useRouter } from 'expo-router';
 import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react-native';
-import React, { type ReactNode, useCallback, useMemo } from 'react';
+import React, { type ReactNode, useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -121,6 +121,9 @@ export function MenuProfile() {
   const fullName = securityStore((state) => state.rights?.FullName?.trim() ?? '');
   const departmentName = securityStore((state) => state.rights?.DepartmentName?.trim() ?? '');
   const userId = useAuthStore((state) => state.userId);
+  const photo = userId ? avatarImageUrl(userId) : null;
+  // The initials stand in only until the photo is there: Core's default photo is see-through, and they showed behind it.
+  const [loadedPhoto, setLoadedPhoto] = useState<string | null>(null);
 
   if (!fullName && !departmentName) {
     return null;
@@ -129,8 +132,8 @@ export function MenuProfile() {
   return (
     <View style={StyleSheet.flatten([styles.profile, { borderBottomColor: colors.border }])} testID="shell-nav-profile">
       <Avatar size="md">
-        <AvatarFallbackText>{fullName || departmentName}</AvatarFallbackText>
-        {userId ? <AvatarImage source={{ uri: avatarImageUrl(userId) }} testID="shell-nav-profile-avatar" /> : null}
+        {photo !== null && loadedPhoto === photo ? null : <AvatarFallbackText testID="shell-nav-profile-initials">{fullName || departmentName}</AvatarFallbackText>}
+        {photo ? <AvatarImage source={{ uri: photo }} onLoad={() => setLoadedPhoto(photo)} testID="shell-nav-profile-avatar" /> : null}
       </Avatar>
       <View style={styles.profileText}>
         {fullName ? (

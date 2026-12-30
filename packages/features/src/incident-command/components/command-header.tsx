@@ -53,14 +53,15 @@ export const CommandHeader: React.FC<CommandHeaderProps> = ({
   const { t } = useTranslation();
   const timeZone = useDepartmentTimeZone();
   const nowMs = useNow(30_000, !isClosed && !!command?.EstablishedOn);
-  const elapsed = isClosed ? null : sceneElapsed(command?.EstablishedOn, nowMs);
+  const elapsed = isClosed ? null : sceneElapsed(command?.EstablishedOn, nowMs, t);
   const iconOnly = !roomy;
 
   return (
     <View style={styles.card} className="rounded-xl border border-outline-100 bg-background-0" testID="command-header">
+      {/* The incident keeps a readable width; where the actions do not fit beside it (phones, tablets) they wrap below. */}
       <HStack className="flex-wrap items-start justify-between" space="sm">
-        <VStack className="min-w-0 flex-1">
-          <Heading size="md" numberOfLines={1}>
+        <VStack className="min-w-0 grow" style={styles.incident}>
+          <Heading size="md" numberOfLines={2}>
             {title}
           </Heading>
           {subtitle ? (
@@ -121,7 +122,13 @@ export const CommandHeader: React.FC<CommandHeaderProps> = ({
   );
 };
 
+/** Below this the scene clock and commander broke over three lines and the incident name was gone. */
+const INCIDENT_MIN_WIDTH = 280;
+
 const styles = StyleSheet.create({
   card: { padding: 12 },
+  // No shrink: Yoga ignores the basis of a row's only child that both grows and shrinks, so on iOS and Android the actions
+  // never wrapped and the incident kept what they left. The maximum keeps it inside a very narrow card instead.
+  incident: { flexBasis: INCIDENT_MIN_WIDTH, flexShrink: 0, maxWidth: '100%' },
   important: { marginTop: 8, padding: 10 },
 });

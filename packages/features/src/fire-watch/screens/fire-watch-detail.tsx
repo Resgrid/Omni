@@ -3,6 +3,7 @@ import { useAppLifecycle } from '@resgrid/core/lifecycle/app-lifecycle';
 import { useNow } from '@resgrid/core/lifecycle/use-now';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
+import { spanPastOneDay } from '@resgrid/core/utils/duration';
 import { useKeepScreenAwake } from '@resgrid/core/utils/keep-alive';
 import {
   buildRoundInput,
@@ -302,7 +303,7 @@ function WatchContent({ id }: { id: string }) {
               <Text className="text-sm text-typography-600">{clock.kind === 'overdue' ? t('fire_watch.round_overdue') : clock.kind === 'due_in' ? t('fire_watch.next_round') : t('fire_watch.no_round_due')}</Text>
               {clock.kind === 'none' ? null : (
                 <Text className={`text-4xl font-bold ${clock.kind === 'overdue' ? 'text-error-700' : 'text-typography-900'}`} accessibilityLiveRegion="polite" testID="fire-watch-countdown">
-                  {formatCountdown(clock.ms)}
+                  {spanPastOneDay(clock.ms, t) ?? formatCountdown(clock.ms)}
                 </Text>
               )}
               <Text className="text-xs text-typography-500">{t('fire_watch.round_stats', { rounds: watch.Rounds, missed: watch.MissedRounds, interval: watch.RoundIntervalMinutes })}</Text>

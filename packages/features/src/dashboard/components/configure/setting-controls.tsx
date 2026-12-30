@@ -263,7 +263,7 @@ export const EntityMultiSelect: React.FC<EntityMultiSelectProps> = ({ label, opt
         ) : null}
       </HStack>
       {options.length === 0 ? (
-        <Text className="text-xs text-typography-400">{t('configure.filter_none')}</Text>
+        <Text className="text-xs text-typography-500">{t('configure.filter_none')}</Text>
       ) : (
         <>
           {options.length > 8 ? (
@@ -277,7 +277,7 @@ export const EntityMultiSelect: React.FC<EntityMultiSelectProps> = ({ label, opt
               testID={`${testID}-search`}
             />
           ) : null}
-          {!needle && options.length > MAX_INLINE_OPTIONS ? <Text className="text-xs text-typography-400">{t('configure.filter_search_hint', { count: options.length })}</Text> : null}
+          {!needle && options.length > MAX_INLINE_OPTIONS ? <Text className="text-xs text-typography-500">{t('configure.filter_search_hint', { count: options.length })}</Text> : null}
           <View className="flex-row flex-wrap">
             {visible.map((option) => {
               const selected = selectedIds.includes(option.id);

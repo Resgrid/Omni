@@ -54,6 +54,7 @@ import { CALL_SHORTCUTS_AVAILABLE, useCallShortcuts } from '../hooks/use-call-sh
 import { useCallUdfFields } from '../hooks/use-call-udf-fields';
 import { useIsOnline } from '../hooks/use-connectivity';
 import { useDispatchBoardOverlay } from '../hooks/use-dispatch-board-overlay';
+import { useSectionScroll } from '../hooks/use-section-scroll';
 import {
   applyCallTemplate,
   applyIndoorLocation,
@@ -70,8 +71,10 @@ import {
   effectiveLocationPoi,
   emptyCallFormValues,
   fieldsHoldPoint,
+  firstErrorSection,
   freeDestinationPoint,
   hasFreeDestination,
+  isUdfFieldShown,
   locationLookupKey,
   type LocationPoiRef,
   NO_INDOOR_LOCATION,
@@ -210,6 +213,8 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   // A priority the prefill brought, the dispatcher picked or a template set is kept: a later read of the priorities never
   // puts the department default back over it.
   const priorityChosen = useRef(mode === 'create' && prefill?.priority !== undefined && prefill.priority !== null);
+  // The save button is at the bottom of a form several screens long: a refused save scrolls up to the first field to fix.
+  const { scrollRef, trackSection, scrollToSection } = useSectionScroll();
   const [errors, setErrors] = useState<Partial<Record<CallFormErrorKey, string>>>({});
   const [missingUdf, setMissingUdf] = useState<string[]>([]);
   // "Suggest and fill" for this form's session: kept here, so a pick or clear by hand outlives the destination field
@@ -678,6 +683,8 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
       else if (validation.dispatchTooSoon) toast.error(t('calls.dispatch_on_too_soon', { minutes: MIN_DISPATCH_LEAD_MINUTES }));
       else toast.error(t('calls.validation.fix_errors'));
 
+      scrollToSection(firstErrorSection(validation.errors));
+
       return;
     }
 
@@ -899,7 +906,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
   };
 
   const section = (titleKey: string, children: React.ReactNode, testID: string) => (
-    <View style={styles.section} className="bg-background-0" testID={testID}>
+    <View style={styles.section} className="bg-background-0" onLayout={(event) => trackSection(testID, event)} testID={testID}>
       <Text className="mb-2 font-semibold text-typography-900" accessibilityRole="header">
         {t(titleKey)}
       </Text>
@@ -913,7 +920,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
       <ScreenHeader title={title} onBack={leave} />
       {!isOnline ? isEdit ? <Text className="mx-3 my-2 text-warning-700">{t('calls.edit.offline')}</Text> : <OfflineCallBanner context="form" /> : null}
       {isEdit ? <ProtectedRevealBar onRefresh={() => readDetail({ bypassCache: true })} testID="call-form-reveal-bar" /> : null}
-      <KeyboardAwareScrollView contentContainerStyle={StyleSheet.flatten([styles.content, isDesktop ? styles.desktop : null])} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={StyleSheet.flatten([styles.content, isDesktop ? styles.desktop : null])} keyboardShouldPersistTaps="handled">
         {queuedCall ? (
           <View style={styles.section} className="bg-background-0" testID="call-form-correction">
             <QueuedCallBadge marker={{ localId: queuedCall.localId, state: queuedCall.state }} />
@@ -997,7 +1004,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
                     testID="call-form-location-poi"
                     className="flex-1 flex-row items-center rounded border border-outline-300 px-3 py-2"
                   >
-                    <Text className={linkedLocationPoi ? 'flex-1 text-typography-900' : 'flex-1 text-typography-400'} numberOfLines={1}>
+                    <Text className={linkedLocationPoi ? 'flex-1 text-typography-900' : 'flex-1 text-typography-500'} numberOfLines={1}>
                       {linkedLocationPoi ? locationPoiName(linkedLocationPoi) : t('calls.location_poi_select')}
                     </Text>
                     <View>
@@ -1135,7 +1142,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
                     testID="call-form-indoor-location"
                     className="flex-1 flex-row items-center rounded border border-outline-300 px-3 py-2"
                   >
-                    <Text className={indoorLabel ? 'flex-1 text-typography-900' : 'flex-1 text-typography-400'} numberOfLines={1}>
+                    <Text className={indoorLabel ? 'flex-1 text-typography-900' : 'flex-1 text-typography-500'} numberOfLines={1}>
                       {indoorLabel || t('calls.indoor_location_select')}
                     </Text>
                     <View>
@@ -1450,7 +1457,7 @@ export default function CallFormScreen({ mode, callId, correctLocalId, mapSlot, 
             )
           : null}
 
-        {pickers.udf && udf.fields
+        {pickers.udf && udf.fields?.some(isUdfFieldShown)
           ? section('calls.custom_fields', <UdfFields fields={udf.fields} values={values.udfValues} onChange={(udfValues) => set('udfValues', udfValues)} missingFieldIds={missingUdf} />, 'call-form-udf')
           : null}
 

@@ -52,6 +52,14 @@ describe('calls store: fetch', () => {
     expect(state.fetchedAt.calls).toBe(runtime.clock.now());
   });
 
+  it('keeps Core’s "No Type" placeholder out of the call types, whichever endpoint filled them', async () => {
+    const fire = { Id: '26', Name: 'Structure Fire' };
+    // SAFETY: a GetAllCallTypes envelope with only the fields the store reads.
+    jest.mocked(getAllCallTypes).mockResolvedValue(ok([{ Id: '0', Name: 'No Type' }, fire]) as never);
+    await useCallsStore.getState().fetchCallTypes();
+    expect(useCallsStore.getState().callTypes).toEqual([fire]);
+  });
+
   it('keeps the active calls newest first whatever order the server sends (every call list and picker reads this order)', async () => {
     // SAFETY: a GetActiveCalls envelope with only the fields the order reads.
     jest.mocked(getActiveCalls).mockResolvedValue(ok([call('7', { LoggedOnUtc: '2026-10-31T08:00:00Z' }), call('9', { LoggedOnUtc: '2026-10-31T10:00:00' }), call('8', { LoggedOnUtc: '2026-10-31T09:00:00Z' })]) as never);

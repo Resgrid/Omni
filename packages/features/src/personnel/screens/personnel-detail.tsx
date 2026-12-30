@@ -1,10 +1,11 @@
 import { ProtectedFieldIds, useSecurity } from '@resgrid/auth';
 import { useCapability } from '@resgrid/config';
-import { safeFormatDate } from '@resgrid/core/utils/dates';
+import { formatUtcInDepartmentTime, safeFormatDate } from '@resgrid/core/utils/dates';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 import { selectPendingPersonnelWrite, usePersonnelStatusStore, usePersonnelStore } from '@resgrid/data';
 import { ContactField } from '@resgrid/features/contacts';
 import { ProtectedRevealBar, ProtectedText } from '@resgrid/features/data-protection';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { CurrentStatusBadge, PersonnelStatusSheet, type StatusPickerTab } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import { type PersonnelInfoResultData } from '@resgrid/models';
@@ -57,6 +58,7 @@ export default function PersonnelDetailScreen({ userId: userIdProp, renderMap }:
   useRealtimeEvent('personnelStatusUpdated', () => void refresh(), !!userId);
   useRealtimeEvent('personnelStaffingUpdated', () => void refresh(), !!userId);
 
+  const timeZone = useDepartmentTimeZone();
   const back = () => (router.canGoBack() ? router.back() : router.replace('/personnel'));
 
   if (!person || !userId) {
@@ -91,7 +93,9 @@ export default function PersonnelDetailScreen({ userId: userIdProp, renderMap }:
           ) : null}
           {person.StatusTimestamp ? (
             <Row label={t('personnel.status_updated')}>
-              <Text className="text-sm text-typography-900">{safeFormatDate(person.StatusTimestamp, 'MMM d, yyyy h:mm a')}</Text>
+              <Text className="text-sm text-typography-900">
+                {person.StatusTimestampUtc ? formatUtcInDepartmentTime(person.StatusTimestampUtc, timeZone) : safeFormatDate(person.StatusTimestamp, 'MMM d, yyyy, h:mm a')}
+              </Text>
             </Row>
           ) : null}
           <Row label={t('personnel.staffing')} testID="personnel-detail-staffing">

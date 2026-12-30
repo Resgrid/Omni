@@ -73,7 +73,7 @@ export const DeploymentListItem: React.FC<{ deployment: RecordDeploymentData; co
           <Text size="xs" className="text-typography-500" numberOfLines={1}>
             {incidentLine(deployment)}
           </Text>
-          <Text size="xs" className="text-typography-400" numberOfLines={1}>
+          <Text size="xs" className="text-typography-500" numberOfLines={1}>
             {[deployment.SourceScheme, deployment.SourceSystem, connectorOwned ? t('records.connector_maintained') : null].filter(Boolean).join(' · ')}
           </Text>
         </View>
@@ -112,7 +112,7 @@ export const DeploymentFillItem: React.FC<{ fill: RecordDeploymentFillData; test
             </Text>
           ) : null}
           {meta ? (
-            <Text size="xs" className="text-typography-400" numberOfLines={1}>
+            <Text size="xs" className="text-typography-500" numberOfLines={1}>
               {meta}
             </Text>
           ) : null}
@@ -152,7 +152,7 @@ export const ReconciliationListItem: React.FC<{ item: RecordDeploymentReconcilia
           {`${t('records.source_says')} ${item.SourceStatus ?? '—'} · ${t('records.your_record_says')} ${item.LocalStatus ?? '—'}`}
         </Text>
         {item.SourceCapturedOn ? (
-          <Text size="xs" className="text-typography-400" numberOfLines={1}>
+          <Text size="xs" className="text-typography-500" numberOfLines={1}>
             {[formatWhen(item.SourceCapturedOn, timeZone), item.SourceVersion ? `v${item.SourceVersion}` : null].filter(Boolean).join(' · ')}
           </Text>
         ) : null}
@@ -191,7 +191,7 @@ export const ConnectorListItem: React.FC<{ connector: RecordDeploymentConnectorD
           <Text size="xs" className="text-typography-500" numberOfLines={1}>
             {[connector.ProviderKey, connector.SourceScheme, connector.ProfileKey].join(' · ')}
           </Text>
-          <Text size="xs" className="text-typography-400" numberOfLines={1}>
+          <Text size="xs" className="text-typography-500" numberOfLines={1}>
             {connector.LastPolledOn ? `${t('records.last_read')} ${formatWhen(connector.LastPolledOn, timeZone)}` : t('records.never_read')}
           </Text>
           {connector.LastError ? (

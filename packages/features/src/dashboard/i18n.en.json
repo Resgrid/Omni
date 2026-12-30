@@ -229,5 +229,12 @@
   "call_alerts.display": "Time a call stays up",
   "call_alerts.display_hint": "A call leaves the screen after this long, or as soon as it is closed.",
   "call_alerts.show_directions": "Show the route and driving directions",
-  "call_alerts.seconds_value": "{{seconds}} s"
+  "call_alerts.seconds_value": "{{seconds}} s",
+  "call_alerts.auto_scroll": "Scroll long text automatically",
+  "call_alerts.auto_scroll_note": "Notes, nature and directions too long for the screen move up slowly, then start again.",
+  "call_alerts.auto_scroll_speed": "Scrolling speed",
+  "call_alerts.auto_scroll_slow": "Slow",
+  "call_alerts.auto_scroll_normal": "Normal",
+  "call_alerts.auto_scroll_fast": "Fast",
+  "call_alerts.auto_scroll_speed_hint": "Scrolling speeds up when the text would not fit in the time a call is shown. For very long text, give each call more time."
 }

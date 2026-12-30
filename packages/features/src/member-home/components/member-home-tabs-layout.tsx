@@ -1,7 +1,7 @@
 import { useTerm } from '@resgrid/auth';
 import { type NavBadgeKey, useBadgeCountLookup, useBadgeCountsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
-import { BottomInsetConsumedContext, contentOnFill, formatBadgeCount, TAB_BAR_SAFE_AREA_INSETS, useAppBarTitle, useBottomSafeAreaInset, useFormFactor, useThemeColors } from '@resgrid/ui';
+import { BottomInsetConsumedContext, countBadgeColors, formatBadgeCount, TAB_BAR_SAFE_AREA_INSETS, useAppBarTitle, useBottomSafeAreaInset, useFormFactor, useThemeColors } from '@resgrid/ui';
 import { Tabs, usePathname } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
 import { Car, House, Phone, User } from 'lucide-react-native';
@@ -64,6 +64,7 @@ export function MemberHomeTabsLayout() {
   const { t } = useTranslation();
   const { isLandscape } = useFormFactor();
   const colors = useThemeColors();
+  const badgeColors = countBadgeColors(colors);
   const bottomInset = useBottomSafeAreaInset();
   // Open calls on the Calls tab, as Unit and IC show them on theirs.
   const badgeCount = useBadgeCountLookup();
@@ -104,7 +105,7 @@ export function MemberHomeTabsLayout() {
                 tabBarIcon: ({ color }) => <TabIcon icon={tab.icon} color={color} />,
                 tabBarButtonTestID: tab.testID,
                 tabBarBadge: badge ? formatBadgeCount(badge) : undefined,
-                tabBarBadgeStyle: { backgroundColor: colors.error, color: contentOnFill(colors.error) },
+                tabBarBadgeStyle: { backgroundColor: badgeColors.background, color: badgeColors.text },
                 tabBarAccessibilityLabel: badge ? t('shell.nav_item_with_count', { label: titles[tab.name], count: badge }) : titles[tab.name],
               }}
             />

@@ -51,7 +51,7 @@ const queueOf = (...ids: string[]): CallAlertQueue => {
 
 describe('call alert settings', () => {
   it('defaults to off, no station, 20 s per call and 5 minutes up', () => {
-    expect(defaultCallAlertSettings()).toEqual({ enabled: false, stationGroupId: '', stationCallsOnly: true, rotationSeconds: 20, displayMinutes: 5, showDirections: true });
+    expect(defaultCallAlertSettings()).toEqual({ enabled: false, stationGroupId: '', stationCallsOnly: true, rotationSeconds: 20, displayMinutes: 5, showDirections: true, autoScroll: true, autoScrollSpeed: 'slow' });
   });
 
   it('clamps the times to their range and rounds them', () => {
@@ -62,6 +62,7 @@ describe('call alert settings', () => {
 
   it('reads stored values field by field, falling back to the default for anything unreadable', () => {
     expect(callAlertSettingsSchema.parse({ enabled: true, stationGroupId: ' 7 ', rotationSeconds: 'fast', displayMinutes: Number.NaN })).toEqual({ ...defaultCallAlertSettings(), enabled: true, stationGroupId: '7' });
+    expect(callAlertSettingsSchema.parse({ autoScroll: false, autoScrollSpeed: 'warp' })).toMatchObject({ autoScroll: false, autoScrollSpeed: 'slow' });
     expect(callAlertSettingsSchema.parse(null)).toEqual(defaultCallAlertSettings());
     expect(callAlertSettingsSchema.parse(undefined)).toEqual(defaultCallAlertSettings());
   });

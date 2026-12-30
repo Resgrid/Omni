@@ -2,6 +2,7 @@ import { useTranslation } from '@resgrid/i18n';
 import { HStack, Pressable, Text, Textarea, TextareaInput, useThemeColors, View, VStack } from '@resgrid/ui';
 import { AlertTriangle, ImagePlay, Send } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
+import { Platform, type TextInputContentSizeChangeEvent } from 'react-native';
 
 export interface MessageComposerProps {
   /** Resolving to false (a failed edit) puts the text back, unless something else was typed since. */
@@ -30,6 +31,9 @@ export interface MessageComposerProps {
 /** Padding under the composer's controls (py-2). */
 const COMPOSER_PADDING_BOTTOM = 8;
 
+/** One line of text and the field's padding: what the empty composer takes (its frame is 40). It grows to the frame's 128. */
+const INPUT_MIN_HEIGHT = 38;
+
 /**
  * The message composer (Responder baseline): multi-line input, urgent toggle, GIF picker, send. Sending clears the draft at once —
  * the message is queued through the outbox, so it shows as pending and is delivered when the connection allows.
@@ -40,6 +44,9 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({ onSend, disabl
   const colors = useThemeColors();
   const [text, setText] = useState(initialValue);
   const [urgent, setUrgent] = useState(false);
+  // iOS and Android size a multi-line field by its text; a browser's <textarea> has a set height, so it follows the text here.
+  const [contentHeight, setContentHeight] = useState(INPUT_MIN_HEIGHT);
+  const inputStyle = { minHeight: INPUT_MIN_HEIGHT, ...(Platform.OS === 'web' ? { height: text ? contentHeight : INPUT_MIN_HEIGHT } : null) };
   const canSend = !disabled && text.trim().length > 0;
 
   const send = useCallback(() => {
@@ -95,8 +102,18 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({ onSend, disabl
           </Pressable>
         ) : null}
         <View className="flex-1">
-          <Textarea size="sm" className="max-h-32 min-h-[40px]" isDisabled={disabled}>
-            <TextareaInput testID="chat-composer-input" value={text} onChangeText={setText} placeholder={placeholder ?? t('chat.type_a_message')} maxLength={maxLength} accessibilityLabel={t('chat.type_a_message')} />
+          <Textarea size="sm" className="h-auto max-h-32 min-h-[40px]" isDisabled={disabled}>
+            <TextareaInput
+              className="flex-initial"
+              style={inputStyle}
+              onContentSizeChange={(event: TextInputContentSizeChangeEvent) => setContentHeight(Math.ceil(event.nativeEvent.contentSize.height))}
+              testID="chat-composer-input"
+              value={text}
+              onChangeText={setText}
+              placeholder={placeholder ?? t('chat.type_a_message')}
+              maxLength={maxLength}
+              accessibilityLabel={t('chat.type_a_message')}
+            />
           </Textarea>
         </View>
         <Pressable

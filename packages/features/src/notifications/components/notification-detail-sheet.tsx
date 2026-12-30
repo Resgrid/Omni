@@ -22,7 +22,7 @@ export const NotificationDetailSheet: React.FC<NotificationDetailSheetProps> = (
       {item ? (
         <VStack space="md" className="w-full flex-1">
           <Text className="text-lg font-bold text-typography-900">{item.subject || t('notifications.detail_title')}</Text>
-          <Text className="text-xs text-typography-400">{safeFormatDate(item.createdAt, 'MMM d, yyyy h:mm a', '')}</Text>
+          <Text className="text-xs text-typography-500">{safeFormatDate(item.createdAt, 'MMM d, yyyy h:mm a', '')}</Text>
           <ScrollView className="flex-1">
             <Text className="text-base text-typography-900">{item.body}</Text>
             {entries.length > 0 ? (

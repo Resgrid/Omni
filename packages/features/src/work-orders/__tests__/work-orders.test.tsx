@@ -191,6 +191,9 @@ describe('WorkOrdersScreen', () => {
     expect(store.fetchAccess).toHaveBeenCalled();
     expect(store.fetchWorkOrders).toHaveBeenCalledWith(undefined, { bypassCache: false });
     expect(screen.getByTestId('work-order-urgent-1')).toBeTruthy();
+    // The app bar titles the screen, and the two lists are page tabs as on every other list.
+    expect(screen.queryByRole('header')).toBeNull();
+    expect(screen.getByTestId('work-orders-assigned')).toBeSelected();
     await fireEvent.press(screen.getByTestId('work-orders-all'));
     expect(store.fetchWorkOrders).toHaveBeenLastCalledWith({ assignedToMe: false }, { bypassCache: false });
     await fireEvent.press(screen.getByTestId('work-orders-more'));

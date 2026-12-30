@@ -381,4 +381,18 @@ describe('UnitConsoleScreen', () => {
     expect(screen.getByText('status.set_status')).toBeTruthy();
     expect(screen.getByTestId('unit-status-buttons-31')).toBeTruthy();
   });
+
+  it('puts the status buttons above the shortcuts on a phone, so they are on screen when the page opens', async () => {
+    await render(
+      <StatusProvider activeUnitId="u1">
+        <UnitConsoleScreen />
+      </StatusProvider>
+    );
+    const order = screen.getByTestId('unit-console-screen').queryAll((node) => node.props.testID !== undefined);
+    const at = (testID: string) => order.indexOf(screen.getByTestId(testID));
+
+    expect(screen.getAllByTestId('unit-status-buttons-31')).toHaveLength(1);
+    expect(at('unit-status-buttons-31')).toBeGreaterThan(at('unit-current-status'));
+    expect(at('unit-status-buttons-31')).toBeLessThan(at('unit-quick-actions'));
+  });
 });

@@ -20,6 +20,7 @@ import {
   sortByUtcTime,
   toApiUtcString,
   toZonedWallClock,
+  WINDOWS_TO_IANA,
   zonedDateKey,
   zonedToday,
   zonedWallClockToUtc,
@@ -175,6 +176,16 @@ describe('department-local time', () => {
     expect(resolveTimeZone('Pacific Standard Time')).toBe('America/Los_Angeles');
     expect(resolveTimeZone('Not/AZone')).toBe(getDeviceTimeZone());
     expect(resolveTimeZone(null)).toBe(getDeviceTimeZone());
+  });
+
+  it('knows every zone a department can be set to, so its times never fall back to the device zone', () => {
+    expect(resolveTimeZone('India Standard Time')).toBe('Asia/Kolkata');
+    expect(resolveTimeZone('Tokyo Standard Time')).toBe('Asia/Tokyo');
+    expect(resolveTimeZone('Canada Central Standard Time')).toBe('America/Regina');
+    // Core's TimeZones.cs offers 84 zones.
+    expect(Object.keys(WINDOWS_TO_IANA).length).toBeGreaterThanOrEqual(84);
+    Object.entries(WINDOWS_TO_IANA).forEach(([id, zone]) => expect([id, resolveTimeZone(id)]).toEqual([id, zone]));
+    expect(formatUtcInDepartmentTime('2026-12-29T21:27:37Z', 'India Standard Time', { hour: 'numeric', minute: '2-digit' }, 'en-US')).toMatch(/2:57\sAM/);
   });
 
   it('reports DST-aware offsets', () => {

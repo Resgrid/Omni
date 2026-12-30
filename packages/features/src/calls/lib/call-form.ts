@@ -467,6 +467,28 @@ export interface CallFormPickers {
 
 export type CallFormErrorKey = 'name' | 'nature' | 'priority' | 'type' | 'latitude' | 'longitude' | 'destinationLatitude' | 'destinationLongitude' | 'dispatchOnUtc' | 'udf' | NewCallFieldKey;
 
+/** The form's sections that can hold an error, by the test id each is drawn with, in the order the form draws them. */
+const ERROR_SECTIONS: readonly { section: string; keys: readonly CallFormErrorKey[] }[] = [
+  { section: 'call-form-basics', keys: ['name', 'nature', 'priority', 'type'] },
+  {
+    section: 'call-form-location',
+    keys: ['latitude', 'longitude', NewCallFieldKeys.Address, NewCallFieldKeys.Geolocation, NewCallFieldKeys.What3Words, NewCallFieldKeys.PlusCode, NewCallFieldKeys.IndoorLocation, NewCallFieldKeys.MapPage],
+  },
+  { section: 'call-form-destination-section', keys: ['destinationLatitude', 'destinationLongitude', NewCallFieldKeys.DestinationPoi] },
+  {
+    section: 'call-form-contact',
+    keys: [NewCallFieldKeys.PrimaryContact, NewCallFieldKeys.ContactName, NewCallFieldKeys.ContactInfo, NewCallFieldKeys.IncidentId, NewCallFieldKeys.ExternalId, NewCallFieldKeys.ReferenceId],
+  },
+  { section: 'call-form-note-section', keys: [NewCallFieldKeys.Note] },
+  { section: 'call-form-related', keys: [NewCallFieldKeys.Protocols, NewCallFieldKeys.LinkedCall] },
+  { section: 'call-form-dispatch-section', keys: [NewCallFieldKeys.DispatchList] },
+  { section: 'call-form-scheduling', keys: ['dispatchOnUtc', NewCallFieldKeys.DispatchOn] },
+  { section: 'call-form-udf', keys: ['udf'] },
+];
+
+/** The first section a refused form has to show: the one nearest the top that holds an error; null when none does. */
+export const firstErrorSection = (errors: Partial<Record<CallFormErrorKey, string>>): string | null => ERROR_SECTIONS.find(({ keys }) => keys.some((key) => !!errors[key]))?.section ?? null;
+
 export interface CallFormValidation {
   errors: Partial<Record<CallFormErrorKey, string>>;
   /** Policy fields left blank (shown as "Your department requires …"). */

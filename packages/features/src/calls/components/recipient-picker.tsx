@@ -2,7 +2,7 @@ import { useTranslation } from '@resgrid/i18n';
 import { Button, ButtonText, FlatList, Pressable, SearchInput, Spinner, Switch, Text, useReadableColor } from '@resgrid/ui';
 import { Check } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 
 import {
   everyoneRecipientSelection,
@@ -203,7 +203,10 @@ export function RecipientPickerModal<K extends string>({
     (sectionKey: string, id: string) => {
       const key = sectionKeys.get(sectionKey);
 
-      if (key !== undefined) setDraft((current) => toggleRecipient(current, key, id));
+      if (key === undefined) return;
+      // A pick from a search puts the keyboard away: it covers Done.
+      Keyboard.dismiss();
+      setDraft((current) => toggleRecipient(current, key, id));
     },
     [sectionKeys]
   );

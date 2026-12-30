@@ -208,7 +208,7 @@ function InboxContent() {
           refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void refetch()} />}
           onEndReached={hasMore ? () => void fetchMore() : undefined}
           onEndReachedThreshold={0.5}
-          ListFooterComponent={hasMore ? <Text className="py-3 text-center text-xs text-typography-400">{t('common.loading')}</Text> : null}
+          ListFooterComponent={hasMore ? <Text className="py-3 text-center text-xs text-typography-500">{t('common.loading')}</Text> : null}
           testID="notifications-list"
         />
       )}

@@ -102,7 +102,7 @@ export default function PoiDetailScreen({ poiId: poiIdProp, renderMap }: PoiDeta
           {current.Note ? <Text className="mt-3 text-sm text-typography-700">{current.Note}</Text> : null}
           {current.IsDestination || (current.Capabilities ?? []).length > 0 ? (
             <HStack space="xs" className="mt-3 flex-wrap">
-              {current.IsDestination ? <Text className="rounded-full bg-info-50 px-2 py-0.5 text-xs text-info-700">{t('pois.destination')}</Text> : null}
+              {current.IsDestination ? <Text className="rounded-full bg-info-50 px-2 py-0.5 text-xs text-info-800">{t('pois.destination')}</Text> : null}
               {(current.Capabilities ?? []).map((capability, index) => {
                 const capabilityId = current.CapabilityIds?.[index] ?? capability;
                 const isDown = isPoiCapabilityUnavailable(current, capabilityId);

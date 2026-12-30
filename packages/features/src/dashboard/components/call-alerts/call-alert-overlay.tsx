@@ -9,7 +9,7 @@ import { useTranslation } from '@resgrid/i18n';
 import { useMapRouting } from '@resgrid/maps';
 import type { CallResultData, DispatchedEventResultData, GroupResultData } from '@resgrid/models';
 import { type DistanceUnits, unitsForLocale } from '@resgrid/navigation/engine/format';
-import { NativeModal, NativeModalScreen, Pressable, richTextToPlain, ScrollView, Text, TypeIcon, useFormFactor } from '@resgrid/ui';
+import { NativeModal, NativeModalScreen, Pressable, richTextToPlain, Text, TypeIcon, useFormFactor } from '@resgrid/ui';
 import { BookOpen, ChevronLeft, ChevronRight, MapPin, Pause, Play, TriangleAlert, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -19,6 +19,7 @@ import { usePriorityLookup } from '../../hooks/use-priority-lookup';
 import { useStationCallRoute } from '../../hooks/use-station-call-route';
 import { type CallAlertSettings, callDispatchedAt, callPoint, displayMs, rotationMs, splitStationDispatches, stationGroupIds, stationPoint } from '../../lib/call-alerts';
 import { DashboardMapProvider } from '../dashboard-map-provider';
+import { type AutoScrollOptions, AutoScrollView } from './auto-scroll-view';
 import { CallAlertDirections } from './call-alert-directions';
 import { CallAlertRotationBar } from './call-alert-rotation-bar';
 import { CallAlertRouteMap } from './call-alert-route-map';
@@ -110,10 +111,12 @@ interface CallDetailsProps {
   station: GroupResultData | null;
   stationIds: ReadonlySet<string>;
   large: boolean;
+  /** The whole nature and note (they scroll by themselves); otherwise a wall screen shows their first lines. */
+  fullText: boolean;
 }
 
 /** What the crew reads first: the call, its nature and where, then who is going from this station and who else is on it. */
-const CallDetails: React.FC<CallDetailsProps> = ({ call, dispatches, station, stationIds, large }) => {
+const CallDetails: React.FC<CallDetailsProps> = ({ call, dispatches, station, stationIds, large, fullText }) => {
   const { t } = useTranslation();
   const protectedLabel = t('data_protection.protected_value');
   const name = callDisplayName(call, protectedLabel);
@@ -138,7 +141,7 @@ const CallDetails: React.FC<CallDetailsProps> = ({ call, dispatches, station, st
         </Text>
       ) : null}
       {nature ? (
-        <Text className={large ? 'mt-3 text-3xl text-typography-900' : 'mt-2 text-lg text-typography-900'} numberOfLines={large ? 6 : undefined} testID="call-alert-nature">
+        <Text className={large ? 'mt-3 text-3xl text-typography-900' : 'mt-2 text-lg text-typography-900'} numberOfLines={large && !fullText ? 6 : undefined} testID="call-alert-nature">
           {nature}
         </Text>
       ) : null}
@@ -147,7 +150,7 @@ const CallDetails: React.FC<CallDetailsProps> = ({ call, dispatches, station, st
         {call.LocationPoiName ? <InfoLine icon={<MapPin size={iconSize} color={iconColor} />} text={call.LocationPoiName} large={large} testID="call-alert-poi" /> : null}
         {call.MapPage ? <InfoLine icon={<BookOpen size={iconSize} color={iconColor} />} text={`${t('calls.map_page')}: ${call.MapPage}`} large={large} testID="call-alert-map-page" /> : null}
         {note ? (
-          <Text className={large ? 'mt-2 text-xl text-typography-700' : 'mt-2 text-sm text-typography-700'} numberOfLines={large ? 4 : undefined} testID="call-alert-note">
+          <Text className={large ? 'mt-2 text-xl text-typography-700' : 'mt-2 text-sm text-typography-700'} numberOfLines={large && !fullText ? 4 : undefined} testID="call-alert-note">
             {note}
           </Text>
         ) : null}
@@ -185,13 +188,14 @@ interface RoutePanelProps {
   large: boolean;
   /** Phones: the map gets a fixed height and the page scrolls. */
   stacked: boolean;
+  autoScroll: AutoScrollOptions;
 }
 
 /**
  * The route map and the turn list, or why there are none (the call's location is withheld, no station chosen, the station
  * has no location, no routing). A withheld location is never routed to: the line and its turns would reveal it.
  */
-const RoutePanel: React.FC<RoutePanelProps> = ({ call, station, large, stacked }) => {
+const RoutePanel: React.FC<RoutePanelProps> = ({ call, station, large, stacked, autoScroll }) => {
   const { t, i18n } = useTranslation();
   const routing = useMapRouting();
   const units = useMemo(deviceUnits, []);
@@ -218,7 +222,7 @@ const RoutePanel: React.FC<RoutePanelProps> = ({ call, station, large, stacked }
             {notice}
           </Text>
         ) : station ? (
-          <CallAlertDirections route={route} stationName={station.Name} units={units} large={large} scrollable={!stacked} />
+          <CallAlertDirections callId={call.CallId} route={route} stationName={station.Name} units={units} large={large} scrollable={!stacked} autoScroll={autoScroll} />
         ) : null}
       </View>
     </View>
@@ -231,7 +235,7 @@ const RoutePanel: React.FC<RoutePanelProps> = ({ call, station, large, stacked }
  * The call alert overlay (BigBoard): the call that just came in, full screen over the board, readable across the
  * station — its priority, number, name, nature and address, who is dispatched from this station (and who else), and the
  * route map with driving directions from the station. With several calls up it rotates through them (the bar at the
- * bottom counts down to the next); the crew can step through them, pause the rotation, or close a call or all of them.
+ * bottom counts down to the next); text too long for the screen scrolls by itself. The crew can step through them, pause the rotation, or close a call or all of them.
  */
 export const CallAlertOverlay: React.FC<CallAlertOverlayProps> = ({ settings }) => {
   const { t } = useTranslation();
@@ -250,6 +254,8 @@ export const CallAlertOverlay: React.FC<CallAlertOverlayProps> = ({ settings }) 
   const station = useMemo(() => (settings.stationGroupId ? (groups.find((group) => String(group.GroupId) === settings.stationGroupId) ?? null) : null), [groups, settings.stationGroupId]);
   const stationIds = useMemo(() => stationGroupIds(settings.stationGroupId, groups), [groups, settings.stationGroupId]);
   const rotationTimeMs = rotationMs(settings);
+  // A call has its turn when several rotate, else its whole display time.
+  const autoScroll: AutoScrollOptions = { enabled: settings.autoScroll, speed: settings.autoScrollSpeed, availableMs: count > 1 ? Math.min(rotationTimeMs, displayMs(settings)) : displayMs(settings) };
 
   // The call on screen shows who is on it even when the station filter did not need its dispatches.
   useEffect(() => {
@@ -278,8 +284,8 @@ export const CallAlertOverlay: React.FC<CallAlertOverlayProps> = ({ settings }) 
   const iconSize = large ? 28 : 20;
   const stacked = isPhone || !settings.showDirections;
 
-  const details = <CallDetails call={call} dispatches={dispatches} station={station} stationIds={stationIds} large={large} />;
-  const routePanel = settings.showDirections ? <RoutePanel call={call} station={station} large={large} stacked={isPhone} /> : null;
+  const details = <CallDetails call={call} dispatches={dispatches} station={station} stationIds={stationIds} large={large} fullText={settings.autoScroll} />;
+  const routePanel = settings.showDirections ? <RoutePanel call={call} station={station} large={large} stacked={isPhone} autoScroll={autoScroll} /> : null;
 
   return (
     <NativeModal visible aboveEverything animationType="fade" onRequestClose={dismiss} testID="call-alert-overlay">
@@ -323,17 +329,17 @@ export const CallAlertOverlay: React.FC<CallAlertOverlayProps> = ({ settings }) 
           </View>
 
           {stacked ? (
-            <ScrollView style={styles.fill} contentContainerStyle={styles.stackedContent}>
+            <AutoScrollView autoScroll={autoScroll} contentKey={currentCallId} style={styles.fill} contentContainerStyle={styles.stackedContent} testID="call-alert-scroll">
               {details}
               {routePanel ? <View style={styles.section}>{routePanel}</View> : null}
-            </ScrollView>
+            </AutoScrollView>
           ) : (
             <View style={styles.columns}>
               {/* The column's share sits on a View: a ScrollView's own flexGrow of 1 wins over the `flex` it is given. */}
               <View style={styles.detailsColumn} testID="call-alert-details-column">
-                <ScrollView style={styles.fill} contentContainerStyle={styles.columnContent}>
+                <AutoScrollView autoScroll={autoScroll} contentKey={currentCallId} style={styles.fill} contentContainerStyle={styles.columnContent} testID="call-alert-scroll">
                   {details}
-                </ScrollView>
+                </AutoScrollView>
               </View>
               <View style={styles.routeColumn}>{routePanel}</View>
             </View>

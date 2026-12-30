@@ -54,7 +54,7 @@ describe('schedule wording', () => {
     expect(describePattern(schedule({ Frequency: RecurringCallFrequency.Daily }), t, 'en')).toBe('recurring_calls.pattern_daily:1');
     expect(describePattern(schedule({ Frequency: RecurringCallFrequency.Monthly, MonthlyDay: 15 }), t, 'en')).toBe('recurring_calls.pattern_monthly_day:1,15');
     expect(describePattern(schedule({ Frequency: RecurringCallFrequency.Monthly, MonthlyWeek: 5, MonthlyWeekday: 5 }), t, 'en')).toBe('recurring_calls.pattern_monthly_weekday:1,recurring_calls.week_last,Friday');
-    expect(describeSchedule(schedule({ EndsOn: '2027-01-31' }), t, 'en')).toMatch(/^recurring_calls\.pattern_at:recurring_calls\.pattern_weekly:1,Tue, Thu,08:00, 13:00\. recurring_calls\.range_between:/);
+    expect(describeSchedule(schedule({ EndsOn: '2027-01-31' }), t, 'en')).toMatch(/^recurring_calls\.pattern_at:recurring_calls\.pattern_weekly:1,Tue, Thu,8:00\sAM, 1:00\sPM\. recurring_calls\.range_between:/);
   });
 
   it('says how the calls are made', () => {
