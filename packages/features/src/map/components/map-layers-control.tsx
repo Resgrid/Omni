@@ -49,6 +49,9 @@ export const MapLayersControl: React.FC<MapLayersControlProps> = ({ departmentLa
   );
 };
 
+/** Clears the map's attribution, which sits in the bottom right corner and must stay readable and tappable. */
+export const ABOVE_ATTRIBUTION = 44;
+
 export interface MapOverlayControlsProps {
   overlays: MapOverlays;
   /** The kinds and POI types of the map's pins (`useMarkerLayers`), to offer them beside the layers. */
@@ -63,7 +66,7 @@ export interface MapOverlayControlsProps {
 const FEATURE_CARD_CLEARANCE = 96;
 
 /** `useMapOverlays`' Layers button and sheet (with `maps.layers`) and the card of a tapped room or region. */
-export const MapOverlayControls: React.FC<MapOverlayControlsProps> = ({ overlays, markerLayers, side, bottomOffset = 20, testID }) => (
+export const MapOverlayControls: React.FC<MapOverlayControlsProps> = ({ overlays, markerLayers, side, bottomOffset = side === 'right' ? ABOVE_ATTRIBUTION : 20, testID }) => (
   <>
     {overlays.enabled ? (
       <MapLayersControl

@@ -367,7 +367,7 @@ export const RecommendationPanel: React.FC<RecommendationPanelProps> = ({
             <VStack testID={`${testID}-notes`}>
               <Text className="text-xs font-semibold uppercase text-typography-500">{t('run_cards.notes_section')}</Text>
               {recommendation.Notes.map((note, index) => (
-                <Text key={`rc-note-${index}`} className="text-xs text-typography-400">
+                <Text key={`rc-note-${index}`} className="text-xs text-typography-500">
                   {note}
                 </Text>
               ))}

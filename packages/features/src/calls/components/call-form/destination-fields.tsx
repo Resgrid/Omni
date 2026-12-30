@@ -248,7 +248,7 @@ export const CallDestinationFields: React.FC<CallDestinationFieldsProps> = ({
               testID="call-form-destination"
               className={`flex-1 flex-row items-center rounded border px-3 py-2 ${requiredError ? 'border-error-600' : 'border-outline-300'}`}
             >
-              <Text className={poiLabel ? 'flex-1 text-typography-900' : 'flex-1 text-typography-400'} numberOfLines={1}>
+              <Text className={poiLabel ? 'flex-1 text-typography-900' : 'flex-1 text-typography-500'} numberOfLines={1}>
                 {poiLabel ?? t('calls.destination_poi_select')}
               </Text>
               <View>

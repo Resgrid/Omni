@@ -1,7 +1,8 @@
 import { useCapability } from '@resgrid/config';
-import { safeFormatDate } from '@resgrid/core/utils/dates';
+import { formatUtcInDepartmentTime } from '@resgrid/core/utils/dates';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
 import { selectPendingUnitStatus, useUnitsStore, useUnitStatusStore } from '@resgrid/data';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { CurrentStatusBadge, UnitStatusSheet } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import { type UnitInfoResultData } from '@resgrid/models';
@@ -33,6 +34,7 @@ export default function UnitDetailScreen({ unitId: unitIdProp, renderMap }: Unit
   const rawId = unitIdProp ?? (Array.isArray(params.id) ? params.id[0] : params.id);
   const unitId = isSafeRouteId(rawId) ? rawId : null;
   const statusCapability = useCapability('status');
+  const timeZone = useDepartmentTimeZone();
   const unit = useUnitsStore((state) => (unitId ? state.unitInfos.find((info) => info.UnitId === unitId) : undefined));
   const isLoading = useUnitsStore((state) => state.loading.unitInfos === true);
   const hasPending = useUnitStatusStore((state) => (unitId ? !!selectPendingUnitStatus(state, unitId) : false));
@@ -66,6 +68,8 @@ export default function UnitDetailScreen({ unitId: unitIdProp, renderMap }: Unit
     );
   }
 
+  // An older server sends the destination's id without its name: say nothing rather than "No Destination".
+  const hasDestination = !!unit.CurrentDestinationId && unit.CurrentDestinationId !== '0';
   const hasPosition = !!unit.Latitude && !!unit.Longitude;
   const crew = unit.Roles.filter((role) => !!role.UserId);
 
@@ -101,8 +105,8 @@ export default function UnitDetailScreen({ unitId: unitIdProp, renderMap }: Unit
             ) : null}
           </HStack>
           <CurrentStatusBadge text={unit.CurrentStatus} color={unit.CurrentStatusColor} baseType={unit.CurrentStatusBaseType} isPending={hasPending} showAvailability testID="unit-detail-status" />
-          <Row label={t('units.destination')} value={unit.CurrentDestinationName || t('status.no_destination')} />
-          <Row label={t('units.status_updated')} value={unit.CurrentStatusTimestampUtc ? safeFormatDate(unit.CurrentStatusTimestampUtc, 'MMM d, yyyy h:mm a', '--', { utc: true }) : null} />
+          <Row label={t('units.destination')} value={unit.CurrentDestinationName || (hasDestination ? null : t('status.no_destination'))} />
+          <Row label={t('units.status_updated')} value={unit.CurrentStatusTimestampUtc ? formatUtcInDepartmentTime(unit.CurrentStatusTimestampUtc, timeZone) : null} />
           <Row label={t('units.note')} value={unit.Note} />
         </Box>
 

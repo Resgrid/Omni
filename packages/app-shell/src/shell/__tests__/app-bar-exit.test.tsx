@@ -15,7 +15,7 @@ import { setRouteContract } from '../../routes/href';
 import { resetShellStateForTests, setShellState } from '../../runtime/shell-state';
 import { resetShellSlotsForTests } from '../../runtime/slots';
 import { createAppShell } from '../create-app-shell';
-import { type HeaderLeading, resolveAppBarExit } from '../header';
+import { resolveAppBarExit } from '../header';
 
 // How a screen's own header (ScreenHeader) and the app bar share the top of the screen: one header, whatever way the
 // screen was reached. Dispatch's New Call is a menu entry (`/call/new`), so its app bar shows the menu button; it used to
@@ -106,13 +106,12 @@ describe('ScreenHeader inside the app shell', () => {
 });
 
 describe('resolveAppBarExit', () => {
-  it.each<[boolean, HeaderLeading, string]>([
-    [false, 'back', 'back'],
-    [true, 'menu', 'menu'],
-    [true, 'none', 'menu'],
-    [false, 'menu', 'none'],
-    [false, 'none', 'none'],
-  ])('top level %s, leading %s → %s', (isTopLevel, leading, exit) => {
-    expect(resolveAppBarExit({ isTopLevel, leading })).toBe(exit);
+  it.each<[boolean, boolean, string]>([
+    [false, true, 'back'],
+    [false, false, 'none'],
+    [true, true, 'menu'],
+    [true, false, 'menu'],
+  ])('top level %s, history %s → %s', (isTopLevel, canGoBack, exit) => {
+    expect(resolveAppBarExit({ isTopLevel, canGoBack })).toBe(exit);
   });
 });

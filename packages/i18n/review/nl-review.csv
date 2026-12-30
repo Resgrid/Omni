@@ -187,6 +187,13 @@ common,call_alerts.display,Time a call stays up,Hoelang een interventie zichtbaa
 common,call_alerts.display_hint,"A call leaves the screen after this long, or as soon as it is closed.","Een interventie verdwijnt na deze tijd van het scherm, of zodra ze wordt afgesloten.",machine
 common,call_alerts.show_directions,Show the route and driving directions,De route en rijaanwijzingen tonen,machine
 common,call_alerts.seconds_value,{{seconds}} s,{{seconds}} s,machine
+common,call_alerts.auto_scroll,Scroll long text automatically,Lange tekst automatisch scrollen,machine
+common,call_alerts.auto_scroll_note,"Notes, nature and directions too long for the screen move up slowly, then start again.","Notities, aard en routebeschrijving die niet op het scherm passen, schuiven traag omhoog en beginnen dan opnieuw.",machine
+common,call_alerts.auto_scroll_speed,Scrolling speed,Scrollsnelheid,machine
+common,call_alerts.auto_scroll_slow,Slow,Traag,machine
+common,call_alerts.auto_scroll_normal,Normal,Normaal,machine
+common,call_alerts.auto_scroll_fast,Fast,Snel,machine
+common,call_alerts.auto_scroll_speed_hint,"Scrolling speeds up when the text would not fit in the time a call is shown. For very long text, give each call more time.",Het scrollen gaat sneller wanneer de tekst anders niet past in de tijd dat een interventie getoond wordt. Geef elke interventie meer tijd bij heel lange tekst.,machine
 common,call_detail.activity_link.auto,auto-linked,automatisch gekoppeld,machine
 common,call_detail.activity_link.auto_hint,Sent without a call; Resgrid linked it from the previous status or the dispatch.,Verzonden zonder interventie; Resgrid heeft ze gekoppeld op basis van de vorige status of de alarmering.,machine
 common,call_detail.activity_link.inferred,inferred,afgeleid,machine
@@ -996,6 +1003,9 @@ common,common.confirm_location,Confirm Location,Locatie bevestigen,machine
 common,common.delete,Delete,Verwijderen,machine
 common,common.dismiss,Close,Sluiten,machine
 common,common.done,Done,Klaar,machine
+common,common.duration_days_hours,{{days}} d {{hours}} h,{{days}} d {{hours}} u,machine
+common,common.duration_hours_minutes,{{hours}} h {{minutes}} min,{{hours}} u {{minutes}} min,machine
+common,common.duration_minutes,{{minutes}} min,{{minutes}} min,machine
 common,common.edit,Edit,Bewerken,machine
 common,common.error,Error,Fout,machine
 common,common.errorOccurred,An error occurred,Er is een fout opgetreden,machine
@@ -3521,7 +3531,7 @@ common,awaiting_resources.auto_dispatched_title,Dispatched automatically,Automat
 common,awaiting_resources.available_units,Available now,Nu beschikbaar,machine
 common,awaiting_resources.banner,Calls awaiting resources: {{count}},Interventies wachten op middelen: {{count}},machine
 common,awaiting_resources.banner_open,View,Bekijken,machine
-common,awaiting_resources.call_age,Logged {{minutes}} min ago,{{minutes}} min geleden geregistreerd,machine
+common,awaiting_resources.call_age,Logged {{time}} ago,{{time}} geleden geregistreerd,machine
 common,awaiting_resources.call_section_title,Awaiting resources,Wachten op middelen,machine
 common,awaiting_resources.call_tab,Awaiting,Wachtend,machine
 common,awaiting_resources.dismiss,Dismiss,Sluiten,machine
@@ -3548,7 +3558,7 @@ common,awaiting_resources.sent_instead,Sent instead: {{sent}},In plaats daarvan 
 common,awaiting_resources.subtitle,Calls that went out without a required resource. They stay here until it is sent or dismissed.,Interventies die zonder een vereist middel zijn vertrokken. Ze blijven hier tot het is gestuurd of genegeerd.,machine
 common,awaiting_resources.title,Awaiting Resources,Wachten op middelen,machine
 common,awaiting_resources.unit_available_title,{{unit}} is available,{{unit}} is beschikbaar,machine
-common,awaiting_resources.waiting_minutes,Waiting {{minutes}} min,Wacht {{minutes}} min,machine
+common,awaiting_resources.waiting_minutes,Waiting {{time}},Wacht {{time}},machine
 common,calendar.allDay,All Day,Hele dag,machine
 common,calendar.attendanceUpdated.signedUp,You have successfully signed up for this event.,U bent ingeschreven voor dit evenement.,machine
 common,calendar.attendanceUpdated.title,Attendance Updated,Aanwezigheid bijgewerkt,machine
@@ -5156,7 +5166,7 @@ common,dispatcher_desk.queue.mine_empty,Nothing offered to you or held by you.,N
 common,dispatcher_desk.queue.recent,Recent,Recent,machine
 common,dispatcher_desk.queue.recent_empty,No recent work on this device.,Geen recent werk op dit toestel.,machine
 common,dispatcher_desk.queue.take,Take,Overnemen,machine
-common,dispatcher_desk.queue.waited,Waiting {{minutes}} min,Wacht {{minutes}} min,machine
+common,dispatcher_desk.queue.waited,Waiting {{time}},Wacht {{time}},machine
 common,dispatcher_desk.queue.waiting,Waiting,Wachtend,machine
 common,dispatcher_desk.queue.waiting_empty,Nothing is waiting in the queue.,Er wacht niets in de wachtrij.,machine
 common,dispatcher_desk.sign_in.callback_hint,The desk rings this phone to connect callers. Leave it empty to use your profile mobile.,De dispatchpost belt dit toestel om bellers door te verbinden. Laat leeg om het gsm-nummer uit uw profiel te gebruiken.,machine
@@ -5184,7 +5194,7 @@ common,dispatcher_desk.state.busy,Busy,Bezet,machine
 common,dispatcher_desk.state.offline,Signed off,Afgemeld,machine
 common,dispatcher_desk.state.on_break,On break,Met pauze,machine
 common,dispatcher_desk.state.on_break_left,On break · {{time}} left,In pauze · nog {{time}},machine
-common,dispatcher_desk.state.on_break_overdue,Break overdue by {{minutes}} min,Pauze {{minutes}} min te lang,machine
+common,dispatcher_desk.state.on_break_overdue,Break overdue by {{time}},Pauze {{time}} te lang,machine
 common,dispatcher_desk.status_bar.counts,Offered {{offered}} · Held {{held}} · Waiting {{waiting}},Aangeboden {{offered}} · In behandeling {{held}} · Wachtend {{waiting}},machine
 common,dispatcher_desk.status_bar.less,Fewer desk actions,Minder dispatchacties,machine
 common,dispatcher_desk.status_bar.more,More desk actions,Meer dispatchacties,machine
@@ -5465,6 +5475,7 @@ common,training.respond.hours,Corrected hours,Gecorrigeerde uren,machine
 common,training.respond.hours_hint,Leave empty to keep {{hours}} h.,Laat leeg om {{hours}} u te behouden.,machine
 common,training.respond.no_note,The reviewer did not leave a note.,De beoordelaar heeft geen opmerking achtergelaten.,machine
 common,training.respond.not_found,This submission could not be found,Deze indiening kon niet worden gevonden,machine
+common,training.respond.not_needed,The reviewer is not waiting for an answer,De beoordelaar wacht niet op een antwoord,machine
 common,training.respond.note,Your answer,Uw antwoord,machine
 common,training.respond.note_or_file,Write an answer or attach a file.,Schrijf een antwoord of voeg een bestand bij.,machine
 common,training.respond.reviewer_asked,The reviewer asked for more information:,De beoordelaar vroeg meer informatie:,machine

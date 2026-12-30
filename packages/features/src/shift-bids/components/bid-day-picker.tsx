@@ -124,7 +124,7 @@ export const BidDayPicker: React.FC<BidDayPickerProps> = ({ period, places, full
             const isEdge = day === selection.start || day === selection.end;
             const canTap = inPeriod && !isFull && !disabled;
             const cellClass = isEdge ? 'bg-primary-500' : isChosen ? 'bg-primary-100' : isFull ? 'bg-background-100' : '';
-            const dayClass = isEdge ? 'text-typography-0 font-semibold' : inPeriod && !isFull ? 'text-typography-900' : 'text-typography-400';
+            const dayClass = isEdge ? 'text-typography-0 font-semibold' : inPeriod && !isFull ? 'text-typography-900' : 'text-typography-500';
 
             return (
               <View key={day} style={styles.cell}>

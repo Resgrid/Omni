@@ -43,7 +43,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onPress, onDelete }) =
           </Text>
           {note.Category ? (
             <View className="max-w-[40%] shrink rounded bg-info-50 px-1.5 py-0.5">
-              <Text className="text-xs text-info-700" numberOfLines={1}>
+              <Text className="text-xs text-info-800" numberOfLines={1}>
                 {note.Category}
               </Text>
             </View>

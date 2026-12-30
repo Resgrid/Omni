@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { type LayoutChangeEvent, Pressable, ScrollView, type StyleProp, StyleSheet, Text, type TextStyle, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
-import { formatBadgeCount } from './count-badge';
+import { countBadgeColors, formatBadgeCount } from './count-badge';
 import { EdgeChevrons, useEdgeScroll } from './edge-scroll';
 import { type ThemeColors, useThemeColors } from './theme/use-theme-colors';
 import { useTranslation } from './utils/i18n';
@@ -105,7 +105,6 @@ const PILL_BORDER_WIDTH = 1;
 const ACTIVE_WEIGHT: TextStyle['fontWeight'] = '600';
 const INACTIVE_WEIGHT: TextStyle['fontWeight'] = '500';
 const BADGE_TEXT_ON_WARNING = '#111827';
-const BADGE_TEXT_ON_ERROR = '#ffffff';
 
 /**
  * A fixed bar shares its width equally, so a label longer than its share (a long translation, large system text at
@@ -171,7 +170,7 @@ const getBadgeColors = (variant: TabBarVariant, isActive: boolean, badgeVariant:
   // On a filled page pill a red badge would sit on primary; it turns into a light chip instead.
   if (variant === 'pills' && isActive) return { background: colors.background, text: colors.token('typography-800') };
 
-  return badgeVariant === 'warning' ? { background: colors.warning, text: BADGE_TEXT_ON_WARNING } : { background: colors.error, text: BADGE_TEXT_ON_ERROR };
+  return badgeVariant === 'warning' ? { background: colors.warning, text: BADGE_TEXT_ON_WARNING } : countBadgeColors(colors);
 };
 
 /**

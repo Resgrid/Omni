@@ -1,7 +1,7 @@
 import { useShiftsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
 import { ShiftTradeDirection, type ShiftTradeResultData, ShiftTradeStatus, type ShiftTradeUserResultData } from '@resgrid/models';
-import { Badge, BadgeText, HStack, Spinner, Text, VStack } from '@resgrid/ui';
+import { Badge, BadgeText, HStack, Spinner, Text, VStack, ZeroState } from '@resgrid/ui';
 import React, { useEffect } from 'react';
 
 import { useRerenderAtShiftEnd } from '../hooks/use-rerender-at';
@@ -72,9 +72,7 @@ export const ShiftTradeDetails: React.FC<ShiftTradeDetailsProps> = ({ tradeId, f
         </Text>
       </HStack>
     ) : (
-      <Text size="sm" className="py-8 text-center text-typography-500" testID="shift-trade-missing">
-        {t('shifts.errors.not_found')}
-      </Text>
+      <ZeroState isError heading={t('shifts.errors.not_found')} onRetry={() => useShiftsStore.getState().fetchTradeDetail(tradeId, { bypassCache: true })} testID="shift-trade-missing" />
     );
   }
 

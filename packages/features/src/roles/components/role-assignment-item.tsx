@@ -46,7 +46,7 @@ export const RoleAssignmentItem: React.FC<RoleAssignmentItemProps> = ({ seat, as
                 <Text className="text-xs text-typography-500">{[assignedUser.GroupName, builtInName(assignedUser.Status), builtInName(assignedUser.Staffing)].filter((part) => !!part).join(' • ')}</Text>
               </>
             ) : (
-              <Text className="text-base text-typography-400" testID={`role-assignment-${seat.UnitRoleId}-name`}>
+              <Text className="text-base text-typography-500" testID={`role-assignment-${seat.UnitRoleId}-name`}>
                 {t('roles.unassigned')}
               </Text>
             )}

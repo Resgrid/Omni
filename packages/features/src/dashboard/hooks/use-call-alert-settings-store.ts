@@ -25,6 +25,8 @@ const pickSettings = (state: CallAlertSettings): CallAlertSettings => ({
   rotationSeconds: state.rotationSeconds,
   displayMinutes: state.displayMinutes,
   showDirections: state.showDirections,
+  autoScroll: state.autoScroll,
+  autoScrollSpeed: state.autoScrollSpeed,
 });
 
 export const useCallAlertSettingsStore = create<CallAlertSettingsState>()(

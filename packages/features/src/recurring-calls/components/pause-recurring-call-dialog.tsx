@@ -1,3 +1,4 @@
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import {
   BottomAnchoredKeyboardView,
@@ -45,6 +46,7 @@ export interface PauseRecurringCallDialogProps {
  */
 export const PauseRecurringCallDialog: React.FC<PauseRecurringCallDialogProps> = ({ isOpen, isSubmitting, today = null, onConfirm, onClose }) => {
   const { t } = useTranslation();
+  const timeZone = useDepartmentTimeZone();
   // The dialog sits on top of the keyboard (BottomAnchoredKeyboardView): this scrolls the note back into what is left.
   const keepFocusedInputVisible = useKeepFocusedInputVisible(isOpen);
   const [reason, setReason] = useState('');
@@ -93,7 +95,7 @@ export const PauseRecurringCallDialog: React.FC<PauseRecurringCallDialogProps> =
                     accessibilityLabel={t('recurring_calls.pause_reason_placeholder')}
                   />
                 </Input>
-                <DateTimeField value={resumeOn} onChange={setResumeOn} label={t('recurring_calls.pause_resume_on')} mode="date" disabled={isSubmitting} testID={`${testID}-resume-on`} />
+                <DateTimeField value={resumeOn} onChange={setResumeOn} label={t('recurring_calls.pause_resume_on')} mode="date" disabled={isSubmitting} timeZone={timeZone} testID={`${testID}-resume-on`} />
                 {resumeTooEarly ? (
                   <Text size="sm" className="text-error-700" testID={`${testID}-resume-error`}>
                     {t('recurring_calls.pause_resume_on_future')}

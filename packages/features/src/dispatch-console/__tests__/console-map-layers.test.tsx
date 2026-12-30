@@ -8,6 +8,7 @@ import React from 'react';
 
 import { activateVariant, setRights } from '../../calls/__tests__/test-utils';
 import { facilityMapsState } from '../../map/__tests__/facility-fixtures';
+import { ABOVE_ATTRIBUTION } from '../../map/components/map-layers-control';
 import { ACTIVE_LAYERS_REFRESH_MS } from '../../map/hooks/use-department-layers';
 import { useMapViewStore } from '../../map/hooks/use-map-view-store';
 import { ConsoleMap } from '../components/console-map';
@@ -52,7 +53,8 @@ jest.mock('@resgrid/maps', () => {
         { testID: `mock-indoor-floor-${floor.IndoorMapFloorId}`, accessibilityLabel: `selected:${selectedZoneId ?? ''}` },
         (floor.Zones ?? []).map((zone) => mockReact.createElement(Pressable, { key: zone.IndoorMapZoneId, testID: `mock-zone-${zone.IndoorMapZoneId}`, onPress: () => onZonePress?.(zone.IndoorMapZoneId) }))
       ),
-    MapLayersButton: ({ onPress, testID }: { onPress: () => void; testID?: string }) => mockReact.createElement(Pressable, { onPress, testID }),
+    MapLayersButton: ({ onPress, testID, bottomOffset }: { onPress: () => void; testID?: string; bottomOffset?: number }) =>
+      mockReact.createElement(Pressable, { onPress, testID, accessibilityHint: String(bottomOffset) }),
     MapLayersSheet: ({
       isOpen,
       layers,
@@ -271,6 +273,11 @@ describe('ConsoleMap facility maps', () => {
     await render(<ConsoleMap />);
     expect(mocks.fetchCustomMap).toHaveBeenCalledWith('site');
     expect(screen.queryByTestId('mock-custom-map-site-base')).toBeNull();
+  });
+
+  it('keeps its Layers button clear of the map data credit', async () => {
+    await render(<ConsoleMap />);
+    expect(screen.getByTestId('console-map-layers-button').props.accessibilityHint).toBe(String(ABOVE_ATTRIBUTION));
   });
 
   it('has no Layers button without the maps.layers capability', async () => {

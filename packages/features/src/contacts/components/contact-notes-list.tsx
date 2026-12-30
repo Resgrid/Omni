@@ -1,6 +1,7 @@
-import { parseUtcMs } from '@resgrid/core/utils/dates';
+import { formatUtcInDepartmentTime, parseUtcMs } from '@resgrid/core/utils/dates';
 import { useContactsStore } from '@resgrid/data';
 import { ProtectedLabel } from '@resgrid/features/data-protection';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import { type ContactNoteResultData } from '@resgrid/models';
 import { HStack, Spinner, Text, VStack, ZeroState } from '@resgrid/ui';
@@ -22,6 +23,7 @@ export const isContactNoteExpired = (note: Pick<ContactNoteResultData, 'ExpiresO
 /** A contact's notes (U/I + D): alert notes flagged, expired notes marked, rich text shown as plain text. */
 export const ContactNotesList: React.FC<{ contactId: string }> = ({ contactId }) => {
   const { t } = useTranslation();
+  const timeZone = useDepartmentTimeZone();
   const notes = useContactsStore((state) => state.notesByContact[contactId] ?? NO_NOTES);
   const isRead = useContactsStore((state) => contactId in state.notesByContact);
   const isLoading = useContactsStore((state) => state.loading.notes === true);
@@ -63,7 +65,7 @@ export const ContactNotesList: React.FC<{ contactId: string }> = ({ contactId })
               {expired ? <Text className="text-xs text-error-600">{t('contacts.contactNotesExpired')}</Text> : null}
             </HStack>
             {note.Note === 'REDACTED' ? <ProtectedLabel size="sm" /> : <Text className="text-sm text-typography-900">{htmlToText(note.Note)}</Text>}
-            <Text className="text-xs text-typography-400">{[note.AddedByName, note.AddedOn].filter((part) => !!part).join(' • ')}</Text>
+            <Text className="text-xs text-typography-500">{[note.AddedByName, note.AddedOnUtc ? formatUtcInDepartmentTime(note.AddedOnUtc, timeZone) : note.AddedOn].filter((part) => !!part).join(' • ')}</Text>
           </VStack>
         );
       })}

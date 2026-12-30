@@ -160,7 +160,7 @@ export const RoutePlanPreview: React.FC<RoutePlanPreviewProps> = ({ planId, rend
             <View>
               <Truck size={14} color={unitName ? colors.primaryStrong : colors.token('typography-500')} />
             </View>
-            <Text className={`text-sm font-medium ${unitName ? 'text-primary-600' : 'text-typography-400'}`}>{unitName || t('routes.unassigned')}</Text>
+            <Text className={`text-sm font-medium ${unitName ? 'text-primary-600' : 'text-typography-500'}`}>{unitName || t('routes.unassigned')}</Text>
           </HStack>
           <RouteStats
             testID={`${testID}-stats`}

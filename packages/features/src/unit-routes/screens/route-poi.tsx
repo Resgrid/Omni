@@ -121,7 +121,7 @@ export default function RoutePoiScreen({ poiId: poiIdProp, renderMap }: RoutePoi
             {current.Address ? <Text className="text-sm text-typography-900">{`${t('routes.poi_address')}: ${current.Address}`}</Text> : null}
             {positioned ? <Text className="text-xs text-typography-500">{t('routes.poi_coordinates_value', { latitude: current.Latitude.toFixed(5), longitude: current.Longitude.toFixed(5) })}</Text> : null}
             {current.Note ? <Text className="text-sm text-typography-700">{`${t('routes.poi_note')}: ${current.Note}`}</Text> : null}
-            {isPoiDestination(current, destinationTypes) ? <Text className="self-start rounded-full bg-info-50 px-2 py-0.5 text-xs text-info-700">{t('routes.poi_destination_enabled')}</Text> : null}
+            {isPoiDestination(current, destinationTypes) ? <Text className="self-start rounded-full bg-info-50 px-2 py-0.5 text-xs text-info-800">{t('routes.poi_destination_enabled')}</Text> : null}
           </VStack>
           {positioned || current.Address ? (
             <Button onPress={() => void navigate()} testID="route-poi-directions" style={{ minHeight: 52 }}>

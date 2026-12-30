@@ -4,7 +4,7 @@
   "awaiting_resources.available_units": "Available now",
   "awaiting_resources.banner": "Calls awaiting resources: {{count}}",
   "awaiting_resources.banner_open": "View",
-  "awaiting_resources.call_age": "Logged {{minutes}} min ago",
+  "awaiting_resources.call_age": "Logged {{time}} ago",
   "awaiting_resources.call_section_title": "Awaiting resources",
   "awaiting_resources.call_tab": "Awaiting",
   "awaiting_resources.dismiss": "Dismiss",
@@ -31,5 +31,5 @@
   "awaiting_resources.subtitle": "Calls that went out without a required resource. They stay here until it is sent or dismissed.",
   "awaiting_resources.title": "Awaiting Resources",
   "awaiting_resources.unit_available_title": "{{unit}} is available",
-  "awaiting_resources.waiting_minutes": "Waiting {{minutes}} min"
+  "awaiting_resources.waiting_minutes": "Waiting {{time}}"
 }

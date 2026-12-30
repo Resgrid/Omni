@@ -2,7 +2,7 @@ import { reportOperatorActivity, updateActivity } from '@resgrid/auth';
 import type { VariantManifest } from '@resgrid/config';
 import { isDev, recordUserActivity } from '@resgrid/core';
 import { useBadgeCountLookup } from '@resgrid/data';
-import { AppBarExitContext, BottomInsetConsumedContext, contentOnFill, formatBadgeCount, TAB_BAR_SAFE_AREA_INSETS, useFormFactor, useThemeColors } from '@resgrid/ui';
+import { AppBarExitContext, BottomInsetConsumedContext, countBadgeColors, formatBadgeCount, TAB_BAR_SAFE_AREA_INSETS, useFormFactor, useThemeColors } from '@resgrid/ui';
 import { Stack, Tabs } from 'expo-router';
 import React, { type ComponentProps, type ComponentType, useCallback, useEffect, useMemo, useRef } from 'react';
 import { type ColorValue, Platform, StyleSheet, View } from 'react-native';
@@ -73,6 +73,15 @@ interface SideInsets {
 
 const NO_SIDE_INSETS: SideInsets = { paddingLeft: 0, paddingRight: 0 };
 
+/** The label pins its line: without one the web draws a line as tall as the font size and cuts the tails of "g" and "p".
+ * The tab button keeps 5 pt clear on both sides, which the label takes back: Unit's eight tabs leave a 390 pt phone 49 pt each, and
+ * "Contacts" needs 45 of them. The browser also caps a one-line text at its parent's width, hence the wider maximum.
+ */
+const TAB_LABEL_BELOW_ICON = { fontSize: 10, lineHeight: 13, marginHorizontal: -5, maxWidth: '130%' } as const;
+
+/** Beside the icon the label's own end margin (12 pt) would cut "Contacts" and "Protocols" short. */
+const TAB_LABEL_BESIDE_ICON = { marginEnd: 0 } as const;
+
 type TabScreenLayout = NonNullable<ComponentProps<typeof Tabs>['screenLayout']>;
 
 /**
@@ -90,6 +99,7 @@ export function RegistryTabs({ nav, sideInsets = NO_SIDE_INSETS }: { nav: NavReg
   const screens = useMemo(() => buildTabScreens(nav.entries, context, label), [nav, context, label]);
   // Tab badges (open calls, severe weather alerts…): ShellBadgeCounts asks for every visible entry's count.
   const badgeCount = useBadgeCountLookup();
+  const badgeColors = countBadgeColors(colors);
 
   // Dev-time registry check: an (app) route without a nav entry would become an unlabeled tab.
   const screenListeners = useCallback(
@@ -128,8 +138,9 @@ export function RegistryTabs({ nav, sideInsets = NO_SIDE_INSETS }: { nav: NavReg
           tabBarLabelPosition: hasLabelsBesideIcons ? 'beside-icon' : undefined,
           sceneStyle: { ...sideInsets, backgroundColor: colors.surface },
           tabBarStyle: { ...sideInsets, backgroundColor: colors.background, borderTopColor: colors.border },
-          // Unit has eight tabs: on a phone each label needs its tab's whole width, not what the tab's 5 pt padding leaves.
-          tabBarLabelStyle: hasLabelsBesideIcons ? undefined : { marginHorizontal: -5 },
+          // Unit has eight tabs: on a phone each label needs its tab's whole width, not what the tab's padding leaves.
+          tabBarItemStyle: { paddingHorizontal: 0 },
+          tabBarLabelStyle: hasLabelsBesideIcons ? TAB_LABEL_BESIDE_ICON : TAB_LABEL_BELOW_ICON,
         }}
       >
         {screens.map((screen) => {
@@ -145,7 +156,7 @@ export function RegistryTabs({ nav, sideInsets = NO_SIDE_INSETS }: { nav: NavReg
                 tabBarLabel: screen.tabLabel,
                 tabBarButtonTestID: screen.entry.testID ?? `${screen.entry.id}-tab`,
                 tabBarBadge: badge ? formatBadgeCount(badge) : undefined,
-                tabBarBadgeStyle: { backgroundColor: colors.error, color: contentOnFill(colors.error) },
+                tabBarBadgeStyle: { backgroundColor: badgeColors.background, color: badgeColors.text },
                 tabBarAccessibilityLabel: badge ? t('shell.nav_item_with_count', { label: screen.title, count: badge }) : screen.title,
                 ...(Icon
                   ? {

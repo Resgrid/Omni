@@ -4,7 +4,7 @@ import { featureFlagsStore, securityStore } from '@resgrid/auth';
 import { useRecordDeploymentsStore, useRecordsStore } from '@resgrid/data';
 import type { CallDetailTabContext } from '@resgrid/features/calls';
 import { type FieldRecordCatalogEntry, type RecordData, type RecordDefinitionSchema, type RecordDeploymentData, RmsFieldClassification, RmsFieldType, RmsRecordState } from '@resgrid/models';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 
@@ -507,6 +507,31 @@ describe('deployments and connectors', () => {
     expect(screen.getByTestId('deployment-fill-f1')).toBeTruthy();
     expect(screen.getByTestId('deployment-connector-owned')).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('deployment-reconciliation-0')).toBeTruthy());
+  });
+
+  it('offers a retry when a deployment or a connector cannot be read', async () => {
+    // SAFETY: a test double: the screens read only IsAdmin.
+    securityStore.setState({ rights: { IsAdmin: true } as never, isLoaded: true });
+    const failure = { code: 'not_found' as const, messageKey: 'records.not_found' };
+    const fetchDeployment = jest.fn(async () => null);
+    const fetchConnector = jest.fn(async () => null);
+    useRecordDeploymentsStore.setState({
+      deployments: [],
+      connectors: [],
+      errors: { deployment: failure, connectors: failure, connector: failure },
+      fetchDeployment,
+      fetchConnector,
+      fetchRuns: jest.fn(async () => []),
+      fetchReconciliation: jest.fn(async () => []),
+    });
+
+    await render(<RecordDeploymentDetailScreen orderId="gone" />);
+    await fireEvent.press(within(await screen.findByTestId('deployment-error')).getByText('common.retry'));
+    expect(fetchDeployment).toHaveBeenCalledTimes(2);
+
+    await render(<RecordConnectorDetailScreen connectorId="gone" />);
+    await fireEvent.press(within(await screen.findByTestId('connector-error')).getByText('common.retry'));
+    expect(fetchConnector).toHaveBeenCalledTimes(2);
   });
 
   it('keeps connectors to department administrators', async () => {

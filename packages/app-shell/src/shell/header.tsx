@@ -9,7 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShellTranslation } from '../i18n';
 import { useAppInit } from '../init/app-init';
 import { type NavEntry, type NavRegistry, normalizeHref } from '../nav/define-nav';
-import { useNavLabel } from '../nav/use-nav-items';
+import { isNavEntryAvailable } from '../nav/filter';
+import { useNavFilterContext, useNavLabel } from '../nav/use-nav-items';
 import { useShellInboxStatus } from '../providers/inbox-provider';
 import { matchRoutePattern } from '../routes/define-routes';
 import { useHref } from '../routes/href';
@@ -20,11 +21,12 @@ import type { SidebarMode } from './sidebar-mode';
 export type HeaderLeading = 'back' | 'menu' | 'none';
 
 /**
- * Header back-button rules: a screen below the top level (not a nav entry's own path) gets a back button when there is
- * history; top-level screens get the menu button, except next to a permanent sidebar (spacer instead).
+ * Header back-button rules: a screen below the top level (not a nav entry's own path) always gets a back button, also
+ * with no history (a deep link, a notification, a web reload), where it leads to the screen above (`findParentPath`);
+ * top-level screens get the menu button, except next to a permanent sidebar (spacer instead).
  */
-export function resolveHeaderLeading(input: { isTopLevel: boolean; canGoBack: boolean; sidebarMode: SidebarMode }): HeaderLeading {
-  if (!input.isTopLevel && input.canGoBack) {
+export function resolveHeaderLeading(input: { isTopLevel: boolean; sidebarMode: SidebarMode }): HeaderLeading {
+  if (!input.isTopLevel) {
     return 'back';
   }
 
@@ -59,6 +61,25 @@ export function findNavEntryForPath(nav: NavRegistry, pathname: string): { entry
 }
 
 /**
+ * The screen above a path, for Back with no history: its closest ancestor with a nav entry of its own that is available
+ * (`/settings/offline-maps` → `/settings`, `/call/12/edit` → `/call/12`); null leads home.
+ */
+export function findParentPath(nav: NavRegistry, pathname: string, isAvailable: (entry: NavEntry) => boolean): string | null {
+  const segments = normalizeHref(pathname).split('/').filter(Boolean);
+
+  for (let length = segments.length - 1; length > 0; length -= 1) {
+    const path = `/${segments.slice(0, length).join('/')}`;
+    const match = findNavEntryForPath(nav, path);
+
+    if (match?.exact && isAvailable(match.entry)) {
+      return path;
+    }
+  }
+
+  return null;
+}
+
+/**
  * Whether a path is a top-level screen (menu button) rather than one reached from another screen (back button): a menu
  * or tab entry's own path, a tab of a nested tab layout (`nestedTabs`), or the root. Hidden entries (details, account
  * security) are always reached from somewhere else.
@@ -75,14 +96,15 @@ export function isTopLevelScreen(match: { entry: NavEntry; exact: boolean } | nu
  * What the app bar gives an in-content header (`ScreenHeader`, through `AppBarExitContext`): its back button; the menu
  * of a top-level screen, which has nothing to go back to (Dispatch's New Call is a menu entry: the menu button, or the
  * permanent sidebar, leads elsewhere and the form keeps its Cancel); or neither, below the top level with no history (a
- * deep link, a web reload), where the bar shows the back the screen gives it. The screen titles the app bar in every case.
+ * deep link, a web reload), where the bar's back does what the screen gives it: the screen knows best what is above it.
+ * The screen titles the app bar in every case.
  */
-export function resolveAppBarExit(input: { isTopLevel: boolean; leading: HeaderLeading }): AppBarExit {
-  if (input.leading === 'back') {
-    return 'back';
+export function resolveAppBarExit(input: { isTopLevel: boolean; canGoBack: boolean }): AppBarExit {
+  if (input.isTopLevel) {
+    return 'menu';
   }
 
-  return input.isTopLevel ? 'menu' : 'none';
+  return input.canGoBack ? 'back' : 'none';
 }
 
 /**
@@ -95,9 +117,9 @@ export function useHeaderLeading(nav: NavRegistry): { leading: HeaderLeading; ex
   const router = useRouter();
   const match = findNavEntryForPath(nav, pathname);
   const isTopLevel = isTopLevelScreen(match, pathname);
-  const leading = resolveHeaderLeading({ isTopLevel, canGoBack: router.canGoBack(), sidebarMode: shell.sidebarMode });
+  const leading = resolveHeaderLeading({ isTopLevel, sidebarMode: shell.sidebarMode });
 
-  return { leading, exit: resolveAppBarExit({ isTopLevel, leading }), match };
+  return { leading, exit: resolveAppBarExit({ isTopLevel, canGoBack: router.canGoBack() }), match };
 }
 
 /** The app bar's icon buttons draw 40 x 40 and the sync chip 24 tall; a finger gets 44. */
@@ -264,7 +286,9 @@ const TITLE_MAX_SCALE = 1.4;
 export function ShellHeader({ nav }: ShellHeaderProps) {
   const shell = useShell();
   const router = useRouter();
+  const pathname = usePathname();
   const href = useHref();
+  const navContext = useNavFilterContext();
   const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const { t, tk } = useShellTranslation();
@@ -288,9 +312,11 @@ export function ShellHeader({ nav }: ShellHeaderProps) {
           return;
         }
 
-        router.replace(href.home() ?? ('/' as Href));
+        const parent = findParentPath(nav, pathname, (entry) => isNavEntryAvailable(entry, navContext));
+        // SAFETY: findParentPath returns the path of an entry of this app's own navigation manifest.
+        router.replace((parent as Href | null) ?? href.home() ?? ('/' as Href));
       }),
-    [href, router]
+    [href, nav, navContext, pathname, router]
   );
 
   // The Dispatch app bar: the panel-header surface with body text, a hairline and a soft shadow, in every app.

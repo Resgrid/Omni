@@ -165,7 +165,7 @@ export const PttPanel: React.FC<PttPanelProps> = ({ flex }) => {
       ) : null}
 
       {desktop.isActive && ptt.isConnected ? (
-        <Text className="px-2 pb-2 text-xs text-typography-400">{t('dispatch_console.ptt_hotkey_hint', { hotkey: formatHotkey(desktop.hotkey ?? DEFAULT_DESKTOP_PTT_HOTKEY) })}</Text>
+        <Text className="px-2 pb-2 text-xs text-typography-500">{t('dispatch_console.ptt_hotkey_hint', { hotkey: formatHotkey(desktop.hotkey ?? DEFAULT_DESKTOP_PTT_HOTKEY) })}</Text>
       ) : null}
       {ptt.error ? (
         <View style={styles.error} testID="ptt-error">

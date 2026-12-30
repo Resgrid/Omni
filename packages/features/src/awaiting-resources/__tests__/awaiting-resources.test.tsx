@@ -99,7 +99,7 @@ describe('AwaitingResourcesScreen', () => {
     expect(mockFetchAwaiting).toHaveBeenCalledWith({ bypassCache: true });
     expect(screen.getByText('26-1 · Structure fire')).toBeTruthy();
     expect(screen.getByText('awaiting_resources.sent_instead:PIT P-21')).toBeTruthy();
-    expect(screen.getByText('awaiting_resources.waiting_minutes:6')).toBeTruthy();
+    expect(screen.getByText('awaiting_resources.waiting_minutes:common.duration_minutes:6')).toBeTruthy();
     expect(screen.getByText('awaiting_resources.response_time:4:05')).toBeTruthy();
     expect(screen.getByTestId('awaiting-requirement-51-code')).toBeTruthy();
     // The app bar titles the route: no second title, but what the list holds and a refresh (web has no pull to refresh).

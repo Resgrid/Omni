@@ -1,7 +1,7 @@
 import { type AskToLeave, setLeaveGuard } from '@resgrid/ui';
 import { useFocusEffect, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler } from 'react-native';
+import { BackHandler, Platform } from 'react-native';
 
 import { goBackOr } from '../lib/navigation';
 
@@ -55,17 +55,21 @@ export function useLeaveGuard(isDirty: boolean, ask: AskToLeave): () => void {
         })
       );
 
-      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-        goBackOr(null);
+      // Only Android has a hardware Back; the browser logs an error for a listener.
+      const subscription =
+        Platform.OS === 'android'
+          ? BackHandler.addEventListener('hardwareBackPress', () => {
+              goBackOr(null);
 
-        return true;
-      });
+              return true;
+            })
+          : null;
 
       removeGuard.current = remove;
 
       return () => {
         remove();
-        subscription.remove();
+        subscription?.remove();
       };
     }, [isGuarding])
   );

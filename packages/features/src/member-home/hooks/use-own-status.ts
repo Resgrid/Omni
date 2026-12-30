@@ -12,7 +12,7 @@ export interface OwnStatus {
   text: string | null;
   color: string | null;
   baseType: number | null;
-  /** Where the status points (station, call, POI), as the server named it. */
+  /** Where the status points (station, call, POI), as the server named it: the roster row's only until the current status loads. */
   destination: string | null;
   /** Local wall-clock timestamp of the last change (personnel row), for display. */
   timestamp: string | null;
@@ -44,7 +44,7 @@ export function useOwnStatus(): OwnStatus {
       text: option?.Text || person?.Status || null,
       color: option?.BColor || person?.StatusColor || null,
       baseType: option?.BaseType ?? person?.StatusBaseType ?? null,
-      destination: ownStatus?.DestinationName || ownStatus?.DestinationAddress || person?.StatusDestinationName || null,
+      destination: (ownStatus ? ownStatus.DestinationName || ownStatus.DestinationAddress : person?.StatusDestinationName) || null,
       timestamp: person?.StatusTimestamp || ownStatus?.Timestamp || null,
       pendingText: pendingOption?.Text ?? null,
       isPending: !!pending,

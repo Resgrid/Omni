@@ -106,9 +106,9 @@ export const SummaryStatsRow: React.FC<SummaryStatsRowProps> = ({ activeCallId, 
 
   return (
     <HStack space="xs" testID={testID}>
-      <StatTile label={t('home.summary.active_calls')} value={shown.activeCalls} accentClassName="bg-info-600" onPress={onPressActiveCalls} testID="summary-active-calls" />
+      <StatTile label={t('home.summary.active_calls')} value={shown.activeCalls} accentClassName="bg-info-700" onPress={onPressActiveCalls} testID="summary-active-calls" />
       <StatTile label={t('home.summary.calls_im_on')} value={shown.callsImOn} accentClassName="bg-success-600" onPress={onPressCallsImOn} testID="summary-calls-im-on" />
-      <StatTile label={t('home.summary.active_severe_weather_alerts')} value={shown.severeAlerts} accentClassName="bg-warning-600" onPress={onPressWeatherAlerts} testID="summary-weather-alerts" />
+      <StatTile label={t('home.summary.active_severe_weather_alerts')} value={shown.severeAlerts} accentClassName="bg-warning-700" onPress={onPressWeatherAlerts} testID="summary-weather-alerts" />
       <StatTile
         label={t('home.summary.pending_missed_checkins')}
         value={missedCheckIns}

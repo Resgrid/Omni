@@ -95,7 +95,7 @@ export const ConsoleMap: React.FC<ConsoleMapProps> = ({ focus = null, callFilter
         <MapPins pins={pins} onPinPress={onPinPress} selectedPinId={selectedPinId} canViewPersonnel={canUserViewPII} idPrefix="console-pins" />
       </MapView>
       <MapTrafficButton isOn={isTrafficOn} side="left" bottomOffset={12} onPress={toggleTraffic} testID="console-map-traffic-button" />
-      <MapOverlayControls overlays={overlays} markerLayers={markerLayers} side="right" bottomOffset={12} testID="console-map" />
+      <MapOverlayControls overlays={overlays} markerLayers={markerLayers} side="right" testID="console-map" />
     </View>
   );
 };

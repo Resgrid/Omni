@@ -35,6 +35,19 @@ Owner decision 21 (plan §15, §7.9): all five apps use one design system, taken
 - Department and server colours (status, staffing, priority, note colours) drawn as text, dots or borders go through `useReadableColor()` (`text()` for 4.5:1, `mark()` for 3:1); content drawn on such a colour uses `contentOnFill()`.
 - Categorical colours that mean the same in both modes (stats tiles, PTT state, call priority fills, type chips) are fixed hex or Tailwind palette classes with a `dark:` pair, as Dispatch draws them.
 - A `Pressable` that is not interactive is drawn at 40% opacity; render a `View` for a tile or row that has no action.
+- Muted text is `typography-500` or darker; `-300` and `-400` are under 4.5:1 and a design rule test refuses them on text. A count badge takes its fill and text from `countBadgeColors()`.
+- A page below a menu entry always has Back in the app bar, also when it was opened by a link or a notification: with no history it goes to its menu entry (`findParentPath`), else home.
+- A span of time is `formatSpan()` / `formatMinutesSpan()` (`@resgrid/core`): `45 min`, `3 h 5 min`, `16 d 2 h`, never thousands of minutes.
+- The app bar already names the page: a module home does not repeat the name as a heading.
+- A record that cannot be opened is a `ZeroState isError` with Retry, never a bare line of text.
+- A long form that refuses to save scrolls to what has to be fixed (`useSectionScroll` with `firstErrorSection` in the call form; the recurring call form scrolls to its error list), as the save button is several screens below it.
+- Controls over the bottom right of a map sit `ABOVE_ATTRIBUTION`: the map data credit must stay readable.
+- Text beside an icon in a control that a row sizes to its content (`DateTimeField` between two arrows) needs `flexBasis: 'auto'`. With `flex-1` it has no width of its own there and vanishes on iOS and Android, though the web shows it.
+- A row that wraps when its main part gets too narrow gives that part `flexBasis`, `flexGrow: 1`, `flexShrink: 0` and `maxWidth: '100%'`. Yoga ignores the basis of a row's only child that both grows and shrinks, so with a shrink the row wraps on the web and never on iOS or Android.
+- Status times are shown in the department's time zone, for units and people alike: `formatUtcInDepartmentTime(…Utc, useDepartmentTimeZone())`. Core sends the zone as a Windows id; `WINDOWS_TO_IANA` (`@resgrid/core/utils/dates`) lists every one a department can pick, and an unlisted id would silently fall back to the device's zone.
+- A calendar field (`DateTimeField` in date mode) is given `timeZone={useDepartmentTimeZone()}`: the zone decides which day is ringed as today, picked by Today and opened on when empty. The device's day can be the department's yesterday. `design-rules.test.ts` fails on a field without it.
+- A sheet or picker belongs to its screen: `NativeModal` and the gluestack `Modal`/`Select` show only while that screen is in front (`useIsScreenInFront`), so a page opened by a link or a tapped notification is never behind the sheet of the page before, and going back shows the sheet as it was left. A pop-up outside the navigator (the shell's alerts) is not affected. `app-shell/src/shell/__tests__/modal-screen-in-front.test.tsx` keeps it.
+- The Unit console (`/console`) in one column shows the status buttons right under the current status, above the roles, the call and the shortcuts.
 
 ## Touch and motion
 

@@ -1,3 +1,4 @@
+import { formatMinutesSpan } from '@resgrid/core/utils/duration';
 import { useTranslation } from '@resgrid/i18n';
 import type { CommandStructureNode } from '@resgrid/models';
 import { Badge, BadgeText, HStack, Text } from '@resgrid/ui';
@@ -24,7 +25,7 @@ export const WorkTimeLight: React.FC<WorkTimeLightProps> = ({ assignedOn, node, 
   return (
     <HStack className="items-center" space="xs" testID={testID} accessibilityLabel={t('incident_command.work_time', { minutes })}>
       <View style={StyleSheet.flatten([styles.dot, { backgroundColor: WORK_TIME_COLORS[level] }])} testID={testID ? `${testID}-dot-${level}` : undefined} />
-      <Text className={isRotationDue ? 'text-xs font-semibold text-error-600' : 'text-xs text-typography-500'}>{t('incident_command.minutes_short', { minutes })}</Text>
+      <Text className={isRotationDue ? 'text-xs font-semibold text-error-600' : 'text-xs text-typography-500'}>{formatMinutesSpan(minutes, t)}</Text>
       {isRotationDue ? (
         <Badge action="error" variant="solid" size="sm" testID={testID ? `${testID}-rotation` : undefined}>
           <BadgeText>{t('incident_command.rotation_due')}</BadgeText>

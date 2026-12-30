@@ -1,4 +1,4 @@
-import { useSecurity, useTerm } from '@resgrid/auth';
+import { useSecurity } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { selectOwnDrafts, selectReturnedRecords, useRecordDeploymentsStore, useRecordsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
@@ -40,7 +40,6 @@ export default function RecordsHomeScreen({ context: contextProp }: RecordsHomeS
   const flagStatus = useRecordsFieldStatus();
   const defaultContext = useRecordsContext();
   const context = contextProp ?? defaultContext;
-  const title = useTerm('module.records', t('records.title'));
   const { isUserDepartmentAdmin: isAdmin } = useSecurity();
 
   const catalog = useRecordsStore((state) => state.catalog);
@@ -159,9 +158,6 @@ export default function RecordsHomeScreen({ context: contextProp }: RecordsHomeS
     <View style={styles.screen} className="bg-background-50" testID="records-home-screen">
       <ScrollView refreshControl={<RefreshControl refreshing={isSyncing} onRefresh={() => void load()} />} contentContainerStyle={{ paddingBottom: fabListPadding }}>
         <ContentFrame maxWidth={twoColumns ? 1280 : undefined}>
-          <Text className="px-4 pt-3 text-xl font-bold text-typography-900" accessibilityRole="header">
-            {title}
-          </Text>
           {catalog && !catalog.Ok ? (
             <Notice tone="warning" testID="records-unavailable">
               <Text size="sm" className="text-typography-800">

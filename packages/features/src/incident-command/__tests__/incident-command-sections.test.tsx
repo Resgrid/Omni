@@ -9,9 +9,11 @@ import { useVoiceChannels } from '@resgrid/voice';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { MessagesSquare } from 'lucide-react-native';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 
 import { activateVariant, hidden } from '../../calls/__tests__/test-utils';
 import { CommandBoardView } from '../components/command-board-view';
+import { CommandHeader } from '../components/command-header';
 import { IncidentChatSection } from '../components/incident-chat-section';
 import { AssistantSheet } from '../components/sheets/assistant-sheet';
 import { VoiceSection } from '../components/voice-section';
@@ -117,7 +119,19 @@ describe('WorkTimeLight', () => {
     await render(<WorkTimeLight assignedOn="2026-11-01T11:00:00Z" node={node('n1', { MaxTimeInRole: 45 })} nowMs={nowMs} testID="light" />);
     expect(screen.getByTestId('light-rotation')).toBeTruthy();
     expect(screen.getByTestId('light-dot-rotation')).toBeTruthy();
-    expect(screen.getByText('incident_command.minutes_short:60')).toBeTruthy();
+    expect(screen.getByText('common.duration_hours_minutes:1,0')).toBeTruthy();
+  });
+});
+
+describe('CommandHeader', () => {
+  // The actions took the row on a phone and squeezed the incident name out of sight.
+  it('keeps a readable width for the incident and lets its name take two lines', async () => {
+    await render(<CommandHeader title="26-214: Structure fire at the grain elevator" command={null} isProvisional={false} isClosed={false} isOnline roomy={false} onRefresh={jest.fn()} />);
+    const title = screen.getByText('26-214: Structure fire at the grain elevator');
+
+    expect(title.props.numberOfLines).toBe(2);
+    // Yoga drops the basis of a row's only child that both grows and shrinks: the row then never wraps on iOS and Android.
+    expect(StyleSheet.flatten(title.parent?.props.style)).toMatchObject({ flexBasis: 280, flexShrink: 0, maxWidth: '100%' });
   });
 });
 

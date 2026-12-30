@@ -112,7 +112,7 @@ export const CountLineRow: React.FC<CountLineRowProps> = React.memo(({ line, val
             <Plus size={20} color={colors.primaryStrong} />
           </Pressable>
           <Pressable onPress={() => set(line.ExpectedQuantity)} disabled={!editable} accessibilityRole="button" testID={`inventory-matches-${line.Id}`} className="justify-center px-2" style={{ minHeight: targetSize }}>
-            <Text className={`font-semibold ${editable ? 'text-primary-600' : 'text-typography-400'}`}>{t('inventory.matches')}</Text>
+            <Text className={`font-semibold ${editable ? 'text-primary-600' : 'text-typography-500'}`}>{t('inventory.matches')}</Text>
           </Pressable>
         </HStack>
       )}

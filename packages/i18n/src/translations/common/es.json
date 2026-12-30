@@ -205,7 +205,14 @@
     "display": "Tiempo que una llamada permanece",
     "display_hint": "Una llamada sale de la pantalla pasado este tiempo, o en cuanto se cierra.",
     "show_directions": "Mostrar la ruta y las indicaciones de conducción",
-    "seconds_value": "{{seconds}} s"
+    "seconds_value": "{{seconds}} s",
+    "auto_scroll": "Desplazar los textos largos automáticamente",
+    "auto_scroll_note": "Las notas, la naturaleza y las indicaciones que no caben en la pantalla suben lentamente y vuelven a empezar.",
+    "auto_scroll_speed": "Velocidad de desplazamiento",
+    "auto_scroll_slow": "Lenta",
+    "auto_scroll_normal": "Normal",
+    "auto_scroll_fast": "Rápida",
+    "auto_scroll_speed_hint": "El desplazamiento se acelera cuando el texto no cabría en el tiempo que se muestra una llamada. Para textos muy largos, dé más tiempo a cada llamada."
   },
   "call_detail": {
     "activity_link": {
@@ -1094,6 +1101,9 @@
     "delete": "Eliminar",
     "dismiss": "Cerrar",
     "done": "Listo",
+    "duration_days_hours": "{{days}} d {{hours}} h",
+    "duration_hours_minutes": "{{hours}} h {{minutes}} min",
+    "duration_minutes": "{{minutes}} min",
     "edit": "Editar",
     "error": "Error",
     "errorOccurred": "Ha ocurrido un error",
@@ -3961,7 +3971,7 @@
     "available_units": "Disponibles ahora",
     "banner": "Llamadas en espera de recursos: {{count}}",
     "banner_open": "Ver",
-    "call_age": "Registrada hace {{minutes}} min",
+    "call_age": "Registrada hace {{time}}",
     "call_section_title": "En espera de recursos",
     "call_tab": "En espera",
     "dismiss": "Descartar",
@@ -3988,7 +3998,7 @@
     "subtitle": "Llamadas despachadas sin un recurso requerido. Permanecen aquí hasta que se envíe o se descarte.",
     "title": "En espera de recursos",
     "unit_available_title": "{{unit}} está disponible",
-    "waiting_minutes": "Esperando {{minutes}} min"
+    "waiting_minutes": "Esperando {{time}}"
   },
   "calendar": {
     "allDay": "Todo el día",
@@ -5819,7 +5829,7 @@
       "recent": "Recientes",
       "recent_empty": "No hay tareas recientes en este dispositivo.",
       "take": "Tomar",
-      "waited": "Esperando {{minutes}} min",
+      "waited": "Esperando {{time}}",
       "waiting": "En espera",
       "waiting_empty": "No hay nada esperando en la cola."
     },
@@ -5853,7 +5863,7 @@
       "offline": "Desconectado",
       "on_break": "En descanso",
       "on_break_left": "En descanso · quedan {{time}}",
-      "on_break_overdue": "Descanso excedido en {{minutes}} min"
+      "on_break_overdue": "Descanso excedido en {{time}}"
     },
     "status_bar": {
       "counts": "Ofrecidas {{offered}} · Tomadas {{held}} · En espera {{waiting}}",
@@ -6179,6 +6189,7 @@
       "hours_hint": "Déjelo vacío para mantener {{hours}} h.",
       "no_note": "El revisor no dejó ninguna nota.",
       "not_found": "Envío no encontrado",
+      "not_needed": "El revisor no está esperando una respuesta",
       "note": "Su respuesta",
       "note_or_file": "Escriba una respuesta o adjunte un archivo.",
       "reviewer_asked": "El revisor pidió más información:",

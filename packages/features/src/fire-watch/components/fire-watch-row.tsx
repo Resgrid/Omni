@@ -1,5 +1,6 @@
 import { useAppLifecycle } from '@resgrid/core/lifecycle/app-lifecycle';
 import { useNow } from '@resgrid/core/lifecycle/use-now';
+import { spanPastOneDay } from '@resgrid/core/utils/duration';
 import { useTranslation } from '@resgrid/i18n';
 import type { FireWatchSummary } from '@resgrid/models';
 import { Badge, BadgeText, HStack, Pressable, Text, useFormFactor, VStack } from '@resgrid/ui';
@@ -54,7 +55,7 @@ export const FireWatchRow: React.FC<FireWatchRowProps> = ({ summary, onOpen, tes
           {clock.kind === 'due_in'
             ? t('fire_watch.next_round_in', { time: formatCountdown(clock.ms) })
             : clock.kind === 'overdue'
-              ? t('fire_watch.round_overdue_by', { time: formatCountdown(clock.ms) })
+              ? t('fire_watch.round_overdue_by', { time: spanPastOneDay(clock.ms, t) ?? formatCountdown(clock.ms) })
               : t('fire_watch.no_round_due')}
         </Text>
         <Text className="text-xs text-typography-500" numberOfLines={1}>

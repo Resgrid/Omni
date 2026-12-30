@@ -158,10 +158,10 @@ function TimeOffContent() {
         <VStack space="xs" className="mb-2" testID="time-off-off-range">
           <HStack space="sm">
             <View style={styles.rangeField}>
-              <DateTimeField mode="date" label={t('time_off.form.from')} value={from} onChange={setFrom} clearable={false} testID="time-off-off-from" />
+              <DateTimeField mode="date" label={t('time_off.form.from')} value={from} onChange={setFrom} clearable={false} timeZone={timeZone} testID="time-off-off-from" />
             </View>
             <View style={styles.rangeField}>
-              <DateTimeField mode="date" label={t('time_off.form.to')} value={to} onChange={setTo} clearable={false} testID="time-off-off-to" />
+              <DateTimeField mode="date" label={t('time_off.form.to')} value={to} onChange={setTo} clearable={false} timeZone={timeZone} testID="time-off-off-to" />
             </View>
           </HStack>
           {rangeProblem ? (

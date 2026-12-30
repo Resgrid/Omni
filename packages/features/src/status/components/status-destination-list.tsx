@@ -124,7 +124,7 @@ const DestinationRow: React.FC<{
             </Text>
           ) : null}
           {aiSuggested ? (
-            <Text className="mt-0.5 self-start rounded-full bg-info-50 px-2 py-0.5 text-xs font-semibold text-info-700" testID={`${testID}-ai-suggested`}>
+            <Text className="mt-0.5 self-start rounded-full bg-info-50 px-2 py-0.5 text-xs font-semibold text-info-800" testID={`${testID}-ai-suggested`}>
               {t('pois.ai_advice.suggests')}
             </Text>
           ) : null}

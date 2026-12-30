@@ -2,7 +2,9 @@ import { render, screen } from '@testing-library/react-native';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 
-import { CountBadge, formatBadgeCount } from '../count-badge';
+import { CountBadge, countBadgeColors, formatBadgeCount } from '../count-badge';
+import { contrastRatio } from '../theme/readable-color';
+import { getThemeColors } from '../theme/use-theme-colors';
 
 describe('CountBadge', () => {
   it('shows the count, 99+ past 99, and nothing at zero or below', async () => {
@@ -18,6 +20,13 @@ describe('CountBadge', () => {
 
     await render(<CountBadge count={250} testID="badge" />);
     expect(screen.getByTestId('badge')).toHaveTextContent('99+');
+  });
+
+  // White on the lighter red read at 4.3:1 in light mode, and 3.8:1 in dark.
+  it.each(['light', 'dark'] as const)('draws a number that reads on its red (%s)', (scheme) => {
+    const { background, text } = countBadgeColors(getThemeColors(scheme));
+
+    expect(contrastRatio(text, background)).toBeGreaterThanOrEqual(4.5);
   });
 
   // The pill grows with large system text instead of clipping the digits.

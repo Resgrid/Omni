@@ -138,7 +138,7 @@ export const RoutePlanField: React.FC<RoutePlanFieldProps> = ({ plans, selectedI
           <View style={styles.icon}>
             <Route size={16} color={colors.icon} />
           </View>
-          <Text className={name ? 'flex-1 text-typography-900' : 'flex-1 text-typography-400'} numberOfLines={1}>
+          <Text className={name ? 'flex-1 text-typography-900' : 'flex-1 text-typography-500'} numberOfLines={1}>
             {name || t('calls.route_select')}
           </Text>
           <View>

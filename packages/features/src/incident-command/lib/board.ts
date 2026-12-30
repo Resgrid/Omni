@@ -1,4 +1,5 @@
 import { parseUtcMs } from '@resgrid/core/utils/dates';
+import { spanPastOneDay } from '@resgrid/core/utils/duration';
 import {
   type CommandStructureNode,
   type IncidentCommandBoard,
@@ -10,6 +11,8 @@ import {
   type ResourceAssignment,
   ResourceAssignmentKind,
 } from '@resgrid/models';
+
+import type { Translate } from './labels';
 
 /**
  * Pure command-board rules (IC `app/(app)/command.tsx`, `structure-section`, `landscape-structure-board`,
@@ -44,6 +47,7 @@ export function orderLanes(nodes: readonly CommandStructureNode[] | null | undef
   const roots = live.filter((node) => !node.ParentNodeId || !ids.has(node.ParentNodeId)).sort(bySort);
   const rows: OrderedLane[] = [];
   const seen = new Set<string>();
+
   const walk = (list: CommandStructureNode[], depth: number) => {
     list.forEach((node, index) => {
       if (seen.has(node.CommandStructureNodeId)) return;
@@ -52,7 +56,9 @@ export function orderLanes(nodes: readonly CommandStructureNode[] | null | undef
       walk(childrenOf(node.CommandStructureNodeId), depth + 1);
     });
   };
+
   walk(roots, 0);
+
   return rows;
 }
 
@@ -75,6 +81,7 @@ export interface LaneStaffing {
 
 export function laneStaffing(node: CommandStructureNode, assignments: readonly ResourceAssignment[]): LaneStaffing {
   const units = laneUnitCount(assignments);
+
   return { units, isUnderstaffed: !!node.MinUnits && units < node.MinUnits, isFull: !!node.MaxUnits && units >= node.MaxUnits };
 }
 
@@ -83,9 +90,11 @@ export const nextSortOrder = (nodes: readonly CommandStructureNode[] | null | un
 /** One PAR row per member: older servers emit a row per dispatch (IC `dedupeByUserId`). */
 export function dedupeByUserId<T extends { UserId: string }>(rows: readonly T[]): T[] {
   const seen = new Set<string>();
+
   return rows.filter((row) => {
     if (seen.has(row.UserId)) return false;
     seen.add(row.UserId);
+
     return true;
   });
 }
@@ -99,6 +108,7 @@ export interface AccountabilityCounts {
 
 export function accountabilityCounts(rows: readonly PersonnelCallCheckInStatus[] | null | undefined): AccountabilityCounts {
   const unique = dedupeByUserId(rows ?? []);
+
   return {
     green: unique.filter((row) => row.Status === ParStatus.Green).length,
     warning: unique.filter((row) => row.Status === ParStatus.Warning).length,
@@ -110,6 +120,7 @@ export function accountabilityCounts(rows: readonly PersonnelCallCheckInStatus[]
 /** Most urgent first: critical, warning, then green, then by name. */
 export function sortAccountability(rows: readonly PersonnelCallCheckInStatus[]): PersonnelCallCheckInStatus[] {
   const rank = (status: string) => (status === ParStatus.Critical ? 0 : status === ParStatus.Warning ? 1 : status === ParStatus.Green ? 3 : 2);
+
   return dedupeByUserId(rows).sort((a, b) => rank(a.Status) - rank(b.Status) || (a.FullName ?? '').localeCompare(b.FullName ?? ''));
 }
 
@@ -121,6 +132,7 @@ export type WorkTimeLevel = 'green' | 'amber' | 'red' | 'rotation';
 
 export const workTimeMinutes = (assignedOn: string | null | undefined, nowMs: number): number | null => {
   const assignedMs = parseUtcMs(assignedOn);
+
   return assignedMs === null ? null : Math.max(0, Math.floor((nowMs - assignedMs) / 60_000));
 };
 
@@ -129,9 +141,13 @@ export function workTimeLevel(minutes: number, node?: Pick<CommandStructureNode,
   const amber = node?.WorkTimeAmberMinutes ?? DEFAULT_WORK_TIME_AMBER_MINUTES;
   const red = node?.WorkTimeRedMinutes ?? DEFAULT_WORK_TIME_RED_MINUTES;
   const rotation = node?.MaxTimeInRole ?? 0;
+
   if (rotation > 0 && minutes >= rotation) return 'rotation';
+
   if (red > 0 && minutes >= red) return 'red';
+
   if (amber > 0 && minutes >= amber) return 'amber';
+
   return 'green';
 }
 
@@ -148,9 +164,13 @@ export type AssignDecision =
 
 export function decideAssignment(assignments: readonly ResourceAssignment[], kind: number, resourceId: string, targetNodeId: string): AssignDecision {
   const existing = assignments.find((assignment) => !assignment.ReleasedOn && assignment.ResourceKind === kind && assignment.ResourceId === resourceId);
+
   if (!existing) return { action: 'assign' };
+
   if ((existing.CommandStructureNodeId || '') === targetNodeId) return { action: 'none' };
+
   if (!existing.CommandStructureNodeId) return { action: 'move', assignmentId: existing.ResourceAssignmentId };
+
   return { action: 'confirm-move', assignmentId: existing.ResourceAssignmentId, fromNodeId: existing.CommandStructureNodeId };
 }
 
@@ -158,6 +178,7 @@ export function decideAssignment(assignments: readonly ResourceAssignment[], kin
 export function timerDueInSeconds(timer: Pick<IncidentTimer, 'Status' | 'NextDueOn'>, nowMs: number): number | null {
   if (timer.Status !== IncidentTimerStatus.Running && timer.Status !== IncidentTimerStatus.Due) return null;
   const dueMs = parseUtcMs(timer.NextDueOn);
+
   return dueMs === null ? null : Math.round((dueMs - nowMs) / 1000);
 }
 
@@ -169,16 +190,29 @@ export function formatCountdown(seconds: number): string {
   const minutes = Math.floor((total % 3600) / 60);
   const secs = total % 60;
   const pad = (value: number) => (value < 10 ? `0${value}` : String(value));
+
   return hours > 0 ? `${sign}${hours}:${pad(minutes)}:${pad(secs)}` : `${sign}${minutes}:${pad(secs)}`;
 }
 
-/** Elapsed scene time since the command was established (`h:mm`), or null. */
-export function sceneElapsed(establishedOn: string | null | undefined, nowMs: number): string | null {
+/** A command timer's countdown; one left running for days says how many ("-15 d 23 h"). */
+export function timerCountdown(seconds: number, t: Translate): string {
+  const span = spanPastOneDay(seconds * 1000, t);
+
+  return span ? `${seconds < 0 ? '-' : ''}${span}` : formatCountdown(seconds);
+}
+
+/** Elapsed scene time since the command was established (`h:mm`, past a day "3 d 4 h"), or null. */
+export function sceneElapsed(establishedOn: string | null | undefined, nowMs: number, t: Translate): string | null {
   const startMs = parseUtcMs(establishedOn);
+
   if (startMs === null) return null;
+  const span = spanPastOneDay(Math.max(0, nowMs - startMs), t);
+
+  if (span) return span;
   const minutes = Math.max(0, Math.floor((nowMs - startMs) / 60_000));
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
+
   return `${hours}:${rest < 10 ? `0${rest}` : rest}`;
 }
 
@@ -186,8 +220,12 @@ export function sceneElapsed(establishedOn: string | null | undefined, nowMs: nu
 export function parseCoordinates(latitude: string | number | null | undefined, longitude: string | number | null | undefined): { latitude: number; longitude: number } | null {
   const lat = typeof latitude === 'number' ? latitude : parseFloat(latitude ?? '');
   const lon = typeof longitude === 'number' ? longitude : parseFloat(longitude ?? '');
+
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+
   if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+
   if (lat === 0 && lon === 0) return null;
+
   return { latitude: lat, longitude: lon };
 }

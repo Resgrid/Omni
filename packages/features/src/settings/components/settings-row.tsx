@@ -49,11 +49,7 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({ label, value, descript
             </Text>
           </Box>
         ) : null}
-        {value ? (
-          <Text className="text-right text-typography-600" numberOfLines={1}>
-            {value}
-          </Text>
-        ) : null}
+        {value ? <Text className="shrink text-right text-typography-600">{value}</Text> : null}
         {onPress ? (
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <ChevronRight size={16} color={colors.textSubtle} />

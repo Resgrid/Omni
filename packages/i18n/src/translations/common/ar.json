@@ -205,7 +205,14 @@
     "display": "مدة بقاء المكالمة",
     "display_hint": "تختفي المكالمة من الشاشة بعد هذه المدة، أو فور إغلاقها.",
     "show_directions": "عرض المسار واتجاهات القيادة",
-    "seconds_value": "{{seconds}} ث"
+    "seconds_value": "{{seconds}} ث",
+    "auto_scroll": "تمرير النصوص الطويلة تلقائيًا",
+    "auto_scroll_note": "تتحرك الملاحظات وطبيعة المكالمة والاتجاهات التي لا تتسع لها الشاشة ببطء إلى الأعلى، ثم تبدأ من جديد.",
+    "auto_scroll_speed": "سرعة التمرير",
+    "auto_scroll_slow": "بطيئة",
+    "auto_scroll_normal": "عادية",
+    "auto_scroll_fast": "سريعة",
+    "auto_scroll_speed_hint": "يتسارع التمرير عندما لا يكفي وقت عرض المكالمة لإظهار النص كاملًا. للنصوص الطويلة جدًا، امنح كل مكالمة وقتًا أطول."
   },
   "call_detail": {
     "activity_link": {
@@ -1094,6 +1101,9 @@
     "delete": "حذف",
     "dismiss": "إغلاق",
     "done": "تم",
+    "duration_days_hours": "{{days}} ي {{hours}} س",
+    "duration_hours_minutes": "{{hours}} س {{minutes}} د",
+    "duration_minutes": "{{minutes}} دقيقة",
     "edit": "تعديل",
     "error": "خطأ",
     "errorOccurred": "حدث خطأ",
@@ -3961,7 +3971,7 @@
     "available_units": "متاحة الآن",
     "banner": "بلاغات بانتظار الموارد: {{count}}",
     "banner_open": "عرض",
-    "call_age": "سُجل قبل {{minutes}} دقيقة",
+    "call_age": "سُجل قبل {{time}}",
     "call_section_title": "بانتظار الموارد",
     "call_tab": "بانتظار الموارد",
     "dismiss": "استبعاد",
@@ -3988,7 +3998,7 @@
     "subtitle": "بلاغات أُرسلت دون مورد مطلوب. تبقى هنا حتى يُرسل أو يُستبعد.",
     "title": "بانتظار الموارد",
     "unit_available_title": "{{unit}} متاحة",
-    "waiting_minutes": "بانتظار منذ {{minutes}} دقيقة"
+    "waiting_minutes": "بانتظار منذ {{time}}"
   },
   "calendar": {
     "allDay": "طوال اليوم",
@@ -5819,7 +5829,7 @@
       "recent": "الأخيرة",
       "recent_empty": "لا توجد مهام حديثة على هذا الجهاز.",
       "take": "أخذ",
-      "waited": "بانتظار منذ {{minutes}} دقيقة",
+      "waited": "بانتظار منذ {{time}}",
       "waiting": "في الانتظار",
       "waiting_empty": "لا شيء في قائمة الانتظار."
     },
@@ -5853,7 +5863,7 @@
       "offline": "مسجّل الخروج",
       "on_break": "في استراحة",
       "on_break_left": "في استراحة · المتبقي: {{time}}",
-      "on_break_overdue": "تجاوز الاستراحة بمقدار {{minutes}} دقيقة"
+      "on_break_overdue": "تجاوز الاستراحة بمقدار {{time}}"
     },
     "status_bar": {
       "counts": "معروضة: {{offered}} · بحوزتك: {{held}} · في الانتظار: {{waiting}}",
@@ -6179,6 +6189,7 @@
       "hours_hint": "اتركه فارغًا للإبقاء على {{hours}} س.",
       "no_note": "لم يترك المراجع أي ملاحظة.",
       "not_found": "لم يتم العثور على الطلب",
+      "not_needed": "لا ينتظر المراجع إجابة",
       "note": "ردك",
       "note_or_file": "اكتب ردًا أو أرفق ملفًا.",
       "reviewer_asked": "طلب المراجع مزيدًا من المعلومات:",

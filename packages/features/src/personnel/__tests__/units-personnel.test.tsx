@@ -3,9 +3,10 @@ import '../../status/__tests__/test-setup';
 import { securityStore } from '@resgrid/auth';
 import { parseVariantManifest, resetActiveVariantForTests, setActiveVariant } from '@resgrid/config';
 import { usePersonnelStatusStore, usePersonnelStore, useUnitsStore, useUnitStatusStore } from '@resgrid/data';
+import { setDepartmentConfig } from '@resgrid/features/department-config';
 import { ActionBaseTypes, StaffingBaseTypes } from '@resgrid/features/status';
 import { UnitDetailScreen, UnitsListScreen, useUnitsViewStore } from '@resgrid/features/units';
-import { type DepartmentRightsResultData, type PersonnelInfoResultData, type UnitInfoResultData } from '@resgrid/models';
+import { type DepartmentRightsResultData, GetConfigResultData, type PersonnelInfoResultData, type UnitInfoResultData } from '@resgrid/models';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import React from 'react';
@@ -128,7 +129,38 @@ describe('UnitsListScreen', () => {
   });
 });
 
+describe('status times', () => {
+  // The same instant for a unit and a person reads as the same time: the department's, whatever zone the device is in.
+  beforeEach(() => setDepartmentConfig(Object.assign(new GetConfigResultData(), { TimeZoneId: 'India Standard Time' })));
+  afterEach(() => setDepartmentConfig(null));
+
+  it('shows a unit and a person in the department zone', async () => {
+    useUnitsStore.setState({ unitInfos: [unit('u1', 'Engine 1', { CurrentStatusTimestampUtc: '2026-12-29T21:27:37Z' })] });
+    await render(<UnitDetailScreen unitId="u1" />);
+    expect(screen.getByText(/Dec 30, 2026.*2:57\sAM/)).toBeTruthy();
+
+    usePersonnelStore.setState({ personnel: [person('p1', 'Alex', { StatusTimestamp: '2026-12-30T02:57:37', StatusTimestampUtc: '2026-12-29T21:27:37Z' })] });
+    await render(<PersonnelDetailScreen userId="p1" />);
+    expect(screen.getByText(/Dec 30, 2026.*2:57\sAM/)).toBeTruthy();
+  });
+
+  it('shows the department wall clock an older server sends without a UTC time', async () => {
+    usePersonnelStore.setState({ personnel: [person('p1', 'Alex', { StatusTimestamp: '2026-12-30T02:57:37' })] });
+    await render(<PersonnelDetailScreen userId="p1" />);
+    expect(screen.getByText(/Dec 30, 2026.*2:57\sAM/)).toBeTruthy();
+  });
+});
+
 describe('UnitDetailScreen', () => {
+  it('says "No Destination" only when the unit has none, not when an older server sent an id without its name', async () => {
+    useUnitsStore.setState({ unitInfos: [unit('none', 'Engine 9'), unit('unnamed', 'Engine 8', { CurrentDestinationId: '38' })] });
+    await render(<UnitDetailScreen unitId="none" />);
+    expect(screen.getByText('status.no_destination')).toBeTruthy();
+
+    await render(<UnitDetailScreen unitId="unnamed" />);
+    expect(screen.queryByText('status.no_destination')).toBeNull();
+  });
+
   it('shows status, destination and the on-behalf status button', async () => {
     await render(<UnitDetailScreen unitId="u2" />);
     expect(screen.getByTestId('unit-detail-status-availability')).toHaveTextContent('status.availability.committed');

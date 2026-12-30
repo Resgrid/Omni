@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
 // eslint-disable-next-line no-restricted-imports -- this is the one sanctioned wrapper around React Native's Modal.
-import { Modal, type ModalProps, Platform, StyleSheet, View, type ViewProps } from 'react-native';
+import { Keyboard, Modal, type ModalProps, Platform, StyleSheet, View, type ViewProps } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomInsetConsumedContext } from '../safe-area-view';
 import { ModalToastHost } from '../toast/toast-container';
+import { useIsScreenInFront } from './screen-in-front';
 import { TopWindow, useIsInTopWindow } from './top-window';
 import { MODAL_ANIMATED_DISMISS_MS, MODAL_INSTANT_DISMISS_MS, ModalWindowContext, useModalWindowTurn } from './window-turn';
 
@@ -27,9 +28,15 @@ export interface NativeModalProps extends ModalProps {
  * or confirmation shown while the modal is open — sit underneath it where nobody sees them.
  * All orientations are allowed unless the caller narrows them.
  *
+ * Opening it puts the soft keyboard away: iOS leaves a field of the screen underneath focused, and its keyboard would cover
+ * the modal's own buttons.
+ *
  * On iOS it opens once a modal closing before it is gone (`useModalWindowTurn`), so closing a menu or sheet and opening a
  * dialog in the same press is safe. A dialog over a sheet that stays open must be rendered inside that sheet: beside it,
  * it waits for the sheet to close. A pop-up that belongs to no screen passes `aboveEverything` instead.
+ *
+ * It shows only while the screen it belongs to is in front: when a link or a tapped notification opens another page, the page
+ * is not behind the sheet, and the sheet is there again on the way back.
  *
  * The modal gets its own SafeAreaProvider, so safe-area insets inside it describe the modal's window
  * rather than the app's: none at the top of an iOS page sheet, the status bar and cutout on Android
@@ -39,8 +46,14 @@ export interface NativeModalProps extends ModalProps {
 export const NativeModal: React.FC<NativeModalProps> = ({ children, supportedOrientations = ALL_ORIENTATIONS, visible, animationType, onShow, onDismiss, aboveEverything, ...props }) => {
   const isAnimated = animationType === 'fade' || animationType === 'slide';
   const isInTopWindow = useIsInTopWindow(aboveEverything);
-  const isVisible = visible !== false;
+  const isScreenInFront = useIsScreenInFront();
+  const isVisible = visible !== false && (isScreenInFront || isInTopWindow);
   const { windowId, isShown, onShown, onDismissed } = useModalWindowTurn(isVisible && !isInTopWindow, { dismissMs: isAnimated ? MODAL_ANIMATED_DISMISS_MS : MODAL_INSTANT_DISMISS_MS, reportsShown: true });
+
+  // In a layout effect, before a field inside the modal can take the focus. The web needs nothing: focus moves with the modal.
+  useLayoutEffect(() => {
+    if (isVisible && Platform.OS !== 'web') Keyboard.dismiss();
+  }, [isVisible]);
 
   const handleShow: ModalProps['onShow'] = (event) => {
     onShown();

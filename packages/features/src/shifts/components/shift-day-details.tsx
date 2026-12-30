@@ -235,9 +235,7 @@ export const ShiftDayDetails: React.FC<ShiftDayDetailsProps> = ({ shiftDayId, fa
         </Text>
       </HStack>
     ) : (
-      <Text size="sm" className="py-8 text-center text-typography-500" testID="shift-day-missing">
-        {t('shifts.errors.not_found')}
-      </Text>
+      <ZeroState isError heading={t('shifts.errors.not_found')} onRetry={() => useShiftsStore.getState().fetchShiftDay(shiftDayId, { workshift: isWorkshift })} testID="shift-day-missing" />
     );
   }
 

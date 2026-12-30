@@ -14,7 +14,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { DeploymentFillItem, ReconciliationListItem } from '../components/deployment-items';
 import { withRecordsGate } from '../components/records-gate';
-import { ContentFrame, DetailRow, EmptyRow, Notice, RecordsSection } from '../components/records-layout';
+import { ContentFrame, DetailRow, EmptyRow, RecordsSection } from '../components/records-layout';
 import { useDepartmentReconciliation } from '../hooks/use-department-reconciliation';
 import { deploymentStatusAction, formatWhen, isConnectorOwned, reconciliationFor, reconciliationKey, statusKey } from '../lib/deployment-format';
 import { recordDetail, recordRoutes } from '../routes';
@@ -48,10 +48,9 @@ function RecordDeploymentDetailScreen({ orderId: idProp, showHeader = true }: Re
   const connectorOwned = isConnectorOwned(deployment);
   const reconciliation = useDepartmentReconciliation(isAdmin && connectorOwned);
 
-  const refresh = useCallback(() => {
+  const refresh = useCallback(async () => {
     if (!id) return;
-    void fetchDeployment(id);
-    void reconciliation.reload();
+    await Promise.all([fetchDeployment(id), reconciliation.reload()]);
   }, [id, fetchDeployment, reconciliation]);
 
   useEffect(() => {
@@ -65,15 +64,9 @@ function RecordDeploymentDetailScreen({ orderId: idProp, showHeader = true }: Re
   return (
     <View style={styles.screen} className="bg-background-0" testID="record-deployment-screen">
       {showHeader ? <ScreenHeader title={deployment?.OrderNumber ?? t('records.deployments')} onBack={() => goBackOr(recordRoutes.recordDeployments())} /> : null}
-      <ScrollView refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refresh} />} contentContainerStyle={styles.content}>
+      <ScrollView refreshControl={<RefreshControl refreshing={isLoading} onRefresh={() => void refresh()} />} contentContainerStyle={styles.content}>
         <ContentFrame>
-          {error && !deployment ? (
-            <Notice tone="error" testID="deployment-error">
-              <Text size="sm" className="text-typography-800">
-                {error.code === 'forbidden' ? t('records.forbidden') : t(error.messageKey)}
-              </Text>
-            </Notice>
-          ) : null}
+          {error && !deployment ? <ZeroState icon={Globe} isError heading={error.code === 'forbidden' ? t('records.forbidden') : t(error.messageKey)} onRetry={refresh} testID="deployment-error" /> : null}
 
           {deployment ? (
             <View>

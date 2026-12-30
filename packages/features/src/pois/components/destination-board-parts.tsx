@@ -141,7 +141,7 @@ export const DestinationRuleCard: React.FC<{ rule: DestinationRuleResultData }> 
       </Text>
       <HStack space="sm" className="mt-2 items-start">
         <Text className="w-24 text-xs font-semibold text-typography-700">{t('pois.destinations.rules.destination')}</Text>
-        <Chips names={types} tone="bg-info-50 text-info-700" empty={t('pois.destinations.rules.any_destination')} testID={`destination-rule-${rule.DestinationRuleId}-types`} />
+        <Chips names={types} tone="bg-info-50 text-info-800" empty={t('pois.destinations.rules.any_destination')} testID={`destination-rule-${rule.DestinationRuleId}-types`} />
       </HStack>
       <HStack space="sm" className="mt-1 items-start">
         <Text className="w-24 text-xs font-semibold text-typography-700">{t('pois.destinations.rules.requires')}</Text>

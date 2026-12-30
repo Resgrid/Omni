@@ -192,6 +192,17 @@ describe('CallAlertsHost', () => {
     expect(screen.getByTestId('call-alert-note')).toHaveTextContent('data_protection.protected_value');
   });
 
+  it('shows the whole nature and note while long text scrolls by itself, and their first lines when it does not', async () => {
+    await showIncoming([call('1', { Note: 'Caller on scene' })]);
+
+    expect(screen.getByTestId('call-alert-scroll')).toBeTruthy();
+    expect(screen.getByTestId('call-alert-nature').props.numberOfLines).toBeUndefined();
+    expect(screen.getByTestId('call-alert-note').props.numberOfLines).toBeUndefined();
+    await act(async () => useCallAlertSettingsStore.getState().updateCallAlertSettings({ autoScroll: false }));
+    expect(screen.getByTestId('call-alert-nature').props.numberOfLines).toBe(6);
+    expect(screen.getByTestId('call-alert-note').props.numberOfLines).toBe(4);
+  });
+
   it('counts the time since a scheduled call went out, not since it was logged', async () => {
     await showIncoming([call('1', { LoggedOnUtc: wire(NOW - 5 * 60 * 60_000), DispatchedOnUtc: wire(NOW - 5 * 60 * 60_000), ScheduledOnUtc: wire(NOW - 5_000) })]);
 
@@ -393,6 +404,17 @@ describe('Settings → Call alerts', () => {
 
     await act(async () => useCallAlertSettingsStore.getState().updateCallAlertSettings({ rotationSeconds: 1, displayMinutes: 500 }));
     expect(useCallAlertSettingsStore.getState()).toMatchObject({ rotationSeconds: 5, displayMinutes: 60 });
+  });
+
+  it('turns automatic scrolling off and sets its speed', async () => {
+    useCallAlertSettingsStore.getState().updateCallAlertSettings({ enabled: true });
+    await render(<CallAlertSettingsSection />);
+
+    await fireEvent.press(screen.getByTestId('call-alert-settings-auto-scroll-speed-fast'));
+    expect(useCallAlertSettingsStore.getState().autoScrollSpeed).toBe('fast');
+    await fireEvent(screen.getByTestId('call-alert-settings-auto-scroll'), 'valueChange', false);
+    expect(useCallAlertSettingsStore.getState().autoScroll).toBe(false);
+    expect(screen.queryByTestId('call-alert-settings-auto-scroll-speed')).toBeNull();
   });
 
   it('picks the board station from the station groups and offers the station filter', async () => {

@@ -530,6 +530,15 @@ describe('RespondSubmissionScreen', () => {
     await waitFor(() => expect(respondToSubmission).toHaveBeenCalledWith({ Id: 7, Note: 'Attached the card', Hours: 1.5, Files: [] }));
   });
 
+  it('offers no answer form for a submission the reviewer is not asking about', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ id: '7' });
+    // SAFETY: a test double: only the store actions the screen calls.
+    useTrainingStore.setState({ transcript: [record(7, { ReviewState: 'Approved' })], fetchTranscript: jest.fn(async () => undefined) } as never);
+    await render(<RespondSubmissionScreen />);
+    expect(screen.getByText('training.respond.not_needed', hidden)).toBeTruthy();
+    expect(screen.queryByTestId('respond-submission-send', hidden)).toBeNull();
+  });
+
   it('reads the transcript on opening, and says the request is gone only once that read found nothing', async () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({ id: '7' });
     let release: () => void = () => undefined;

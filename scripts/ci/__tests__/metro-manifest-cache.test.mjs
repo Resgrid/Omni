@@ -1,11 +1,11 @@
-// node --test scripts/ci/__tests__ — scripts/ci/metro-manifest-cache.mjs (the dev client's manifest, answered from a copy).
+// node --test scripts/ci/__tests__ — scripts/ci/metro-manifest-cache.mjs (the dev client's manifest and bundle, answered from a copy).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import { after, before, describe, it } from 'node:test';
 
-import { createManifestCacheProxy, manifestCacheKey } from '../metro-manifest-cache.mjs';
+import { bundleCacheKey, createManifestCacheProxy, manifestCacheKey } from '../metro-manifest-cache.mjs';
 
 const listen = (server) =>
   new Promise((resolve) => {
@@ -41,6 +41,26 @@ describe('manifestCacheKey', () => {
     assert.equal(manifestCacheKey({ method: 'POST', url: '/', headers: manifestHeaders }), null);
     assert.equal(manifestCacheKey({ method: 'GET', url: '/apps/omni/index.ts.bundle?platform=ios', headers: manifestHeaders }), null);
     assert.equal(manifestCacheKey({ method: 'GET', url: '/status', headers: manifestHeaders }), null);
+  });
+});
+
+// The query the manifest gives and the one the iOS app sent for it (from a CI simulator log): only the encoding differs.
+const manifestBundleUrl = '/apps/omni/index.ts.bundle?platform=ios&dev=true&transform.routerRoot=.%2Fvariants%2Fic%2Fapp';
+const appBundleUrl = '/apps/omni/index.ts.bundle?platform=ios&dev=true&transform.routerRoot=./variants/ic/app';
+
+describe('bundleCacheKey', () => {
+  it('matches the app’s bundle URL to the manifest’s and tells other bundles apart', () => {
+    const key = bundleCacheKey({ method: 'GET', url: manifestBundleUrl });
+    assert.ok(key);
+    assert.equal(key, bundleCacheKey({ method: 'GET', url: appBundleUrl }));
+    assert.notEqual(key, bundleCacheKey({ method: 'GET', url: appBundleUrl.replace('/ic/', '/unit/') }));
+    assert.notEqual(key, bundleCacheKey({ method: 'GET', url: appBundleUrl.replace('platform=ios', 'platform=android') }));
+  });
+
+  it('passes over everything that is not a bundle download', () => {
+    assert.equal(bundleCacheKey({ method: 'HEAD', url: appBundleUrl }), null);
+    assert.equal(bundleCacheKey({ method: 'GET', url: '/apps/omni/index.ts.map?platform=ios' }), null);
+    assert.equal(bundleCacheKey({ method: 'GET', url: '/status' }), null);
   });
 });
 
@@ -151,11 +171,32 @@ describe('createManifestCacheProxy', () => {
     assert.equal(seen.length, 2);
   });
 
+  it('answers the app’s bundle request from the bundle requested whole before', async () => {
+    seen.length = 0;
+    const warmed = await request(proxyPort, { path: manifestBundleUrl });
+    const app = await request(proxyPort, { path: appBundleUrl, headers: { accept: 'multipart/mixed' } });
+    assert.equal(warmed.body, 'chunk-1;chunk-2;');
+    assert.equal(app.status, 200);
+    assert.equal(app.body, warmed.body);
+    assert.equal(app.headers['content-type'], 'application/javascript');
+    assert.equal(app.headers['content-length'], String(app.body.length));
+    assert.equal(seen.length, 1);
+  });
+
+  it('streams a bundle it has no copy of to the app, and does not keep that stream', async () => {
+    seen.length = 0;
+    const headers = { accept: 'multipart/mixed' };
+    const path = '/apps/omni/lazy.bundle?platform=ios';
+    assert.equal((await request(proxyPort, { path, headers })).body, 'chunk-1;chunk-2;');
+    await request(proxyPort, { path, headers });
+    assert.equal(seen.length, 2);
+  });
+
   it('streams every other request through with its Host header', async () => {
     seen.length = 0;
-    const bundle = await request(proxyPort, { path: '/apps/omni/index.ts.bundle?platform=ios', headers: { ...manifestHeaders, host: 'localhost:8081' } });
-    await request(proxyPort, { path: '/apps/omni/index.ts.bundle?platform=ios', headers: { host: 'localhost:8081' } });
-    assert.equal(bundle.body, 'chunk-1;chunk-2;');
+    const asset = await request(proxyPort, { path: '/assets/logo.png?platform=ios', headers: { ...manifestHeaders, host: 'localhost:8081' } });
+    await request(proxyPort, { path: '/assets/logo.png?platform=ios', headers: { host: 'localhost:8081' } });
+    assert.equal(asset.body, 'chunk-1;chunk-2;');
     assert.equal(seen.length, 2);
     assert.equal(seen[0].host, 'localhost:8081');
   });

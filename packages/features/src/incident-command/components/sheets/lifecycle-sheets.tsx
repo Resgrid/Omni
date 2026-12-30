@@ -67,7 +67,7 @@ export const StartCommandSheet: React.FC<StartCommandSheetProps> = ({ isOpen, on
               <VStack className="flex-1">
                 <Text className="font-medium text-typography-900">{definition.Name}</Text>
                 {definition.Description ? <Text className="text-sm text-typography-500">{definition.Description}</Text> : null}
-                <Text className="text-xs text-typography-400">{t('incident_command.template_lane_count', { count: definition.Lanes?.length ?? 0 })}</Text>
+                <Text className="text-xs text-typography-500">{t('incident_command.template_lane_count', { count: definition.Lanes?.length ?? 0 })}</Text>
                 {(definition.Lanes ?? []).some((lane) => lane.Color) ? (
                   <View style={styles.swatches}>
                     {(definition.Lanes ?? [])

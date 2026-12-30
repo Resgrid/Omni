@@ -3,14 +3,17 @@ import { useTranslation } from '@resgrid/i18n';
 import { ManeuverIcon } from '@resgrid/navigation/components/maneuver-icon';
 import { useDistanceText } from '@resgrid/navigation/components/use-distance-text';
 import type { DistanceUnits } from '@resgrid/navigation/engine/format';
-import { ScrollView, Spinner, Text, useThemeColors } from '@resgrid/ui';
+import { Spinner, Text, useThemeColors } from '@resgrid/ui';
 import { Navigation } from 'lucide-react-native';
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { StationCallRoute } from '../../hooks/use-station-call-route';
+import { type AutoScrollOptions, AutoScrollView } from './auto-scroll-view';
 
 export interface CallAlertDirectionsProps {
+  /** The call the drive is to; another one starts the turn list at the top. */
+  callId: string;
   route: StationCallRoute;
   stationName: string;
   units: DistanceUnits;
@@ -18,13 +21,14 @@ export interface CallAlertDirectionsProps {
   large: boolean;
   /** Cap the list's height (phones, where the page scrolls instead). */
   scrollable: boolean;
+  autoScroll: AutoScrollOptions;
 }
 
 /**
  * The drive from the station, as text: how far and how long, then each turn with its arrow and distance (the provider's
  * instructions, in the app's language where it has them). A straight-line estimate says so.
  */
-export const CallAlertDirections: React.FC<CallAlertDirectionsProps> = ({ route, stationName, units, large, scrollable }) => {
+export const CallAlertDirections: React.FC<CallAlertDirectionsProps> = ({ callId, route, stationName, units, large, scrollable, autoScroll }) => {
   const { t } = useTranslation();
   const colors = useThemeColors();
   const distanceText = useDistanceText(units);
@@ -68,7 +72,13 @@ export const CallAlertDirections: React.FC<CallAlertDirectionsProps> = ({ route,
     </View>
   ));
 
-  const listView = scrollable ? <ScrollView style={styles.fill}>{list}</ScrollView> : <View>{list}</View>;
+  const listView = scrollable ? (
+    <AutoScrollView autoScroll={autoScroll} contentKey={callId} style={styles.fill} testID="call-alert-directions-scroll">
+      {list}
+    </AutoScrollView>
+  ) : (
+    <View>{list}</View>
+  );
 
   return (
     <View style={scrollable ? styles.fill : undefined} testID="call-alert-directions">
@@ -89,7 +99,7 @@ export const CallAlertDirections: React.FC<CallAlertDirectionsProps> = ({ route,
         </Text>
       ) : null}
       {list.length > 0 ? listView : null}
-      {route.attribution ? <Text className="mt-1 text-xs text-typography-400">{route.attribution}</Text> : null}
+      {route.attribution ? <Text className="mt-1 text-xs text-typography-500">{route.attribution}</Text> : null}
     </View>
   );
 };

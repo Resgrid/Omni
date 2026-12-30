@@ -92,7 +92,9 @@ function RecordConnectorDetailScreen({ connectorId: idProp, showHeader = true }:
       {showHeader ? <ScreenHeader title={connector?.Name ?? t('records.connectors')} onBack={() => goBackOr(recordRoutes.recordConnectors())} /> : null}
       <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load()} />} contentContainerStyle={styles.content}>
         <ContentFrame>
-          {loadError ? (
+          {loadError && !connector ? (
+            <ZeroState icon={RadioTower} isError heading={loadError.code === 'forbidden' ? t('records.forbidden') : t(loadError.messageKey)} onRetry={load} testID="connector-error" />
+          ) : loadError ? (
             <Notice tone="error" testID="connector-error">
               <Text size="sm" className="text-typography-800">
                 {loadError.code === 'forbidden' ? t('records.forbidden') : t(loadError.messageKey)}
@@ -134,7 +136,7 @@ function RecordConnectorDetailScreen({ connectorId: idProp, showHeader = true }:
                 <Text size="xs" className="text-typography-500">
                   {[connector.ProviderKey, connector.SourceScheme, connector.ProfileKey].join(' · ')}
                 </Text>
-                <Text size="xs" className="text-typography-400" numberOfLines={2}>
+                <Text size="xs" className="text-typography-500" numberOfLines={2}>
                   {connector.BaseUrl}
                 </Text>
               </View>

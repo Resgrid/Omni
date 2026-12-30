@@ -1,4 +1,3 @@
-import { useTerm } from '@resgrid/auth';
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useWorkOrdersStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
@@ -8,6 +7,8 @@ import {
   BadgeText,
   Button,
   ButtonText,
+  Fab,
+  FabIcon,
   HStack,
   Input,
   InputField,
@@ -17,14 +18,17 @@ import {
   Loading,
   Pressable,
   RefreshControl,
+  TabBar,
+  type TabBarItem,
   Text,
+  useFabListPadding,
   useThemeColors,
   View,
   VStack,
   ZeroState,
 } from '@resgrid/ui';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Search, SlidersHorizontal, Wrench, X } from 'lucide-react-native';
+import { Plus, Search, SlidersHorizontal, Wrench, X } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -35,10 +39,12 @@ import { activeWorkOrderFilterCount, EMPTY_WORK_ORDER_FILTERS, filterWorkOrders,
 import { workOrderErrorCode, workOrderErrorKey } from '../lib/work-order-rules';
 import { workOrderRoutes } from '../routes';
 
+type WorkOrderTab = 'assigned' | 'all';
+
 function WorkOrdersContent() {
   const { t } = useTranslation();
   const router = useRouter();
-  const title = useTerm('module.work-orders', t('workOrders.title'));
+  const fabListPadding = useFabListPadding();
   const access = useWorkOrdersStore((state) => state.access);
   const list = useWorkOrdersStore((state) => state.list);
   const queuedReports = useWorkOrdersStore((state) => state.queuedReports);
@@ -75,26 +81,19 @@ function WorkOrdersContent() {
   const isFiltered = hasWorkOrderFilters(filters);
   const filterCount = activeWorkOrderFilterCount(filters);
 
-  const filterButton = (assignedToMe: boolean, labelKey: string, testID: string) => (
-    <Button variant={list.assignedToMe === assignedToMe ? 'solid' : 'outline'} size="sm" onPress={() => load(assignedToMe)} accessibilityState={{ selected: list.assignedToMe === assignedToMe }} testID={testID}>
-      <ButtonText>{t(labelKey)}</ButtonText>
-    </Button>
+  const tabs = useMemo<TabBarItem<WorkOrderTab>[]>(
+    () => [
+      { key: 'assigned', label: t('workOrders.assignedToMe'), testID: 'work-orders-assigned' },
+      { key: 'all', label: t('workOrders.allMine'), testID: 'work-orders-all' },
+    ],
+    [t]
   );
 
   return (
     <View className="flex-1 bg-background-50" testID="work-orders-screen">
-      <KeyboardAwareScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}>
+      <TabBar tabs={tabs} activeKey={list.assignedToMe ? 'assigned' : 'all'} onChange={(key) => void load(key === 'assigned')} variant="pills" testID="work-orders-tabs" />
+      <KeyboardAwareScrollView contentContainerStyle={StyleSheet.flatten([styles.content, canWrite ? { paddingBottom: fabListPadding } : null])} refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}>
         <VStack space="md">
-          <HStack className="items-center justify-between" space="sm">
-            <Text className="flex-1 text-xl font-bold text-typography-900" accessibilityRole="header">
-              {title}
-            </Text>
-            {canWrite ? (
-              <Button size="sm" onPress={() => router.push(workOrderRoutes.report())} testID="work-orders-report">
-                <ButtonText>{t('workOrders.report')}</ButtonText>
-              </Button>
-            ) : null}
-          </HStack>
           {access && !access.MaintenanceEnabled ? (
             <Text className="text-typography-500" testID="work-orders-read-only">
               {t('workOrders.readOnly', { product: access.ProductName || 'Readiness Pro' })}
@@ -105,10 +104,6 @@ function WorkOrdersContent() {
               {t(workOrderErrorKey(workOrderErrorCode(listError)))}
             </Text>
           ) : null}
-          <HStack space="sm">
-            {filterButton(true, 'workOrders.assignedToMe', 'work-orders-assigned')}
-            {filterButton(false, 'workOrders.allMine', 'work-orders-all')}
-          </HStack>
           <HStack space="sm">
             <Input className="flex-1 bg-background-0" size="md" variant="outline">
               <InputSlot className="pl-3">
@@ -197,6 +192,12 @@ function WorkOrdersContent() {
           ) : null}
         </VStack>
       </KeyboardAwareScrollView>
+      {/* The app bar titles the screen; reporting floats over the list as on the other lists. */}
+      {canWrite ? (
+        <Fab size="lg" placement="bottom right" onPress={() => router.push(workOrderRoutes.report())} accessibilityLabel={t('workOrders.report')} testID="work-orders-report">
+          <FabIcon as={Plus} />
+        </Fab>
+      ) : null}
       <WorkOrderFilterSheet isOpen={isFilterOpen} onClose={() => setIsFilterOpen(false)} filters={filters} onChange={setFilters} />
     </View>
   );

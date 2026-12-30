@@ -34,7 +34,7 @@ export const PoiCard: React.FC<PoiCardProps> = React.memo(({ poi, onPress }) => 
           ) : null}
           {poi.IsDestination || (poi.Capabilities ?? []).length > 0 ? (
             <HStack space="xs" className="flex-wrap">
-              {poi.IsDestination ? <Text className="rounded-full bg-info-50 px-2 py-0.5 text-xs text-info-700">{t('pois.destination')}</Text> : null}
+              {poi.IsDestination ? <Text className="rounded-full bg-info-50 px-2 py-0.5 text-xs text-info-800">{t('pois.destination')}</Text> : null}
               {(poi.Capabilities ?? []).map((capability) => (
                 <Text key={capability} className="rounded-full bg-background-100 px-2 py-0.5 text-xs text-typography-700">
                   {capability}

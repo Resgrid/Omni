@@ -1,14 +1,20 @@
 #!/usr/bin/env node
 // Development-client e2e only (start-metro.sh): a pass-through proxy in front of Metro that answers the dev client's
-// manifest requests from a copy. Expo CLI builds every manifest afresh, and part of that is the runtime version: with
+// manifest and bundle requests from a copy. Expo CLI builds every manifest afresh, and part of that is the runtime version: with
 // `runtimeVersion: { policy: 'fingerprint' }` each request spawns `expo-updates runtimeversion:resolve`, which hashes
 // the whole project. On a loaded CI machine that takes longer than the 10 seconds the iOS dev launcher waits for a
 // manifest (EXDevLauncherDefaultRequestTimeout), so every launch fails with "The request timed out". Metro never
 // reloads in CI (CI=1), so the manifest cannot change while the proxy runs; start-metro.sh requests it once up front.
 //
-// Only GET and HEAD of `/` with an `expo-platform` header (the dev launchers' manifest requests) are copied. Every other
-// request (bundles, assets, logs, symbolication) and every WebSocket upgrade (HMR, the dev-tools socket) goes through
-// unchanged, Host header included, so Metro builds the same URLs it would without the proxy.
+// The same goes for the JavaScript bundle. Metro prepares all of it again for every request, also when nothing changed:
+// that took 17 and 33 seconds on a loaded runner, and an iOS app that receives nothing for 60 seconds gives up and stays
+// on its splash screen. The bundle start-metro.sh requests up front is kept, and the app's request is answered from it.
+//
+// Copied are GET and HEAD of `/` with an `expo-platform` header (the dev launchers' manifest requests) and bundles
+// requested whole. An app asks for its bundle with `Accept: multipart/mixed` (build progress, then the bundle): it gets
+// the copy when there is one, which React Native reads as a normal download, and Metro's own stream when there is none.
+// Every other request (assets, logs, symbolication) and every WebSocket upgrade (HMR, the dev-tools socket) goes
+// through unchanged, Host header included, so Metro builds the same URLs it would without the proxy.
 //
 // Usage: node scripts/ci/metro-manifest-cache.mjs --port 8081 --target 8082
 import http from 'node:http';
@@ -36,6 +42,21 @@ export function manifestCacheKey(request) {
   // Accept picks the response format and Forwarded the URLs in it (relative when the client named its authority).
   return [request.method, platform, headerValue(request.headers.accept), headerValue(request.headers.forwarded)].join('\n');
 }
+
+/** The copy a bundle request is answered from, or null for any other request. */
+export function bundleCacheKey(request) {
+  if (request.method !== 'GET') return null;
+  const { pathname, searchParams } = new URL(request.url ?? '/', 'http://localhost');
+
+  if (!pathname.endsWith('.bundle')) return null;
+
+  // Compared decoded and sorted: the manifest writes the router root as `.%2Fvariants`, the app asks for `./variants`.
+  searchParams.sort();
+
+  return [request.method, pathname, searchParams.toString()].join('\n');
+}
+
+const wantsProgress = (request) => headerValue(request.headers.accept).includes('multipart/mixed');
 
 function storableHeaders(headers, bodyLength, method) {
   const kept = Object.fromEntries(Object.entries(headers).filter(([name]) => !HOP_BY_HOP.has(name.toLowerCase())));
@@ -99,13 +120,14 @@ function tunnelUpgrade(target, request, socket, head) {
 
 /**
  * A server that proxies to Metro at `target` ({ host, port }) and keeps the first successful answer to each kind of
- * manifest request. Concurrent requests for a manifest not yet stored share one request to Metro.
+ * manifest request and each bundle requested whole. Concurrent requests for an answer not yet stored share one request
+ * to Metro.
  */
 export function createManifestCacheProxy(target) {
   const copies = new Map();
   const pending = new Map();
 
-  const manifest = (key, request) => {
+  const copyOf = (key, request) => {
     const stored = copies.get(key);
 
     if (stored) return Promise.resolve(stored);
@@ -115,7 +137,7 @@ export function createManifestCacheProxy(target) {
 
     const answer = fetchWhole(target, request)
       .then((result) => {
-        // Only a manifest is kept: an error answer (a config Metro could not read) is asked for again next time.
+        // An error answer (a config Metro could not read, a build error) is not kept: it is asked for again next time.
         if (result.statusCode === 200) copies.set(key, result);
 
         return result;
@@ -128,17 +150,18 @@ export function createManifestCacheProxy(target) {
   };
 
   const server = http.createServer((request, response) => {
-    const key = manifestCacheKey(request);
+    const bundleKey = bundleCacheKey(request);
+    const key = bundleKey ?? manifestCacheKey(request);
 
-    if (!key) {
+    if (!key || (bundleKey && wantsProgress(request) && !copies.has(bundleKey))) {
       streamThrough(target, request, response);
 
       return;
     }
 
-    // A manifest request has no body; drain it so the connection can be reused.
+    // These requests have no body; drain them so the connection can be reused.
     request.resume();
-    manifest(key, request).then(
+    copyOf(key, request).then(
       (result) => {
         response.writeHead(result.statusCode, result.headers);
         response.end(request.method === 'HEAD' ? undefined : result.body);
@@ -162,7 +185,7 @@ function main() {
 
   if (!Number.isInteger(port) || !Number.isInteger(targetPort) || port === targetPort) throw new Error(`--port and --target must be two different port numbers (${port}, ${targetPort})`);
   const { server } = createManifestCacheProxy({ host: 'localhost', port: targetPort });
-  server.listen(port, () => console.log(`Manifest cache on :${port} in front of Metro on :${targetPort}`));
+  server.listen(port, () => console.log(`Manifest and bundle cache on :${port} in front of Metro on :${targetPort}`));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

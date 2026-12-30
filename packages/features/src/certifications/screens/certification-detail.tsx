@@ -1,6 +1,7 @@
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { useCertificationsStore } from '@resgrid/data';
 import { ConfirmDialog, goBackOr } from '@resgrid/features/auth-ui';
+import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
 import type { Certification, CertificationCredit } from '@resgrid/models';
 import {
@@ -60,6 +61,7 @@ interface Feedback {
  */
 export default function CertificationDetailScreen({ certificationId }: CertificationDetailScreenProps) {
   const { t, i18n } = useTranslation();
+  const timeZone = useDepartmentTimeZone();
   const locale = i18n?.language ?? 'en';
   const colors = useThemeColors();
   const params = useLocalSearchParams<{ id?: string }>();
@@ -282,7 +284,7 @@ export default function CertificationDetailScreen({ certificationId }: Certifica
           <SectionCard title={t('certifications.renew')} icon={RefreshCw} description={t('certifications.renewHint')} testID="certification-renew">
             {feedbackFor('renew')}
             <FormField>
-              <DateTimeField value={renewTo} onChange={setRenewTo} label={t('certifications.newExpiry')} testID="certification-renew-date" />
+              <DateTimeField value={renewTo} onChange={setRenewTo} label={t('certifications.newExpiry')} timeZone={timeZone} testID="certification-renew-date" />
             </FormField>
             <FormField label={t('certifications.newNumber')} optional>
               <Input>
@@ -326,7 +328,7 @@ export default function CertificationDetailScreen({ certificationId }: Certifica
                 </Input>
               </FormField>
               <FormField>
-                <DateTimeField value={creditDate} onChange={setCreditDate} label={t('certifications.creditDate')} testID="certification-credit-date" />
+                <DateTimeField value={creditDate} onChange={setCreditDate} label={t('certifications.creditDate')} timeZone={timeZone} testID="certification-credit-date" />
               </FormField>
               <FormField label={t('certifications.categoryLabel')} optional>
                 <Input className="bg-background-0">
@@ -433,7 +435,7 @@ const DetailRow: React.FC<{ icon: LucideIcon; label: string; value?: string | nu
       <Text size="sm" className="w-28 text-typography-600">
         {label}
       </Text>
-      <Text size="sm" className={`flex-1 ${value ? 'text-typography-900' : 'text-typography-400'}`}>
+      <Text size="sm" className={`flex-1 ${value ? 'text-typography-900' : 'text-typography-500'}`}>
         {value || '—'}
       </Text>
     </HStack>

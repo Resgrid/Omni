@@ -53,6 +53,18 @@ describe('CallCard', () => {
     expect(contrastRatio(shown, textColor)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
   });
 
+  // Unit's active call on a phone broke "#QA-0001" over two lines and "56 d ago" over two more.
+  it('keeps the number and the age whole: the name beside them is what gives way', async () => {
+    await render(<CallCard call={makeCall('2')} density="compact" now={NOW} />);
+
+    for (const text of ['#C-2', 'calls.time.hours_ago:1']) {
+      const label = screen.getByText(text);
+
+      expect(label.props.numberOfLines).toBe(1);
+      expect(StyleSheet.flatten(label.props.style).flexShrink).toBe(0);
+    }
+  });
+
   it('compact: one dense row without nature or ticker', async () => {
     await render(<CallCard call={makeCall('2')} density="compact" dispatches={dispatches} now={NOW} />);
     expect(screen.getByText('Call 2')).toBeTruthy();

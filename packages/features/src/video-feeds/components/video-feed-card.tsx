@@ -60,7 +60,7 @@ export const VideoFeedCard: React.FC<VideoFeedCardProps> = ({ feed, onWatch, onC
         </Text>
       ) : null}
       {feed.FullName || added ? (
-        <Text size="xs" className="mt-1 text-typography-400">
+        <Text size="xs" className="mt-1 text-typography-500">
           {[feed.FullName ? `${t('video_feeds.added_by')} ${feed.FullName}` : null, added ? `${t('video_feeds.added_on')} ${added}` : null].filter(Boolean).join(' · ')}
         </Text>
       ) : null}

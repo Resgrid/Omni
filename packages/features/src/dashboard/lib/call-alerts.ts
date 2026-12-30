@@ -11,6 +11,8 @@ import { CallState, isScheduledCall } from '@resgrid/features/calls/lib/call-tim
 import type { CallResultData, DispatchedEventResultData, GroupResultData } from '@resgrid/models';
 import { z } from 'zod';
 
+import { AUTO_SCROLL_SPEEDS, type AutoScrollSpeed } from './auto-scroll';
+
 // ---- Settings ----------------------------------------------------------------------------------------------------
 
 export const ROTATION_SECONDS_MIN = 5;
@@ -32,6 +34,10 @@ export interface CallAlertSettings {
   displayMinutes: number;
   /** The route map and driving directions from the station. */
   showDirections: boolean;
+  /** Text too long for the screen scrolls by itself. */
+  autoScroll: boolean;
+  /** How fast it scrolls (faster when the text would not fit in the call's time). */
+  autoScrollSpeed: AutoScrollSpeed;
 }
 
 export const defaultCallAlertSettings = (): CallAlertSettings => ({
@@ -41,6 +47,8 @@ export const defaultCallAlertSettings = (): CallAlertSettings => ({
   rotationSeconds: 20,
   displayMinutes: 5,
   showDirections: true,
+  autoScroll: true,
+  autoScrollSpeed: 'slow',
 });
 
 const clampedInteger = (min: number, max: number, fallback: number) =>
@@ -64,6 +72,8 @@ export const callAlertSettingsSchema = z
     rotationSeconds: clampedInteger(ROTATION_SECONDS_MIN, ROTATION_SECONDS_MAX, DEFAULTS.rotationSeconds),
     displayMinutes: clampedInteger(DISPLAY_MINUTES_MIN, DISPLAY_MINUTES_MAX, DEFAULTS.displayMinutes),
     showDirections: z.boolean().catch(DEFAULTS.showDirections),
+    autoScroll: z.boolean().catch(DEFAULTS.autoScroll),
+    autoScrollSpeed: z.enum(AUTO_SCROLL_SPEEDS).catch(DEFAULTS.autoScrollSpeed),
   })
   .catch(defaultCallAlertSettings);
 

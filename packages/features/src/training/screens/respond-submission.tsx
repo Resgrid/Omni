@@ -5,11 +5,12 @@ import { hoursOf } from '@resgrid/features/certifications/lib/certification-form
 import { useTranslation } from '@resgrid/i18n';
 import { Button, ButtonSpinner, ButtonText, Input, InputField, KeyboardAwareScrollView, Loading, ScreenHeader, showToast, Text, Textarea, TextareaInput, View, ZeroState } from '@resgrid/ui';
 import { router, useLocalSearchParams } from 'expo-router';
-import { FileQuestion } from 'lucide-react-native';
+import { CircleCheck, FileQuestion } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { EvidencePicker } from '../components/evidence-picker';
+import { isInfoRequested } from '../components/training-rows';
 import { type EvidenceFile, evidenceProblem, MAX_EVIDENCE_FILES, toEvidenceInputs } from '../lib/evidence';
 import { submissionErrorKey } from '../lib/submission';
 import { parseTrainingRouteId, trainingRoutes } from '../routes';
@@ -25,7 +26,7 @@ export function respondProblem(note: string, hours: string, files: readonly Pick
 
 /**
  * Answering a reviewer (`/training/submission/[id]`): a CE/CPD submission the department's reviewer sent back asking for more
- * information. The member reads the reviewer's note, answers it, can correct the hours and adds evidence (photos converted on the
+ * information (any other state says that no answer is needed). The member reads the reviewer's note, answers it, can correct the hours and adds evidence (photos converted on the
  * device to JPEG without location data); the submission goes back to the reviewers. Online only.
  */
 export default function RespondSubmissionScreen() {
@@ -71,6 +72,16 @@ export default function RespondSubmissionScreen() {
       <View className="flex-1 bg-background-50" testID="respond-submission-screen">
         <ScreenHeader title={t('training.respond.title')} onBack={back} />
         <ZeroState icon={FileQuestion} heading={t('training.respond.not_found')} onRetry={reload} testID="respond-submission-missing" />
+      </View>
+    );
+  }
+
+  // Opened from an old notification or link, already answered or decided: there is no question left to answer.
+  if (!isInfoRequested(record)) {
+    return (
+      <View className="flex-1 bg-background-50" testID="respond-submission-screen">
+        <ScreenHeader title={t('training.respond.title')} onBack={back} />
+        <ZeroState icon={CircleCheck} heading={t('training.respond.not_needed')} description={record.Title ?? undefined} onRetry={reload} testID="respond-submission-not-needed" />
       </View>
     );
   }

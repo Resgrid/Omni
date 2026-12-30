@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { useIsScreenInFront } from './screen-in-front';
 import { MODAL_ANIMATED_DISMISS_MS, ModalWindowContext, useModalWindowTurn } from './window-turn';
 
 interface GluestackModalWindow {
@@ -9,8 +10,13 @@ interface GluestackModalWindow {
   windowId: string | null;
 }
 
-/** A gluestack overlay with `useRNModal` opens its own native Modal: it takes its turn like a `NativeModal`. */
-export function useGluestackModalWindow(isOpen: boolean | undefined, useRNModal: boolean | undefined): GluestackModalWindow {
+/**
+ * A gluestack overlay with `useRNModal` opens its own native Modal: it takes its turn like a `NativeModal`. With or without
+ * one, it shows only while its screen is in front.
+ */
+export function useGluestackModalWindow(wantsOpen: boolean | undefined, useRNModal: boolean | undefined): GluestackModalWindow {
+  const isScreenInFront = useIsScreenInFront();
+  const isOpen = wantsOpen === undefined ? undefined : wantsOpen && isScreenInFront;
   const isWindow = useRNModal === true && isOpen !== undefined;
   const turn = useModalWindowTurn(isWindow && isOpen, { dismissMs: MODAL_ANIMATED_DISMISS_MS, reportsShown: false });
 

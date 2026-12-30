@@ -85,7 +85,7 @@ export default function MapsHomeScreen() {
                 {map.Description}
               </Text>
             ) : null}
-            {typeof floors === 'number' ? <Text className="text-xs text-typography-400">{t('maps.floor_count', { count: floors })}</Text> : null}
+            {typeof floors === 'number' ? <Text className="text-xs text-typography-500">{t('maps.floor_count', { count: floors })}</Text> : null}
           </VStack>
           <Badge action="muted" variant="outline" size="sm">
             <BadgeText>{t('maps.indoor')}</BadgeText>

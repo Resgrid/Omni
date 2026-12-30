@@ -12,5 +12,5 @@ import { routesOverviewRoutes } from '../routes';
 export default function RouteInstanceViewScreen() {
   const toRoutes = useCallback(() => router.replace(routesOverviewRoutes.list()), []);
 
-  return <RouteInstanceScreen onBack={toRoutes} showPlanLine={true} />;
+  return <RouteInstanceScreen onBack={toRoutes} />;
 }

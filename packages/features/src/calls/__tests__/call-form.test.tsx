@@ -383,6 +383,19 @@ describe('CallFormScreen: create', () => {
     expect(screen.getByTestId('call-form-type-error')).toBeTruthy();
   });
 
+  it('draws no Custom Fields card when none of the department’s fields show here', async () => {
+    const loadUdfFields = jest.fn(async () => [
+      // SAFETY: the form reads only these definition fields.
+      { UdfFieldId: 'f1', Name: 'Web only', Label: '', IsEnabled: true, IsVisibleOnMobile: false, IsRequired: false, IsReadOnly: false, SortOrder: 1, FieldDataType: 0, DefaultValue: '' } as never,
+    ]);
+
+    registerCallFormHookPoints({ loadUdfFields });
+    activateVariant('dispatch');
+    await render(<CallFormScreen mode="create" />);
+    await waitFor(() => expect(loadUdfFields).toHaveBeenCalled());
+    expect(screen.queryByTestId('call-form-udf')).toBeNull();
+  });
+
   it('refuses a scheduled dispatch less than 15 minutes ahead', async () => {
     activateVariant('dispatch');
     await render(<CallFormScreen mode="create" />);

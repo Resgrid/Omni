@@ -17,7 +17,10 @@ export class PersonnelInfoResultData {
   public StatusColor: string = '';
   /** What the current status means (ActionBaseTypes, see lib/base-types); -1 when it has none, undefined from older servers. */
   public StatusBaseType?: number | null;
+  /** Department wall clock, without a zone. */
   public StatusTimestamp: string = '';
+  /** The same moment in UTC; undefined from older servers. */
+  public StatusTimestampUtc?: string;
   public StatusDestinationId: string = '';
   public StatusDestinationName: string = '';
   /** What StatusDestinationId names: 1 station, 2 call, 3 POI; null when the status did not record it. */
@@ -27,7 +30,10 @@ export class PersonnelInfoResultData {
   public StaffingColor: string = '';
   /** What the current staffing level means (StaffingBaseTypes, see lib/base-types); -1 when it has none, undefined from older servers. */
   public StaffingBaseType?: number | null;
+  /** Department wall clock, without a zone. */
   public StaffingTimestamp: string = '';
+  /** The same moment in UTC; undefined from older servers. */
+  public StaffingTimestampUtc?: string;
   public Roles: string[] = [];
   /**
    * The uploaded icon (absolute URL) of the first role this person holds, in the department's role order, that has one;

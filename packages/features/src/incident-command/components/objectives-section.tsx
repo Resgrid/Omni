@@ -56,7 +56,7 @@ export const ObjectivesSection: React.FC<ObjectivesSectionProps> = ({ objectives
                 testID={`${testID}-item-${objective.TacticalObjectiveId}`}
               >
                 <HStack className="items-center justify-between" space="sm">
-                  <Text className={`min-w-0 flex-1 font-medium ${complete ? 'text-typography-400 line-through' : 'text-typography-900'}`} numberOfLines={2}>
+                  <Text className={`min-w-0 flex-1 font-medium ${complete ? 'text-typography-500 line-through' : 'text-typography-900'}`} numberOfLines={2}>
                     {objective.Name}
                   </Text>
                   {isLocalId(objective.TacticalObjectiveId) ? (

@@ -228,3 +228,32 @@ describe('pop-ups above everything', () => {
     }
   });
 });
+
+describe('the soft keyboard of the screen underneath', () => {
+  const platform = Platform.OS;
+  let dismiss: jest.SpyInstance;
+
+  beforeEach(() => {
+    dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    dismiss.mockRestore();
+    setPlatform(platform);
+  });
+
+  it('is put away when a modal opens, once, and not while it stays closed', async () => {
+    const { rerender } = await render(<NativeModal visible={false} testID="sheet" />);
+    expect(dismiss).not.toHaveBeenCalled();
+
+    await rerender(<NativeModal visible testID="sheet" />);
+    await rerender(<NativeModal visible testID="sheet" />);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('is left alone on the web, where dismissing it would take the focus from the modal', async () => {
+    setPlatform('web');
+    await render(<NativeModal visible testID="sheet" />);
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+});

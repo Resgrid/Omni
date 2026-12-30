@@ -7,6 +7,7 @@ import { useToastStore } from '@resgrid/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useFocusEffect, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import React from 'react';
+import { Keyboard } from 'react-native';
 
 import { MessageDetails } from '../components/message-details';
 import {
@@ -279,6 +280,17 @@ describe('MessageComposeScreen', () => {
     await fireEvent(screen.getByTestId('compose-recipient-picker-everyone', q), 'valueChange', true);
     await fireEvent.press(screen.getByTestId('compose-recipient-picker-confirm', q));
   };
+
+  it('puts the keyboard away when the recipients open and when one is picked, so Done is never under it', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    await render(<MessageComposeScreen />);
+    dismiss.mockClear();
+    await fireEvent.press(screen.getByTestId('compose-recipients', q));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId('recipient-groups-G:1', q));
+    expect(dismiss).toHaveBeenCalledTimes(2);
+    dismiss.mockRestore();
+  });
 
   it('validates, picks recipients in the shared recipient picker and sends through the outbox', async () => {
     await render(<MessageComposeScreen />);

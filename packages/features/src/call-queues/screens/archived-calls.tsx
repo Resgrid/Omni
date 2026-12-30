@@ -146,10 +146,10 @@ export default function ArchivedCallsScreen({ showHeader = false, now = Date.now
         <Text className="mb-1 text-xs font-semibold uppercase text-typography-500">{t('archived_calls.logged_between')}</Text>
         <HStack space="sm">
           <View className="flex-1">
-            <DateTimeField value={filters.fromDate} onChange={(fromDate) => update({ fromDate })} label={t('archived_calls.from_date')} mode="date" testID="archived-filter-from" />
+            <DateTimeField value={filters.fromDate} onChange={(fromDate) => update({ fromDate })} label={t('archived_calls.from_date')} mode="date" timeZone={timeZone} testID="archived-filter-from" />
           </View>
           <View className="flex-1">
-            <DateTimeField value={filters.toDate} onChange={(toDate) => update({ toDate })} label={t('archived_calls.to_date')} mode="date" testID="archived-filter-to" />
+            <DateTimeField value={filters.toDate} onChange={(toDate) => update({ toDate })} label={t('archived_calls.to_date')} mode="date" timeZone={timeZone} testID="archived-filter-to" />
           </View>
         </HStack>
       </ScrollView>

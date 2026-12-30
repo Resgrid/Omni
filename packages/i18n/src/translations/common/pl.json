@@ -205,7 +205,14 @@
     "display": "Czas wyświetlania zgłoszenia",
     "display_hint": "Zgłoszenie znika z ekranu po tym czasie albo zaraz po zamknięciu.",
     "show_directions": "Pokazuj trasę i wskazówki dojazdu",
-    "seconds_value": "{{seconds}} s"
+    "seconds_value": "{{seconds}} s",
+    "auto_scroll": "Automatycznie przewijaj długi tekst",
+    "auto_scroll_note": "Notatki, charakter zdarzenia i wskazówki dojazdu, które nie mieszczą się na ekranie, powoli przesuwają się w górę, a potem zaczynają od początku.",
+    "auto_scroll_speed": "Szybkość przewijania",
+    "auto_scroll_slow": "Wolno",
+    "auto_scroll_normal": "Normalnie",
+    "auto_scroll_fast": "Szybko",
+    "auto_scroll_speed_hint": "Przewijanie przyspiesza, gdy tekst nie zmieściłby się w czasie wyświetlania zgłoszenia. Przy bardzo długim tekście ustaw więcej czasu na każde zgłoszenie."
   },
   "call_detail": {
     "activity_link": {
@@ -1094,6 +1101,9 @@
     "delete": "Usuń",
     "dismiss": "Zamknij",
     "done": "Gotowe",
+    "duration_days_hours": "{{days}} d {{hours}} godz.",
+    "duration_hours_minutes": "{{hours}} godz. {{minutes}} min",
+    "duration_minutes": "{{minutes}} min",
     "edit": "Edytuj",
     "error": "Błąd",
     "errorOccurred": "Wystąpił błąd",
@@ -3961,7 +3971,7 @@
     "available_units": "Dostępne teraz",
     "banner": "Zgłoszenia oczekujące na zasoby: {{count}}",
     "banner_open": "Pokaż",
-    "call_age": "Przyjęte {{minutes}} min temu",
+    "call_age": "Przyjęte {{time}} temu",
     "call_section_title": "Oczekuje na zasoby",
     "call_tab": "Oczekuje",
     "dismiss": "Odrzuć",
@@ -3988,7 +3998,7 @@
     "subtitle": "Zgłoszenia zadysponowane bez wymaganego zasobu. Pozostają tutaj, dopóki nie zostanie wysłany lub odrzucony.",
     "title": "Oczekujące na zasoby",
     "unit_available_title": "{{unit}} jest dostępna",
-    "waiting_minutes": "Oczekuje {{minutes}} min"
+    "waiting_minutes": "Oczekuje {{time}}"
   },
   "calendar": {
     "allDay": "Cały dzień",
@@ -5819,7 +5829,7 @@
       "recent": "Ostatnie",
       "recent_empty": "Brak ostatnich zadań na tym urządzeniu.",
       "take": "Przejmij",
-      "waited": "Czeka {{minutes}} min",
+      "waited": "Czeka {{time}}",
       "waiting": "Oczekujące",
       "waiting_empty": "W kolejce nic nie czeka."
     },
@@ -5853,7 +5863,7 @@
       "offline": "Wylogowany",
       "on_break": "Na przerwie",
       "on_break_left": "Na przerwie · pozostało: {{time}}",
-      "on_break_overdue": "Przerwa przekroczona o {{minutes}} min"
+      "on_break_overdue": "Przerwa przekroczona o {{time}}"
     },
     "status_bar": {
       "counts": "Zaoferowane: {{offered}} · Przejęte: {{held}} · Oczekujące: {{waiting}}",
@@ -6179,6 +6189,7 @@
       "hours_hint": "Pozostaw puste, aby zachować {{hours}} godz.",
       "no_note": "Weryfikator nie zostawił notatki.",
       "not_found": "Nie znaleziono przesłanego szkolenia",
+      "not_needed": "Recenzent nie czeka na odpowiedź",
       "note": "Twoja odpowiedź",
       "note_or_file": "Napisz odpowiedź lub załącz plik.",
       "reviewer_asked": "Weryfikator poprosił o więcej informacji:",

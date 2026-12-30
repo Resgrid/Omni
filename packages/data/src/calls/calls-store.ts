@@ -14,6 +14,12 @@ import { cacheOptions, createSliceRunner, emptySliceMeta, type FetchOptions, typ
 import { compareCallsNewestFirst, sortCallsNewestFirst } from './call-order';
 import { concealCall, concealExtraData } from './protected-calls';
 
+/**
+ * GetAllCallTypes starts with a "No Type" placeholder (Id "0", English only) that GetNewCallData leaves out. It is not a type:
+ * a form where the type is optional has its own "None".
+ */
+const isDepartmentCallType = (type: CallTypeResultData): boolean => type.Id !== '0';
+
 /** Outbox type for offline call creation (plan §8.5). */
 export const CALL_CREATE_EVENT = 'calls.create';
 
@@ -257,7 +263,7 @@ export const useCallsStore = create<CallsState>()(
           await runner.run(
             'types',
             async () => unwrapList(await getAllCallTypes(getDataApiContext(), cacheOptions(options))),
-            (callTypes) => ({ callTypes })
+            (callTypes) => ({ callTypes: callTypes.filter(isDepartmentCallType) })
           );
         },
 

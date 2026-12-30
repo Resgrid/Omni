@@ -12,7 +12,7 @@ import { useWidgetSettings } from '../../hooks/use-widget-settings-store';
 import { useWidgetTitle } from '../../hooks/use-widget-title';
 import { selectPersonnelRows } from '../../lib/board-data';
 import { PERSONNEL_COLUMN_LABEL_KEYS } from '../../lib/column-labels';
-import { ELAPSED_KEYS, elapsedSinceLocal, normalizeColor } from '../../lib/format';
+import { ELAPSED_KEYS, elapsedSince, elapsedSinceLocal, normalizeColor } from '../../lib/format';
 import type { PersonnelColumnKey } from '../../lib/widget-settings';
 import { WidgetTypes } from '../../lib/widget-types';
 import { WidgetContainer, WidgetLoading, WidgetMessage } from '../widget-container';
@@ -74,7 +74,7 @@ export const PersonnelWidget: React.FC<WidgetProps> = ({ isEditMode, onRemove, o
         </CellText>
       ),
       timestamp: (person) => {
-        const elapsed = elapsedSinceLocal(person.StatusTimestamp, now);
+        const elapsed = person.StatusTimestampUtc ? elapsedSince(person.StatusTimestampUtc, now) : elapsedSinceLocal(person.StatusTimestamp, now);
         return (
           <CellText fontSize={fontSize} muted>
             {elapsed ? t(ELAPSED_KEYS[elapsed.unit], { count: elapsed.count }) : ''}

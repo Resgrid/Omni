@@ -262,7 +262,7 @@ describe('SharedTabs (Responder + Unit)', () => {
     expect(screen.getByText('5')).toBeTruthy();
     expect(screen.getByText('99+')).toBeTruthy();
     expect(StyleSheet.flatten(screen.getByTestId('shared-tab-checkin-badge').props.style)).toMatchObject({ backgroundColor: lightTokens['warning-500'] });
-    expect(StyleSheet.flatten(screen.getByTestId('shared-tab-command-badge').props.style)).toMatchObject({ backgroundColor: lightTokens['error-500'] });
+    expect(StyleSheet.flatten(screen.getByTestId('shared-tab-command-badge').props.style)).toMatchObject({ backgroundColor: lightTokens['error-600'] });
   });
 
   // Responder's Status/Staffing bar came up on Android devices, from a cold start, collapsed to its padding with the labels

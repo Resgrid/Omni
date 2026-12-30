@@ -149,6 +149,7 @@
   "training.respond.hours_hint": "Leave empty to keep {{hours}} h.",
   "training.respond.no_note": "The reviewer did not leave a note.",
   "training.respond.not_found": "This submission could not be found",
+  "training.respond.not_needed": "The reviewer is not waiting for an answer",
   "training.respond.note": "Your answer",
   "training.respond.note_or_file": "Write an answer or attach a file.",
   "training.respond.reviewer_asked": "The reviewer asked for more information:",

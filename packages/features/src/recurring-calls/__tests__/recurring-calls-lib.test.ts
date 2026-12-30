@@ -7,7 +7,7 @@ import { alertKindLabelKey, alertReasonLabelKey, alertTone, isHeldCall, unavaila
 import { addDays, agendaRange, agendaWindow, departmentDay, groupAgenda, occurrenceActionsFor } from '../lib/calendar-agenda';
 import { readSaveErrors } from '../lib/save-errors';
 import { addTime, describeSaveError, emptyRecurringCallForm, errorField, scheduleToFormValues, toRecurringCallInput, validateRecurringCallForm } from '../lib/schedule-form';
-import { describeMode, describePattern, describeSchedule, formatAlertLead, formatMinutes, recurringCallStatus, wallClockTime } from '../lib/schedule-format';
+import { describeMode, describePattern, describeSchedule, formatAlertLead, formatMinutes, formatTimesOfDay, recurringCallStatus, wallClockTime } from '../lib/schedule-format';
 import { summarizeNames, targetNames } from '../lib/targets';
 import { recurringCallsNav } from '../nav';
 import { recurringCallsRoutes } from '../routes';
@@ -54,7 +54,13 @@ describe('schedule wording', () => {
     expect(describePattern(schedule({ Frequency: RecurringCallFrequency.Daily }), t, 'en')).toBe('recurring_calls.pattern_daily:1');
     expect(describePattern(schedule({ Frequency: RecurringCallFrequency.Monthly, MonthlyDay: 15 }), t, 'en')).toBe('recurring_calls.pattern_monthly_day:1,15');
     expect(describePattern(schedule({ Frequency: RecurringCallFrequency.Monthly, MonthlyWeek: 5, MonthlyWeekday: 5 }), t, 'en')).toBe('recurring_calls.pattern_monthly_weekday:1,recurring_calls.week_last,Friday');
-    expect(describeSchedule(schedule({ EndsOn: '2027-01-31' }), t, 'en')).toMatch(/^recurring_calls\.pattern_at:recurring_calls\.pattern_weekly:1,Tue, Thu,08:00, 13:00\. recurring_calls\.range_between:/);
+    expect(describeSchedule(schedule({ EndsOn: '2027-01-31' }), t, 'en')).toMatch(/^recurring_calls\.pattern_at:recurring_calls\.pattern_weekly:1,Tue, Thu,8:00\sAM, 1:00\sPM\. recurring_calls\.range_between:/);
+  });
+
+  it('writes times of day for the locale, and shows one it cannot read as it was sent', () => {
+    expect(formatTimesOfDay(['08:00', '9:05', '23:59:00'], 'en')).toMatch(/^8:00\sAM, 9:05\sAM, 11:59\sPM$/);
+    expect(formatTimesOfDay(['25:00', '08:60', '-1:30', '8:', ':'], 'en')).toBe('25:00, 08:60, -1:30, 8:, :');
+    expect(formatTimesOfDay(null, 'en')).toBe('');
   });
 
   it('says how the calls are made', () => {

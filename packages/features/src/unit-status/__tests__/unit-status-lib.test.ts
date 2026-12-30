@@ -36,6 +36,7 @@ describe('resolveUnitStatusDisplay', () => {
       statuses,
       unitInfo: { CurrentStatusId: '99', CurrentStatus: 'ON SCENE (renamed)', CurrentStatusColor: '', CurrentStatusBaseType: ActionBaseTypes.OnScene, CurrentDestinationName: '', CurrentStatusTimestampUtc: '' },
     });
+
     expect(display.statusId).toBe('3');
     expect(display.text).toBe('ON SCENE (renamed)');
     expect(display.color).toBe('#0000ff');
@@ -49,6 +50,23 @@ describe('resolveUnitStatusDisplay', () => {
       }).color
     ).toBe('#abcdef');
     expect(resolveUnitStatusDisplay({ statuses: [], currentStatus: { StateId: undefined, State: 'Out', StateStyle: 'label-default', DestinationName: '', TimestampUtc: '' } }).color).toBe('#262626');
+  });
+
+  it('takes nothing from a roster row that still holds the previous status', () => {
+    const previous = {
+      CurrentStatusId: '1',
+      CurrentStatus: 'In Quarters',
+      CurrentStatusColor: '#00ff00',
+      CurrentStatusBaseType: ActionBaseTypes.InQuarters,
+      CurrentDestinationName: 'QA-0001: Structure Fire',
+      CurrentStatusTimestampUtc: '2026-12-29T10:00:00Z',
+    };
+
+    const responding = resolveUnitStatusDisplay({ statuses, unitInfo: previous, currentStatus: { StateId: 2, State: 'Responding', StateStyle: '', DestinationName: '', TimestampUtc: '2026-12-29T21:00:00Z' } });
+    expect(responding).toMatchObject({ statusId: '2', baseType: ActionBaseTypes.Responding, destinationName: null, timestampUtc: '2026-12-29T21:00:00Z' });
+    // The same status set again without a destination.
+    expect(resolveUnitStatusDisplay({ statuses, unitInfo: previous, currentStatus: { StateId: 1, State: 'In Quarters', StateStyle: '', DestinationName: '', TimestampUtc: '' } }).destinationName).toBeNull();
+    expect(resolveUnitStatusDisplay({ statuses, unitInfo: previous }).destinationName).toBe('QA-0001: Structure Fire');
   });
 
   it('marks a queued newer status as pending with its name', () => {

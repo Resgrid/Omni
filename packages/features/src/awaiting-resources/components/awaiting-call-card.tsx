@@ -1,3 +1,4 @@
+import { formatMinutesSpan } from '@resgrid/core/utils/duration';
 import { awaitingDismissKey, awaitingDispatchKey } from '@resgrid/data';
 import { callDisplayName, revealedCallText } from '@resgrid/features/calls';
 import { formatResponseSeconds, minutesSinceUtc, ResponseCodeChip } from '@resgrid/features/runcards';
@@ -46,7 +47,7 @@ const RequirementBlock: React.FC<Omit<AwaitingCallCardProps, 'onOpenCall'> & { r
             <ResponseCodeChip code={requirement.ResponseCode} name={code?.Name} color={code?.Color ?? requirement.ResponseCodeColor} testID={`${testID}-code`} />
           </HStack>
           {requirement.SentInstead ? <Text className="text-xs text-typography-600">{t('awaiting_resources.sent_instead', { sent: requirement.SentInstead })}</Text> : null}
-          {waiting !== null ? <Text className="text-xs text-typography-500">{t('awaiting_resources.waiting_minutes', { minutes: waiting })}</Text> : null}
+          {waiting !== null ? <Text className="text-xs text-typography-500">{t('awaiting_resources.waiting_minutes', { time: formatMinutesSpan(waiting, t) })}</Text> : null}
         </VStack>
         {canAct ? (
           <Button
@@ -135,7 +136,7 @@ export const AwaitingCallCard: React.FC<AwaitingCallCardProps> = (props) => {
                   <Text className="text-xs text-typography-600">{builtInName(call.PriorityName)}</Text>
                 </HStack>
               ) : null}
-              {age !== null ? <Text className="text-xs text-typography-500">{t('awaiting_resources.call_age', { minutes: age })}</Text> : null}
+              {age !== null ? <Text className="text-xs text-typography-500">{t('awaiting_resources.call_age', { time: formatMinutesSpan(age, t) })}</Text> : null}
             </HStack>
           </VStack>
           <Text className="text-xs font-semibold text-primary-600">{t('awaiting_resources.open_call')}</Text>

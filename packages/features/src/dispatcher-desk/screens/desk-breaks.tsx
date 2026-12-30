@@ -1,5 +1,6 @@
 import { replaceRoutePath } from '@resgrid/core/navigation/route-paths';
 import { formatUtcInDepartmentTime, parseUtcMs } from '@resgrid/core/utils/dates';
+import { spanPastOneDay } from '@resgrid/core/utils/duration';
 import { breakDueBackMs, deskRosterKey, plannedBreakEndMs, useDispatcherDeskStore } from '@resgrid/data';
 import { CallConfirmDialog } from '@resgrid/features/calls';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
@@ -57,7 +58,7 @@ const MyBreakRow: React.FC<{ entry: DispatcherBreakData; timeZone: string | null
       </Text>
       {active && dueBack !== null ? (
         <Text size="sm" className={`font-semibold ${overdue ? 'text-error-700' : 'text-warning-800'}`} testID="desk-my-break-countdown">
-          {overdue ? t('dispatcher_desk.breaks.overdue_by', { time: formatCountdown(now - dueBack) }) : t('dispatcher_desk.breaks.left', { time: formatCountdown(dueBack - now) })}
+          {overdue ? t('dispatcher_desk.breaks.overdue_by', { time: spanPastOneDay(now - dueBack, t) ?? formatCountdown(now - dueBack) }) : t('dispatcher_desk.breaks.left', { time: formatCountdown(dueBack - now) })}
         </Text>
       ) : null}
       <HStack className="mt-2 flex-wrap">

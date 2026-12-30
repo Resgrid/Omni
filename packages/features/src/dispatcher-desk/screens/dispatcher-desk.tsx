@@ -148,7 +148,6 @@ export default function DispatcherDeskScreen({ showHeader = true }: DispatcherDe
   const header = showHeader ? (
     <HStack className="mb-3 items-center justify-between">
       <VStack className="mr-2 flex-1">
-        <Text className="text-lg font-bold">{t('dispatcher_desk.title')}</Text>
         <Text size="xs" className={desk.BelowMinimum ? 'font-semibold text-error-700' : 'text-typography-500'} testID="desk-coverage-summary">
           {t('dispatcher_desk.team.summary', { available: desk.AvailableCount, onBreak: desk.OnBreakCount, onDuty: desk.OnDutyCount, minimum: desk.MinimumAvailable })}
         </Text>

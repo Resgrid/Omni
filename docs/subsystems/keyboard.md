@@ -18,6 +18,10 @@ The app runs edge to edge on Android (`edgeToEdgeEnabled=true`), so the library 
 
 Never nest a `KeyboardAwareScrollView` inside a `CustomBottomSheet` (the keyboard's height would be added twice), and leave out `automaticallyAdjustKeyboardInsets` (iOS only; `KeyboardAwareScrollView` covers both platforms). `KeyboardAvoidingView` remains for the sign-in layout only.
 
+## Opening a sheet over a form
+
+`NativeModal` (and so `CustomBottomSheet` and every page sheet) calls `Keyboard.dismiss()` when it opens. iOS keeps the field of the screen underneath focused, and its keyboard would stay up over the sheet's own buttons: New Message's recipient list opened with Done covered. A picker with a pinned footer also dismisses it on a pick from its search (`RecipientPickerModal`).
+
 ## Why the sheet is laid out, not positioned
 
 `CustomBottomSheet` used to pin the sheet with `position: 'absolute', bottom: 0` inside a padding `KeyboardAvoidingView`. Yoga places an absolute child against its parent's border, ignoring padding, so the padding moved nothing and the keyboard covered a status note. The sheet is now the last child of a `justifyContent: 'flex-end'` column whose bottom padding is the keyboard height (`BottomAnchoredKeyboardView`); `flexShrink: 1` lets it give up height when the keyboard leaves less room, and `useKeepFocusedInputVisible` scrolls the field back into what is left once the keyboard has settled.

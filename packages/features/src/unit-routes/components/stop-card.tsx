@@ -83,7 +83,7 @@ export const StopCard: React.FC<StopCardProps> = React.memo(({ stop, isCurrent =
             ) : null}
             {planned ? <Text className="text-xs text-typography-500">{`${t('routes.eta')}: ${planned}`}</Text> : null}
           </VStack>
-          <Text className="text-lg font-bold text-typography-300">{`#${stop.StopOrder}`}</Text>
+          <Text className="text-lg font-bold text-typography-500">{`#${stop.StopOrder}`}</Text>
         </HStack>
       </Pressable>
       {actions.length > 0 ? (

@@ -21,7 +21,8 @@ export interface DateTimeFieldProps {
   clearable?: boolean;
   /**
    * Datetime mode: the zone (IANA or Windows id) whose wall clock is shown and picked, for wall-clock input in the
-   * department's time; the value stays a UTC instant. The device's zone when absent.
+   * department's time; the value stays a UTC instant. Date mode: the zone that decides which day is today (ringed, picked
+   * by Today, and where an empty field opens); the value stays the calendar day. The device's zone when absent.
    */
   timeZone?: string | null;
   testID?: string;
@@ -40,7 +41,8 @@ export const DateTimeField = ({ value, onChange, label, mode = 'date', disabled 
   const locale = i18n?.language ?? 'en';
   // Another zone's wall clock: the calendar and clock show its reading, and Done turns the reading back into the instant.
   const zone = mode === 'datetime' && timeZone ? timeZone : null;
-  const toPicker = (raw: string, inZone: string | null): Date => (inZone ? toZonedPickerDate(parsePickerValue(raw, mode), inZone) : parsePickerValue(raw, mode));
+  const nowIn = (inZone: string | null): Date => (inZone ? toZonedPickerDate(new Date(), inZone) : new Date());
+  const toPicker = (raw: string, inZone: string | null): Date => (inZone ? toZonedPickerDate(parsePickerValue(raw, mode), inZone) : parsePickerValue(raw, mode, nowIn(mode === 'date' ? timeZone : null)));
   const [open, setOpen] = useState(false);
   // The draft is read and written back in the zone it was opened in, even if the zone given changes meanwhile (the
   // department's arriving): a draft built in one zone and saved in another would move the instant.
@@ -56,7 +58,7 @@ export const DateTimeField = ({ value, onChange, label, mode = 'date', disabled 
   const display = !value ? label : mode === 'time' ? pickerTime(selected) : mode === 'date' ? selected.toLocaleDateString(locale) : selected.toLocaleString(locale);
   const draftText = mode === 'time' ? pickerTime(draft) : mode === 'date' ? draft.toLocaleDateString(locale, LONG_DATE) : draft.toLocaleString(locale, LONG_DATE_TIME);
   const calendarZone = open ? draftZone : zone;
-  const today = calendarZone ? toZonedPickerDate(new Date(), calendarZone) : new Date();
+  const today = nowIn(mode === 'date' ? timeZone : calendarZone);
   const todayKey = pickerDate(today);
   const FieldIcon = mode === 'time' ? Clock : CalendarDays;
 
@@ -231,7 +233,7 @@ export const DateTimeField = ({ value, onChange, label, mode = 'date', disabled 
         onPress={show}
         className={`min-h-11 flex-row items-center rounded border border-outline-300 bg-background-0 px-3 py-2 ${disabled ? '' : 'active:opacity-70'}`}
       >
-        <View className="flex-1">
+        <View style={styles.reading}>
           {value ? <Text className="text-xs text-typography-500">{label}</Text> : null}
           {/* Empty, the label stands in as a placeholder, so it must not read as a value. */}
           <Text className={disabled || !value ? 'text-typography-500' : 'text-typography-900'}>{display}</Text>
@@ -418,6 +420,9 @@ export const DateTimeField = ({ value, onChange, label, mode = 'date', disabled 
 };
 
 const styles = StyleSheet.create({
+  // Fills the field, yet asks for the width of its text: with a zero basis, a field sized to its content (the day between
+  // two arrows, a time inside a sentence) showed only its icon on iOS and Android.
+  reading: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
   // Lifts the dialog off the dimmed page; the border and surface carry it where a shadow cannot show (dark mode).
   backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   center: { flex: 1, justifyContent: 'center', padding: 16 },

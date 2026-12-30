@@ -6,6 +6,7 @@
 # Metro listens on :8082 behind scripts/ci/metro-manifest-cache.mjs on :8081, which the apps and flows use. Every
 # manifest request makes Expo CLI hash the project for the fingerprint runtime version, which on a loaded runner takes
 # longer than the 10 seconds the iOS dev launcher waits; the proxy answers the dev launchers from the copy requested here.
+# It keeps the bundle requested here too: Metro prepares it again for every request, and an app gives up after 60 seconds.
 #
 # Usage: bash scripts/ci/start-metro.sh <android|ios> [log-file]
 set -euo pipefail
@@ -20,7 +21,7 @@ cd "$repo/apps/omni"
 CI=1 EXPO_NO_DOTENV=1 nohup npx expo start --dev-client --port "$metro_port" > "$log" 2>&1 &
 echo "Metro PID $! (log: $log)"
 nohup node "$repo/scripts/ci/metro-manifest-cache.mjs" --port "$port" --target "$metro_port" >> "$log" 2>&1 &
-echo "Manifest cache PID $! on :$port"
+echo "Manifest and bundle cache PID $! on :$port"
 
 for _ in $(seq 1 120); do
   if curl -sf "http://localhost:$port/status" | grep -q 'packager-status:running'; then break; fi
@@ -43,7 +44,8 @@ curl -sf --max-time 300 -o /dev/null "${manifest_headers[@]}" -H "$updates_accep
 
 # Pre-warm exactly the bundle the dev client loads: the manifest's launchAsset URL, relative to the server root (the
 # monorepo root: apps/omni/index.ts.bundle). Its query (Hermes transform, the variant's router root) keys Metro's cache,
-# so a hand-built URL either 404s (/index.bundle resolves at the repo root) or warms a different bundle.
+# so a hand-built URL either 404s (/index.bundle resolves at the repo root) or warms a different bundle. The proxy keeps
+# this answer and gives it to the app, so ask for the whole bundle (no `accept: multipart/mixed`, which is not kept).
 # An answer that is not JSON says why on stderr (the CI log) and leaves the URL empty: the warning below follows.
 bundle_url="$(printf '%s' "$manifest" | PORT="$port" node -e 'const input = require("node:fs").readFileSync(0, "utf8"); try { const url = JSON.parse(input).launchAsset?.url; if (url) process.stdout.write(new URL(url, `http://localhost:${process.env.PORT}/`).href); } catch (error) { if (input) console.error(`Metro manifest is not JSON: ${error.message}`); }')"
 if [ -z "$bundle_url" ]; then

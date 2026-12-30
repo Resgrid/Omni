@@ -22,18 +22,16 @@ export interface RouteInstanceScreenProps {
   renderMap?: RenderRouteMap;
   /** Back when there is nothing to go back to (default: the Unit routes list). */
   onBack?: () => void;
-  /** Also draw the plan's route line (a plan preview read, `fetchRoutePlanPreview`): the desk watching a running route. */
-  showPlanLine?: boolean;
 }
 
 const dwellText = (seconds: number | null, t: (key: string, options?: Record<string, unknown>) => string): string => (seconds && seconds > 0 ? `${t('routes.dwell_time')}: ${formatDuration(seconds, t)}` : '');
 
 /**
  * A past run of a route (`/routes/history/instance/[id]`): status, start/end, distance, time, and every stop's check-in,
- * check-out, dwell, skip reason and notes, with a map. Read into its own slot so the live route is never replaced
+ * check-out, dwell, skip reason and notes, with a map of them and the plan's route line. Read into its own slot so the live route is never replaced
  * (Unit kept this in local screen state for the same reason).
  */
-export default function RouteInstanceScreen({ instanceId: instanceIdProp, renderMap, onBack, showPlanLine = false }: RouteInstanceScreenProps) {
+export default function RouteInstanceScreen({ instanceId: instanceIdProp, renderMap, onBack }: RouteInstanceScreenProps) {
   const { t } = useTranslation();
   const readable = useReadableColor();
   const timeZone = useDepartmentTimeZone();
@@ -43,7 +41,7 @@ export default function RouteInstanceScreen({ instanceId: instanceIdProp, render
   const error = useRoutesStore((state) => state.errors.instanceDetail ?? null);
   const plans = useRoutesStore((state) => state.routePlans);
   const planId = detail?.progress?.Instance?.RoutePlanId ?? null;
-  const planPreview = useRoutesStore((state) => (showPlanLine && planId ? state.planPreviewsById[planId] : undefined)) ?? null;
+  const planPreview = useRoutesStore((state) => (planId ? state.planPreviewsById[planId] : undefined)) ?? null;
   const [isLoading, setIsLoading] = useState(!detail && !!instanceId);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -63,8 +61,8 @@ export default function RouteInstanceScreen({ instanceId: instanceIdProp, render
   }, [instanceId]);
 
   useEffect(() => {
-    if (showPlanLine && planId) void useRoutesStore.getState().fetchRoutePlanPreview(planId);
-  }, [planId, showPlanLine]);
+    if (planId) void useRoutesStore.getState().fetchRoutePlanPreview(planId);
+  }, [planId]);
 
   const stops = useMemo(() => sortStops(detail?.stops ?? []), [detail?.stops]);
   const mapStops = useMemo(() => instanceMapStops(stops, null), [stops]);
@@ -102,6 +100,11 @@ export default function RouteInstanceScreen({ instanceId: instanceIdProp, render
   }
 
   const look = instanceStatusLook(instance.Status);
+  // Nothing to place (no stops, no plan line) leaves the map out rather than show the whole world.
+  const bounds = mapBounds(mapStops, line);
+  // A run whose stop records are gone still carries its own counts, as the history list shows them.
+  const progress = detail?.progress?.TotalStops ? detail.progress : null;
+  const stopCount = `${progress?.CompletedStops ?? instance.StopsCompleted}/${progress?.TotalStops ?? instance.StopsTotal}`;
   const color = routeColor(plans.find((plan) => plan.RoutePlanId === instance.RoutePlanId)?.RouteColor ?? planPreview?.plan.RouteColor);
 
   const renderStop = (stop: RouteStopWithDetailsResultData) => {
@@ -141,7 +144,7 @@ export default function RouteInstanceScreen({ instanceId: instanceIdProp, render
     <View className="flex-1 bg-background-50" testID="route-instance-screen">
       <ScreenHeader title={instance.RoutePlanName || t('routes.instance_detail')} onBack={back} />
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }} refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void refresh()} />}>
-        <RouteMapSlot kind="instance" renderMap={renderMap} height={240} stops={mapStops} line={line} geofence={null} color={color} bounds={mapBounds(mapStops, line)} showUserLocation={false} />
+        {bounds ? <RouteMapSlot kind="instance" renderMap={renderMap} height={240} stops={mapStops} line={line} geofence={null} color={color} bounds={bounds} showUserLocation={false} /> : null}
         <VStack space="md" className="px-4 pt-4">
           <VStack space="sm" className="rounded-xl bg-background-0 p-4">
             <HStack space="sm" className="items-center">
@@ -153,7 +156,7 @@ export default function RouteInstanceScreen({ instanceId: instanceIdProp, render
             <RunCallLink instance={instance} testID="route-instance-call" />
             <RouteStats
               stats={[
-                { id: 'stops', label: t('routes.stops_completed'), value: `${detail?.progress?.CompletedStops ?? instance.StopsCompleted}/${detail?.progress?.TotalStops ?? instance.StopsTotal}` },
+                { id: 'stops', label: t('routes.stops_completed'), value: stopCount },
                 { id: 'skipped', label: t('routes.skipped'), value: detail?.progress?.SkippedStops ? String(detail.progress.SkippedStops) : '' },
                 { id: 'distance', label: t('routes.total_distance'), value: formatDistance(instance.TotalDistanceMeters) },
                 { id: 'duration', label: t('routes.total_duration'), value: formatDuration(instance.TotalDurationSeconds, t) },
