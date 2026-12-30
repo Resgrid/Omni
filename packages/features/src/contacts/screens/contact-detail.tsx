@@ -205,7 +205,10 @@ export default function ContactDetailScreen({ contactId: contactIdProp, initialT
                 label={t('contacts.addedOn')}
                 value={[contact.AddedOnUtc ? formatUtcInDepartmentTime(contact.AddedOnUtc, timeZone) : contact.AddedOn, contact.AddedByUserName].filter((part) => !!part).join(' • ')}
               />
-              <ContactField label={t('contacts.editedOn')} value={[contact.EditedOn, contact.EditedByUserName].filter((part) => !!part).join(' • ')} />
+              <ContactField
+                label={t('contacts.editedOn')}
+                value={[contact.EditedOnUtc ? formatUtcInDepartmentTime(contact.EditedOnUtc, timeZone) : contact.EditedOn, contact.EditedByUserName].filter((part) => !!part).join(' • ')}
+              />
             </Section>
           </VStack>
         ) : null}

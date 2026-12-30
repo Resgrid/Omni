@@ -98,14 +98,19 @@ export function describePattern(schedule: PatternFields, t: Translate, locale: s
   return t(`recurring_calls.pattern_weekly${every}`, { count: interval, days });
 }
 
-/** The times of day a schedule goes out ("08:00" on the wire), written like every other time on the page: "8:00 AM, 1:00 PM". */
+/** A wire time of day: "08:00", or with seconds. */
+const TIME_OF_DAY = /^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/;
+
+/**
+ * The times of day a schedule goes out ("08:00" on the wire), written like every other time on the page: "8:00 AM, 1:00 PM".
+ * Anything else shows as it was sent: `Date` would turn "25:00" into 1:00 AM.
+ */
 export const formatTimesOfDay = (times: readonly string[] | null | undefined, locale: string): string =>
   (times ?? [])
     .map((time) => {
-      const [hour, minute] = time.split(':').map(Number);
-      const date = new Date(2000, 0, 15, hour, minute);
+      const match = TIME_OF_DAY.exec(time);
 
-      return Number.isNaN(date.getTime()) ? time : date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+      return match ? new Date(2000, 0, 15, Number(match[1]), Number(match[2])).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' }) : time;
     })
     .join(', ');
 

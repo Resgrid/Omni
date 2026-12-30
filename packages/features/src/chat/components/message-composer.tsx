@@ -2,7 +2,8 @@ import { useTranslation } from '@resgrid/i18n';
 import { HStack, Pressable, Text, Textarea, TextareaInput, useThemeColors, View, VStack } from '@resgrid/ui';
 import { AlertTriangle, ImagePlay, Send } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
-import { Platform, type TextInputContentSizeChangeEvent } from 'react-native';
+
+import { useTextHeight } from '../hooks/use-text-height';
 
 export interface MessageComposerProps {
   /** Resolving to false (a failed edit) puts the text back, unless something else was typed since. */
@@ -44,9 +45,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({ onSend, disabl
   const colors = useThemeColors();
   const [text, setText] = useState(initialValue);
   const [urgent, setUrgent] = useState(false);
-  // iOS and Android size a multi-line field by its text; a browser's <textarea> has a set height, so it follows the text here.
-  const [contentHeight, setContentHeight] = useState(INPUT_MIN_HEIGHT);
-  const inputStyle = { minHeight: INPUT_MIN_HEIGHT, ...(Platform.OS === 'web' ? { height: text ? contentHeight : INPUT_MIN_HEIGHT } : null) };
+  const inputRef = useTextHeight(text);
   const canSend = !disabled && text.trim().length > 0;
 
   const send = useCallback(() => {
@@ -104,9 +103,9 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({ onSend, disabl
         <View className="flex-1">
           <Textarea size="sm" className="h-auto max-h-32 min-h-[40px]" isDisabled={disabled}>
             <TextareaInput
+              ref={inputRef}
               className="flex-initial"
-              style={inputStyle}
-              onContentSizeChange={(event: TextInputContentSizeChangeEvent) => setContentHeight(Math.ceil(event.nativeEvent.contentSize.height))}
+              style={{ minHeight: INPUT_MIN_HEIGHT }}
               testID="chat-composer-input"
               value={text}
               onChangeText={setText}

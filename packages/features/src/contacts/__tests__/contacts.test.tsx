@@ -173,12 +173,24 @@ describe('ContactDetailScreen', () => {
   });
 
   // The server's own string ("11/23/2026 19:30:21") is one fixed format; every other date follows the device's.
-  it('writes when a contact was added like every other date', async () => {
-    useContactsStore.setState({ detailsById: { a: contact('a', { AddedOnUtc: '2026-11-23T19:30:21Z', AddedOn: '11/23/2026 19:30:21', AddedByUserName: 'Dana' }) } });
+  it('writes when a contact was added and edited like every other date', async () => {
+    useContactsStore.setState({
+      detailsById: {
+        a: contact('a', {
+          AddedOnUtc: '2026-11-23T19:30:21Z',
+          AddedOn: '11/23/2026 19:30:21',
+          AddedByUserName: 'Dana',
+          EditedOnUtc: '2026-12-15T18:45:52Z',
+          EditedOn: '12/15/2026 18:45:52',
+          EditedByUserName: 'Robin',
+        }),
+      },
+    });
     await render(<ContactDetailScreen contactId="a" />);
 
-    expect(screen.queryByText(/19:30:21/)).toBeNull();
+    expect(screen.queryByText(/19:30:21|18:45:52/)).toBeNull();
     expect(screen.getByText(/Nov 2\d, 2026.* • Dana$/)).toBeTruthy();
+    expect(screen.getByText(/Dec 1\d, 2026.* • Robin$/)).toBeTruthy();
   });
 
   it('never reports a failed read as "none", and marks a saved copy it could not refresh', async () => {

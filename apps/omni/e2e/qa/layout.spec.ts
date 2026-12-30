@@ -64,7 +64,7 @@ test.describe('layout on a phone', () => {
     await expect(page.getByTestId('call-form-name-error')).toBeInViewport();
   });
 
-  test('an empty message field takes one line', async ({ page, appUrl, variantId }) => {
+  test('a message field takes one line and follows its text up and down', async ({ page, appUrl, variantId }) => {
     test.skip(variantId === 'bigboard', 'BigBoard has no chat.');
     await page.goto(appUrl('/chatbot'));
     const field = page.getByTestId('chat-composer-input');
@@ -73,5 +73,7 @@ test.describe('layout on a phone', () => {
     expect((await field.boundingBox())?.height).toBeLessThanOrEqual(48);
     await field.fill('one\ntwo\nthree');
     await expect.poll(async () => (await field.boundingBox())?.height).toBeGreaterThan(48);
+    await field.fill('one');
+    await expect.poll(async () => (await field.boundingBox())?.height).toBeLessThanOrEqual(48);
   });
 });
