@@ -28,19 +28,41 @@ run_flows() {
 }
 
 log="$(mktemp)"
-trap 'rm -f "$log"' EXIT
+started="$(mktemp)"
+trap 'rm -f "$log" "$started"' EXIT
 
-if run_flows 2>&1 | tee "$log"; then
-  exit 0
-fi
+# Whether adb lost the emulator during the last run. Maestro's console can print only "Unknown error"; its own log names
+# it. Only logs written since that run started count, so an earlier drop never excuses a later failure of the app.
+went_offline() {
+  grep -q 'device offline' "$log" && return 0
+  [ -d "$HOME/.maestro/tests" ] || return 1
+  [ -n "$(find "$HOME/.maestro/tests" -type f -newer "$started" -exec grep -l 'device offline' {} +)" ]
+}
 
-# adb sometimes loses the emulator mid-run ("device offline"), which says nothing about the app: run the flows once more
-# on the same device. Any other failure stands. Maestro's console can print only "Unknown error"; its own log names it.
-if ! grep -q 'device offline' "$log" && ! grep -rqs 'device offline' "$HOME/.maestro/tests"; then
-  exit 1
-fi
+# A new adb server and connection: one that dropped tends to drop again (both runs of one CI job did, seconds apart).
+reconnect() {
+  adb kill-server || true
+  adb start-server
+  timeout 120 adb wait-for-device
+  adb reverse tcp:8081 tcp:8081
+}
 
-echo "::warning::The emulator went offline during the Maestro run; running the flows once more."
-timeout 120 adb wait-for-device
-adb reverse tcp:8081 tcp:8081
-run_flows
+# adb sometimes loses the emulator mid-run ("device offline"), which says nothing about the app: run the flows again on
+# the same device, three times in all. Any other failure stands.
+attempts=3
+for ((attempt = 1; attempt <= attempts; attempt++)); do
+  touch "$started"
+  if run_flows 2>&1 | tee "$log"; then
+    exit 0
+  fi
+  if ! went_offline; then
+    exit 1
+  fi
+  if ((attempt < attempts)); then
+    echo "::warning::The emulator went offline during Maestro run ${attempt} of ${attempts}; reconnecting adb and running the flows again."
+    reconnect
+  fi
+done
+
+echo "::error::The emulator went offline during all ${attempts} Maestro runs: an emulator problem, not a failed check of the app. Re-run the job."
+exit 1

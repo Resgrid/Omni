@@ -260,7 +260,7 @@ jobs:
             maestro-output
             ~/.maestro/tests
             ${{ runner.temp }}/metro.log
-            /tmp/adb.*.log
+            ${{ runner.temp }}/tmp/adb.*.log
           retention-days: 14
           if-no-files-found: ignore
 
