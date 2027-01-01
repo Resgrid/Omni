@@ -1771,8 +1771,7 @@
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
   "packages/features/src/calls/__tests__/source-rules.test.ts": {
-    "anti-slop/no-array-filter-map": 4,
-    "anti-slop/require-readable-spacing": 3
+    "anti-slop/no-array-filter-map": 4
   },
   "packages/features/src/calls/__tests__/test-setup.tsx": {
     "anti-slop/no-chained-type-assertions": 1,
@@ -2027,9 +2026,6 @@
   },
   "packages/features/src/checklists/lib/checklists-api.ts": {
     "anti-slop/require-readable-spacing": 2
-  },
-  "packages/features/src/checklists/runtime.ts": {
-    "anti-slop/require-readable-spacing": 5
   },
   "packages/features/src/contacts/__tests__/contacts.test.tsx": {
     "anti-slop/require-safety-comment-for-type-assertion": 6
@@ -2722,9 +2718,6 @@
   "packages/features/src/records/hooks/use-department-reconciliation.ts": {
     "anti-slop/require-readable-spacing": 4
   },
-  "packages/features/src/records/hooks/use-record.ts": {
-    "anti-slop/require-readable-spacing": 6
-  },
   "packages/features/src/records/hooks/use-records-context.ts": {
     "anti-slop/require-readable-spacing": 12
   },
@@ -2734,9 +2727,6 @@
   "packages/features/src/records/index.ts": {
     "anti-slop/require-readable-spacing": 19
   },
-  "packages/features/src/records/lib/definition-name.ts": {
-    "anti-slop/require-readable-spacing": 2
-  },
   "packages/features/src/records/lib/deployment-format.ts": {
     "anti-slop/require-readable-spacing": 3
   },
@@ -2745,9 +2735,6 @@
   },
   "packages/features/src/records/lib/record-schema.ts": {
     "anti-slop/no-known-value-widening": 3
-  },
-  "packages/features/src/records/lib/records-api.ts": {
-    "anti-slop/require-readable-spacing": 2
   },
   "packages/features/src/records/runtime.ts": {
     "anti-slop/require-readable-spacing": 7
@@ -3135,22 +3122,11 @@
   "packages/features/src/video-feeds/components/video-feed-card.tsx": {
     "anti-slop/no-known-value-widening": 1
   },
-  "packages/features/src/video-feeds/components/video-feed-player.tsx": {
-    "anti-slop/require-readable-spacing": 2
-  },
   "packages/features/src/video-feeds/components/video-feed-surface.tsx": {
-    "anti-slop/require-readable-spacing": 5,
     "anti-slop/require-safety-comment-for-type-assertion": 1
   },
-  "packages/features/src/video-feeds/components/video-feed-surface.web.tsx": {
-    "anti-slop/require-readable-spacing": 2
-  },
-  "packages/features/src/video-feeds/index.ts": {
-    "anti-slop/require-readable-spacing": 4
-  },
   "packages/features/src/video-feeds/lib/feed-format.ts": {
-    "anti-slop/no-known-value-widening": 3,
-    "anti-slop/require-readable-spacing": 6
+    "anti-slop/no-known-value-widening": 3
   },
   "packages/features/src/weather-alerts/__tests__/weather-alerts.test.tsx": {
     "anti-slop/require-safety-comment-for-type-assertion": 2

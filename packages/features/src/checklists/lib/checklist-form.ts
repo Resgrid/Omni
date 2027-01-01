@@ -148,6 +148,59 @@ export const missingAnswers = (form: ChecklistForm, typed: ChecklistInput): Chec
 };
 
 /**
+ * Where one item stands while the run is filled in: `open` (not answered), `attention` (answered, but the run cannot be submitted
+ * with it: text that is not a number, N/A without a reason, a failure without its note), `passed` / `failed` (the answer checked
+ * against the item's passing value or limits), `answered` (nothing to check it against) or `notApplicable`.
+ */
+export type ChecklistItemProgress = 'open' | 'attention' | 'passed' | 'failed' | 'answered' | 'notApplicable';
+
+const UNCHECKED_TYPES: ReadonlySet<number> = new Set([ChecklistItemType.Text, ChecklistItemType.Date, ChecklistItemType.Photo, ChecklistItemType.Signature]);
+
+export const checklistItemProgress = (item: ChecklistItem, answer: ChecklistAnswer | undefined, missing: ReadonlySet<string>): ChecklistItemProgress => {
+  const isAnswered = answer?.Status === ChecklistAnswerStatus.Answered;
+  const isNotApplicable = answer?.Status === ChecklistAnswerStatus.NotApplicable;
+
+  if (!isAnswered && !isNotApplicable) return 'open';
+
+  if (missing.has(item.Id)) return 'attention';
+
+  if (isNotApplicable) return 'notApplicable';
+
+  if (UNCHECKED_TYPES.has(item.Type)) return 'answered';
+
+  return checklistFailed(item, answer) ? 'failed' : 'passed';
+};
+
+export interface ChecklistItemState {
+  item: ChecklistItem;
+  progress: ChecklistItemProgress;
+}
+
+export interface ChecklistProgressSummary {
+  states: ChecklistItemState[];
+  /** Items answered (or N/A) with nothing left to fix. */
+  done: number;
+  /** Nothing required is missing: the run can be submitted. */
+  isReady: boolean;
+}
+
+/** Every shown item with where it stands, and whether the run can be submitted as it is. */
+export const checklistProgress = (form: ChecklistForm, input: ChecklistInput): ChecklistProgressSummary => {
+  const missing = new Set(missingAnswers(form, input).map((item) => item.Id));
+
+  const states = visibleChecklistItems(form, input.Answers).map((item) => ({
+    item,
+    progress: checklistItemProgress(
+      item,
+      input.Answers.find((answer) => answer.ItemId === item.Id),
+      missing
+    ),
+  }));
+
+  return { states, done: states.filter(({ progress }) => progress !== 'open' && progress !== 'attention').length, isReady: states.length > 0 && missing.size === 0 };
+};
+
+/**
  * A local, not-yet-started run for an on-demand definition (legacy `startDefinition`): the client GUID is the run id
  * the server adopts when the run is first saved, so a retried start never creates a second run.
  */

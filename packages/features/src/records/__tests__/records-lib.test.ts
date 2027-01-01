@@ -6,7 +6,8 @@ import { type RecordDefinitionSchema, type RecordDeploymentData, RmsFieldClassif
 import { readableDefinitionKey } from '../lib/definition-name';
 import { countBy, deploymentStatusAction, fillStatusAction, isConnectorOwned, openDeploymentCount, sortDeployments, statusKey } from '../lib/deployment-format';
 import { isAcknowledgedDraft, needsPush, settlePendingDrafts, stageAndSendDraft, visiblePendingDrafts } from '../lib/drafts';
-import { canAuthorOffline, cellKey, evaluateRules, mergeEdits, rowKeysFor, toValueList, toValueMap, unsupportedFieldKeys, validate, withheldCellKeys } from '../lib/record-schema';
+import { parseRecordDigest } from '../lib/record-digest';
+import { canAuthorOffline, cellKey, evaluateRules, mergeEdits, recordedReferences, rowKeysFor, toValueList, toValueMap, unsupportedFieldKeys, validate, withheldCellKeys } from '../lib/record-schema';
 import { recordDetail, recordNew } from '../routes';
 import { configureRecords, resetRecordsRuntimeForTests, runLegalCommand } from '../runtime';
 
@@ -157,6 +158,44 @@ describe('record schema', () => {
     expect(canAuthorOffline({ AllowOffline: true, RequiresProtectedGrant: true } as never)).toBe(false);
     expect(canAuthorOffline({ AllowOffline: true, RequiresProtectedGrant: false } as never)).toBe(true);
     expect(readableDefinitionKey('system.unit-activity')).toBe('Unit activity');
+  });
+});
+
+describe('recorded references', () => {
+  it('keeps the name of each reference by cell, never one that is withheld or is only the id', () => {
+    const cells = [
+      { SectionKey: 's', FieldKey: 'author', RowKey: 'a', ReferenceId: 'u1', Value: 'u1', Display: 'Ann Lee' },
+      { SectionKey: 's', FieldKey: 'bare', ReferenceId: '7', Value: '7', Display: '7' },
+      { SectionKey: 's', FieldKey: 'sealed', ReferenceId: 'u2', Display: 'Bo Ray', Withheld: true },
+      { SectionKey: 's', FieldKey: 'text', Value: 'x', Display: 'x' },
+    ];
+
+    expect([...recordedReferences(cells)]).toEqual([[cellKey('s', 'author', 'a'), { Key: 'u1', Label: 'Ann Lee' }]]);
+    expect(recordedReferences(null).size).toBe(0);
+  });
+});
+
+describe('a field the server computes', () => {
+  const computed: RecordDefinitionSchema = { Sections: [{ Key: 's', Label: 's', Fields: [field('digest', RmsFieldType.ActivityDigest, { Required: true }), field('note', RmsFieldType.ShortText)] }] };
+
+  it('is supported, never reported as missing and never posted back', () => {
+    const values = {
+      [cellKey('s', 'digest', null)]: { SectionKey: 's', FieldKey: 'digest', Value: '{"Sources":[]}', ReferenceId: 'abc' },
+      [cellKey('s', 'note', null)]: { SectionKey: 's', FieldKey: 'note', Value: 'kept' },
+    };
+
+    expect(unsupportedFieldKeys(computed)).toEqual([]);
+    expect(validate(computed, {}, true)).toEqual([]);
+    expect(toValueList(computed, values).map((value) => value.FieldKey)).toEqual(['note']);
+  });
+
+  it('reads the counts of a digest and nothing from an unreadable one', () => {
+    expect(parseRecordDigest('{"Version":1,"Kind":"activity","Sources":[{"Key":"calls","Count":3,"References":[]},{"Key":"tasks-done","Unavailable":true}]}')).toEqual([
+      { Key: 'calls', Count: 3, Unavailable: false },
+      { Key: 'tasks-done', Count: 0, Unavailable: true },
+    ]);
+    expect(parseRecordDigest('{"Sources":null}')).toEqual([]);
+    expect([null, '', 'not json', '[]', '{"Sources":[{"Count":1}]}'].map(parseRecordDigest)).toEqual([null, null, null, null, null]);
   });
 });
 

@@ -17,9 +17,11 @@ export interface RecordAttachmentsProps {
   /** From the catalog entry; false hides the panel rather than failing at upload. */
   allowAttachments: boolean;
   readOnly?: boolean;
+  /** An attachment was removed, which changes the record's row version on the server. */
+  onRemoved?: () => Promise<void>;
 }
 
-export const RecordAttachments: React.FC<RecordAttachmentsProps> = ({ recordId, allowAttachments, readOnly = false }) => {
+export const RecordAttachments: React.FC<RecordAttachmentsProps> = ({ recordId, allowAttachments, readOnly = false, onRemoved }) => {
   const { t } = useTranslation();
   const [attachments, setAttachments] = useState<RecordAttachmentData[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -45,12 +47,12 @@ export const RecordAttachments: React.FC<RecordAttachmentsProps> = ({ recordId, 
       setFailed(false);
       try {
         await deleteRecordAttachment(recordId, attachmentId);
-        await load();
+        await Promise.all([load(), onRemoved?.()]);
       } catch {
         setFailed(true);
       }
     },
-    [recordId, load]
+    [recordId, load, onRemoved]
   );
 
   if (!allowAttachments) return null;

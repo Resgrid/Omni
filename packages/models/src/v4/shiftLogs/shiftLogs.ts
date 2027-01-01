@@ -6,6 +6,9 @@
 // lapse, 403 CrewRequired / CrewLeadRequired / NextCrewRequired / SeatRequired, 409 Conflict / LogFinalized / AlreadySigned /
 // AlreadyAcknowledged / HandoverNotSigned. Values are ints on the wire and never renumber.
 
+/** The Records definition a shift log is stored under (Core `ShiftLogRules.DefinitionKey`). */
+export const SHIFT_LOG_DEFINITION_KEY = 'workforce-shift-log';
+
 /** Where one log stands (derived on the server). */
 export const ShiftLogState = { Open: 1, HandoverSigned: 2, HandoverAcknowledged: 3, Finalized: 4 } as const;
 

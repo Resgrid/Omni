@@ -7,11 +7,9 @@ import React, { useCallback, useState } from 'react';
 
 import { SettingsCard, SettingsRow } from '../components/settings-row';
 import { type SyncNowOutcome, useStorageSync } from '../hooks/use-storage-sync';
-import { ageParts, formatBytes, outboxErrorLabel } from '../lib/format';
+import { ageParts, formatBytes, outboxErrorLabel, outboxTypeKey } from '../lib/format';
 
 type Confirmation = { kind: 'discard'; item: OutboxItemView } | { kind: 'clear-cached' } | { kind: 'clear-all'; unsent: number } | null;
-
-const typeKey = (type: string): string => `storage_sync.types.${type.replace(/[^a-zA-Z0-9]+/g, '_')}`;
 
 /** The member-facing state of a queued change: stuck and awaiting-confirmation win over the raw outbox state. */
 const itemStateKey = (item: OutboxItemView): string => (item.awaitingConfirmation ? 'storage_sync.state.awaiting_confirmation' : item.stuck ? 'storage_sync.state.stuck' : `storage_sync.state.${item.state}`);
@@ -22,7 +20,7 @@ const PendingItem: React.FC<{ item: OutboxItemView; busy: boolean; onRetry: () =
   const { t } = useTranslation();
   const age = ageParts(item.ageMs);
   const error = outboxErrorLabel(item.lastError);
-  const typeLabel = t(typeKey(item.type), { defaultValue: item.type });
+  const typeLabel = t(outboxTypeKey(item.type), { defaultValue: item.type });
   return (
     <Box className="rounded-lg border border-outline-200 p-3" testID={`storage-item-${item.id}`}>
       <VStack space="xs">

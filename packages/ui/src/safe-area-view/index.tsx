@@ -1,5 +1,6 @@
 'use client';
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useMemo } from 'react';
+import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,7 +25,19 @@ export function useBottomSafeAreaInset(): number {
 }
 
 /**
- * `safeAreaInsets` for a bottom tab navigator inside the app shell (its tabs, Responder's home tabs): the shell's content
- * already pads the left and right insets of a landscape phone, so the tab bar pads only the bottom one (from the device).
+ * What a tab bar keeps clear for the iPhone home indicator. The indicator ends 13 pt above the edge, but the portrait
+ * inset is 34 pt: under a tab bar the rest is an empty strip that makes the bar look far taller than on Android.
  */
-export const TAB_BAR_SAFE_AREA_INSETS = { left: 0, right: 0 } as const;
+const IOS_TAB_BAR_MAX_BOTTOM_INSET = 22;
+
+/**
+ * `safeAreaInsets` for a bottom tab navigator inside the app shell (its tabs, Responder's home tabs). The shell's content
+ * already pads the left and right insets of a landscape phone, so the bar pads only the bottom one: on iOS just enough to
+ * clear the home indicator, elsewhere the whole inset (Android's three-button bar covers all of it).
+ */
+export function useTabBarSafeAreaInsets(): { left: number; right: number; bottom: number } {
+  const inset = useBottomSafeAreaInset();
+  const bottom = Platform.OS === 'ios' ? Math.min(inset, IOS_TAB_BAR_MAX_BOTTOM_INSET) : inset;
+
+  return useMemo(() => ({ left: 0, right: 0, bottom }), [bottom]);
+}

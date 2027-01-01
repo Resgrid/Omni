@@ -84,6 +84,7 @@ export type {
   OutboxEvent,
   OutboxHandler,
   OutboxItemView,
+  OutboxSettlement,
   OutboxSnapshot,
   OutboxState,
   RetryPolicy,

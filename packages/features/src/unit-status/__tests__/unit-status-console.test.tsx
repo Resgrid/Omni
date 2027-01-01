@@ -166,14 +166,17 @@ describe('UnitStatusSidebar', () => {
   });
 
   it('opens the audio streams and voice channel sheets, lit while a stream plays and a channel is joined', async () => {
-    await renderSidebar();
+    const { onNavigate } = await renderSidebar();
     expect(screen.getByTestId('unit-summary-card-audio-streams')).not.toBeSelected();
     await fireEvent.press(screen.getByTestId('unit-summary-card-audio-streams'));
     expect(useAudioStreamStore.getState().setIsBottomSheetVisible).toHaveBeenCalledWith(true);
+    // The drawer closes: iOS would hold the sheet back until it did.
+    expect(onNavigate).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(screen.getByTestId('unit-summary-card-voice'));
     await waitFor(() => expect(useLiveKitStore.getState().setIsBottomSheetVisible).toHaveBeenCalledWith(true));
     expect(useLiveKitStore.getState().ensureMicrophonePermission).toHaveBeenCalled();
+    expect(onNavigate).toHaveBeenCalledTimes(2);
 
     await act(() => {
       useAudioStreamStore.setState({ currentStream: { Id: 's1', Name: 'County Fire', Type: 'Scanner', Url: 'https://streams.example.test/s1' }, isPlaying: true });

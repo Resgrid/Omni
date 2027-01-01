@@ -101,7 +101,7 @@ function UnitSidebar({ onNavigate }: SidebarContentProps) {
 
 /** Responder's side menu (manifest shell.sidebarContent 'member-menu'): the menu with the voice and stream buttons under the profile. */
 function MemberMenu({ nav, onNavigate }: SidebarContentProps) {
-  return <NavMenu nav={nav} onNavigate={onNavigate} actions={<VoiceMenuButtons />} />;
+  return <NavMenu nav={nav} onNavigate={onNavigate} actions={<VoiceMenuButtons onNavigate={onNavigate} />} />;
 }
 
 /**

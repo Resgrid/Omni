@@ -6,7 +6,7 @@ import { announceActiveCallChange, deferActiveCallEvents, onActiveCallChanged, r
 import { locationForStatus } from './lib/location-for-status';
 
 export { type AvailabilityFilter, AvailabilityFilterChips, type AvailabilityFilterChipsProps } from './components/availability-filter-chips';
-export { availabilityOf, CurrentStatusBadge, type CurrentStatusBadgeProps } from './components/current-status-badge';
+export { CurrentStatusBadge, type CurrentStatusBadgeProps } from './components/current-status-badge';
 export { HOLD_TAP_THRESHOLD_MS, HoldToConfirmButton, type HoldToConfirmButtonProps, STATUS_HOLD_DURATION_MS } from './components/hold-to-confirm-button';
 export { PersonnelStatusSheet, type PersonnelStatusSheetProps } from './components/personnel-status-sheet';
 export { StatusDestinationList, type StatusDestinationListProps } from './components/status-destination-list';

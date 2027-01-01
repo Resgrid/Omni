@@ -221,6 +221,15 @@ describe('StatusPicker', () => {
       expect(screen.getByTestId('status-picker-submit', q)).toBeTruthy();
     });
 
+    it('holds the title to one line, shrinking it to fit, so it cannot push the buttons off the sheet', async () => {
+      await renderPicker({ initialStatusId: 11 });
+
+      const title = screen.getByRole('header', q);
+      expect(title).toHaveTextContent('status.select_destination', { exact: false });
+      expect(title).toHaveProp('numberOfLines', 1);
+      expect(title).toHaveProp('adjustsFontSizeToFit', true);
+    });
+
     it('keeps the sheet one height when switching destination tabs, and sizes the note step to its content', async () => {
       const respondingWithNote = status(13, 'Responding', { Detail: 3, Note: 1 });
       const calls = Array.from({ length: 12 }, (_, index) => call(String(200 + index), `Call ${index}`));

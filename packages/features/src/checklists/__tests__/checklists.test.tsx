@@ -15,7 +15,7 @@ import { activateVariant, hidden } from '../../calls/__tests__/test-utils';
 import { DueChecksCard } from '../components/due-checks-card';
 import { mergeDuePages } from '../hooks/use-checklists';
 import { dueFilterCounts, filterDefinitions, filterDueChecks, filterHistory, historyOutcome, matchesQuery } from '../lib/checklist-filters';
-import { applyAnswer, checklistErrorKey, checklistFailed, invalidNumberAnswers, missingAnswers, visibleChecklistItems, withServerNumbers } from '../lib/checklist-form';
+import { applyAnswer, checklistErrorKey, checklistFailed, checklistProgress, invalidNumberAnswers, missingAnswers, visibleChecklistItems, withServerNumbers } from '../lib/checklist-form';
 import { registerChecklistRunWriter, resetChecklistRunWriterForTests } from '../runtime';
 import ChecklistsScreen from '../screens/checklists';
 
@@ -212,6 +212,32 @@ describe('checklist form', () => {
   });
 });
 
+describe('checklist progress', () => {
+  it('tells where each item stands, how many are done and when the run can be submitted', () => {
+    const progress = (Answers: ChecklistRun['Input']['Answers']) => {
+      const { states, done, isReady } = checklistProgress(form, { Revision: 0, Answers });
+
+      return { states: states.map((state) => state.progress), done, isReady };
+    };
+
+    expect(progress([])).toEqual({ states: ['open', 'open'], done: 0, isReady: false });
+    expect(progress([{ ItemId: 'lights', Status: 1, Value: 'pass' }])).toEqual({ states: ['passed', 'open'], done: 1, isReady: true });
+    expect(
+      progress([
+        { ItemId: 'lights', Status: 1, Value: 'fail' },
+        { ItemId: 'detail', Status: 1, Value: 'cracked lens' },
+        { ItemId: 'tires', Status: 2 },
+      ])
+    ).toEqual({ states: ['attention', 'answered', 'attention'], done: 1, isReady: false });
+    expect(
+      progress([
+        { ItemId: 'lights', Status: 1, Value: 'fail', Note: 'Lamp out' },
+        { ItemId: 'tires', Status: 2, NotApplicableReason: 'Tracked' },
+      ])
+    ).toEqual({ states: ['failed', 'open', 'notApplicable'], done: 2, isReady: true });
+  });
+});
+
 describe('checklist numbers', () => {
   const pressure = item('psi', 3, { Minimum: 5, Maximum: 12, RequireNoteOnFail: true });
   const numberForm: ChecklistForm = { ...form, Sections: [{ Id: 's1', Name: 'Air', Items: [pressure, item('count', 4), item('why', 5, { VisibleWhen: { ItemId: 'psi', EqualsValue: '7.5' } })] }] };
@@ -332,6 +358,82 @@ describe('checklists screen', () => {
     await fireEvent.press(screen.getByTestId('checklist-submit', hidden));
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ submit: true, input: expect.objectContaining({ Answers: [{ ItemId: 'lights', Status: 1, Value: 'pass' }] }) })));
     await waitFor(() => expect(screen.getByTestId('checklist-run-state', hidden)).toHaveTextContent(/checklists.labels.Submitted/));
+  });
+
+  describe('saving', () => {
+    const passed = { ItemId: 'lights', Status: 1, Value: 'pass' };
+
+    const openRun = async () => {
+      await render(<ChecklistsScreen />);
+      await waitFor(() => expect(screen.getByTestId('checklist-open-occ1')).toBeTruthy());
+      await fireEvent.press(screen.getByTestId('checklist-open-occ1'));
+      await waitFor(() => expect(screen.getByTestId('checklist-item-lights', hidden)).toBeTruthy());
+    };
+
+    it('stays on the item, says it is saved and offers Save again only after an edit', async () => {
+      const save = jest.fn(async () => ({ outcome: 'sent' as const, run: run({ Revision: 2, IsPreview: false, Input: { Revision: 2, Answers: [passed] } }) }));
+      registerChecklistRunWriter({ save });
+      await openRun();
+      await fireEvent.press(screen.getByTestId('checklist-choice-pass', hidden));
+      expect(screen.getByTestId('checklist-item-status', hidden)).toHaveTextContent('checklists.labels.Passed');
+      expect(screen.getByTestId('checklist-run-ready', hidden)).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('checklist-next', hidden));
+      await fireEvent.press(screen.getByTestId('checklist-save-progress', hidden));
+
+      await waitFor(() => expect(screen.getByTestId('checklist-run-notice', hidden)).toHaveTextContent('checklists.ui.progressSaved'));
+      expect(screen.getByTestId('checklist-item-tires', hidden)).toBeTruthy();
+      expect(screen.getByTestId('checklist-save-progress', hidden)).toBeDisabled();
+
+      await fireEvent.press(screen.getByTestId('checklist-choice-true', hidden));
+      expect(screen.queryByTestId('checklist-run-notice', hidden)).toBeNull();
+      await fireEvent.press(screen.getByTestId('checklist-save-progress', hidden));
+      await waitFor(() => expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ input: expect.objectContaining({ Revision: 2 }) })));
+    });
+
+    it('sends one save for presses made while it is out', async () => {
+      let settle: () => void = () => undefined;
+
+      const save = jest.fn(
+        () =>
+          new Promise<{ outcome: 'queued' }>((resolve) => {
+            settle = () => resolve({ outcome: 'queued' });
+          })
+      );
+
+      registerChecklistRunWriter({ save });
+      await openRun();
+      await fireEvent.press(screen.getByTestId('checklist-save-progress', hidden));
+      expect(screen.getByTestId('checklist-save-progress', hidden)).toHaveTextContent(/checklists.ui.saving/);
+      await fireEvent.press(screen.getByTestId('checklist-save-progress', hidden));
+      await fireEvent.press(screen.getByTestId('checklist-submit', hidden));
+      expect(save).toHaveBeenCalledTimes(1);
+      await act(async () => settle());
+      expect(screen.getByTestId('checklist-run-notice', hidden)).toHaveTextContent('checklists.ui.queued');
+    });
+
+    it('ends editing once a submit is kept on the device, so it is not submitted twice', async () => {
+      registerChecklistRunWriter({ save: jest.fn(async () => ({ outcome: 'queued' as const })) });
+      await openRun();
+      await fireEvent.press(screen.getByTestId('checklist-choice-pass', hidden));
+      await fireEvent.press(screen.getByTestId('checklist-submit', hidden));
+      await waitFor(() => expect(screen.getByTestId('checklist-run-notice', hidden)).toHaveTextContent('checklists.ui.submitQueued'));
+      expect(screen.queryByTestId('checklist-submit', hidden)).toBeNull();
+    });
+
+    it('says a run changed elsewhere, keeps the answers, and takes the server version only when asked and read', async () => {
+      registerChecklistRunWriter({ save: jest.fn(async () => ({ outcome: 'rejected' as const, error: { code: 'conflict' as const, messageKey: '' } })) });
+      const fetchRun = jest.mocked(useChecklistsStore.getState().fetchRun);
+      await openRun();
+      await fireEvent.press(screen.getByTestId('checklist-choice-pass', hidden));
+      await fireEvent.press(screen.getByTestId('checklist-save-progress', hidden));
+      await waitFor(() => expect(screen.getByTestId('checklist-run-error', hidden)).toHaveTextContent('checklists.errors.conflict'));
+      expect(screen.getByTestId('checklist-item-status', hidden)).toHaveTextContent('checklists.labels.Passed');
+
+      fetchRun.mockResolvedValueOnce(run({ IsPreview: false, Revision: 6, Input: { Revision: 6, Answers: [{ ...passed, Value: 'fail', Note: 'Lamp out' }] } }));
+      await fireEvent.press(screen.getByTestId('checklist-use-server', hidden));
+      await waitFor(() => expect(screen.getByTestId('checklist-item-status', hidden)).toHaveTextContent('checklists.labels.Failed'));
+      expect(screen.queryByTestId('checklist-run-conflict', hidden)).toBeNull();
+    });
   });
 
   it('submits a number typed with a decimal comma as the server reads it', async () => {

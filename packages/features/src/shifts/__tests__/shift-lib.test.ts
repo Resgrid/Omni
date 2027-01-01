@@ -1,7 +1,8 @@
 import { getTimeZoneOffsetMinutes, zonedWallClockToUtc } from '@resgrid/core/utils/dates';
 import { setDepartmentConfig } from '@resgrid/features/department-config';
-import { type GetConfigResultData, ShiftAssignmentType, ShiftDayMyStatus, ShiftRosterSource, ShiftTradeDirection, ShiftTradeStatus, ShiftTradeUserState } from '@resgrid/models';
+import { type GetConfigResultData, SHIFT_SERVER_ERROR_CODES, ShiftAssignmentType, ShiftDayMyStatus, ShiftRosterSource, ShiftTradeDirection, ShiftTradeStatus, ShiftTradeUserState } from '@resgrid/models';
 
+import commonEnglish from '../../../../i18n/src/translations/common/en.json';
 import { resolveShiftCalendarStart, toMonthParam } from '../lib/shift-loaders';
 import {
   canApplyToTrade,
@@ -20,6 +21,7 @@ import {
   getIneligibleReasonKey,
   getShiftDayOverAtMs,
   getShiftErrorKey,
+  getTradeCutoffMs,
   groupRoster,
   isPendingSignupOver,
   isRosterEntryOnLeave,
@@ -83,6 +85,13 @@ describe('shift rules', () => {
     expect(canRequestTradeForDay(makeDay('2'), past)).toBe(false);
   });
 
+  it('a trade request closes the notice period before the start (UTC start, else wall clock); never without one', () => {
+    const utc = makeDay('1', { StartUtc: '2030-05-10T13:00:00' });
+    expect(getTradeCutoffMs(utc, 12)).toBe(Date.UTC(2030, 4, 10, 1));
+    expect(getTradeCutoffMs(makeDay('2'), 12, 'Asia/Tokyo')).toBe(Date.UTC(2030, 4, 9, 10));
+    expect([getTradeCutoffMs(utc, null), getTradeCutoffMs(utc, undefined), getTradeCutoffMs(utc, 0), getTradeCutoffMs(makeDay('3', { Start: '' }), 12)]).toEqual([null, null, null, null]);
+  });
+
   it('maps server error codes to keys, unknown codes to the generic message', () => {
     expect(getShiftErrorKey('trade_exists')).toBe('shifts.errors.trade_exists');
     expect(getShiftErrorKey('Network')).toBe('shifts.errors.network');
@@ -90,6 +99,17 @@ describe('shift rules', () => {
     expect(getShiftErrorKey(null)).toBe('shifts.errors.unknown');
     expect(getIneligibleReasonKey('already_on_roster')).toBe('shifts.trade.ineligible.already_on_day');
     expect(getIneligibleReasonKey('')).toBeNull();
+  });
+
+  it.each(SHIFT_SERVER_ERROR_CODES)('has its own message for the server code %s', (code) => {
+    expect(getShiftErrorKey(code)).toBe(`shifts.errors.${code}`);
+    expect(commonEnglish.shifts.errors).toHaveProperty(code);
+  });
+
+  it('says why the department trade rules refused a request', () => {
+    expect(getShiftErrorKey('trade_lead_time')).toBe('shifts.errors.trade_lead_time');
+    expect(getShiftErrorKey('trade_limit_reached')).toBe('shifts.errors.trade_limit_reached');
+    expect(getShiftErrorKey('trade_hours_owed_limit')).toBe('shifts.errors.trade_hours_owed_limit');
   });
 
   it('groups the roster by team (or by unit on static shift days) and checks who may manage an entry', () => {

@@ -1,6 +1,6 @@
 import type { ApiContext } from '@resgrid/api';
 import { getActiveVariant, type VariantManifest } from '@resgrid/config';
-import { type DrainOptions, type DrainResult, type EnqueueInput, type EnqueueResult, isSameSession, type OfflineScope } from '@resgrid/offline';
+import { type DrainOptions, type DrainResult, type EnqueueInput, type EnqueueResult, isSameSession, type OfflineScope, type OutboxSettlement } from '@resgrid/offline';
 
 /**
  * Composition points for @resgrid/data (layer L4). The data layer never imports auth, realtime or
@@ -22,6 +22,8 @@ export interface DataOutbox {
   amend?<P>(id: string, payload: P): Promise<boolean>;
   /** Which of these event ids are still held (queued-marker reconciliation). */
   findEventIds?(ids: readonly string[]): Promise<Set<string>>;
+  /** How a write settled, whichever pass delivered it; null while it waits. */
+  getSettlement?(id: string): OutboxSettlement | null;
   /** Called after every change to the outbox (queued, delivered, retried, dropped). */
   subscribe?(listener: () => void): () => void;
   /** Makes a failed or dead-lettered write due now, with a fresh retry budget (same id, same idempotency key). */

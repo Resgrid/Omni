@@ -7,7 +7,7 @@ import { createManualConnectivitySource, type ManualConnectivitySource } from '.
 import { ConfirmationRequiredError, createOutbox, type Outbox, OutboxNoSessionError, type OutboxOptions, OutboxUnknownTypeError, ProtectedPayloadError } from '../outbox';
 import { createOutboxHandlerRegistry, type OutboxHandlerRegistry } from '../registry';
 import { OUTBOX_TABLE } from '../schema';
-import type { OutboxError } from '../types';
+import type { EnqueueResult, OutboxError } from '../types';
 
 afterEach(() => __resetSqliteFake());
 
@@ -149,6 +149,60 @@ describe.each(engines())('Outbox (%s)', (_engine, openDb) => {
 
       await expect(outbox.drain()).resolves.toMatchObject({ status: 'completed', sent: ['evt-1'] });
       expect(await rows()).toHaveLength(0);
+    });
+
+    it('tells how a write settled, whichever pass took it, and nothing while it waits', async () => {
+      const handler = createTestHandler('status.set');
+      registry.register(handler);
+      await outbox.enqueue({ type: 'status.set', payload: {}, id: 'a' });
+      await outbox.enqueue({ type: 'status.set', payload: {}, id: 'b' });
+      expect(outbox.getSettlement('a')).toBeNull();
+
+      handler.send.mockResolvedValueOnce({}).mockRejectedValueOnce(httpError(409));
+      await outbox.drain();
+      // The caller's own pass comes second and has nothing left to deliver.
+      expect((await outbox.drain({ filter: (event) => event.id === 'a' })).sent).toEqual([]);
+      expect(outbox.getSettlement('a')).toEqual({ outcome: 'sent' });
+      expect(outbox.getSettlement('b')).toMatchObject({ outcome: 'dead', error: { status: 409 } });
+    });
+
+    it.each<[string, (id: string) => Promise<boolean | number | EnqueueResult>]>([
+      ['retried', (id) => outbox.retry(id)],
+      ['retried with all others', () => outbox.retryAll()],
+      ['amended', (id) => outbox.amend(id, { fixed: true })],
+      ['confirmed again', (id) => outbox.confirmOnlineAuth(id)],
+      ['discarded', (id) => outbox.discard(id, { confirmed: true })],
+      [
+        'discarded and queued again under its id',
+        async (id) => {
+          await outbox.discard(id, { confirmed: true });
+
+          return outbox.enqueue({ type: 'status.set', payload: {}, id });
+        },
+      ],
+    ])('forgets how a refused write settled once it is %s', async (_how, putBack) => {
+      const handler = createTestHandler('status.set');
+      registry.register(handler);
+      await outbox.enqueue({ type: 'status.set', payload: {}, id: 'a', requiresOnlineAuth: true });
+      await outbox.confirmOnlineAuth('a');
+      handler.send.mockRejectedValueOnce(httpError(409));
+      await outbox.drain();
+      expect(outbox.getSettlement('a')).toMatchObject({ outcome: 'dead' });
+
+      connectivity.setOnline(false);
+      await putBack('a');
+      expect(outbox.getSettlement('a')).toBeNull();
+    });
+
+    it('forgets that a write was sent once its id is queued again', async () => {
+      registry.register(createTestHandler('status.set'));
+      await outbox.enqueue({ type: 'status.set', payload: {}, id: 'a' });
+      await outbox.drain();
+      expect(outbox.getSettlement('a')).toEqual({ outcome: 'sent' });
+
+      connectivity.setOnline(false);
+      await outbox.enqueue({ type: 'status.set', payload: {}, id: 'a' });
+      expect(outbox.getSettlement('a')).toBeNull();
     });
 
     it('sends the next write without waiting on the post-delivery reads (refresh)', async () => {

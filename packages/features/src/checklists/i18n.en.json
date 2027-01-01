@@ -18,5 +18,11 @@
   "checklists.ui.tabDue": "Due",
   "checklists.ui.tabStart": "Start",
   "checklists.unavailable": "Checklists are not available for your department.",
-  "checklists.errors.number": "Enter a plain number, such as 12.5, without thousands separators."
+  "checklists.errors.number": "Enter a plain number, such as 12.5, without thousands separators.",
+  "checklists.ui.progress": "Completed: {{done}} of {{total}}",
+  "checklists.ui.readyToSubmit": "Everything required is answered. Submit the checklist to finish.",
+  "checklists.ui.progressSaved": "Progress saved. Submit the checklist when you are done.",
+  "checklists.ui.submitQueued": "Checklist submitted. It is saved securely on this device and waiting to be sent.",
+  "checklists.ui.saving": "Saving…",
+  "checklists.ui.needsAttention": "Needs attention"
 }

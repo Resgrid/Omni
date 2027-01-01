@@ -1,11 +1,12 @@
+import { isProtectedRead } from '@resgrid/api';
 import { useTerm } from '@resgrid/auth';
 import { isSafeRouteId } from '@resgrid/core/utils/route-ids';
-import { useRecordsStore } from '@resgrid/data';
+import { builtInRecordKey, useRecordsStore } from '@resgrid/data';
 import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useIsOnline } from '@resgrid/features/calls';
 import { ProtectedRevealBar } from '@resgrid/features/data-protection';
 import { useTranslation } from '@resgrid/i18n';
-import { type RecordData, RmsRecordState } from '@resgrid/models';
+import { type RecordData, RmsRecordState, SHIFT_LOG_DEFINITION_KEY } from '@resgrid/models';
 import { Badge, BadgeText, Button, ButtonText, Heading, KeyboardAwareScrollView, Loading, ScreenHeader, Text, ZeroState } from '@resgrid/ui';
 import { useLocalSearchParams } from 'expo-router';
 import { FileText } from 'lucide-react-native';
@@ -13,14 +14,20 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native';
 
 import { RecordAttachments } from '../components/record-attachments';
+import { RecordCallFacts, RecordFixedDetails } from '../components/record-fixed-details';
 import { RecordForm } from '../components/record-form';
 import { recordStateName } from '../components/record-list-item';
 import { withRecordsGate } from '../components/records-gate';
 import { CheckRow, ContentFrame } from '../components/records-layout';
+import { ShiftLogNotice } from '../components/shift-log-notice';
+import { useBuiltInForm } from '../hooks/use-built-in-form';
 import { useRecord } from '../hooks/use-record';
+import { builtInRecordValues, builtInStoredOf, builtInValuesToSend } from '../lib/built-in-form';
 import { useDefinitionDisplayName } from '../lib/definition-name';
 import { stageAndSendDraft } from '../lib/drafts';
-import { mergeEdits, toValueList, toValueMap, unsupportedFieldKeys, validate, type ValidationIssue, type ValueMap, withheldCellKeys } from '../lib/record-schema';
+import { isFixedLayoutRecord } from '../lib/fixed-layout-record';
+import { authorSteps, needsSaveBeforeSubmit } from '../lib/record-lifecycle';
+import { mergeEdits, recordedReferences, toValueList, toValueMap, unsupportedFieldKeys, validate, type ValidationIssue, type ValueMap, withheldCellKeys } from '../lib/record-schema';
 import { recordRoutes } from '../routes';
 import { type LegalCommandOutcome, runLegalCommand } from '../runtime';
 
@@ -60,11 +67,18 @@ const NO_BASE: EditBase = { values: {}, rowVersion: null };
 function RecordDetail({ id, showHeader, recordsTitle }: { id: string; showHeader: boolean; recordsTitle: string }) {
   const { t } = useTranslation();
   const isOnline = useIsOnline();
-  const { record, schema, isLoading, errorKey, reload } = useRecord(id);
+  const { record, schema: loadedSchema, isLoading, errorKey, reload } = useRecord(id);
   const submitForReview = useRecordsStore((state) => state.submitForReview);
   const finalize = useRecordsStore((state) => state.finalize);
   const entry = useRecordsStore((state) => (record?.DefinitionKey ? state.entryFor(record.DefinitionKey, record.DefinitionVersion) : null));
   const typeName = useDefinitionDisplayName(record?.DefinitionKey, entry?.Name);
+
+  const editable = record ? record.State === RmsRecordState.Draft || record.State === RmsRecordState.Returned : false;
+  // A built-in type has no schema on the server: while it can be edited its fixed fields go through the app's own form.
+  const builtInKey = record && editable && isFixedLayoutRecord(record) ? builtInRecordKey(record.DefinitionKey) : null;
+  const builtInForm = useBuiltInForm(builtInKey, typeName, record);
+  const schema = builtInForm ?? loadedSchema;
+  const recordValues = useMemo(() => (record && builtInKey ? builtInRecordValues(record) : record?.Values), [record, builtInKey]);
 
   const [values, setValues] = useState<ValueMap>({});
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
@@ -87,23 +101,34 @@ function RecordDetail({ id, showHeader, recordsTitle }: { id: string; showHeader
   // A reveal, a conceal and the grant running out all re-read the record: unsaved edits are carried over. They keep the row
   // version they started from, so somebody else's save in between is still answered as a conflict.
   useEffect(() => {
-    const fresh = toValueMap(record?.Values);
+    const fresh = toValueMap(recordValues);
     const keepEdits = record !== null && form.current.dirty;
 
     showValues(keepEdits ? mergeEdits(base.current.values, form.current.values, fresh) : fresh, keepEdits);
     base.current = { values: fresh, rowVersion: (keepEdits ? base.current.rowVersion : null) ?? record?.RowVersion ?? null };
-  }, [record, showValues]);
+  }, [record, recordValues, showValues]);
 
-  const withheld = useMemo(() => withheldCellKeys(record?.Values), [record]);
+  const withheld = useMemo(() => withheldCellKeys(recordValues), [recordValues]);
+  const recorded = useMemo(() => recordedReferences(recordValues), [recordValues]);
   // Edits of cells that were concealed again before they were saved: held here, neither shown nor posted until revealed.
   const hasConcealedEdits = useMemo(() => Object.keys(values).some((key) => withheld.has(key)), [values, withheld]);
   const unsupported = useMemo(() => unsupportedFieldKeys(schema), [schema]);
-  const editable = record ? record.State === RmsRecordState.Draft || record.State === RmsRecordState.Returned : false;
-  const canAct = editable && schema !== null && unsupported.length === 0;
+  // Core keeps shift logs out of the apps' Records forms (web-only surface): they are filled in through the shift log module.
+  const isShiftLog = record?.DefinitionKey === SHIFT_LOG_DEFINITION_KEY;
+  const canAct = editable && !isShiftLog && schema !== null && unsupported.length === 0;
 
   // The reveal bar re-reads after a reveal or conceal so withheld cells follow the grant.
   const refresh = useCallback(async (): Promise<void> => {
     await reload();
+  }, [reload]);
+
+  // Removing an attachment moves the record to its next row version: the screen's copy must follow, or the next save or submit is
+  // refused as a conflict. Unsaved edits follow too, unless somebody else also changed the record (more than one step).
+  const followAttachmentRemoval = useCallback(async (): Promise<void> => {
+    const before = base.current.rowVersion;
+    const fresh = await reload();
+
+    if (fresh && before !== null && fresh.RowVersion === before + 1) base.current = { ...base.current, rowVersion: fresh.RowVersion };
   }, [reload]);
 
   const handleChange = useCallback((next: ValueMap) => showValues(next, true), [showValues]);
@@ -127,6 +152,8 @@ function RecordDetail({ id, showHeader, recordsTitle }: { id: string; showHeader
       const rowVersion = base.current.rowVersion ?? current.RowVersion;
       const clientRecordId = `edit-${current.RecordId}-${rowVersion}`;
 
+      const posted = toValueList(schema, values, withheld);
+
       const outcome = await stageAndSendDraft({
         // Deterministic per row version: the same edit of the same version replays once and never twice.
         clientRecordId,
@@ -134,11 +161,13 @@ function RecordDetail({ id, showHeader, recordsTitle }: { id: string; showHeader
         definitionKey: current.DefinitionKey ?? '',
         definitionVersion: current.DefinitionVersion,
         name: current.RecordNumber ?? current.DraftReference ?? (typeName || t('records.untitled')),
-        values: toValueList(schema, values, withheld),
+        values: builtInKey ? builtInValuesToSend(posted, builtInStoredOf(current)) : posted,
         callId: current.CallId ?? null,
         stationGroupId: current.StationGroupId ?? null,
         rowVersion,
         updatedOn: new Date().toISOString(),
+        // Read with the protected-data grant: the staged copy stays in memory.
+        requiresProtectedGrant: isProtectedRead(current),
       });
 
       if (outcome.kind === 'sent') {
@@ -161,7 +190,7 @@ function RecordDetail({ id, showHeader, recordsTitle }: { id: string; showHeader
 
       return null;
     },
-    [schema, values, withheld, hasConcealedEdits, typeName, reload, showValues, t]
+    [schema, values, withheld, builtInKey, hasConcealedEdits, typeName, reload, showValues, t]
   );
 
   const commandMessage = useCallback(
@@ -189,12 +218,14 @@ function RecordDetail({ id, showHeader, recordsTitle }: { id: string; showHeader
       return;
     }
 
-    if (dirty && !check(false)) return;
+    const mustSave = dirty || needsSaveBeforeSubmit(record);
+
+    if (mustSave && !check(false)) return;
     setIsBusy(true);
 
     try {
       // Unsaved edits go first; otherwise the server's older copy is what would be put up for review.
-      const current = dirty ? await persist(record) : record;
+      const current = mustSave ? await persist(record) : record;
 
       if (!current) return;
       const outcome = await runLegalCommand(() => submitForReview(current.RecordId, current.RowVersion), isOnline);
@@ -243,6 +274,7 @@ function RecordDetail({ id, showHeader, recordsTitle }: { id: string; showHeader
   }
 
   const state = recordStateName(record);
+  const steps = authorSteps(record);
 
   return (
     <View style={styles.screen} className="bg-background-0" testID="record-detail-screen">
@@ -268,14 +300,20 @@ function RecordDetail({ id, showHeader, recordsTitle }: { id: string; showHeader
             </View>
           ) : null}
 
+          {isShiftLog && editable ? <ShiftLogNotice /> : null}
+
           {message ? (
             <Text size="sm" className="mb-3 text-typography-700" accessibilityLiveRegion="polite" testID="record-detail-message">
               {message}
             </Text>
           ) : null}
 
-          {schema ? (
-            <RecordForm schema={schema} values={values} issues={issues} withheld={withheld} readOnly={!canAct} onChange={handleChange} />
+          {builtInForm ? <RecordCallFacts record={record} /> : null}
+
+          {isFixedLayoutRecord(record) && !builtInForm ? (
+            <RecordFixedDetails record={record} editable={editable} />
+          ) : schema ? (
+            <RecordForm schema={schema} values={values} issues={issues} withheld={withheld} recorded={recorded} readOnly={!canAct} onChange={handleChange} />
           ) : isLoading ? (
             <Loading />
           ) : record.DefinitionKey ? (
@@ -290,20 +328,26 @@ function RecordDetail({ id, showHeader, recordsTitle }: { id: string; showHeader
             <Text testID="record-detail-no-definition">{t('records.definition_missing')}</Text>
           )}
 
-          <RecordAttachments recordId={record.RecordId} allowAttachments={entry?.AllowAttachments !== false} readOnly={!editable} />
+          <RecordAttachments recordId={record.RecordId} allowAttachments={isShiftLog ? false : entry?.AllowAttachments !== false} readOnly={!editable || isShiftLog} onRemoved={followAttachmentRemoval} />
 
           {canAct ? (
             <View style={styles.actions}>
               <Button isDisabled={isBusy} onPress={() => void save()} testID="record-save">
                 <ButtonText>{t('records.save')}</ButtonText>
               </Button>
-              <Button variant="outline" className="mt-2" isDisabled={isBusy} onPress={() => void submit()} testID="record-submit">
-                <ButtonText>{t('records.submit_for_review')}</ButtonText>
-              </Button>
-              <CheckRow label={t('records.attestation')} checked={attested} onChange={setAttested} testID="record-attest" />
-              <Button variant="outline" isDisabled={isBusy || !attested} onPress={() => void complete()} testID="record-finalize">
-                <ButtonText>{t('records.finalize')}</ButtonText>
-              </Button>
+              {steps.canSubmitForReview ? (
+                <Button variant="outline" className="mt-2" isDisabled={isBusy} onPress={() => void submit()} testID="record-submit">
+                  <ButtonText>{t('records.submit_for_review')}</ButtonText>
+                </Button>
+              ) : null}
+              {steps.canFinalize ? (
+                <>
+                  <CheckRow label={t('records.attestation')} checked={attested} onChange={setAttested} testID="record-attest" />
+                  <Button variant="outline" isDisabled={isBusy || !attested} onPress={() => void complete()} testID="record-finalize">
+                    <ButtonText>{t('records.finalize')}</ButtonText>
+                  </Button>
+                </>
+              ) : null}
             </View>
           ) : null}
         </ContentFrame>

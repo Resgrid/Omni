@@ -163,7 +163,7 @@ describe('UnitDetailScreen', () => {
 
   it('shows status, destination and the on-behalf status button', async () => {
     await render(<UnitDetailScreen unitId="u2" />);
-    expect(screen.getByTestId('unit-detail-status-availability')).toHaveTextContent('status.availability.committed');
+    expect(screen.queryByText('status.availability.committed')).toBeNull();
     expect(screen.getByText('General Hospital')).toBeTruthy();
     expect(screen.getByTestId('unit-detail-set-status')).toBeTruthy();
   });
@@ -220,6 +220,13 @@ describe('Personnel', () => {
     expect(screen.queryByText('ID-7')).toBeNull();
     expect(screen.getByTestId('personnel-detail-set-status')).toBeTruthy();
     expect(screen.getByTestId('personnel-detail-set-staffing')).toBeTruthy();
+  });
+
+  it('detail shows the status and staffing names alone, with no availability word beside them', async () => {
+    usePersonnelStore.setState((state) => ({ personnel: state.personnel.map((row) => ({ ...row, Status: 'Standing By', StatusBaseType: 0, Staffing: 'Day Crew', StaffingBaseType: 0 })) }));
+    await render(<PersonnelDetailScreen userId="p1" />);
+    expect(screen.getByTestId('personnel-detail-status')).toHaveTextContent(/^personnel\.statusStanding By$/);
+    expect(screen.getByTestId('personnel-detail-staffing')).toHaveTextContent(/^personnel\.staffingDay Crew$/);
   });
 
   it('detail shows contact details with CanViewPII', async () => {

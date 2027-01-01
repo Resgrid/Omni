@@ -1,7 +1,7 @@
 import '../../status/__tests__/test-setup';
 
-import { useAuthStore } from '@resgrid/auth';
-import { useShiftsStore } from '@resgrid/data';
+import { featureFlagsStore, useAuthStore } from '@resgrid/auth';
+import { useShiftsStore, useTradeLedgerStore } from '@resgrid/data';
 import { ShiftAssignmentType, ShiftDayMyStatus, ShiftRosterSource, ShiftTradeDirection, ShiftTradeStatus, ShiftTradeUserState } from '@resgrid/models';
 import { useToastStore } from '@resgrid/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -311,6 +311,53 @@ describe('ShiftDayDetails', () => {
     await fireEvent.press(screen.getByTestId('shift-day-trade-confirm'));
     await waitFor(() => expect(actions.requestTrade).toHaveBeenCalledWith('d1', ['c1'], 'family', { workshift: false }));
     expect(toasts()).toContain('success:shifts.toast.trade_requested');
+  });
+
+  describe('with a 12 hour notice rule', () => {
+    const HOUR = 3_600_000;
+    const startsIn = (ms: number, overrides = {}) => makeDay('d1', { MyStatus: ShiftDayMyStatus.OnRoster, CanTrade: true, StartUtc: new Date(Date.now() + ms).toISOString(), ...overrides });
+    const fetchRules = jest.fn(async () => null);
+
+    beforeEach(() => {
+      fetchRules.mockClear();
+      featureFlagsStore.setState({ flags: { 'Shifts.TradeLedger': { enabled: true } }, isLoaded: true });
+      useTradeLedgerStore.setState({ rules: { ApprovalMode: 0, LeadTimeHours: 12, NotifyOverdue: true }, fetchRules });
+    });
+
+    afterEach(() => {
+      featureFlagsStore.setState({ flags: {}, isLoaded: false });
+      useTradeLedgerStore.setState({ rules: null });
+    });
+
+    it.each([ShiftAssignmentType.Signup, ShiftAssignmentType.Workshift])('hides the trade button once it is too late (shift type %s)', async (ShiftType) => {
+      useShiftsStore.setState({ shiftDaysById: { d1: startsIn(11 * HOUR, { ShiftType }) } });
+      await render(<ShiftDayDetails shiftDayId="d1" />);
+      expect(fetchRules).toHaveBeenCalledWith({ bypassCache: true });
+      expect(screen.queryByTestId('shift-day-trade-button')).toBeNull();
+    });
+
+    it('closes an open trade panel and drops the button when the cutoff passes on screen', async () => {
+      useShiftsStore.setState({ shiftDaysById: { d1: startsIn(12 * HOUR + 60_000) } });
+      await render(<ShiftDayDetails shiftDayId="d1" />);
+      await fireEvent.press(screen.getByTestId('shift-day-trade-button'));
+      expect(screen.getByTestId('shift-day-trade-confirm')).toBeTruthy();
+      await act(() => jest.advanceTimersByTime(62_000));
+      expect(screen.queryByTestId('shift-day-trade-confirm')).toBeNull();
+      expect(screen.queryByTestId('shift-day-trade-button')).toBeNull();
+    });
+
+    it('keeps the button while the rules are unknown or the trade ledger is off', async () => {
+      useShiftsStore.setState({ shiftDaysById: { d1: startsIn(HOUR) } });
+      useTradeLedgerStore.setState({ rules: null });
+      await render(<ShiftDayDetails shiftDayId="d1" />);
+      expect(screen.getByTestId('shift-day-trade-button')).toBeTruthy();
+      await act(() => {
+        useTradeLedgerStore.setState({ rules: { ApprovalMode: 0, LeadTimeHours: 12, NotifyOverdue: true } });
+      });
+      expect(screen.queryByTestId('shift-day-trade-button')).toBeNull();
+      await act(() => featureFlagsStore.setState({ flags: { 'Shifts.TradeLedger': { enabled: false } } }));
+      expect(screen.getByTestId('shift-day-trade-button')).toBeTruthy();
+    });
   });
 
   it('static shift days trade as open requests only and offer no sign-up or roster edits', async () => {

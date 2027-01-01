@@ -1,4 +1,5 @@
 import { isApiError, V4FailureError } from '@resgrid/api';
+import type { OutboxError } from '@resgrid/offline';
 
 import { DataNotConfiguredError } from './runtime';
 
@@ -109,6 +110,9 @@ export function toDataError(error: unknown): DataError {
 
   return make('unknown');
 }
+
+/** Why the server refused a queued write, from what the outbox kept of the answer (a v4 `failure` envelope has no status). */
+export const outboxDataError = (error: OutboxError): DataError => (error.status === undefined ? make('rejected') : make(statusCode(error.status), { status: error.status }));
 
 /** True when the request never got an answer, so the write should wait in the outbox instead of failing. */
 export function isConnectivityError(error: DataError): boolean {

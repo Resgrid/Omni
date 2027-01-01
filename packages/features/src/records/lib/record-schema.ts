@@ -5,6 +5,7 @@ import {
   type RecordConditionSchema,
   type RecordDefinitionSchema,
   type RecordFieldSchema,
+  type RecordOptionSchema,
   type RecordSectionSchema,
   type RecordValueCellData,
   type RecordValueInput,
@@ -44,7 +45,11 @@ export const SUPPORTED_FIELD_TYPES: ReadonlySet<RmsFieldType> = new Set([
   RmsFieldType.CountrySubdivision,
   RmsFieldType.CallReference,
   RmsFieldType.Attachment,
+  RmsFieldType.ActivityDigest,
 ]);
+
+/** Computed by the server and refused when posted (`computed_field`): shown read-only, never validated or sent. */
+const isComputedField = (field: RecordFieldSchema): boolean => field.Type === RmsFieldType.ActivityDigest;
 
 export const isSupportedField = (field: RecordFieldSchema): boolean => SUPPORTED_FIELD_TYPES.has(field.Type);
 
@@ -94,6 +99,26 @@ export const toValueMap = (data: RecordCells): ValueMap => {
   }
 
   return map;
+};
+
+/** Fields whose value is the id of something in the department: people read its name, never the id. */
+export const REFERENCE_FIELD_TYPES = [RmsFieldType.Person, RmsFieldType.Unit, RmsFieldType.Group, RmsFieldType.Contact, RmsFieldType.CallReference] as const;
+
+export type ReferenceFieldType = (typeof REFERENCE_FIELD_TYPES)[number];
+
+/** The names the server recorded for the references of a record, by cell: who or what each id was when it was written. */
+export const recordedReferences = (data: RecordCells): Map<string, RecordOptionSchema> => {
+  const withheld = withheldFields(data);
+
+  return new Map(
+    recordCells(data).flatMap((cell): [string, RecordOptionSchema][] => {
+      const isReadable = cell.SectionKey && cell.ReferenceId && cell.Display && cell.Display !== REDACTION_VALUE && cell.Display !== cell.ReferenceId;
+
+      if (!isReadable || isWithheldCell(cell) || withheld.has(cell.FieldKey)) return [];
+
+      return [[cellKey(cell.SectionKey ?? '', cell.FieldKey, cell.RowKey), { Key: cell.ReferenceId ?? '', Label: cell.Display ?? '' }]];
+    })
+  );
 };
 
 /**
@@ -153,11 +178,14 @@ export const withServerNumbers = (schema: RecordDefinitionSchema | null | undefi
   );
 };
 
-/** The values to post: numbers as the server reads them, blanks dropped, and never a withheld cell or the redaction sentinel. */
-export const toValueList = (schema: RecordDefinitionSchema | null | undefined, values: ValueMap, withheld: ReadonlySet<string> = new Set()): RecordValueInput[] =>
-  Object.entries(withServerNumbers(schema, values))
-    .filter(([key, value]) => !withheld.has(key) && value.Value !== REDACTION_VALUE && !isBlank(value))
+/** The values to post: numbers as the server reads them, blanks dropped, and never a computed or withheld cell or the redaction sentinel. */
+export const toValueList = (schema: RecordDefinitionSchema | null | undefined, values: ValueMap, withheld: ReadonlySet<string> = new Set()): RecordValueInput[] => {
+  const computed = new Set((schema?.Sections ?? []).flatMap((section) => (section.Fields ?? []).filter(isComputedField).map((field) => cellKey(section.Key, field.Key))));
+
+  return Object.entries(withServerNumbers(schema, values))
+    .filter(([key, value]) => !withheld.has(key) && !computed.has(cellKey(value.SectionKey ?? '', value.FieldKey)) && value.Value !== REDACTION_VALUE && !isBlank(value))
     .map(([, value]) => value);
+};
 
 const sameCell = (a: RecordValueInput | undefined, b: RecordValueInput | undefined): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -345,7 +373,7 @@ export const validate = (schema: RecordDefinitionSchema | null | undefined, valu
   const checkField = (section: RecordSectionSchema, field: RecordFieldSchema, rowKey: string | null): void => {
     const key = cellKey(section.Key, field.Key, rowKey);
 
-    if (isFieldHidden(state, section.Key, field.Key, rowKey) || withheld.has(key)) return;
+    if (isComputedField(field) || isFieldHidden(state, section.Key, field.Key, rowKey) || withheld.has(key)) return;
     const value = values[key];
 
     if (isBlank(value)) {

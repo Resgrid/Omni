@@ -23,6 +23,7 @@ import type {
   OutboxEvent,
   OutboxHandler,
   OutboxItemView,
+  OutboxSettlement,
   OutboxSnapshot,
   OutboxState,
   RetryPolicy,
@@ -98,6 +99,9 @@ export const FOREIGN_HOLD_MS = 7 * DAY_MS;
 
 /** Processing longer than this is reported stuck; pending/failed older than `stuckAfterMs` too. */
 const PROCESSING_STUCK_MS = 5 * 60_000;
+
+/** Settled writes remembered for the caller that queued them: it asks right after its own pass, so a short memory is enough. */
+const MAX_SETTLEMENTS = 200;
 
 export class OutboxNoSessionError extends Error {
   constructor() {
@@ -185,6 +189,7 @@ export class Outbox {
   private readonly passMutex = new Mutex();
   private queuedDrain: Promise<DrainResult> | null = null;
   private initPromise: Promise<void> | null = null;
+  private readonly settlements = new Map<string, OutboxSettlement>();
   private isDraining = false;
   private lastDrainAt: number | null = null;
   private lastDrainStatus: DrainStatus | null = null;
@@ -300,6 +305,9 @@ export class Outbox {
       };
 
       const written = await tx.insert(OUTBOX_TABLE, row, { onConflict: 'ignore' });
+
+      // An id used again waits anew (see `getSettlement`).
+      if (written > 0) this.settlements.delete(id);
 
       return { id, status: written === 0 ? 'duplicate' : 'queued', replaced };
     });
@@ -441,6 +449,7 @@ export class Outbox {
           switch (outcome) {
             case 'sent':
               live.delete(current.id);
+              this.settle(current.id, { outcome: 'sent' });
               result.sent.push(current.id);
               progressed = true;
               break;
@@ -660,6 +669,7 @@ export class Outbox {
 
   private async markDead(row: MetaRow, lastError: OutboxError, retryFailures?: number): Promise<void> {
     const now = this.now();
+    this.settle(row.id, { outcome: 'dead', error: lastError });
     await this.db.update(
       OUTBOX_TABLE,
       { id: row.id },
@@ -732,6 +742,7 @@ export class Outbox {
     const row = await this.ownRow(id);
 
     if (!row || (row.state !== 'failed' && row.state !== 'dead')) return false;
+    this.settlements.delete(id);
     await this.db.update(OUTBOX_TABLE, { id }, { state: 'pending', retryFailures: 0, nextAttemptAt: null, lastError: null, updatedAt: this.now(), stateChangedAt: this.now() });
     await this.refresh();
     this.wake();
@@ -745,11 +756,11 @@ export class Outbox {
 
     if (!scope) return 0;
 
-    const changed = await this.db.update(
-      OUTBOX_TABLE,
-      { ...this.scopeWhere(scope), state: { in: ['failed', 'dead'] } },
-      { state: 'pending', retryFailures: 0, nextAttemptAt: null, lastError: null, updatedAt: this.now(), stateChangedAt: this.now() }
-    );
+    const where = { ...this.scopeWhere(scope), state: { in: ['failed', 'dead'] } };
+    const waitingAgain = await this.db.select<{ id: string } & DbRow>(OUTBOX_TABLE, { where, columns: ['id'] });
+    waitingAgain.forEach((row) => this.settlements.delete(row.id));
+
+    const changed = await this.db.update(OUTBOX_TABLE, where, { state: 'pending', retryFailures: 0, nextAttemptAt: null, lastError: null, updatedAt: this.now(), stateChangedAt: this.now() });
 
     await this.refresh();
     this.wake();
@@ -772,6 +783,7 @@ export class Outbox {
       event = null;
     }
 
+    this.settlements.delete(id);
     await this.db.delete(OUTBOX_TABLE, { id });
     getOfflineLogger().info({ message: 'Outbox event discarded by the user', context: { id, type: row.type } });
     const handler = this.registry.get(row.type);
@@ -791,6 +803,7 @@ export class Outbox {
     const row = await this.ownRow(id);
 
     if (!row || Number(row.requiresOnlineAuth) !== 1 || row.state === 'processing') return false;
+    this.settlements.delete(id);
     await this.db.update(OUTBOX_TABLE, { id }, { confirmedAt: this.now(), state: 'pending', nextAttemptAt: null, updatedAt: this.now() });
     await this.refresh();
     this.wake();
@@ -811,6 +824,7 @@ export class Outbox {
 
     if (serialized === undefined) throw new TypeError('Outbox payload must be JSON-serializable.');
     const encoded = await this.encode(serialized, Boolean(options.protected));
+    this.settlements.delete(id);
     await this.db.update(OUTBOX_TABLE, { id }, { ...encoded, state: 'pending', retryFailures: 0, nextAttemptAt: null, lastError: null, confirmedAt: null, updatedAt: this.now(), stateChangedAt: this.now() });
     await this.refresh();
     this.wake();
@@ -826,6 +840,29 @@ export class Outbox {
     if (!row) return null;
 
     return (await this.loadEvent(id)) as OutboxEvent<P>;
+  }
+
+  /**
+   * How a write settled, whichever pass delivered it, or null while it waits (or when it settled too long ago). Putting a write
+   * back in the queue clears it, before the row is pending again so a pass that then takes it keeps its own outcome. Queuing a write
+   * also wakes a background pass, which can take it before the caller's own `drain()` runs: that drain then reports nothing for
+   * it, and only this tells "already sent" or "already refused" from "still queued".
+   */
+  getSettlement(id: string): OutboxSettlement | null {
+    return this.settlements.get(id) ?? null;
+  }
+
+  private settle(id: string, settlement: OutboxSettlement): void {
+    this.settlements.delete(id);
+    this.settlements.set(id, settlement);
+
+    if (this.settlements.size <= MAX_SETTLEMENTS) return;
+
+    for (const oldest of this.settlements.keys()) {
+      this.settlements.delete(oldest);
+
+      return;
+    }
   }
 
   /**

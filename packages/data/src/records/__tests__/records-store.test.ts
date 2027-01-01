@@ -84,6 +84,47 @@ describe('records (identical across apps; origin from manifest; Unit race guards
     expect(saveRecordDraft).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ RecordId: 'r-9', RowVersion: 3 }));
   });
 
+  it('sends a built-in type in the fixed fields the server saves, never as Values', async () => {
+    const cell = (SectionKey: string, FieldKey: string, Value: string, RowKey: string | null = null, Ordinal = 0) => ({ SectionKey, FieldKey, Value, RowKey, Ordinal });
+
+    // SAFETY: the store reads only the id and the row version of the answer.
+    jest.mocked(createRecordDraft).mockResolvedValue(ok({ RecordId: 'r-9', RowVersion: 1 }) as never);
+    useRecordsStore.getState().stageDraft({
+      clientRecordId: 'cr-run',
+      recordId: null,
+      definitionKey: 'system.run',
+      definitionVersion: 1,
+      name: 'Run',
+      callId: 7,
+      values: [
+        cell('details', 'Narrative', 'Fire out'),
+        cell('details', 'StartedOn', '2026-12-30T10:00:00.000Z'),
+        cell('participants', 'UserId', 'u2', 'b', 1),
+        cell('participants', 'UserId', 'u1', 'a', 0),
+        cell('participants', 'UserId', 'u1', 'c', 2),
+        cell('participants', 'Role', 'Officer', 'c', 2),
+        cell('units', 'UnitId', '7', 'x'),
+        cell('units', 'OnScene', '2026-12-30T10:09:00.000Z', 'x'),
+        cell('units', 'OnScene', '2026-12-30T10:10:00.000Z', 'no-unit', 1),
+      ],
+      updatedOn: '',
+    });
+    await useRecordsStore.getState().pushDraft('cr-run');
+    const body = jest.mocked(createRecordDraft).mock.calls.at(-1)?.[1];
+    expect(body).not.toHaveProperty('Values');
+    expect(body).toMatchObject({
+      CallId: 7,
+      StartedOn: '2026-12-30T10:00:00.000Z',
+      EndedOn: null,
+      Details: { Narrative: 'Fire out', Cause: null },
+      Participants: [
+        { UserId: 'u1', Role: 'Officer' },
+        { UserId: 'u2', Role: null },
+      ],
+      Units: [{ UnitId: 7, OnScene: '2026-12-30T10:09:00.000Z', Enroute: null }],
+    });
+  });
+
   it('keeps why the server refused a draft: a conflict and a lost permission are told apart', async () => {
     const stage = (clientRecordId: string) =>
       useRecordsStore.getState().stageDraft({ clientRecordId, recordId: 'r-1', rowVersion: 2, definitionKey: 'fire', definitionVersion: 1, name: 'Fire', values: [], updatedOn: '' });

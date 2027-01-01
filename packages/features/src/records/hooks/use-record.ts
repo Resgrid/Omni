@@ -2,6 +2,7 @@ import { toDataError, useRecordsStore } from '@resgrid/data';
 import type { RecordData, RecordDefinitionSchema } from '@resgrid/models';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { isFixedLayoutRecord } from '../lib/fixed-layout-record';
 import { fetchRecord } from '../lib/records-api';
 
 export interface RecordState {
@@ -15,7 +16,7 @@ export interface RecordState {
 }
 
 /**
- * One record and its definition schema, read fresh from the server (row version and withheld cells are the server's
+ * One record and its definition schema (none for a built-in type), read fresh from the server (row version and withheld cells are the server's
  * answer at that moment). An answer for a previous id is dropped.
  */
 export function useRecord(id: string | null): RecordState {
@@ -31,17 +32,24 @@ export function useRecord(id: string | null): RecordState {
     if (!id) return null;
     setIsLoading(true);
     setErrorKey(null);
+
     try {
       const loaded = await fetchRecord(id);
+
       if (current.current !== id) return null;
       setRecord(loaded);
-      if (loaded?.DefinitionKey) {
+
+      // A built-in type has no schema on the server: asking for one is always answered 404.
+      if (loaded?.DefinitionKey && !isFixedLayoutRecord(loaded)) {
         const loadedSchema = await fetchSchema(loaded.DefinitionKey, loaded.DefinitionVersion);
+
         if (current.current === id) setSchema(loadedSchema);
       }
+
       return loaded;
     } catch (error) {
       if (current.current === id) setErrorKey(toDataError(error).messageKey);
+
       return null;
     } finally {
       if (current.current === id) setIsLoading(false);

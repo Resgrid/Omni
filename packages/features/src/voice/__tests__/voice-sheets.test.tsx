@@ -3,7 +3,8 @@
 import '../../calls/__tests__/test-setup';
 
 import type { DepartmentAudioResultStreamData, DepartmentVoiceChannelResultData } from '@resgrid/models';
-import { useToastStore } from '@resgrid/ui';
+import { SideDrawer, useToastStore } from '@resgrid/ui';
+import { resetModalWindowTurns } from '@resgrid/ui/native-modal/window-turn';
 import { useAudioStreamStore, useLiveKitStore } from '@resgrid/voice';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -250,7 +251,7 @@ describe('VoiceMenuButtons', () => {
   beforeEach(() => activateVariant('responder'));
 
   it('opens the voice channels after asking for the microphone, and the audio streams', async () => {
-    await render(<VoiceMenuButtons />);
+    await render(<VoiceMenuButtons onNavigate={jest.fn()} />);
     expect(screen.getByTestId('voice-menu-buttons-voice')).toHaveTextContent('sidebar.ptt');
     expect(screen.getByTestId('voice-menu-buttons-stream')).toHaveTextContent('sidebar.audio');
 
@@ -263,8 +264,44 @@ describe('VoiceMenuButtons', () => {
     expect(useAudioStreamStore.getState().isBottomSheetVisible).toBe(true);
   });
 
+  // iOS shows the drawer or the sheet, never both: with the menu left open the sheet only appeared once it was closed.
+  it.each([
+    ['voice', 'voice-channel-sheet-channel-c1'],
+    ['stream', 'audio-stream-sheet-close'],
+  ])('closes the menu so the %s sheet appears', async (button, sheetTestID) => {
+    function Shell() {
+      const [isMenuOpen, setMenuOpen] = React.useState(true);
+
+      return (
+        <>
+          <SideDrawer isOpen={isMenuOpen} onClose={() => setMenuOpen(false)} testID="menu">
+            <VoiceMenuButtons onNavigate={() => setMenuOpen(false)} />
+          </SideDrawer>
+          <VoiceChannelSheet />
+          <AudioStreamSheet />
+        </>
+      );
+    }
+
+    jest.useFakeTimers();
+    resetModalWindowTurns({ waitsForDismissal: true });
+
+    try {
+      await render(<Shell />);
+      await act(async () => jest.advanceTimersByTime(500));
+      await fireEvent(screen.getByTestId('menu', hidden), 'show');
+      await fireEvent.press(screen.getByTestId(`voice-menu-buttons-${button}`, hidden));
+      await act(async () => jest.advanceTimersByTime(500));
+      await act(async () => jest.advanceTimersByTime(500));
+      expect(screen.queryByTestId('menu', hidden)).toBeNull();
+      expect(screen.getByTestId(sheetTestID, hidden)).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('fills Voice while a channel is joined and Stream while a stream plays', async () => {
-    await render(<VoiceMenuButtons />);
+    await render(<VoiceMenuButtons onNavigate={jest.fn()} />);
     expect(screen.getByTestId('voice-menu-buttons-voice')).not.toBeSelected();
     expect(screen.getByTestId('voice-menu-buttons-stream')).not.toBeSelected();
 
@@ -277,7 +314,7 @@ describe('VoiceMenuButtons', () => {
 
   it('leaves Voice out of an app without push-to-talk', async () => {
     activateVariant('bigboard');
-    await render(<VoiceMenuButtons />);
+    await render(<VoiceMenuButtons onNavigate={jest.fn()} />);
     expect(screen.queryByTestId('voice-menu-buttons-voice')).toBeNull();
     expect(screen.getByTestId('voice-menu-buttons-stream')).toBeTruthy();
   });

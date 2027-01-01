@@ -1,10 +1,11 @@
 import { useTranslation } from '@resgrid/i18n';
-import type { RecordDefinitionSchema, RecordValueInput } from '@resgrid/models';
+import type { RecordDefinitionSchema, RecordOptionSchema, RecordValueInput } from '@resgrid/models';
 import { Button, ButtonText, Card, Divider, Heading, Pressable, Text, useThemeColors } from '@resgrid/ui';
 import { Plus, Trash2 } from 'lucide-react-native';
 import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useReferenceOptions } from '../hooks/use-reference-options';
 import { cellKey, evaluateRules, isFieldHidden, isFieldRequired, rowKeysFor, type ValidationIssue, type ValueMap } from '../lib/record-schema';
 import { RecordField } from './record-field';
 
@@ -17,6 +18,8 @@ export interface RecordFormProps {
   issues?: ValidationIssue[];
   /** Cells the server withheld (protected label, disabled, never posted). */
   withheld?: ReadonlySet<string>;
+  /** The names the server recorded for the stored references, by cell (`recordedReferences`). */
+  recorded?: ReadonlyMap<string, RecordOptionSchema>;
   readOnly?: boolean;
   forFinalize?: boolean;
   onChange: (values: ValueMap) => void;
@@ -32,9 +35,10 @@ const newRowKey = (): string => {
 
 const EMPTY_WITHHELD: ReadonlySet<string> = new Set();
 
-export const RecordForm: React.FC<RecordFormProps> = ({ schema, values, issues, withheld = EMPTY_WITHHELD, readOnly = false, forFinalize = false, onChange }) => {
+export const RecordForm: React.FC<RecordFormProps> = ({ schema, values, issues, withheld = EMPTY_WITHHELD, recorded, readOnly = false, forFinalize = false, onChange }) => {
   const colors = useThemeColors();
   const { t } = useTranslation();
+  const references = new Map(Object.entries(useReferenceOptions(schema, readOnly)));
   const rules = useMemo(() => evaluateRules(schema, values), [schema, values]);
   const issueCodes = useMemo(() => new Map((issues ?? []).map((issue) => [cellKey(issue.sectionKey, issue.fieldKey, issue.rowKey), issue.code] as const)), [issues]);
 
@@ -94,6 +98,8 @@ export const RecordForm: React.FC<RecordFormProps> = ({ schema, values, issues, 
                 required={isFieldRequired(rules, field, section.Key, rowKey, forFinalize)}
                 issue={issueCodes.get(key)}
                 withheld={withheld.has(key)}
+                references={references.get(String(field.Type))}
+                recordedReference={recorded?.get(key)}
                 disabled={readOnly}
                 onChange={(patch) => setValue(section.Key, field.Key, rowKey, patch)}
                 testID={`${testID}-${field.Key}`}

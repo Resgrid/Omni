@@ -47,6 +47,13 @@ export const isOwnMessage = (message: Pick<ChatMessageResultData, 'SenderPartici
   return message.SenderParticipantType !== ChatParticipantType.Unit && !!userId && message.SenderUserId === userId;
 };
 
+/**
+ * True when a message must name its sender: always, except between two people in a direct message, where the title and the
+ * side say it. A unit's messages are named there too, since any of its crew may have written them.
+ */
+export const shouldShowSender = (channelType: number | undefined, message: Pick<ChatMessageResultData, 'SenderParticipantType'>): boolean =>
+  channelType !== ChatChannelType.DirectMessage || message.SenderParticipantType === ChatParticipantType.Unit;
+
 /** Oldest first; the conversation renders newest at the bottom. */
 export const orderMessages = (messages: readonly ChatMessageResultData[]): ChatMessageResultData[] => [...messages].sort((a, b) => a.MessageSeq - b.MessageSeq);
 

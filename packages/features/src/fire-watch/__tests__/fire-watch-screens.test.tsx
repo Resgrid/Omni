@@ -153,6 +153,16 @@ describe('FireWatchesScreen', () => {
 });
 
 describe('FireWatchHomeCard', () => {
+  it('shares its row and puts what needs the member on its own line', async () => {
+    useFireProtectionStore.setState({ myWatches: [summary({ PendingForMe: true })] });
+    await render(<FireWatchHomeCard />);
+    const card = screen.getByTestId('home-fire-watches');
+    expect(String(card.props.className ?? '')).toMatch(/\bflex-1\b/);
+    expect(screen.getByText('fire_watch.title (1)')).toBeTruthy();
+    expect(screen.getByText(/^fire_watch\.home_pending/)).toBeTruthy();
+    expect(card).toHaveProp('accessibilityLabel', expect.stringMatching(/^fire_watch\.title \(1\) · fire_watch\.home_pending/));
+  });
+
   it('counts a watch overdue once its next round falls due, before the watches sync again', async () => {
     jest.useFakeTimers({ now: Date.parse('2030-11-28T12:14:00Z') });
 

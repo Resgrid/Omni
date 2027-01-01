@@ -3,10 +3,10 @@ import type { ChecklistInput, ChecklistRun } from '@resgrid/models';
 import { defaultResetRegistry } from '@resgrid/offline';
 import { createTestPayloadCipher } from '@resgrid/offline/testing';
 
-import { createDataTestRuntime, type DataTestRuntime, flush, httpError, networkError, ok } from '../../__tests__/helpers';
+import { createDataTestRuntime, type DataTestRuntime, flush, httpError, networkError, ok, persisted } from '../../__tests__/helpers';
 import { toDataError } from '../../core/errors';
 import { ALL_DATA_OUTBOX_HANDLERS } from '../../offline-scope/register';
-import { useChecklistsStore } from '../checklists-store';
+import { currentRevision, useChecklistsStore } from '../checklists-store';
 
 jest.mock('@resgrid/api', () => ({
   ...jest.requireActual('@resgrid/api'),
@@ -60,6 +60,103 @@ describe('checklist run start (RF-1)', () => {
     expect(startChecklistRun).toHaveBeenCalledTimes(2);
     expect(jest.mocked(startChecklistRun).mock.invocationCallOrder[1]).toBeLessThan(jest.mocked(saveChecklistRunProgress).mock.invocationCallOrder[1]);
     expect(completeChecklistRun).not.toHaveBeenCalled();
+  });
+});
+
+describe('saves queued one after another (own revisions)', () => {
+  const sentRevisions = (mock: typeof saveChecklistRunProgress) => jest.mocked(mock).mock.calls.map(([, body]) => body.Input?.Revision);
+  const saved = (Revision: number): ChecklistRun => ({ ...preview, Revision, IsPreview: false });
+
+  beforeEach(() => {
+    jest.mocked(startChecklistRun).mockResolvedValue(serverRun(1));
+    jest.mocked(saveChecklistRunProgress).mockResolvedValue(serverRun(2));
+    jest.mocked(completeChecklistRun).mockResolvedValue(serverRun(3));
+  });
+
+  it('sends a submit queued behind a draft at the revision that draft produced, not the one the sheet was opened at', async () => {
+    runtime.connectivity.setOnline(false);
+    await useChecklistsStore.getState().saveRun(preview, answers('a'), false);
+    runtime.clock.advance(1000);
+    await useChecklistsStore.getState().saveRun(preview, answers('b'), true);
+    runtime.connectivity.setOnline(true);
+    await runtime.outbox.drain();
+
+    expect(sentRevisions(saveChecklistRunProgress)).toEqual([1]);
+    expect(sentRevisions(completeChecklistRun)).toEqual([2]);
+    expect(await runtime.rows()).toEqual([]);
+    expect(useChecklistsStore.getState().revisionSteps).toEqual({});
+  });
+
+  it('keeps the steps across a restart, so a submit still queued then is not refused', async () => {
+    await useChecklistsStore.getState().saveRun(preview, answers('a'), false);
+    expect(persisted(runtime.kv, 'omni-checklists-storage')?.state.revisionSteps).toEqual({
+      'run-9': [
+        { from: 0, to: 1, queuedAt: runtime.clock.now() },
+        { from: 1, to: 2, queuedAt: runtime.clock.now() },
+      ],
+    });
+  });
+
+  it('reports a save the background pass took first as sent, with the run the server now holds', async () => {
+    const enqueue = runtime.outbox.enqueue.bind(runtime.outbox);
+
+    jest.spyOn(runtime.outbox, 'enqueue').mockImplementation(async (input) => {
+      const queued = await enqueue(input);
+      await runtime.outbox.drain();
+
+      return queued;
+    });
+
+    expect(await useChecklistsStore.getState().saveRun(preview, answers('a'), false)).toMatchObject({ outcome: 'sent', run: { Revision: 2 } });
+  });
+
+  it('still refuses a run changed elsewhere, as a conflict', async () => {
+    jest.mocked(saveChecklistRunProgress).mockRejectedValueOnce(httpError(409));
+    expect(await useChecklistsStore.getState().saveRun(saved(4), { ...answers('a'), Revision: 4 }, false)).toMatchObject({ outcome: 'rejected', run: null, error: { code: 'conflict' } });
+  });
+
+  it('never overwrites with a run resumed at a later revision', async () => {
+    jest.mocked(startChecklistRun).mockResolvedValue(serverRun(5));
+    await useChecklistsStore.getState().saveRun(preview, answers('a'), false);
+    expect(sentRevisions(saveChecklistRunProgress)).toEqual([0]);
+  });
+
+  it('follows only writes queued before it, so an old refused save never replaces newer answers', () => {
+    const steps = [
+      { from: 3, to: 4, queuedAt: 200 },
+      { from: 4, to: 5, queuedAt: 300 },
+    ];
+
+    expect(currentRevision(steps, 3, 400)).toBe(5);
+    expect(currentRevision(steps, 3, 100)).toBe(3);
+    expect(currentRevision(steps, 7, 400)).toBe(7);
+  });
+});
+
+describe('without a payload cipher (web, Electron): saves go online only', () => {
+  beforeEach(async () => {
+    runtime = await createDataTestRuntime({ variant: 'responder', handlers: ALL_DATA_OUTBOX_HANDLERS });
+    jest.mocked(startChecklistRun).mockResolvedValue(serverRun(1));
+    jest.mocked(saveChecklistRunProgress).mockResolvedValue(serverRun(2));
+    jest.mocked(completeChecklistRun).mockResolvedValue(serverRun(2));
+  });
+
+  it.each([
+    ['progress', false, saveChecklistRunProgress],
+    ['a submit', true, completeChecklistRun],
+  ])('sends %s of a previewed run at the revision its start produced', async (_what, submit, send) => {
+    expect(await useChecklistsStore.getState().saveRun(preview, answers('a'), submit)).toMatchObject({ outcome: 'sent', run: { Revision: 2 } });
+    expect(startChecklistRun).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(send).mock.calls.map(([, body]) => body.Input?.Revision)).toEqual([1]);
+    expect(useChecklistsStore.getState().revisionSteps['run-9'] === undefined).toBe(submit);
+  });
+
+  it('sends the save tried again after a failure at the revision the start produced', async () => {
+    jest.mocked(saveChecklistRunProgress).mockRejectedValueOnce(networkError());
+    expect(await useChecklistsStore.getState().saveRun(preview, answers('a'), false)).toMatchObject({ outcome: 'rejected' });
+    expect(await useChecklistsStore.getState().saveRun(preview, answers('a'), false)).toMatchObject({ outcome: 'sent' });
+    expect(startChecklistRun).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(saveChecklistRunProgress).mock.calls.map(([, body]) => body.Input?.Revision)).toEqual([1, 1]);
   });
 });
 

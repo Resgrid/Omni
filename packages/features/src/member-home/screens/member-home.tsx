@@ -189,11 +189,12 @@ export default function MemberHomeScreen({ dueChecks, onClearActiveCall }: Membe
     <View style={styles.root} className="bg-background-50" testID="member-home-screen">
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void handleRefresh()} />} testID="member-home-scroll">
         <VStack className="w-full max-w-3xl self-center">
-          <View testID="member-home-due-checks">{dueChecksContent}</View>
-          {/* The member's fire watches (Readiness Pro): renders nothing unless the department has them and the member holds one. */}
-          <View testID="member-home-fire-watches">
+          {/* Side by side. Each card may render nothing, so they flex themselves (no wrapper would keep an empty half) and carry the top margin. */}
+          <HStack className="px-2" testID="member-home-entries">
+            {dueChecksContent}
+            {/* The member's fire watches (Readiness Pro): renders nothing unless the department has them and the member holds one. */}
             <FireWatchHomeCard />
-          </View>
+          </HStack>
           <WeatherAlertBanner />
 
           <HStack space="md" className="p-4">

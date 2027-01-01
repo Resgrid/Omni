@@ -1,7 +1,7 @@
 import { useTerm } from '@resgrid/auth';
 import { type NavBadgeKey, useBadgeCountLookup, useBadgeCountsStore } from '@resgrid/data';
 import { useTranslation } from '@resgrid/i18n';
-import { BottomInsetConsumedContext, countBadgeColors, formatBadgeCount, TAB_BAR_SAFE_AREA_INSETS, useAppBarTitle, useBottomSafeAreaInset, useFormFactor, useThemeColors } from '@resgrid/ui';
+import { BottomInsetConsumedContext, countBadgeColors, formatBadgeCount, useAppBarTitle, useFormFactor, useTabBarSafeAreaInsets, useThemeColors } from '@resgrid/ui';
 import { Tabs, usePathname } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
 import { Car, House, Phone, User } from 'lucide-react-native';
@@ -48,8 +48,8 @@ const TabIcon: React.FC<{ icon: LucideIcon; color: ColorValue }> = ({ icon: Icon
   </View>
 );
 
-/** The tab bar's height above the bottom safe-area inset, and the padding above and below its items. */
-const TAB_BAR_HEIGHT = { portrait: 60, landscape: 65 } as const;
+/** The tab bar's height above its bottom padding, and the padding above its items (and below them without a bottom inset). */
+const TAB_BAR_HEIGHT = { portrait: 55, landscape: 60 } as const;
 const TAB_BAR_PADDING = 5;
 
 /**
@@ -58,14 +58,15 @@ const TAB_BAR_PADDING = 5;
  * tabs give it their title (the home tab keeps the shell's).
  *
  * The bar's fixed height replaces the navigator's own, which included the bottom safe-area inset, so the bar adds that
- * inset itself (its items stayed over the home indicator), and its screens' FABs leave it to the bar.
+ * inset itself (its items stayed over the home indicator) in place of its bottom padding, and its screens' FABs leave it to the bar.
  */
 export function MemberHomeTabsLayout() {
   const { t } = useTranslation();
   const { isLandscape } = useFormFactor();
   const colors = useThemeColors();
   const badgeColors = countBadgeColors(colors);
-  const bottomInset = useBottomSafeAreaInset();
+  const tabBarInsets = useTabBarSafeAreaInsets();
+  const paddingBottom = Math.max(TAB_BAR_PADDING, tabBarInsets.bottom);
   // Open calls on the Calls tab, as Unit and IC show them on theirs.
   const badgeCount = useBadgeCountLookup();
 
@@ -85,12 +86,12 @@ export function MemberHomeTabsLayout() {
   return (
     <BottomInsetConsumedContext.Provider value>
       <Tabs
-        safeAreaInsets={TAB_BAR_SAFE_AREA_INSETS}
+        safeAreaInsets={tabBarInsets}
         screenOptions={{
           headerShown: false,
           tabBarShowLabel: true,
           tabBarLabelStyle: { fontSize: isLandscape ? 12 : 10, fontWeight: '500' },
-          tabBarStyle: { paddingBottom: TAB_BAR_PADDING + bottomInset, paddingTop: TAB_BAR_PADDING, height: (isLandscape ? TAB_BAR_HEIGHT.landscape : TAB_BAR_HEIGHT.portrait) + bottomInset },
+          tabBarStyle: { paddingBottom, paddingTop: TAB_BAR_PADDING, height: (isLandscape ? TAB_BAR_HEIGHT.landscape : TAB_BAR_HEIGHT.portrait) + paddingBottom },
         }}
       >
         {MEMBER_HOME_TABS.map((tab) => {

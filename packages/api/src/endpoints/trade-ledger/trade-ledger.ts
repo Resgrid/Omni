@@ -1,4 +1,4 @@
-import type { DepartmentTradeLedger, ForgiveTradeHoursInput, MemberTradeLedger, TradeLedgerAccess, TradeLedgerActionData, TradeLedgerApiResult } from '@resgrid/models';
+import type { DepartmentTradeLedger, ForgiveTradeHoursInput, MemberTradeLedger, TradeLedgerAccess, TradeLedgerActionData, TradeLedgerApiResult, TradeRules } from '@resgrid/models';
 
 import { type ApiContext, defineEndpoints, request, type RequestOptions } from '../../core';
 
@@ -13,6 +13,7 @@ export const tradeLedgerEndpoints = defineEndpoints('trade-ledger', {
   getMyTradeLedger: { method: 'GET', path: '/ShiftTradeLedger/GetMyTradeLedger' },
   getMemberTradeLedger: { method: 'GET', path: '/ShiftTradeLedger/GetMemberTradeLedger', query: ['userId'] },
   getDepartmentTradeLedger: { method: 'GET', path: '/ShiftTradeLedger/GetDepartmentTradeLedger' },
+  getTradeRules: { method: 'GET', path: '/ShiftTradeLedger/GetTradeRules' },
   forgiveTradeHours: { method: 'POST', path: '/ShiftTradeLedger/ForgiveTradeHours', body: 'json' },
 });
 
@@ -33,6 +34,9 @@ export const getMemberTradeLedger = (ctx: ApiContext, params: { userId: string }
 /** Every member's totals and the debts still owed (managers). `GET /ShiftTradeLedger/GetDepartmentTradeLedger`. */
 export const getDepartmentTradeLedger = (ctx: ApiContext, options?: RequestOptions): LedgerResult<DepartmentTradeLedger> =>
   request<TradeLedgerApiResult<DepartmentTradeLedger>>(ctx, E.getDepartmentTradeLedger, {}, options);
+
+/** The department's trade rules, readable by every member. `GET /ShiftTradeLedger/GetTradeRules`. */
+export const getTradeRules = (ctx: ApiContext, options?: RequestOptions): LedgerResult<TradeRules> => request<TradeLedgerApiResult<TradeRules>>(ctx, E.getTradeRules, {}, options);
 
 /** Forgives hours still owed on a debt (all of them when `Hours` is null): the member owed, or a manager for them. `POST /ShiftTradeLedger/ForgiveTradeHours`. */
 export const forgiveTradeHours = (ctx: ApiContext, body: ForgiveTradeHoursInput, options?: RequestOptions): LedgerResult<TradeLedgerActionData> =>

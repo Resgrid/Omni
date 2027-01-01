@@ -61,7 +61,7 @@ export enum ShiftTradeDirection {
   Incoming = 1,
 }
 
-/** `ErrorCode` values the Shifts POST endpoints return with `Status: "failure"`. */
+/** `ErrorCode` values the Shifts POST endpoints return with `Status: "failure"`: every code of Core `ShiftsController.ToErrorCode`, each with a `shifts.errors.<code>` message. */
 export const SHIFT_SERVER_ERROR_CODES = [
   'not_found',
   'not_allowed',
@@ -79,6 +79,15 @@ export const SHIFT_SERVER_ERROR_CODES = [
   // Sign-up only: every slot the group offers for the member's roles is taken, or the member holds none of its roles.
   'group_full',
   'role_required',
+  // Trade requests only: the department's trade rules (Shifts SM4: notice before the shift, open requests, hours owed).
+  'trade_lead_time',
+  'trade_limit_reached',
+  'trade_hours_owed_limit',
+  // Waitlist (Shifts SM2), and a sign-up the server could not settle just now: it can be sent again.
+  'already_waitlisted',
+  'seat_available',
+  'not_on_waitlist',
+  'retry_admission',
 ] as const;
 
 export type ShiftServerErrorCode = (typeof SHIFT_SERVER_ERROR_CODES)[number];

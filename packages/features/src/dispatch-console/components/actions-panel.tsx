@@ -124,7 +124,7 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ selectedCall, onCrea
             <Text className="flex-1 font-semibold" numberOfLines={1}>
               {unit.Name}
             </Text>
-            <CurrentStatusBadge text={unit.CurrentStatus} color={unit.CurrentStatusColor} baseType={unit.CurrentStatusBaseType} size="sm" />
+            <CurrentStatusBadge text={unit.CurrentStatus} color={unit.CurrentStatusColor} size="sm" />
           </HStack>
           <HStack className="mt-2 flex-wrap">
             <ActionButton icon={Zap} label={t('dispatch.set_status')} color="#3b82f6" onPress={() => setSheet({ kind: 'unit-status', unitIds: [unit.UnitId], withCall: !!callId })} testID="console-unit-set-status" />
@@ -148,7 +148,7 @@ export const ActionsPanel: React.FC<ActionsPanelProps> = ({ selectedCall, onCrea
             <Text className="flex-1 font-semibold" numberOfLines={1}>
               {personnelFullName(person) || person.UserId}
             </Text>
-            <CurrentStatusBadge text={person.Status} color={person.StatusColor} baseType={person.StatusBaseType} size="sm" />
+            <CurrentStatusBadge text={person.Status} color={person.StatusColor} size="sm" />
           </HStack>
           <HStack className="mt-2 flex-wrap">
             <ActionButton

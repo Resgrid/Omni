@@ -1,9 +1,19 @@
 import '../../calls/__tests__/test-setup';
 
 import { featureFlagsStore, securityStore } from '@resgrid/auth';
-import { useRecordDeploymentsStore, useRecordsStore } from '@resgrid/data';
+import { builtInDraftBody, usePersonnelStore, useRecordDeploymentsStore, useRecordsStore, useShiftLogsStore } from '@resgrid/data';
 import type { CallDetailTabContext } from '@resgrid/features/calls';
-import { type FieldRecordCatalogEntry, type RecordData, type RecordDefinitionSchema, type RecordDeploymentData, RmsFieldClassification, RmsFieldType, RmsRecordState } from '@resgrid/models';
+import {
+  type FieldRecordCatalogEntry,
+  type RecordData,
+  type RecordDefinitionSchema,
+  type RecordDeploymentData,
+  RmsFieldClassification,
+  RmsFieldType,
+  RmsLifecyclePreset,
+  RmsRecordState,
+  SHIFT_LOG_DEFINITION_KEY,
+} from '@resgrid/models';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
@@ -39,9 +49,11 @@ jest.mock('@resgrid/features/data-protection', () => ({
 
 const mockFetchRecord = jest.fn();
 const mockDeleteAttachment = jest.fn();
+const mockFetchCallSources = jest.fn();
 
 jest.mock('../lib/records-api', () => ({
   fetchRecord: (id: string) => mockFetchRecord(id),
+  fetchCallSources: (callId: number) => mockFetchCallSources(callId),
   fetchRecordAttachments: jest.fn(async () => [{ AttachmentId: 'a1', FileName: 'photo.jpg', MetadataStripped: true }]),
   deleteRecordAttachment: (recordId: string, attachmentId: string) => mockDeleteAttachment(recordId, attachmentId),
   fetchDepartmentReconciliation: jest.fn(async () => [{ ConnectorId: 'c1', OrderId: 'o1', OrderNumber: 'O-1', Kind: 'source_status_ahead' }]),
@@ -134,8 +146,9 @@ beforeEach(() => {
   (useLocalSearchParams as jest.Mock).mockReturnValue({});
   mockFetchRecord.mockReset();
   mockDeleteAttachment.mockReset();
+  mockFetchCallSources.mockReset().mockResolvedValue(null);
   useRecordsStore.setState({
-    catalog: catalog([entry('system.run')]),
+    catalog: catalog([entry('system.callback')]),
     assignments: [],
     recent: [],
     drafts: [],
@@ -247,7 +260,7 @@ describe('RecordNewScreen', () => {
     const fetchSchema = jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(schema);
     useRecordsStore.setState({ fetchSchema });
     await render(<RecordNewScreen />);
-    await fireEvent.press(screen.getByTestId('records-choose-system.run'));
+    await fireEvent.press(screen.getByTestId('records-choose-system.callback'));
     await waitFor(() => expect(screen.getByTestId('record-new-schema-error')).toBeTruthy());
     expect(screen.getByTestId('records-save-send')).toBeDisabled();
     expect(screen.getByTestId('records-save-local')).toBeDisabled();
@@ -264,7 +277,7 @@ describe('RecordNewScreen', () => {
       }),
     });
     await render(<RecordNewScreen />);
-    await fireEvent.press(screen.getByTestId('records-choose-system.run'));
+    await fireEvent.press(screen.getByTestId('records-choose-system.callback'));
     await waitFor(() => expect(screen.getByTestId('record-form')).toBeTruthy());
     await fireEvent.press(screen.getByTestId('records-save-send'));
     expect(screen.getByTestId('record-new-message')).toHaveTextContent('records.fix_fields');
@@ -275,9 +288,9 @@ describe('RecordNewScreen', () => {
   });
 
   it('keeps an offline-capable draft on the device; a sealed definition cannot be kept', async () => {
-    useRecordsStore.setState({ catalog: catalog([entry('system.run'), entry('sealed', { RequiresProtectedGrant: true })]) });
+    useRecordsStore.setState({ catalog: catalog([entry('system.callback'), entry('sealed', { RequiresProtectedGrant: true })]) });
     const first = await render(<RecordNewScreen />);
-    await fireEvent.press(screen.getByTestId('records-choose-system.run'));
+    await fireEvent.press(screen.getByTestId('records-choose-system.callback'));
     await waitFor(() => expect(screen.getByTestId('record-form')).toBeTruthy());
     await fireEvent.changeText(screen.getByTestId('records-field-main-summary-input'), 'Smoke');
     await fireEvent.press(screen.getByTestId('records-save-local'));
@@ -293,7 +306,7 @@ describe('RecordNewScreen', () => {
 
   it('saves one record however often it is pressed, and changes that record once it was sent', async () => {
     await render(<RecordNewScreen />);
-    await fireEvent.press(screen.getByTestId('records-choose-system.run'));
+    await fireEvent.press(screen.getByTestId('records-choose-system.callback'));
     await waitFor(() => expect(screen.getByTestId('record-form')).toBeTruthy());
     await fireEvent.changeText(screen.getByTestId('records-field-main-summary-input'), 'Smoke');
     await fireEvent.press(screen.getByTestId('records-save-send'));
@@ -314,7 +327,7 @@ describe('RecordNewScreen', () => {
     const water = { Key: 'water', Label: 'Water', Type: RmsFieldType.Quantity, Classification: RmsFieldClassification.Standard };
     useRecordsStore.setState({ fetchSchema: jest.fn(async () => ({ Sections: [{ Key: 'main', Label: 'Main', Fields: [water] }] })) });
     await render(<RecordNewScreen />);
-    await fireEvent.press(screen.getByTestId('records-choose-system.run'));
+    await fireEvent.press(screen.getByTestId('records-choose-system.callback'));
     await waitFor(() => expect(screen.getByTestId('record-form')).toBeTruthy());
     await fireEvent.changeText(screen.getByTestId('records-field-main-water-input'), '12abc');
     await fireEvent.press(screen.getByTestId('records-save-local'));
@@ -331,6 +344,102 @@ describe('RecordNewScreen', () => {
     await render(<RecordNewScreen />);
     await fireEvent.press(screen.getByTestId('record-new-discard'));
     expect(useRecordsStore.getState().pendingDrafts.old).toBeUndefined();
+  });
+
+  describe('a built-in type, which has no schema on the server', () => {
+    const sent = () => Object.values(useRecordsStore.getState().pendingDrafts)[0];
+    const sentBody = () => builtInDraftBody(sent()?.values ?? []);
+
+    const start = async (key: string) => {
+      useRecordsStore.setState({ catalog: catalog([entry(key, { SupportsPrefill: true })]), fetchSchema: jest.fn(async () => null) });
+      await render(<RecordNewScreen />);
+      await fireEvent.press(screen.getByTestId(`records-choose-${key}`));
+      await waitFor(() => expect(screen.getByTestId('record-form')).toBeTruthy());
+    };
+
+    it.each(['system.run', 'system.training', 'system.work', 'system.meeting', 'system.unit-activity'])('opens a form for %s without asking for a schema', async (key) => {
+      await start(key);
+      expect(useRecordsStore.getState().fetchSchema).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('record-new-schema-error')).toBeNull();
+      expect(screen.getByTestId('records-field-details-Narrative-input')).toBeTruthy();
+    });
+
+    it('starts a Run with the times, units and people of its call, and saves what is typed', async () => {
+      mockFetchCallSources.mockResolvedValue({
+        CallId: 7,
+        Address: '1 Main St',
+        LoggedOn: '2026-12-30T10:00:00',
+        Units: [
+          { UnitId: 7, WasDispatched: true, DispatchedOn: '2026-12-30T10:01:00' },
+          { UnitId: 8, WasDispatched: false },
+        ],
+        Personnel: [
+          { UserId: 'u1', Role: 'Officer', UnitId: 7, Engaged: true },
+          { UserId: 'u2', Engaged: false },
+        ],
+      });
+      useRecordsStore.setState({ context: { CallId: 7 } });
+      await start('system.run');
+      expect(mockFetchCallSources).toHaveBeenCalledWith(7);
+      await fireEvent.changeText(screen.getByTestId('records-field-details-Narrative-input'), 'Fire out');
+      await fireEvent.press(screen.getByTestId('records-save-send'));
+      await waitFor(() => expect(sent()).toMatchObject({ definitionKey: 'system.run', callId: 7 }));
+      expect(sentBody()).toMatchObject({
+        StartedOn: '2026-12-30T10:00:00.000Z',
+        Details: { Narrative: 'Fire out', Location: '1 Main St' },
+        Participants: [{ UserId: 'u1', UnitId: 7, Role: 'Officer' }],
+        Units: [{ UnitId: 7, Dispatched: '2026-12-30T10:01:00.000Z', Enroute: null }],
+      });
+    });
+
+    it('does not tie a meeting to the call that happens to be active', async () => {
+      useRecordsStore.setState({ context: { CallId: 7 } });
+      await start('system.meeting');
+      await fireEvent.press(screen.getByTestId('records-save-local'));
+      expect(mockFetchCallSources).not.toHaveBeenCalled();
+      expect(sent()?.callId).toBeNull();
+    });
+
+    it('needs a unit for Unit Activity, and takes the one it is started from', async () => {
+      await start('system.unit-activity');
+      await fireEvent.press(screen.getByTestId('records-save-local'));
+      expect(screen.getByTestId('records-field-details-UnitId-issue')).toBeTruthy();
+      expect(sent()).toBeUndefined();
+      await screen.unmount();
+
+      useRecordsStore.setState({ context: { UnitId: 9 } });
+      await start('system.unit-activity');
+      await fireEvent.press(screen.getByTestId('records-save-local'));
+      expect(sentBody().Details).toMatchObject({ UnitId: 9, ActivityOn: expect.stringContaining('T') });
+    });
+
+    it('resumes a staged draft with its call and the fields its form does not show', async () => {
+      const cell = (FieldKey: string, Value: string) => ({ SectionKey: 'details', FieldKey, RowKey: null, Value });
+
+      useRecordsStore.setState({
+        context: { CallId: 99 },
+        catalog: catalog([entry('system.run')]),
+        pendingDrafts: {
+          old: {
+            clientRecordId: 'old',
+            recordId: 'r5',
+            rowVersion: 2,
+            callId: 7,
+            definitionKey: 'system.run',
+            definitionVersion: 1,
+            name: 'Run',
+            values: [cell('Narrative', '<p>Fire <strong>out</strong></p>'), cell('Cause', 'REDACTED'), cell('ExternalId', 'EXT-1')],
+            updatedOn: '',
+          },
+        },
+      });
+      await render(<RecordNewScreen draftId="old" />);
+      await waitFor(() => expect(screen.getByTestId('records-field-details-Narrative-input')).toHaveProp('value', 'Fire out'));
+      expect(screen.getByTestId('records-field-details-Cause-protected')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('records-save-local'));
+      expect(sent()).toMatchObject({ recordId: 'r5', callId: 7 });
+      expect(sentBody()).toMatchObject({ ExternalId: 'EXT-1', Details: { Narrative: '<p>Fire <strong>out</strong></p>', Cause: 'REDACTED' } });
+    });
   });
 });
 
@@ -358,6 +467,246 @@ describe('RecordDetailScreen', () => {
     expect(screen.queryByText('common.retry')).toBeNull();
     expect(screen.queryByTestId('record-save')).toBeNull();
     expect(fetchSchema).not.toHaveBeenCalled();
+  });
+
+  describe('a built-in type, which has no schema on the server', () => {
+    const run = (extra: Partial<RecordData> = {}) =>
+      record({
+        RecordNumber: 'RUN-2026-0001',
+        State: RmsRecordState.Finalized,
+        StateName: 'Finalized',
+        Values: null,
+        Details: { Narrative: '<p>Fire <strong>out</strong></p>', Cause: 'Cooking', Location: ' ', CallName: 'Kitchen fire', CallAddress: 'REDACTED' },
+        Participants: [{ UserId: 'u1', DisplayName: 'Alex Doe', Role: 'Officer', GroupName: 'Station 1' }],
+        Units: [{ UnitId: 7, UnitName: 'Engine 7', Dispatched: '2026-12-30T10:00:00' }],
+        ...extra,
+      });
+
+    it('shows its fixed fields, call, people and units without asking for a schema', async () => {
+      mockFetchRecord.mockResolvedValue(run());
+      const fetchSchema = jest.fn(async () => null);
+      useRecordsStore.setState({ fetchSchema });
+      await render(<RecordDetailScreen recordId="r1" />);
+      await waitFor(() => expect(screen.getByTestId('record-fixed-details')).toBeTruthy());
+      expect(fetchSchema).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('record-detail-schema-error')).toBeNull();
+      expect(screen.getByText('Fire out')).toBeTruthy();
+      expect(screen.getByText('Cooking')).toBeTruthy();
+      expect(screen.queryByTestId('record-fixed-Location')).toBeNull();
+      expect(screen.getByText('Kitchen fire')).toBeTruthy();
+      expect(screen.getByText('Alex Doe')).toBeTruthy();
+      expect(screen.getByText('Engine 7')).toBeTruthy();
+      expect(screen.queryByTestId('record-fixed-edit-on-web')).toBeNull();
+    });
+
+    it('reads the roster to name the investigator when it is not loaded yet', async () => {
+      // SAFETY: a test double: the roster fields the name is made from.
+      const casey = { UserId: 'u9', FirstName: 'Casey', LastName: 'Lane' } as ReturnType<typeof usePersonnelStore.getState>['personnel'][number];
+
+      const fetchPersonnel = jest.fn(async () => {
+        usePersonnelStore.setState({ personnel: [casey] });
+      });
+
+      usePersonnelStore.setState({ personnel: [], fetchPersonnel });
+      mockFetchRecord.mockResolvedValue(run({ Details: { InvestigatedByUserId: 'u9' } }));
+      await render(<RecordDetailScreen recordId="r1" />);
+      await waitFor(() => expect(screen.getByText('Casey Lane')).toBeTruthy());
+      expect(fetchPersonnel).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows protected and restricted values as protected, never the sentinel', async () => {
+      mockFetchRecord.mockResolvedValue(run({ WithheldFields: ['CaseNumber'] }));
+      await render(<RecordDetailScreen recordId="r1" />);
+      await waitFor(() => expect(within(screen.getByTestId('record-fixed-CallAddress')).getByText('data_protection.protected_value')).toBeTruthy());
+      expect(within(screen.getByTestId('record-fixed-CaseNumber')).getByText('data_protection.protected_value')).toBeTruthy();
+      expect(screen.getByTestId('record-fixed-restricted')).toBeTruthy();
+      expect(screen.queryByText('REDACTED')).toBeNull();
+    });
+
+    it('edits a draft in the form and keeps everything the form does not show', async () => {
+      mockFetchRecord.mockResolvedValue(
+        run({
+          State: RmsRecordState.Draft,
+          StateName: 'Draft',
+          CallId: 7,
+          ExternalId: 'EXT-1',
+          Details: { Narrative: '<p>Fire <strong>out</strong></p>', Cause: 'Cooking', InitialReport: 'REDACTED', Course: 'Kept', CallName: 'Kitchen fire', CallNature: 'REDACTED' },
+        })
+      );
+      useRecordsStore.setState({ fetchSchema: jest.fn(async () => null) });
+      await render(<RecordDetailScreen recordId="r1" />);
+      await waitFor(() => expect(screen.getByTestId('records-field-details-Cause-input')).toHaveProp('value', 'Cooking'));
+      expect(useRecordsStore.getState().fetchSchema).not.toHaveBeenCalled();
+      expect(screen.getByText('Kitchen fire')).toBeTruthy();
+      expect(screen.getByTestId('records-field-details-InitialReport-protected')).toBeTruthy();
+      expect(screen.queryByText('REDACTED')).toBeNull();
+      await fireEvent.changeText(screen.getByTestId('records-field-details-Cause-input'), 'Grease');
+      await fireEvent.press(screen.getByTestId('record-save'));
+      await waitFor(() => expect(useRecordsStore.getState().pendingDrafts['edit-r1-3']).toMatchObject({ recordId: 'r1', rowVersion: 3, callId: 7 }));
+      const body = builtInDraftBody(useRecordsStore.getState().pendingDrafts['edit-r1-3']?.values ?? []);
+      expect(body).toMatchObject({
+        ExternalId: 'EXT-1',
+        // The server keeps its own value for the placeholder; an empty field would erase it.
+        Details: { Narrative: '<p>Fire <strong>out</strong></p>', Cause: 'Grease', InitialReport: 'REDACTED', Course: 'Kept' },
+        Participants: [{ UserId: 'u1', Role: 'Officer' }],
+        Units: [{ UnitId: 7, Dispatched: '2026-12-30T10:00:00.000Z' }],
+      });
+    });
+
+    it('needs a narrative to finalize', async () => {
+      mockFetchRecord.mockResolvedValue(run({ State: RmsRecordState.Draft, StateName: 'Draft', Details: { Cause: 'Cooking' } }));
+      await render(<RecordDetailScreen recordId="r1" />);
+      await waitFor(() => expect(screen.getByTestId('record-attest')).toBeTruthy());
+      await fireEvent.press(screen.getByTestId('record-attest'));
+      await fireEvent.press(screen.getByTestId('record-finalize'));
+      expect(screen.getByTestId('records-field-details-Narrative-issue')).toBeTruthy();
+      expect(useRecordsStore.getState().finalize).not.toHaveBeenCalled();
+    });
+
+    it('says a type the app has no form for is edited on the web and offers no save', async () => {
+      mockFetchRecord.mockResolvedValue(run({ DefinitionKey: 'system.other', State: RmsRecordState.Draft, StateName: 'Draft' }));
+      await render(<RecordDetailScreen recordId="r1" />);
+      await waitFor(() => expect(screen.getByTestId('record-fixed-edit-on-web')).toBeTruthy());
+      expect(screen.queryByTestId('record-save')).toBeNull();
+      expect(screen.queryByTestId('record-finalize')).toBeNull();
+    });
+  });
+
+  describe('a Workforce Pro shift log, which Records only shows', () => {
+    const digest = JSON.stringify({ Version: 1, Kind: 'activity', Sources: [{ Key: 'calls', Count: 3, References: [] }] });
+
+    const shiftLog = (extra: Partial<RecordData> = {}) =>
+      record({ DefinitionKey: SHIFT_LOG_DEFINITION_KEY, Values: { Sections: [{ SectionKey: 'activity', Rows: [{ Ordinal: 0, Cells: [{ FieldKey: 'digest', Value: digest }] }] }] }, ...extra });
+
+    const shiftLogSchema: RecordDefinitionSchema = {
+      Sections: [{ Key: 'activity', Label: 'Activity', Fields: [{ Key: 'digest', Label: 'Activity digest', Type: RmsFieldType.ActivityDigest, Classification: RmsFieldClassification.Standard }] }],
+    };
+
+    beforeEach(() => {
+      useRecordsStore.setState({ fetchSchema: jest.fn(async () => shiftLogSchema) });
+      useShiftLogsStore.setState({ availability: 'available' });
+    });
+
+    it('shows the computed counts without asking for an app update, and points to the web where the app has no crew log', async () => {
+      mockFetchRecord.mockResolvedValue(shiftLog());
+      await render(<RecordDetailScreen recordId="r1" />);
+
+      expect(await screen.findByTestId('records-field-activity-digest-digest')).toHaveTextContent(/3/);
+      expect(screen.queryByTestId('record-detail-unsupported')).toBeNull();
+      expect(screen.queryByText(SHIFT_LOG_DEFINITION_KEY)).toBeNull();
+      expect(screen.getByTestId('record-shift-log-notice')).toBeTruthy();
+      expect(screen.queryByTestId('record-open-crew-log')).toBeNull();
+      expect(screen.queryByTestId('record-save')).toBeNull();
+      expect(screen.queryByTestId('record-finalize')).toBeNull();
+    });
+
+    it('opens the crew log in Responder', async () => {
+      activateVariant('responder');
+      featureFlagsStore.setState({
+        flags: { 'Records.System': { enabled: true }, 'Records.Field.Responder': { enabled: true }, 'Workforce.Pro': { enabled: true }, 'Workforce.ShiftLog': { enabled: true } },
+        isLoaded: true,
+      });
+      mockFetchRecord.mockResolvedValue(shiftLog());
+      await render(<RecordDetailScreen recordId="r1" />);
+      await fireEvent.press(await screen.findByTestId('record-open-crew-log'));
+
+      expect(router.push).toHaveBeenCalledWith('/shift-logs');
+    });
+
+    it('has nothing to fill in once finalized', async () => {
+      mockFetchRecord.mockResolvedValue(shiftLog({ State: RmsRecordState.Finalized }));
+      await render(<RecordDetailScreen recordId="r1" />);
+      await screen.findByTestId('records-field-activity-digest-digest');
+
+      expect(screen.queryByTestId('record-shift-log-notice')).toBeNull();
+    });
+
+    it('still asks for an update when the form has a field this build does not know', async () => {
+      useRecordsStore.setState({
+        // SAFETY: a field type newer than this build's enum is exactly what the test needs.
+        fetchSchema: jest.fn(async () => ({ Sections: [{ Key: 'activity', Label: 'Activity', Fields: [{ Key: 'x', Label: 'X', Type: 99 as RmsFieldType, Classification: RmsFieldClassification.Standard }] }] })),
+      });
+      mockFetchRecord.mockResolvedValue(shiftLog());
+      await render(<RecordDetailScreen recordId="r1" />);
+
+      expect(await screen.findByTestId('record-detail-unsupported')).toBeTruthy();
+    });
+  });
+
+  describe('fields that name a person or a group', () => {
+    const referenceSchema: RecordDefinitionSchema = {
+      Sections: [
+        {
+          Key: 'main',
+          Label: 'Main',
+          Fields: [
+            { Key: 'group', Label: 'Group', Type: RmsFieldType.Group, Classification: RmsFieldClassification.Standard },
+            { Key: 'author', Label: 'Author', Type: RmsFieldType.Person, Classification: RmsFieldClassification.Standard },
+            { Key: 'unit', Label: 'Unit', Type: RmsFieldType.Unit, Classification: RmsFieldClassification.Standard },
+          ],
+        },
+      ],
+    };
+
+    const withReferences = (extra: Partial<RecordData> = {}) =>
+      record({
+        DefinitionKey: 'dept.form',
+        Values: {
+          Sections: [
+            {
+              SectionKey: 'main',
+              Rows: [
+                {
+                  Ordinal: 0,
+                  Cells: [
+                    { FieldKey: 'group', Value: '42', ReferenceType: 'group', ReferenceId: '42', Display: 'Station 7' },
+                    { FieldKey: 'author', Value: 'user-guid', ReferenceType: 'user', ReferenceId: 'user-guid', Display: 'Ann Lee' },
+                    { FieldKey: 'unit', Value: '9', ReferenceType: 'unit', ReferenceId: '9', Display: '9' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        ...extra,
+      });
+
+    beforeEach(() => {
+      useRecordsStore.setState({ fetchSchema: jest.fn(async () => referenceSchema) });
+      usePersonnelStore.setState({
+        // SAFETY: the form reads only the id and the name of a roster row.
+        personnel: [{ UserId: 'u2', FirstName: 'Bo', LastName: 'Ray' }] as never,
+        fetchPersonnel: jest.fn(async () => undefined),
+        fetchGroups: jest.fn(async () => undefined),
+      });
+    });
+
+    it('shows the recorded names on a record that cannot be edited, and no id when there is no name', async () => {
+      mockFetchRecord.mockResolvedValue(withReferences({ State: RmsRecordState.Finalized }));
+      await render(<RecordDetailScreen recordId="r1" />);
+
+      expect(await screen.findByTestId('records-field-main-group-reference')).toHaveTextContent('Station 7');
+      expect(screen.getByTestId('records-field-main-author-reference')).toHaveTextContent('Ann Lee');
+      expect(screen.getByTestId('records-field-main-unit-reference')).not.toHaveTextContent(/9/);
+      expect(usePersonnelStore.getState().fetchPersonnel).not.toHaveBeenCalled();
+    });
+
+    it('picks another person by name and sends the id', async () => {
+      useRecordsStore.setState({ pushDraft: jest.fn(async () => ({ outcome: 'sent' as const, id: 'e1' })) });
+      const stageDraft = jest.spyOn(useRecordsStore.getState(), 'stageDraft');
+      mockFetchRecord.mockResolvedValue(withReferences());
+      await render(<RecordDetailScreen recordId="r1" />);
+
+      expect(await screen.findByTestId('records-field-main-author-reference')).toHaveTextContent('Ann Lee');
+      await fireEvent.press(screen.getByTestId('records-field-main-author-reference'));
+      await fireEvent.press(await screen.findByTestId('records-field-main-author-reference-choice-u2'));
+
+      expect(screen.getByTestId('records-field-main-author-reference')).toHaveTextContent('Bo Ray');
+      await fireEvent.press(screen.getByTestId('record-save'));
+      await waitFor(() => expect(stageDraft).toHaveBeenCalled());
+
+      expect(stageDraft.mock.calls[0]?.[0].values).toEqual(expect.arrayContaining([expect.objectContaining({ FieldKey: 'author', ReferenceId: 'u2', Value: 'u2' })]));
+    });
   });
 
   it('shows withheld cells as protected and never posts them back', async () => {
@@ -473,6 +822,47 @@ describe('RecordDetailScreen', () => {
     await fireEvent.press(screen.getByTestId('record-submit'));
     await waitFor(() => expect(screen.getByTestId('record-detail-message')).toHaveTextContent('records.submitted'));
     expect(confirmOnlineAuth).toHaveBeenCalledWith('cmd1');
+  });
+
+  it('offers only the step the record can take: Work is finalized, a reviewed type is submitted', async () => {
+    mockFetchRecord.mockResolvedValue(record({ DefinitionKey: 'system.work', Values: null, Details: { Narrative: 'Hose testing' }, LifecyclePreset: RmsLifecyclePreset.QuickEntry }));
+    const quick = await render(<RecordDetailScreen recordId="r1" />);
+    await waitFor(() => expect(screen.getByTestId('record-finalize')).toBeTruthy());
+    expect(screen.queryByTestId('record-submit')).toBeNull();
+    await quick.unmount();
+
+    for (const LifecyclePreset of [RmsLifecyclePreset.ReviewRequired, RmsLifecyclePreset.ApprovalAcknowledgement]) {
+      mockFetchRecord.mockResolvedValue(record({ LifecyclePreset }));
+      const reviewed = await render(<RecordDetailScreen recordId="r1" />);
+      await waitFor(() => expect(screen.getByTestId('record-submit')).toBeTruthy());
+      expect(screen.queryByTestId('record-attest')).toBeNull();
+      expect(screen.queryByTestId('record-finalize')).toBeNull();
+      await reviewed.unmount();
+    }
+  });
+
+  it('saves a returned record before it is submitted again, so the server has a draft to send to review', async () => {
+    const LifecyclePreset = RmsLifecyclePreset.ReviewRequired;
+    mockFetchRecord.mockResolvedValueOnce(record({ State: RmsRecordState.Returned, LifecyclePreset })).mockResolvedValue(record({ RowVersion: 4, LifecyclePreset }));
+    useRecordsStore.setState({ pushDraft: jest.fn(async () => ({ outcome: 'sent' as const, id: 'e1' })) });
+    await render(<RecordDetailScreen recordId="r1" />);
+    await waitFor(() => expect(screen.getByTestId('record-submit')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('record-submit'));
+    await waitFor(() => expect(useRecordsStore.getState().submitForReview).toHaveBeenCalledWith('r1', 4));
+    expect(useRecordsStore.getState().pushDraft).toHaveBeenCalledWith('edit-r1-3');
+  });
+
+  it('follows the row version an attachment removal leaves, with unsaved edits kept', async () => {
+    mockFetchRecord.mockResolvedValueOnce(record()).mockResolvedValue(record({ RowVersion: 4 }));
+    mockDeleteAttachment.mockResolvedValue(true);
+    await render(<RecordDetailScreen recordId="r1" />);
+    await waitFor(() => expect(screen.getByTestId('record-attachment-remove-a1')).toBeTruthy());
+    await fireEvent.changeText(screen.getByTestId('records-field-main-summary-input'), 'Smoke and heat');
+    await fireEvent.press(screen.getByTestId('record-attachment-remove-a1'));
+    await waitFor(() => expect(mockFetchRecord).toHaveBeenCalledTimes(2));
+    await fireEvent.press(screen.getByTestId('record-save'));
+    await waitFor(() => expect(useRecordsStore.getState().pendingDrafts['edit-r1-4']).toMatchObject({ rowVersion: 4 }));
+    expect(screen.getByTestId('records-field-main-summary-input')).toHaveProp('value', 'Smoke and heat');
   });
 
   it('is read-only once finalized and lists attachments without capture', async () => {

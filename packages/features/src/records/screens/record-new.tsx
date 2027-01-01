@@ -1,5 +1,5 @@
 import { replaceRoutePath } from '@resgrid/core/navigation/route-paths';
-import { useRecordsStore } from '@resgrid/data';
+import { builtInRecordKey, useRecordsStore } from '@resgrid/data';
 import { goBackOr } from '@resgrid/features/auth-ui/lib/navigation';
 import { useIsOnline } from '@resgrid/features/calls';
 import { useTranslation } from '@resgrid/i18n';
@@ -13,10 +13,13 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { RecordForm } from '../components/record-form';
 import { withRecordsGate } from '../components/records-gate';
 import { ContentFrame, Notice } from '../components/records-layout';
+import { useBuiltInForm } from '../hooks/use-built-in-form';
 import { useRecordsContext } from '../hooks/use-records-context';
+import { builtInDraftValues, builtInPrefill, builtInStoredOfDraft, builtInValuesToSend, isBuiltInCallRecord, redactedKeys } from '../lib/built-in-form';
 import { useDefinitionDisplayName } from '../lib/definition-name';
 import { newClientRecordId, stageAndSendDraft } from '../lib/drafts';
 import { canAuthorOffline, prefillToValueMap, toValueList, unsupportedFieldKeys, validate, type ValidationIssue, valueListToMap, type ValueMap } from '../lib/record-schema';
+import { fetchCallSources } from '../lib/records-api';
 import { recordDetail, recordRoutes } from '../routes';
 
 export interface RecordNewScreenProps {
@@ -51,11 +54,20 @@ function RecordNewScreen({ draftId: draftProp, showHeader = true }: RecordNewScr
   const discardDraft = useRecordsStore((state) => state.discardDraft);
 
   const [entry, setEntry] = useState<FieldRecordCatalogEntry | null>(null);
-  const [schema, setSchema] = useState<RecordDefinitionSchema | null>(null);
+  const [loadedSchema, setSchema] = useState<RecordDefinitionSchema | null>(null);
   const [values, setValues] = useState<ValueMap>({});
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const [isBusy, setIsBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+
+  // A built-in type has no schema on the server: it is authored in the app's own form.
+  const builtInKey = builtInRecordKey(entry?.DefinitionKey);
+  const typeName = useDefinitionDisplayName(entry?.DefinitionKey, entry?.Name);
+  const builtInForm = useBuiltInForm(builtInKey, typeName);
+  const schema = builtInForm ?? loadedSchema;
+  // What a resumed edit cannot show again: protected values it only has as withheld, and the narrative's formatting.
+  const stored = useMemo(() => builtInStoredOfDraft(builtInKey && resumed ? resumed.values : []), [builtInKey, resumed]);
+  const withheld = useMemo(() => redactedKeys(stored), [stored]);
 
   useEffect(() => {
     if (!catalog) void fetchCatalog();
@@ -67,6 +79,23 @@ function RecordNewScreen({ draftId: draftProp, showHeader = true }: RecordNewScr
       setMessage(null);
 
       try {
+        const builtIn = builtInRecordKey(chosen.DefinitionKey);
+
+        if (builtIn) {
+          // No schema to ask the server for: the form is the app's own (`useBuiltInForm`).
+          if (existing) {
+            setValues(builtInDraftValues(existing));
+          } else {
+            const callId = builtIn === 'system.run' && isOnline ? context.CallId : null;
+            const [prefilled, sources] = await Promise.all([isOnline ? prefill(chosen.DefinitionKey, chosen.Version) : null, callId ? fetchCallSources(callId) : null]);
+            setValues(builtInPrefill({ key: builtIn, context, prefill: prefilled, sources, now: new Date() }));
+          }
+
+          setEntry(chosen);
+
+          return;
+        }
+
         const loaded = await fetchSchema(chosen.DefinitionKey, chosen.Version);
         setEntry(chosen);
         setSchema(loaded);
@@ -91,7 +120,7 @@ function RecordNewScreen({ draftId: draftProp, showHeader = true }: RecordNewScr
         setIsBusy(false);
       }
     },
-    [fetchSchema, prefill]
+    [fetchSchema, prefill, isOnline, context]
   );
 
   const resumedMatch = useMemo(
@@ -116,6 +145,7 @@ function RecordNewScreen({ draftId: draftProp, showHeader = true }: RecordNewScr
     clientRecordId.current ??= resumed?.clientRecordId ?? newClientRecordId();
     // A queued save may have been sent meanwhile: the next save then changes that record.
     const staged = useRecordsStore.getState().pendingDrafts[clientRecordId.current] ?? resumed;
+    const posted = toValueList(schema, values, withheld);
 
     return {
       clientRecordId: clientRecordId.current,
@@ -123,24 +153,25 @@ function RecordNewScreen({ draftId: draftProp, showHeader = true }: RecordNewScr
       definitionKey: entry.DefinitionKey,
       definitionVersion: entry.Version,
       name: entry.Name,
-      values: toValueList(schema, values),
-      callId: context.CallId ?? null,
-      stationGroupId: context.GroupId ?? null,
+      values: builtInKey ? builtInValuesToSend(posted, stored) : posted,
+      // A resumed draft stays on its own call: the screen may have been opened from another one.
+      callId: resumed ? (resumed.callId ?? null) : builtInKey && !isBuiltInCallRecord(builtInKey) ? null : (context.CallId ?? null),
+      stationGroupId: resumed ? (resumed.stationGroupId ?? null) : (context.GroupId ?? null),
       rowVersion: staged?.rowVersion ?? null,
       updatedOn: new Date().toISOString(),
-      requiresProtectedGrant: entry.RequiresProtectedGrant === true,
+      requiresProtectedGrant: entry.RequiresProtectedGrant === true || resumed?.requiresProtectedGrant === true,
     };
-  }, [entry, resumed, schema, values, context.CallId, context.GroupId]);
+  }, [entry, resumed, schema, values, withheld, builtInKey, stored, context.CallId, context.GroupId]);
 
   const checkValues = useCallback((): boolean => {
     if (!schema) return false;
-    const found = validate(schema, values, false);
+    const found = validate(schema, values, false, withheld);
     setIssues(found);
 
     if (found.length > 0) setMessage(t('records.fix_fields'));
 
     return found.length === 0;
-  }, [schema, values, t]);
+  }, [schema, values, withheld, t]);
 
   const saveAndSend = useCallback(async () => {
     if (!checkValues()) return;
@@ -258,7 +289,7 @@ function RecordNewScreen({ draftId: draftProp, showHeader = true }: RecordNewScr
           ) : null}
 
           {schema ? (
-            <RecordForm schema={schema} values={values} issues={issues} onChange={setValues} readOnly={unsupported.length > 0} />
+            <RecordForm schema={schema} values={values} issues={issues} withheld={withheld} onChange={setValues} readOnly={unsupported.length > 0} />
           ) : isBusy ? (
             <Loading />
           ) : (

@@ -181,16 +181,9 @@ describe('PersonnelStatusSheet', () => {
 });
 
 describe('CurrentStatusBadge', () => {
-  it('reads availability from the BaseType, not the status id or text', async () => {
-    // Id 2 is the built-in "Responding" id and the text says "Available" — the meaning says committed.
-    await render(<CurrentStatusBadge text="Available" color="#00ff00" baseType={ActionBaseTypes.OnScene} showAvailability />);
-    expect(screen.getByTestId('current-status-badge-availability')).toHaveTextContent('status.availability.committed');
-  });
-
-  it('leaves out the availability when the name already says it', async () => {
-    // The test t() returns keys, so a name equal to the key (in any case, with spaces) is the "Unavailable" staffing case.
-    await render(<CurrentStatusBadge text=" Status.Availability.Unavailable" kind="staffing" baseType={StaffingBaseTypes.Unavailable} showAvailability />);
-    expect(screen.queryByTestId('current-status-badge-availability')).toBeNull();
+  it("shows only the department's own status name", async () => {
+    await render(<CurrentStatusBadge text="Standing By" color="#777777" />);
+    expect(screen.getByTestId('current-status-badge')).toHaveTextContent(/^Standing By$/);
   });
 
   it('shows a pending marker while a newer status waits to sync', async () => {

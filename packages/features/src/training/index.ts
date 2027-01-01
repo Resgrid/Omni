@@ -2,7 +2,7 @@
 // Training, trainings and quizzes, the transcript, CE/CPD submissions with evidence, the Resgrid Academy) and the LMS learner
 // (courses, paths, assessments and certification progress) behind the LMS add-on. Re-exported through one statement.
 import { EvidencePicker, type EvidencePickerProps } from './components/evidence-picker';
-import { captionTracks, HostedVideoPlayer, type HostedVideoPlayerProps, preferredTrack } from './components/hosted-video-player';
+import { HostedVideoPlayer, type HostedVideoPlayerProps } from './components/hosted-video-player';
 import { SurveyForm, type SurveyFormProps } from './components/survey-form';
 import {
   AcademyRow,
@@ -18,6 +18,7 @@ import {
   type RecordRowProps,
   WeeklyQuestionCard,
 } from './components/training-rows';
+import { captionTracks, preferredTrack } from './components/video-captions';
 import { base64Bytes, type EvidenceFile, evidenceProblem, EvidenceTypeError, MAX_EVIDENCE_FILES, pickEvidenceDocument, pickEvidencePhoto, toEvidenceInputs } from './lib/evidence';
 import { submissionErrorKey, type SubmissionFormValues, toSubmissionInput, validateSubmission } from './lib/submission';
 import {

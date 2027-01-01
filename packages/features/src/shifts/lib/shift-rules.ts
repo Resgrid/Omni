@@ -214,6 +214,20 @@ export const canWithdrawFromDay = (day: ShiftDayResultData, userId: string | nul
   return day.ShiftType === ShiftAssignmentType.Signup;
 };
 
+const HOUR_MS = 3_600_000;
+
+/**
+ * The last moment the department's trade rules take a trade request for the day, in epoch ms: `leadTimeHours` before it starts (the
+ * server's UTC start, else its wall-clock one). Null when no notice is asked for, or the start cannot be read.
+ */
+export const getTradeCutoffMs = (day: Pick<ShiftDayResultData, 'Start' | 'StartUtc'>, leadTimeHours: number | null | undefined, timeZone: string | null = getDepartmentTimeZone()): number | null => {
+  if (!leadTimeHours || leadTimeHours <= 0) return null;
+
+  const startMs = parseUtcMs(day.StartUtc) ?? wallClockToUtcMs(day.Start, timeZone);
+
+  return startMs === null ? null : startMs - leadTimeHours * HOUR_MS;
+};
+
 /** On the roster (approved), no trade open, not over. Newer servers decide it (`CanTrade`); older ones leave it to this check. */
 export const canRequestTradeForDay = (day: ShiftDayResultData, now: Date = new Date()): boolean => {
   if (day.MyStatus !== ShiftDayMyStatus.OnRoster || !!day.MyTradeId || isShiftDayOver(day, now)) return false;
