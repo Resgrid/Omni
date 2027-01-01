@@ -23,6 +23,7 @@ import type {
   OutboxEvent,
   OutboxHandler,
   OutboxItemView,
+  OutboxSettlement,
   OutboxSnapshot,
   OutboxState,
   RetryPolicy,
@@ -98,6 +99,9 @@ export const FOREIGN_HOLD_MS = 7 * DAY_MS;
 
 /** Processing longer than this is reported stuck; pending/failed older than `stuckAfterMs` too. */
 const PROCESSING_STUCK_MS = 5 * 60_000;
+
+/** Settled writes remembered for the caller that queued them: it asks right after its own pass, so a short memory is enough. */
+const MAX_SETTLEMENTS = 200;
 
 export class OutboxNoSessionError extends Error {
   constructor() {
@@ -185,6 +189,7 @@ export class Outbox {
   private readonly passMutex = new Mutex();
   private queuedDrain: Promise<DrainResult> | null = null;
   private initPromise: Promise<void> | null = null;
+  private readonly settlements = new Map<string, OutboxSettlement>();
   private isDraining = false;
   private lastDrainAt: number | null = null;
   private lastDrainStatus: DrainStatus | null = null;
@@ -441,6 +446,7 @@ export class Outbox {
           switch (outcome) {
             case 'sent':
               live.delete(current.id);
+              this.settle(current.id, { outcome: 'sent' });
               result.sent.push(current.id);
               progressed = true;
               break;
@@ -660,6 +666,7 @@ export class Outbox {
 
   private async markDead(row: MetaRow, lastError: OutboxError, retryFailures?: number): Promise<void> {
     const now = this.now();
+    this.settle(row.id, { outcome: 'dead', error: lastError });
     await this.db.update(
       OUTBOX_TABLE,
       { id: row.id },
@@ -826,6 +833,28 @@ export class Outbox {
     if (!row) return null;
 
     return (await this.loadEvent(id)) as OutboxEvent<P>;
+  }
+
+  /**
+   * How a write settled, whichever pass delivered it, or null while it waits (or when it settled too long ago). Queuing a write
+   * also wakes a background pass, which can take it before the caller's own `drain()` runs: that drain then reports nothing for
+   * it, and only this tells "already sent" or "already refused" from "still queued".
+   */
+  getSettlement(id: string): OutboxSettlement | null {
+    return this.settlements.get(id) ?? null;
+  }
+
+  private settle(id: string, settlement: OutboxSettlement): void {
+    this.settlements.delete(id);
+    this.settlements.set(id, settlement);
+
+    if (this.settlements.size <= MAX_SETTLEMENTS) return;
+
+    for (const oldest of this.settlements.keys()) {
+      this.settlements.delete(oldest);
+
+      return;
+    }
   }
 
   /**

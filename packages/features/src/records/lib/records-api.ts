@@ -1,6 +1,6 @@
-import { getRecord, getRecordAttachments, getRecordDeploymentReconciliation, removeRecordAttachment } from '@resgrid/api';
+import { getCallSources, getRecord, getRecordAttachments, getRecordDeploymentReconciliation, removeRecordAttachment } from '@resgrid/api';
 import { assertV4Success, getDataApiContext, hasDataApiContext, unwrapItem, unwrapList } from '@resgrid/data';
-import type { RecordAttachmentData, RecordData, RecordDeploymentReconciliationData } from '@resgrid/models';
+import type { CallSourceData, RecordAttachmentData, RecordData, RecordDeploymentReconciliationData } from '@resgrid/models';
 
 /*
  * Reads (and one attachment command) the records screens need that @resgrid/data does not hold yet. A record is
@@ -15,8 +15,18 @@ export async function fetchRecord(id: string): Promise<RecordData | null> {
   return unwrapItem(await getRecord(getDataApiContext(), { id }));
 }
 
+/** The call's times, units and people for a new report; null when they cannot be read, and the report starts without them. */
+export async function fetchCallSources(callId: number): Promise<CallSourceData | null> {
+  try {
+    return unwrapItem(await getCallSources(getDataApiContext(), { callId }))?.Sources ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchRecordAttachments(id: string): Promise<RecordAttachmentData[]> {
   if (!hasDataApiContext()) return [];
+
   return unwrapList(await getRecordAttachments(getDataApiContext(), { id }));
 }
 
@@ -39,5 +49,6 @@ export async function fetchDepartmentReconciliation(connectorIds: readonly strin
       }
     })
   );
+
   return pages.flat();
 }

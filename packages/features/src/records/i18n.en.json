@@ -1,4 +1,6 @@
 {
+  "records.shift_log_use_crew_log": "Shift logs are read only in Records. Use My crew's log to fill this one in.",
+  "records.shift_log_use_web": "Shift logs are read only in this app. Use the web app to fill this one in.",
   "records.assignment_state_acknowledged": "Acknowledged",
   "records.assignment_state_cancelled": "Cancelled",
   "records.assignment_state_completed": "Completed",

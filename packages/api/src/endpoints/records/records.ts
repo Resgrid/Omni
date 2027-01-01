@@ -1,5 +1,6 @@
 import type {
   BeginRecordUploadInput,
+  CallSourcesResultData,
   CompleteRecordUploadInput,
   FieldRecordAssignmentCommandInput,
   FieldRecordAssignmentData,
@@ -42,6 +43,7 @@ export const recordsEndpoints = defineEndpoints('records', {
   createRecordDraft: { method: 'POST', path: '/Records/CreateDraft', body: 'json' },
   finalizeRecord: { method: 'POST', path: '/Records/Finalize', body: 'json' },
   getAssignmentsForRecord: { method: 'GET', path: '/FieldRecords/RecordAssignments', query: ['recordId'] },
+  getCallSources: { method: 'GET', path: '/ReportSources/GetCallSources', query: ['callId', 'recordId'] },
   getFieldRecordAssignments: { method: 'POST', path: '/FieldRecords/Assignments', body: 'json' },
   getFieldRecordPrefill: { method: 'POST', path: '/FieldRecords/Prefill', body: 'json' },
   getFieldRecordsCatalog: { method: 'POST', path: '/FieldRecords/Catalog', body: 'json' },
@@ -66,6 +68,10 @@ export const recordsEndpoints = defineEndpoints('records', {
 });
 
 const E = recordsEndpoints;
+
+/** A call's times, units and people, for a report about it. 404 when Records is off, 403 when the caller may not read the call. `GET /ReportSources/GetCallSources` — new in Omni. */
+export const getCallSources = (ctx: ApiContext, params: { callId: number; recordId?: string }, options?: RequestOptions): Promise<RecordsApiResult<CallSourcesResultData>> =>
+  request<RecordsApiResult<CallSourcesResultData>>(ctx, E.getCallSources, { params }, options);
 
 /** `POST /Records/AbortUpload` — legacy: DIRU. */
 export const abortRecordUpload = (ctx: ApiContext, body: RecordUploadIdInput, options?: RequestOptions): Promise<RecordsApiResult<boolean>> =>

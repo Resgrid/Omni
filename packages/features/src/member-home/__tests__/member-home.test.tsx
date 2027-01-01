@@ -15,7 +15,7 @@ import {
 } from '@resgrid/models';
 import { emitRealtimeEvent } from '@resgrid/realtime';
 import { AppBarTitleSlotContext, contrastRatio, TEXT_CONTRAST, useBottomSafeAreaInset } from '@resgrid/ui';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router, usePathname } from 'expo-router';
 import React from 'react';
 import { StyleSheet, Text, type TextStyle } from 'react-native';
@@ -312,7 +312,7 @@ describe('MemberHomeScreen', () => {
   it('shows the registered due-checks card, and a prop replaces it', async () => {
     const unregister = registerMemberHomeHookPoints({ DueChecksCard: () => <Text>due checks card</Text> });
     const { unmount } = await render(<MemberHomeScreen />);
-    expect(screen.getByText('due checks card')).toBeTruthy();
+    expect(within(screen.getByTestId('member-home-entries')).getByText('due checks card')).toBeTruthy();
     await unmount();
 
     const second = await render(<MemberHomeScreen dueChecks={<Text>prop card</Text>} />);
@@ -424,8 +424,13 @@ describe('MemberHomeTabsLayout', () => {
       jest.mocked(useSafeAreaInsets).mockReturnValue({ top: 0, bottom: 0, left: 0, right: 0 });
     }
 
-    expect(navigator).toHaveBeenCalledWith({ safeAreaInsets: { left: 0, right: 0 }, tabBarStyle: expect.objectContaining({ paddingBottom: 5 + 34, height: 60 + 34 }) });
+    expect(navigator).toHaveBeenCalledWith({ safeAreaInsets: { left: 0, right: 0, bottom: 22 }, tabBarStyle: expect.objectContaining({ paddingBottom: 22, height: 55 + 22 }) });
     expect(navigator).toHaveBeenCalledWith({ screenInset: 0 });
+  });
+
+  it('keeps its plain height without a bottom inset', async () => {
+    await render(<MemberHomeTabsLayout />);
+    expect(navigator).toHaveBeenCalledWith(expect.objectContaining({ tabBarStyle: expect.objectContaining({ paddingBottom: 5, height: 60 }) }));
   });
 
   it('declares the four nested tabs with department terms', async () => {

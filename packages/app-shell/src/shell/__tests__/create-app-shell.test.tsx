@@ -253,7 +253,7 @@ describe('createAppShell', () => {
       mockNavigationState.slot = <BottomInsetProbe />;
       await renderShell('unit');
 
-      expect(mockNavigationState.tabs?.safeAreaInsets).toEqual({ left: 0, right: 0 });
+      expect(mockNavigationState.tabs?.safeAreaInsets).toEqual({ left: 0, right: 0, bottom: 21 });
       // The page and the bar each pad their own content, so the strips beside the notch have the page's and the bar's colour.
       expect(styleOf('shell-content')).not.toHaveProperty('paddingLeft');
       const colors = getThemeColors('light');

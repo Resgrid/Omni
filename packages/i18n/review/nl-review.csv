@@ -724,6 +724,7 @@ common,chat.unit,Unit,Eenheid,machine
 common,chat.unpin,Unpin,Losmaken,machine
 common,chat.urgent,Urgent,Dringend,machine
 common,chat.urgent_will_send,This message will be sent as urgent,Dit bericht wordt als dringend verzonden,machine
+common,chat.you,You,U,machine
 common,chat.conversation_not_found,Conversation not found,Gesprek niet gevonden,machine
 common,chat.message_actions_hint,Long press for message actions,Houd ingedrukt voor berichtacties,machine
 common,chat.no_messages,No messages yet,Nog geen berichten,machine
@@ -968,6 +969,7 @@ common,checklists.ui.filterAll,All,Alle,machine
 common,checklists.ui.filters,Filters,Filters,machine
 common,checklists.ui.loadMore,Load more,Meer laden,machine
 common,checklists.ui.localDrafts,Local drafts,Lokale concepten,machine
+common,checklists.ui.needsAttention,Needs attention,Vraagt aandacht,machine
 common,checklists.ui.nextMonth,Next month,Volgende maand,machine
 common,checklists.ui.noCalendar,No checks are scheduled this month.,Er zijn deze maand geen controles gepland.,machine
 common,checklists.ui.noChecklists,No checklists are available to start.,Er zijn geen checklists beschikbaar om te starten.,machine
@@ -976,14 +978,19 @@ common,checklists.ui.noMatches,Nothing matches your search or filter.,Niets komt
 common,checklists.ui.notApplicable,Not applicable,Niet van toepassing,machine
 common,checklists.ui.prepareOffline,Prepare for offline,Voorbereiden voor offline gebruik,machine
 common,checklists.ui.previousMonth,Previous month,Vorige maand,machine
+common,checklists.ui.progress,Completed: {{done}} of {{total}},Voltooid: {{done}} van {{total}},machine
+common,checklists.ui.progressSaved,Progress saved. Submit the checklist when you are done.,Voortgang opgeslagen. Dien de checklist in wanneer u klaar bent.,machine
 common,checklists.ui.queued,Saved securely on this device; waiting to sync.,Veilig opgeslagen op dit toestel; wacht op synchronisatie.,machine
+common,checklists.ui.readyToSubmit,Everything required is answered. Submit the checklist to finish.,"Alles wat verplicht is, is beantwoord. Dien de checklist in om af te ronden.",machine
 common,checklists.ui.reason,Reason,Reden,machine
 common,checklists.ui.refresh,Refresh,Vernieuwen,machine
 common,checklists.ui.removeImage,Remove image,Afbeelding verwijderen,machine
 common,checklists.ui.replaceLocal,Replace your local answers and pending images with the server version?,Uw lokale antwoorden en wachtende afbeeldingen vervangen door de serverversie?,machine
 common,checklists.ui.retry,Retry sync,Synchronisatie opnieuw proberen,machine
+common,checklists.ui.saving,Saving…,Opslaan…,machine
 common,checklists.ui.search,Search checklists or targets,Checklists of doelen zoeken,machine
 common,checklists.ui.startGuidance,"Choose a checklist, then what you are checking, to start it now.",Kies een checklist en daarna wat u controleert om nu te starten.,machine
+common,checklists.ui.submitQueued,Checklist submitted. It is saved securely on this device and waiting to be sent.,Checklist ingediend. Hij is veilig op dit toestel opgeslagen en wacht op verzending.,machine
 common,checklists.ui.tabDue,Due,Te doen,machine
 common,checklists.ui.tabStart,Start,Starten,machine
 common,checklists.ui.takePhoto,Take photo,Foto nemen,machine
@@ -2570,6 +2577,43 @@ common,push_notifications.view_fire_impairment,View impairment,Buitendienststell
 common,push_notifications.view_fire_watch,View fire watch,Brandwacht bekijken,machine
 common,push_notifications.view_time_off,View time off request,Verlofaanvraag bekijken,machine
 common,push_notifications.view_shift_day,View shift day,Shiftdag bekijken,machine
+common,records.details.created,Created,Aangemaakt,machine
+common,records.details.started,Start,Begin,machine
+common,records.details.ended,End,Einde,machine
+common,records.details.finalized,Finalized,Definitief,machine
+common,records.details.external_id,External ID,Externe ID,machine
+common,records.details.call,Call snapshot,Momentopname van de interventie,machine
+common,records.details.course_code,Course code,Cursuscode,machine
+common,records.details.narrative,Narrative,Verslag,machine
+common,records.details.location,Location,Locatie,machine
+common,records.details.course,Course,Cursus,machine
+common,records.details.instructors,Instructors,Instructeurs,machine
+common,records.details.meeting_type,Meeting type,Type vergadering,machine
+common,records.details.facilitator,Facilitator,Begeleider,machine
+common,records.details.initial_report,Initial report / condition,Eerste melding / toestand,machine
+common,records.details.cause,Cause,Oorzaak,machine
+common,records.details.investigator,Investigator,Onderzoeker,machine
+common,records.details.other_agencies,Other agencies,Andere instanties,machine
+common,records.details.other_units,Other units,Andere eenheden,machine
+common,records.details.activity_time,Activity time,Tijdstip van de activiteit,machine
+common,records.details.other_personnel,Other personnel / attendees,Ander personeel / aanwezigen,machine
+common,records.details.case_number,Case number,Zaaknummer,machine
+common,records.details.pronounced_deceased_by,Pronounced deceased by,Overlijden vastgesteld door,machine
+common,records.details.body_location,Body location,Locatie van het lichaam,machine
+common,records.details.destination,Destination,Bestemming,machine
+common,records.details.contact_name,Contact name,Naam contactpersoon,machine
+common,records.details.contact_number,Contact number,Nummer contactpersoon,machine
+common,records.details.participant,Participant,Betrokkene,machine
+common,records.details.role,Role,Rol,machine
+common,records.details.participants,Participants,Deelnemers,machine
+common,records.details.units,Units,Eenheden,machine
+common,records.details.dispatched,Dispatched,Gealarmeerd,machine
+common,records.details.enroute,En route,Onderweg,machine
+common,records.details.on_scene,On scene,Ter plaatse,machine
+common,records.details.released,Released,Vrijgegeven,machine
+common,records.details.in_quarters,In quarters,In de kazerne,machine
+common,records.details.restricted_notice,You do not have permission to view the restricted sections of this record.,U hebt geen machtiging om de beperkt toegankelijke secties van dit dossier te bekijken.,machine
+common,records.details.edit_on_web,This type of Record is edited on the web.,Dit type dossier wordt op het web bewerkt.,machine
 common,records.add_row,Add row,Rij toevoegen,machine
 common,records.agencies,Agencies,Instanties,machine
 common,records.agreement,Agreement,Overeenkomst,machine
@@ -2714,6 +2758,8 @@ common,records.save_failed,That could not be saved.,Dat kon niet worden opgeslag
 common,records.save_locally,Keep on this device,Op dit toestel bewaren,machine
 common,records.saved,Saved.,Opgeslagen.,machine
 common,records.saved_locally,Kept on this device. It sends when you are back online.,Bewaard op dit toestel. Het wordt verzonden zodra u weer online bent.,machine
+common,records.shift_log_use_crew_log,Shift logs are read only in Records. Use My crew's log to fill this one in.,Shiftlogboeken zijn alleen-lezen in Dossiers. Gebruik 'Logboek van mijn ploeg' om dit in te vullen.,machine
+common,records.shift_log_use_web,Shift logs are read only in this app. Use the web app to fill this one in.,Shiftlogboeken zijn alleen-lezen in deze app. Gebruik de webapp om dit in te vullen.,machine
 common,records.sign_statement,I sign this Record as its author,Ik onderteken dit dossier als opsteller,machine
 common,records.source,Source,Bron,machine
 common,records.source_says,Source:,Bron:,machine
@@ -3525,7 +3571,64 @@ common,storage_sync.title,Storage & sync,Opslag en synchronisatie,machine
 common,storage_sync.unavailable,Storage information is not available yet. Try again in a moment.,Opslaginformatie is nog niet beschikbaar. Probeer het over een ogenblik opnieuw.,machine
 common,storage_sync.unknown_size,—,—,machine
 common,storage_sync.up_to_date,Up to date,Bijgewerkt,machine
+common,storage_sync.types.announcements_acknowledge,Announcement read,Mededeling gelezen,machine
+common,storage_sync.types.calls_create,New call,Nieuwe interventie,machine
+common,storage_sync.types.calls_file_upload,Call file,Interventiebestand,machine
+common,storage_sync.types.calls_note_add,Call note,Interventienotitie,machine
+common,storage_sync.types.chat_message_send,Chat message,Chatbericht,machine
+common,storage_sync.types.checkIn_perform,Check-in,Veiligmelding,machine
+common,storage_sync.types.checklists_run_save,Checklist answers,Checklistantwoorden,machine
+common,storage_sync.types.checklists_run_start,Checklist start,Checklist gestart,machine
 common,storage_sync.types.fireWatch_round_record,Fire watch round,Brandwachtronde,machine
+common,storage_sync.types.ic_adhocPersonnel_create,External person added,Externe persoon toegevoegd,machine
+common,storage_sync.types.ic_adhocPersonnel_release,External person released,Externe persoon vrijgegeven,machine
+common,storage_sync.types.ic_adhocUnit_create,External unit added,Externe eenheid toegevoegd,machine
+common,storage_sync.types.ic_adhocUnit_release,External unit released,Externe eenheid vrijgegeven,machine
+common,storage_sync.types.ic_annotation_delete,Map markup removed,Kaartmarkering verwijderd,machine
+common,storage_sync.types.ic_annotation_save,Map markup,Kaartmarkering,machine
+common,storage_sync.types.ic_call_close,Close call,Interventie afsluiten,machine
+common,storage_sync.types.ic_command_close,End command,Interventieleiding beëindigen,machine
+common,storage_sync.types.ic_command_details,Command details,Details van de leiding,machine
+common,storage_sync.types.ic_command_establish,Start command,Interventieleiding starten,machine
+common,storage_sync.types.ic_need_save,Incident need,Incidentbehoefte,machine
+common,storage_sync.types.ic_need_status,Incident need update,Update van incidentbehoefte,machine
+common,storage_sync.types.ic_node_delete,Lane removed,Sector verwijderd,machine
+common,storage_sync.types.ic_node_save,New lane,Nieuwe sector,machine
+common,storage_sync.types.ic_node_update,Lane update,Sectorwijziging,machine
+common,storage_sync.types.ic_note_add,Incident note,Incidentnotitie,machine
+common,storage_sync.types.ic_objective_complete,Objective completed,Doelstelling voltooid,machine
+common,storage_sync.types.ic_objective_progress,Objective progress,Voortgang van doelstelling,machine
+common,storage_sync.types.ic_objective_save,Objective,Doelstelling,machine
+common,storage_sync.types.ic_resource_assign,Resource assigned,Middel toegewezen,machine
+common,storage_sync.types.ic_resource_move,Resource moved,Middel verplaatst,machine
+common,storage_sync.types.ic_resource_release,Resource released,Middel vrijgegeven,machine
+common,storage_sync.types.ic_role_assign,Command role assigned,Leidinggevende rol toegewezen,machine
+common,storage_sync.types.ic_role_remove,Command role removed,Leidinggevende rol verwijderd,machine
+common,storage_sync.types.ic_timer_ack,Timer acknowledged,Timer bevestigd,machine
+common,storage_sync.types.ic_timer_start,Timer started,Timer gestart,machine
+common,storage_sync.types.inventory_count_save,Inventory count,Voorraadtelling,machine
+common,storage_sync.types.location_person,My location,Mijn locatie,machine
+common,storage_sync.types.location_unit,Unit location,Locatie eenheid,machine
+common,storage_sync.types.messages_send,Message,Bericht,machine
+common,storage_sync.types.navigation_progress,Navigation progress,Navigatievoortgang,machine
+common,storage_sync.types.operations_expense_save,Expense,Onkosten,machine
+common,storage_sync.types.operations_timeEntries_save,Time report,Urenrapport,machine
+common,storage_sync.types.personnel_staffing_set,Staffing change,Wijziging van beschikbaarheid,machine
+common,storage_sync.types.personnel_status_set,Personnel status,Status personeel,machine
+common,storage_sync.types.protocols_acknowledge,Protocol sign-off,Bevestiging van protocol,machine
+common,storage_sync.types.protocols_step_record,Protocol step,Protocolstap,machine
+common,storage_sync.types.records_command,Record action,Dossieractie,machine
+common,storage_sync.types.records_draft_save,Record draft,Dossierconcept,machine
+common,storage_sync.types.routes_start_reach,Route start reached,Startpunt route bereikt,machine
+common,storage_sync.types.routes_stop_checkIn,Route stop check-in,Aankomst bij routestop,machine
+common,storage_sync.types.routes_stop_checkOut,Route stop check-out,Vertrek bij routestop,machine
+common,storage_sync.types.routes_stop_skip,Route stop skipped,Routestop overgeslagen,machine
+common,storage_sync.types.shiftLogs_entry_add,Shift log entry,Item in shiftlogboek,machine
+common,storage_sync.types.tasks_comment,Task comment,Taakopmerking,machine
+common,storage_sync.types.tasks_create,New task,Nieuwe taak,machine
+common,storage_sync.types.tasks_step,Task update,Taakupdate,machine
+common,storage_sync.types.units_status_set,Unit status,Status eenheid,machine
+common,storage_sync.types.workOrders_report,Work order report,Werkordermelding,machine
 common,awaiting_resources.auto_dispatched_fallback,A freed unit was dispatched to a call awaiting resources.,Een vrijgekomen eenheid is gealarmeerd voor een interventie die op middelen wacht.,machine
 common,awaiting_resources.auto_dispatched_title,Dispatched automatically,Automatisch gealarmeerd,machine
 common,awaiting_resources.available_units,Available now,Nu beschikbaar,machine
@@ -7197,6 +7300,7 @@ common,shifts.empty.trades_title,No shift trades,Geen shiftruilen,machine
 common,shifts.end_time,End Time,Eindtijd,machine
 common,shifts.errors.already_on_roster,That person is already on this day.,Die persoon staat al op deze dag.,machine
 common,shifts.errors.already_signed_up,You are already signed up for this day.,U bent al ingeschreven voor deze dag.,machine
+common,shifts.errors.already_waitlisted,You are already on the waitlist for this day.,U staat al op de wachtlijst voor deze dag.,machine
 common,shifts.errors.day_in_past,This shift day has already passed.,Deze shiftdag is al voorbij.,machine
 common,shifts.errors.group_full,Every slot in this group for your roles is taken.,Elke plaats in deze groep voor uw functies is ingenomen.,machine
 common,shifts.errors.invalid_group,That group is not part of this shift.,Die groep maakt geen deel uit van deze shift.,machine
@@ -7208,9 +7312,15 @@ common,shifts.errors.not_allowed,You do not have permission to do that.,U hebt g
 common,shifts.errors.not_eligible,You do not have the roles this slot needs.,U hebt niet de functies die voor deze plaats nodig zijn.,machine
 common,shifts.errors.not_found,"This shift, sign-up or trade no longer exists.","Deze shift, inschrijving of ruil bestaat niet meer.",machine
 common,shifts.errors.not_on_shift,You are not on this shift day.,U staat niet op deze shiftdag.,machine
+common,shifts.errors.not_on_waitlist,You are not on the waitlist for this day.,U staat niet op de wachtlijst voor deze dag.,machine
 common,shifts.errors.not_pending,This request is no longer pending.,Deze aanvraag is niet meer in behandeling.,machine
+common,shifts.errors.retry_admission,The shift is busy right now. Please try again in a moment.,De shift is momenteel bezet. Probeer het zo opnieuw.,machine
 common,shifts.errors.role_required,You need one of the roles this group asks for to sign up.,U hebt een van de rollen nodig die deze groep vraagt om u in te schrijven.,machine
+common,shifts.errors.seat_available,A slot is open for you. Sign up instead of joining the waitlist.,Er is een plaats voor u vrij. Schrijf u in in plaats van op de wachtlijst te gaan.,machine
 common,shifts.errors.trade_exists,There is already an open trade for this day.,Er is al een openstaande ruil voor deze dag.,machine
+common,shifts.errors.trade_hours_owed_limit,You owe more trade hours than your department allows. Work some back before asking for another trade.,U bent meer ruiluren verschuldigd dan uw afdeling toestaat. Werk er eerst enkele terug voordat u een nieuwe ruil aanvraagt.,machine
+common,shifts.errors.trade_lead_time,It is too late to trade this shift. Your department requires more notice before it starts.,Het is te laat om deze shift te ruilen. Uw afdeling vereist dat u dit langer voor het begin aanvraagt.,machine
+common,shifts.errors.trade_limit_reached,You already have as many open trade requests as your department allows.,U hebt al zoveel openstaande ruilverzoeken als uw afdeling toestaat.,machine
 common,shifts.errors.unknown,Something went wrong. Please try again.,Er is iets misgegaan. Probeer opnieuw.,machine
 common,shifts.groups,Groups,Groepen,machine
 common,shifts.hours,Hours,Uren,machine

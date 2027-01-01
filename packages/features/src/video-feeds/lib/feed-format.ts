@@ -35,11 +35,17 @@ export const FEED_FORMAT_VALUES: readonly number[] = Object.keys(FEED_FORMAT_LAB
 /** A format guess from the URL (HLS .m3u8, DASH .mpd, rtsp://, YouTube, MJPEG); null when it says nothing. */
 export function detectFeedFormat(url: string): number | null {
   const lower = url.trim().toLowerCase();
+
   if (lower.includes('.m3u8')) return CallVideoFeedFormat.HLS;
+
   if (lower.includes('.mpd')) return CallVideoFeedFormat.DASH;
+
   if (lower.startsWith('rtsp://') || lower.startsWith('rtsps://')) return CallVideoFeedFormat.RTSP;
+
   if (lower.includes('youtube.com') || lower.includes('youtu.be')) return CallVideoFeedFormat.YouTubeLive;
+
   if (lower.includes('mjpeg') || lower.includes('mjpg')) return CallVideoFeedFormat.MJPEG;
+
   return null;
 }
 

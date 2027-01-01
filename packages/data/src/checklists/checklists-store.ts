@@ -50,7 +50,36 @@ export interface ChecklistRunSaveOutcome {
   outcome: WriteOutcome;
   /** The run as the server now holds it, when it answered. */
   run: ChecklistRun | null;
+  /** Why the server refused it (`rejected`). */
+  error?: DataError | null;
 }
+
+/** One of this member's own writes moved a run from revision `from` to `to`. */
+interface ChecklistRevisionStep {
+  from: number;
+  to: number;
+  /** When that write was queued: only writes queued later know about its answers. */
+  queuedAt: number;
+}
+
+/** Runs whose own revision steps are kept (retention); a submitted run's are dropped at once. */
+const MAX_REVISION_RUNS = 50;
+
+/**
+ * The revision a queued save goes out with. Saves queued one after another (a draft, then the submit) all carry the revision the
+ * sheet was opened at, but each delivered one moves the run on, so the next would be refused as changed (409) by the member's own
+ * earlier save. It follows the steps made by this device's own earlier writes only: a run changed elsewhere still answers 409, and
+ * so does an old refused save tried again after newer ones.
+ */
+export const currentRevision = (steps: readonly ChecklistRevisionStep[], revision: number, queuedAt: number): number => {
+  let current = revision;
+
+  for (const step of steps) {
+    if (step.from === current && step.queuedAt <= queuedAt) current = step.to;
+  }
+
+  return current;
+};
 
 /**
  * Readiness checklists (Responder/Unit). Run saves go through the outbox as protected (encrypted) events, ordered
@@ -61,6 +90,8 @@ interface ChecklistsData extends SliceMeta<ChecklistsSlice> {
   access: ChecklistAccess | null;
   runsById: Record<string, ChecklistRun>;
   actionError: DataError | null;
+  /** Revision steps of this device's own delivered writes, per run, oldest first (numbers only, no answers). */
+  revisionSteps: Record<string, ChecklistRevisionStep[]>;
 }
 
 export interface ChecklistsState extends ChecklistsData {
@@ -78,12 +109,15 @@ export interface ChecklistsState extends ChecklistsData {
   deleteRunFile: (input: ChecklistCommandInput) => Promise<ChecklistRun | null>;
   /** The server's copy after a delivered save (outbox handler). */
   applySavedRun: (run: ChecklistRun) => void;
+  /** Remembers that this device's own write moved a run on, for its saves still queued at the earlier revision. */
+  recordRevisionStep: (runId: string, step: ChecklistRevisionStep) => void;
+  forgetRevisionSteps: (runId: string) => void;
 }
 
 const initialData = (): ChecklistsData => {
   queuedStarts.clear();
 
-  return { ...emptySliceMeta<ChecklistsSlice>(), access: null, runsById: {}, actionError: null };
+  return { ...emptySliceMeta<ChecklistsSlice>(), access: null, runsById: {}, actionError: null, revisionSteps: {} };
 };
 
 let runner: SliceRunner<ChecklistsSlice, ChecklistsState>;
@@ -171,7 +205,7 @@ export const useChecklistsStore = create<ChecklistsState>()(
           }
 
           try {
-            const { outcome } = await submitWrite<ChecklistRunSavePayload>({
+            const { outcome, error } = await submitWrite<ChecklistRunSavePayload>({
               type: CHECKLIST_RUN_SAVE_EVENT,
               payload,
               orderKey: `checklist-run:${run.Id}`,
@@ -182,7 +216,7 @@ export const useChecklistsStore = create<ChecklistsState>()(
 
             // The due-checklists badge moves when the outbox delivers a submit (`checklistRunSaveHandler.afterAck`), now or
             // after it was queued.
-            return { outcome, run: outcome === 'sent' ? (get().runsById[run.Id] ?? null) : null };
+            return { outcome, run: outcome === 'sent' ? (get().runsById[run.Id] ?? null) : null, error };
           } catch (error) {
             // No payload cipher (web has no secure key store): answers may be protected, so they are never written to
             // the device unencrypted — send online only.
@@ -195,19 +229,33 @@ export const useChecklistsStore = create<ChecklistsState>()(
               return sendChecklistRunSave(payload);
             });
 
-            return { outcome: saved ? 'sent' : 'rejected', run: saved };
+            return saved ? { outcome: 'sent', run: saved } : { outcome: 'rejected', run: null, error: get().actionError };
           }
         },
         deleteRunFile: (input) => act(async () => unwrapItem(assertV4Success(await deleteChecklistRunFile(getDataApiContext(), input)))),
         applySavedRun: (run) => {
           keepRun(run);
         },
+        recordRevisionStep: (runId, step) =>
+          set((state) => {
+            const { [runId]: own = [], ...others } = state.revisionSteps;
+
+            // Newest run last; the oldest runs go first when there are too many.
+            return { revisionSteps: Object.fromEntries([...Object.entries(others), [runId, [...own, step]] as const].slice(-MAX_REVISION_RUNS)) };
+          }),
+        forgetRevisionSteps: (runId) =>
+          set((state) => {
+            const { [runId]: _own, ...others } = state.revisionSteps;
+
+            return { revisionSteps: others };
+          }),
       };
     },
-    dataPersistOptions<ChecklistsState, Pick<ChecklistsData, 'access' | 'fetchedAt'>>({
-      // Run contents can carry protected answers: they are not persisted in plain storage.
+    dataPersistOptions<ChecklistsState, Pick<ChecklistsData, 'access' | 'fetchedAt' | 'revisionSteps'>>({
+      // Run contents can carry protected answers: they are not persisted in plain storage. The revision steps are, so a submit
+      // still queued when the app was killed goes out after the draft delivered before it.
       name: 'omni-checklists-storage',
-      partialize: (state) => ({ access: state.access, fetchedAt: state.fetchedAt }),
+      partialize: (state) => ({ access: state.access, fetchedAt: state.fetchedAt, revisionSteps: state.revisionSteps }),
     })
   )
 );
@@ -223,7 +271,6 @@ async function sendChecklistRunSave(payload: ChecklistRunSavePayload): Promise<C
   return unwrapItem(assertV4Success(payload.submit ? await completeChecklistRun(ctx, body) : await saveChecklistRunProgress(ctx, body)));
 }
 
-/** Delivers a queued run save (SaveChecklistRunProgress / CompleteChecklistRun). */
 /** Delivers a queued run start (StartChecklistRun); the server's run replaces the preview so later saves skip the start. */
 export const checklistRunStartHandler = defineDataHandler<ChecklistRunStartPayload, ChecklistRun | null>({
   type: CHECKLIST_RUN_START_EVENT,
@@ -231,7 +278,12 @@ export const checklistRunStartHandler = defineDataHandler<ChecklistRunStartPaylo
   afterAck: (event, run) => {
     queuedStarts.delete(event.payload.runId);
 
-    if (run) useChecklistsStore.getState().applySavedRun(run);
+    if (!run) return;
+
+    useChecklistsStore.getState().applySavedRun(run);
+
+    // Only a run nobody has saved yet: one resumed at a later revision holds answers this preview never showed.
+    if (run.Revision === 1) useChecklistsStore.getState().recordRevisionStep(run.Id, { from: 0, to: 1, queuedAt: event.createdAt });
   },
   // Refused for good or discarded: Core holds no run, so the next save of this run queues its start again.
   rollback: (event) => {
@@ -239,11 +291,25 @@ export const checklistRunStartHandler = defineDataHandler<ChecklistRunStartPaylo
   },
 });
 
+/** The queued save with the revision its run is at after this device's own earlier writes. */
+const atCurrentRevision = (payload: ChecklistRunSavePayload, queuedAt: number): ChecklistRunSavePayload => {
+  const steps = useChecklistsStore.getState().revisionSteps[payload.runId] ?? [];
+
+  return { ...payload, input: { ...payload.input, Revision: currentRevision(steps, payload.input.Revision, queuedAt) } };
+};
+
+/** Delivers a queued run save (SaveChecklistRunProgress / CompleteChecklistRun). */
 export const checklistRunSaveHandler = defineDataHandler<ChecklistRunSavePayload, ChecklistRun | null>({
   type: CHECKLIST_RUN_SAVE_EVENT,
-  send: async (event) => sendChecklistRunSave(event.payload),
+  send: async (event) => sendChecklistRunSave(atCurrentRevision(event.payload, event.createdAt)),
   afterAck: (event, run) => {
+    const { runId, submit } = event.payload;
+    const sentRevision = atCurrentRevision(event.payload, event.createdAt).input.Revision;
+
     if (run) useChecklistsStore.getState().applySavedRun(run);
+
+    if (submit) useChecklistsStore.getState().forgetRevisionSteps(runId);
+    else if (run && run.Revision > sentRevision) useChecklistsStore.getState().recordRevisionStep(runId, { from: sentRevision, to: run.Revision, queuedAt: event.createdAt });
 
     // A submitted check leaves the due list (the badge): sent straight away, or delivered later from the queue.
     if (event.payload.submit) refreshBadgeCountsSoon();

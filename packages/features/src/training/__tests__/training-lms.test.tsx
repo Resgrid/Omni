@@ -13,7 +13,8 @@ import React, { useState } from 'react';
 
 import { activateVariant, hidden } from '../../calls/__tests__/test-utils';
 import { EvidencePicker } from '../components/evidence-picker';
-import { captionTracks, HostedVideoPlayer, preferredTrack, shownTrack } from '../components/hosted-video-player';
+import { HostedVideoPlayer } from '../components/hosted-video-player';
+import { captionTracks, preferredTrack, shownTrack } from '../components/video-captions';
 import type { EvidenceFile } from '../lib/evidence';
 import { isSurveyComplete, lmsVisibility } from '../lib/training-format';
 import { cueAt, isPlaylistExpired, parseWebVtt, PLAYLIST_EXPIRY_MARGIN_MS, playlistRefreshDelay, vttSeconds, watchedPercent } from '../lib/webvtt';

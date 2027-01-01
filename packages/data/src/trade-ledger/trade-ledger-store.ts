@@ -1,5 +1,5 @@
-import { forgiveTradeHours, getDepartmentTradeLedger, getMemberTradeLedger, getMyTradeLedger, getTradeLedgerAccess } from '@resgrid/api';
-import { type DepartmentTradeLedger, type MemberTradeLedger, TRADE_LEDGER_ERROR_CODES, type TradeLedgerAccess } from '@resgrid/models';
+import { forgiveTradeHours, getDepartmentTradeLedger, getMemberTradeLedger, getMyTradeLedger, getTradeLedgerAccess, getTradeRules } from '@resgrid/api';
+import { type DepartmentTradeLedger, type MemberTradeLedger, TRADE_LEDGER_ERROR_CODES, type TradeLedgerAccess, type TradeRules } from '@resgrid/models';
 import { create } from 'zustand';
 
 import { unwrapItem } from '../core/envelope';
@@ -24,7 +24,7 @@ export const tradeLedgerFailure = (code: string | null | undefined): TradeLedger
 /** The failure a thrown read or write stands for (no answer: `network`). */
 const failureOf = (error: DataError): TradeLedgerFailure => (error.code === 'network' || error.code === 'timeout' ? 'network' : error.status === 404 ? 'trade_ledger_disabled' : 'unknown');
 
-type TradeLedgerSlice = 'access' | 'mine' | 'member' | 'department';
+type TradeLedgerSlice = 'access' | 'mine' | 'member' | 'department' | 'rules';
 
 interface TradeLedgerData extends SliceMeta<TradeLedgerSlice> {
   availability: TradeLedgerAvailability;
@@ -37,6 +37,8 @@ interface TradeLedgerData extends SliceMeta<TradeLedgerSlice> {
   missingMemberIds: Record<string, true>;
   /** The department ledger (managers). */
   department: DepartmentTradeLedger | null;
+  /** The department's trade rules (every member may read them); null until they are read. */
+  rules: TradeRules | null;
   /** Why the last forgive was refused (cleared when the next one starts). */
   actionError: TradeLedgerFailure | null;
 }
@@ -47,6 +49,8 @@ export interface TradeLedgerState extends TradeLedgerData {
   /** A member's ledger for a manager; null with `missingMemberIds[userId]` when the member is not in their scope. */
   fetchMember: (userId: string, options?: FetchOptions) => Promise<MemberTradeLedger | null>;
   fetchDepartment: (options?: FetchOptions) => Promise<DepartmentTradeLedger | null>;
+  /** The trade rules; the shift day screen reads how much notice a trade request needs from them. */
+  fetchRules: (options?: FetchOptions) => Promise<TradeRules | null>;
   /**
    * Online: forgives hours still owed on a debt (null forgives all of them), then reads again every ledger on screen that holds it. False
    * with `actionError` when refused.
@@ -63,6 +67,7 @@ const initialData = (): TradeLedgerData => ({
   membersById: {},
   missingMemberIds: {},
   department: null,
+  rules: null,
   actionError: null,
 });
 
@@ -173,6 +178,25 @@ export const useTradeLedgerStore = create<TradeLedgerState>()((set, get) => {
         set({ department: null });
         void get().fetchAccess({ bypassCache: true });
       }
+
+      return null;
+    },
+
+    fetchRules: async (options) => {
+      const known = get().rules;
+
+      if (known && !options?.bypassCache) return known;
+
+      const result = await runner.run(
+        'rules',
+        async () => unwrapItem(await getTradeRules(ctx())),
+        (rules) => ({ rules }),
+        { trailing: options?.bypassCache === true }
+      );
+
+      if (result.ok) return result.value;
+
+      unavailableAfter(result);
 
       return null;
     },

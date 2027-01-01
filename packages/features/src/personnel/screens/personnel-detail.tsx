@@ -84,7 +84,7 @@ export default function PersonnelDetailScreen({ userId: userIdProp, renderMap }:
 
         <Box className="mx-4 mt-4 rounded-xl border border-outline-200 bg-background-0 p-4">
           <Row label={t('personnel.status')} testID="personnel-detail-status">
-            <CurrentStatusBadge text={person.Status} color={person.StatusColor} baseType={person.StatusBaseType} isPending={hasPending} showAvailability />
+            <CurrentStatusBadge text={person.Status} color={person.StatusColor} isPending={hasPending} />
           </Row>
           {person.StatusDestinationName ? (
             <Row label={t('units.destination')}>
@@ -99,7 +99,7 @@ export default function PersonnelDetailScreen({ userId: userIdProp, renderMap }:
             </Row>
           ) : null}
           <Row label={t('personnel.staffing')} testID="personnel-detail-staffing">
-            <CurrentStatusBadge text={person.Staffing} color={person.StaffingColor} baseType={person.StaffingBaseType} kind="staffing" showAvailability />
+            <CurrentStatusBadge text={person.Staffing} color={person.StaffingColor} />
           </Row>
           {statusCapability.onBehalf ? (
             <HStack space="sm" className="mt-3">

@@ -29,6 +29,16 @@ export enum RmsRecordState {
   Corrected = 12,
 }
 
+/** Resgrid.Model.RmsLifecyclePreset: which steps a record goes through before it is final. Every built-in type is QuickEntry. */
+export enum RmsLifecyclePreset {
+  /** Draft → Finalized; there is no review. */
+  QuickEntry = 1,
+  /** Draft → ReadyForReview → Finalized. */
+  ReviewRequired = 2,
+  /** Draft → ReadyForReview → Approved → Finalized. */
+  ApprovalAcknowledgement = 3,
+}
+
 /** Resgrid.Model.RmsFieldType. A control this client cannot render fails closed for authoring. */
 export enum RmsFieldType {
   ShortText = 1,
@@ -56,6 +66,8 @@ export enum RmsFieldType {
   InventoryReference = 23,
   ChecklistWorkOrderReference = 24,
   TaskReference = 25,
+  /** Computed by the server (Workforce Pro shift logs): read-only, and a posted value is refused. */
+  ActivityDigest = 26,
 }
 
 /** Resgrid.Model.RmsFieldClassification. */
@@ -411,6 +423,7 @@ export interface RecordData {
   DraftReference?: string | null;
   DefinitionKey?: string | null;
   DefinitionVersion: number;
+  LifecyclePreset?: RmsLifecyclePreset;
   State: number;
   StateName?: string | null;
   RowVersion: number;
@@ -420,8 +433,110 @@ export interface RecordData {
   AuthorUserId?: string | null;
   CreatedOn?: string | null;
   ModifiedOn?: string | null;
+  StartedOn?: string | null;
+  EndedOn?: string | null;
+  FinalizedOn?: string | null;
+  ExternalId?: string | null;
+  /** Typed values of a schema-driven form; null for a built-in type, whose content is in Details, Participants and Units. */
   Values?: RecordValuesData | null;
+  Details?: RecordDetailsData | null;
+  Participants?: RecordParticipantData[] | null;
+  Units?: RecordUnitResponseData[] | null;
+  /** Names of the Details properties withheld from someone without access to restricted Records (their values come back null). */
+  WithheldFields?: string[] | null;
   [key: string]: unknown;
+}
+
+/** Core `v4.Records.RecordDetailsData`: the fixed fields of a built-in type and the linked call as it was recorded. */
+export interface RecordDetailsData {
+  Narrative?: string | null;
+  InitialReport?: string | null;
+  Type?: string | null;
+  Course?: string | null;
+  CourseCode?: string | null;
+  Instructors?: string | null;
+  Cause?: string | null;
+  InvestigatedByUserId?: string | null;
+  ContactName?: string | null;
+  ContactNumber?: string | null;
+  OtherPersonnel?: string | null;
+  Location?: string | null;
+  OtherAgencies?: string | null;
+  OtherUnits?: string | null;
+  BodyLocation?: string | null;
+  PronouncedDeceasedBy?: string | null;
+  CaseNumber?: string | null;
+  Destination?: string | null;
+  Facilitator?: string | null;
+  UnitId?: number | null;
+  ActivityOn?: string | null;
+  CallNumber?: string | null;
+  CallName?: string | null;
+  CallType?: string | null;
+  CallPriority?: number | null;
+  CallLoggedOn?: string | null;
+  CallAddress?: string | null;
+  CallNature?: string | null;
+}
+
+/** Core `v4.Records.RecordParticipantData`. */
+export interface RecordParticipantData {
+  UserId?: string | null;
+  DisplayName?: string | null;
+  GroupId?: number | null;
+  GroupName?: string | null;
+  UnitId?: number | null;
+  Role?: string | null;
+}
+
+/** Core `CallSourceUnit`: a unit's times on a call, for a report about it (the members the app reads). Times are UTC. */
+export interface CallSourceUnit {
+  UnitId: number;
+  WasDispatched?: boolean;
+  AssignedByCommand?: boolean;
+  DispatchedOn?: string | null;
+  EnrouteOn?: string | null;
+  OnSceneOn?: string | null;
+  ClearedOn?: string | null;
+  InServiceOn?: string | null;
+}
+
+/** Core `CallSourcePerson` (the members the app reads). */
+export interface CallSourcePerson {
+  UserId: string;
+  UnitId?: number | null;
+  Role?: string | null;
+  /** The person turned out, rather than only being dispatched. */
+  Engaged?: boolean;
+}
+
+/** Core `CallSourceData`: what is known of a call for a report about it. Address and nature are null when sealed. */
+export interface CallSourceData {
+  CallId: number;
+  Address?: string | null;
+  Nature?: string | null;
+  LoggedOn?: string | null;
+  ClosedOn?: string | null;
+  Units?: CallSourceUnit[] | null;
+  Personnel?: CallSourcePerson[] | null;
+}
+
+/** Core `v4.Records.CallSourcesResultData`. */
+export interface CallSourcesResultData {
+  Sources?: CallSourceData | null;
+}
+
+/** Core `v4.Records.RecordUnitResponseData`. */
+export interface RecordUnitResponseData {
+  UnitId: number;
+  UnitName?: string | null;
+  UnitType?: string | null;
+  StationGroupId?: number | null;
+  Dispatched?: string | null;
+  Enroute?: string | null;
+  OnScene?: string | null;
+  Released?: string | null;
+  InQuarters?: string | null;
 }
 
 export interface RecordValueCellData {
@@ -429,6 +544,8 @@ export interface RecordValueCellData {
   FieldKey: string;
   RowKey?: string | null;
   Ordinal?: number;
+  /** The value as text: for a reference the name it had when it was written. Never posted back. */
+  Display?: string | null;
   Value?: string | null;
   Values?: string[] | null;
   ReferenceType?: string | null;

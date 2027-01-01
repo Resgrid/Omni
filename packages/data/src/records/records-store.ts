@@ -36,6 +36,7 @@ import { dataPersistOptions, registerPersistedStore } from '../core/persist';
 import { registerDataStoreReset } from '../core/reset';
 import { getDataApiContext, getDataVariant } from '../core/runtime';
 import { createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
+import { builtInDraftBody, builtInRecordKey } from './built-in-draft';
 
 export const RECORD_DRAFT_SAVE_EVENT = 'records.draft.save';
 export const RECORD_COMMAND_EVENT = 'records.command';
@@ -356,7 +357,8 @@ const draftBody = (draft: PendingRecordDraft, idempotencyKey: string): SaveRecor
     DefinitionKey: draft.definitionKey,
     CallId: draft.callId ?? null,
     StationGroupId: draft.stationGroupId ?? null,
-    Values: draft.values,
+    // A built-in type is saved in the server's fixed fields; Core ignores Values for it.
+    ...(builtInRecordKey(draft.definitionKey) ? builtInDraftBody(draft.values) : { Values: draft.values }),
     OriginClient: recordsOriginClient(),
   }) as SaveRecordDraftInput;
 

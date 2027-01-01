@@ -1,11 +1,11 @@
 import { render, renderHook, screen } from '@testing-library/react-native';
 import React, { type ReactNode } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fab, FAB_EDGE, FAB_LIST_CLEARANCE, useFabListPadding } from '../fab';
 import { NativeModal } from '../native-modal';
-import { BottomInsetConsumedContext, useBottomSafeAreaInset } from '../safe-area-view';
+import { BottomInsetConsumedContext, useBottomSafeAreaInset, useTabBarSafeAreaInsets } from '../safe-area-view';
 
 const IPHONE_INSETS = { top: 59, bottom: 34, left: 0, right: 0 };
 
@@ -49,6 +49,33 @@ describe('useBottomSafeAreaInset', () => {
     );
 
     expect(screen.getByTestId('probe', { includeHiddenElements: true })).toHaveTextContent('34');
+  });
+});
+
+describe('useTabBarSafeAreaInsets', () => {
+  const insetsOn = async (os: typeof Platform.OS, bottom: number) => {
+    const platform = jest.replaceProperty(Platform, 'OS', os);
+
+    jest.mocked(useSafeAreaInsets).mockReturnValue({ ...IPHONE_INSETS, bottom });
+    const { result } = await renderHook(() => useTabBarSafeAreaInsets());
+
+    platform.restore();
+
+    return result.current;
+  };
+
+  // The whole 34 pt inset left an empty strip under the labels: the bar looked far taller than on Android.
+  it('only clears the home indicator on a portrait iPhone', async () => {
+    expect(await insetsOn('ios', 34)).toEqual({ left: 0, right: 0, bottom: 22 });
+  });
+
+  it('keeps a smaller iOS inset (landscape, iPad, home button) as it is', async () => {
+    expect(await insetsOn('ios', 21)).toEqual({ left: 0, right: 0, bottom: 21 });
+    expect(await insetsOn('ios', 0)).toEqual({ left: 0, right: 0, bottom: 0 });
+  });
+
+  it('pads the whole Android navigation bar', async () => {
+    expect(await insetsOn('android', 48)).toEqual({ left: 0, right: 0, bottom: 48 });
   });
 });
 

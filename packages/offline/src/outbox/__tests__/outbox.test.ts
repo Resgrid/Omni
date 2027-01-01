@@ -151,6 +151,21 @@ describe.each(engines())('Outbox (%s)', (_engine, openDb) => {
       expect(await rows()).toHaveLength(0);
     });
 
+    it('tells how a write settled, whichever pass took it, and nothing while it waits', async () => {
+      const handler = createTestHandler('status.set');
+      registry.register(handler);
+      await outbox.enqueue({ type: 'status.set', payload: {}, id: 'a' });
+      await outbox.enqueue({ type: 'status.set', payload: {}, id: 'b' });
+      expect(outbox.getSettlement('a')).toBeNull();
+
+      handler.send.mockResolvedValueOnce({}).mockRejectedValueOnce(httpError(409));
+      await outbox.drain();
+      // The caller's own pass comes second and has nothing left to deliver.
+      expect((await outbox.drain({ filter: (event) => event.id === 'a' })).sent).toEqual([]);
+      expect(outbox.getSettlement('a')).toEqual({ outcome: 'sent' });
+      expect(outbox.getSettlement('b')).toMatchObject({ outcome: 'dead', error: { status: 409 } });
+    });
+
     it('sends the next write without waiting on the post-delivery reads (refresh)', async () => {
       // A bulk unit status used to wait on two status-list reads per unit before the next unit was sent.
       const reads: (() => void)[] = [];

@@ -23,7 +23,7 @@ export const CurrentStatusCard: React.FC<CurrentStatusCardProps> = ({ status, te
   return (
     <VStack space="xs" className="rounded-xl border border-outline-100 bg-background-50 p-3" testID={testID}>
       <Text className="text-xs font-semibold uppercase text-typography-500">{t('status.current_status')}</Text>
-      <CurrentStatusBadge text={status.text} color={status.color} baseType={status.baseType} pendingText={status.pendingText} isPending={status.isPending} showAvailability testID={`${testID}-badge`} />
+      <CurrentStatusBadge text={status.text} color={status.color} pendingText={status.pendingText} isPending={status.isPending} testID={`${testID}-badge`} />
       {status.destinationName ? (
         <Text className="text-sm text-typography-700" numberOfLines={2} testID={`${testID}-destination`}>
           {t('unit_status.responding_to', { name: status.destinationName })}

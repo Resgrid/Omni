@@ -10,6 +10,7 @@ import { View } from 'react-native';
 
 import { useShiftAction } from '../hooks/use-shift-action';
 import { useShiftDayOver } from '../hooks/use-shift-day-over';
+import { useTradeTooLate } from '../hooks/use-trade-too-late';
 import { endsLaterLabel } from '../lib/calendar-week';
 import { refreshAfterShiftChange } from '../lib/shift-loaders';
 import {
@@ -181,6 +182,7 @@ export const ShiftDayDetails: React.FC<ShiftDayDetailsProps> = ({ shiftDayId, fa
   const day = loaded ?? fallback;
   const isWorkshift = workshift ?? isWorkshiftDay(day);
   const isOver = useShiftDayOver(day);
+  const isTradeTooLate = useTradeTooLate(day);
 
   const [panel, setPanel] = useState<DayPanel>('details');
   const [tradeMode, setTradeMode] = useState<TradeMode>('open');
@@ -244,13 +246,13 @@ export const ShiftDayDetails: React.FC<ShiftDayDetailsProps> = ({ shiftDayId, fa
   const myStatus = getMyStatusLabel(day.MyStatus);
   const endsLater = endsLaterLabel(day.Start, day.End, t);
   const canWithdraw = canWithdrawFromDay(day, userId);
-  const canTrade = canRequestTradeForDay(day);
+  const canTrade = canRequestTradeForDay(day) && !isTradeTooLate;
   const canCancelTrade = canCancelTradeForDay(day);
   // Static shift days are staffed from unit crews: no sign-ups, withdrawals or per-day roster edits here. A finished day
   // takes no changes at all (the rules check it; the open panel falls back to the overview).
   const canSignup = !isWorkshift && canSignupForDay(day);
   const canManageDay = !isWorkshift && canManageShiftDay(day);
-  const activePanel: DayPanel = isOver ? 'details' : panel;
+  const activePanel: DayPanel = isOver || (panel === 'trade' && isTradeTooLate) ? 'details' : panel;
   const isRosterLoading = isDayLoading && (day.Roster ?? []).length === 0;
   const needs = day.Needs ?? [];
 

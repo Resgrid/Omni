@@ -2,13 +2,16 @@ import { OptionChips } from '@resgrid/features/calls';
 import { ProtectedLabel } from '@resgrid/features/data-protection';
 import { useDepartmentTimeZone } from '@resgrid/features/department-config';
 import { useTranslation } from '@resgrid/i18n';
-import { type RecordFieldSchema, type RecordValueInput, RmsFieldType } from '@resgrid/models';
+import { type RecordFieldSchema, type RecordOptionSchema, type RecordValueInput, RmsFieldType } from '@resgrid/models';
 import { Badge, BadgeText, DateTimeField, Input, InputField, Text, Textarea, TextareaInput } from '@resgrid/ui';
 import { Lock } from 'lucide-react-native';
 import React, { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { isRestricted, isSupportedField, type ValidationCode } from '../lib/record-schema';
+import { RecordDigest } from './record-digest';
+import { RecordOptionPicker } from './record-option-picker';
+import { RecordReference } from './record-reference';
 import { CheckRow } from './records-layout';
 
 // One control from the definition schema. A field type this build cannot draw renders read-only with a plain
@@ -23,6 +26,10 @@ export interface RecordFieldProps {
   issue?: ValidationCode;
   /** The server withheld this cell (ADP sealed / restricted): shown as protected, never edited or posted. */
   withheld?: boolean;
+  /** What a reference field can name. */
+  references?: RecordOptionSchema[];
+  /** The stored reference with the name the server recorded for it. */
+  recordedReference?: RecordOptionSchema;
   onChange: (next: Partial<RecordValueInput>) => void;
   testID?: string;
 }
@@ -35,6 +42,11 @@ const keyboardFor = (type: RmsFieldType): 'default' | 'numeric' | 'decimal-pad' 
   return 'default';
 };
 
+const NO_REFERENCES: RecordOptionSchema[] = [];
+
+/** More choices than this open a searchable list instead of a wall of chips. */
+const MAX_CHIPS = 12;
+
 const ISSUE_KEYS: Record<ValidationCode, string> = {
   required: 'records.field_required',
   number: 'records.field_number',
@@ -42,7 +54,7 @@ const ISSUE_KEYS: Record<ValidationCode, string> = {
   length: 'records.field_length',
 };
 
-export const RecordField: React.FC<RecordFieldProps> = ({ field, value, required, disabled = false, issue, withheld = false, onChange, testID }) => {
+export const RecordField: React.FC<RecordFieldProps> = ({ field, value, required, disabled = false, issue, withheld = false, references = NO_REFERENCES, recordedReference, onChange, testID }) => {
   const { t } = useTranslation();
   // A date and time is shown and picked as department time (a date alone keeps its calendar day).
   const timeZone = useDepartmentTimeZone();
@@ -100,6 +112,16 @@ export const RecordField: React.FC<RecordFieldProps> = ({ field, value, required
   if (!isSupportedField(field)) return wrap(notice(t('records.unsupported_field')));
 
   switch (field.Type) {
+    case RmsFieldType.ActivityDigest:
+      return wrap(<RecordDigest value={value?.Value} testID={testID ? `${testID}-digest` : undefined} />);
+
+    case RmsFieldType.Person:
+    case RmsFieldType.Unit:
+    case RmsFieldType.Group:
+    case RmsFieldType.Contact:
+    case RmsFieldType.CallReference:
+      return wrap(<RecordReference label={field.Label} value={value} options={references} recorded={recordedReference} disabled={disabled} onChange={onChange} testID={testID ? `${testID}-reference` : undefined} />);
+
     case RmsFieldType.Date:
     case RmsFieldType.DateTime:
       return wrap(
@@ -125,6 +147,19 @@ export const RecordField: React.FC<RecordFieldProps> = ({ field, value, required
       return wrap(<CheckRow label={field.Label} checked={text === 'true'} disabled={disabled} onChange={(checked) => onChange({ Value: checked ? 'true' : 'false' })} testID={testID ? `${testID}-check` : undefined} />);
 
     case RmsFieldType.SingleSelect:
+      if (options.length > MAX_CHIPS) {
+        return wrap(
+          <RecordOptionPicker
+            label={field.Label}
+            options={(field.Options ?? []).filter((option) => !option.IsInactive)}
+            value={text}
+            disabled={disabled}
+            onChange={setText}
+            testID={testID ? `${testID}-options` : undefined}
+          />
+        );
+      }
+
       return wrap(
         options.length > 0 ? (
           <OptionChips

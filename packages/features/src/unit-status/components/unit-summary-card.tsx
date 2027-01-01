@@ -19,6 +19,8 @@ export interface UnitSummaryCardProps {
   iconSize?: number;
   /** Fills the space it is given (the sidebar's half-width card beside the status and roles). */
   fill?: boolean;
+  /** Closes the drawer the card is in, which would hold the audio and voice sheets back. */
+  onNavigate?: () => void;
   testID?: string;
 }
 
@@ -68,7 +70,7 @@ function RoundButton({ icon: Icon, active, size, iconSize, hitSlop, label, onPre
  * joined. The buttons share one row under the name, starting at its left edge, and shrink to fit a narrow card (the
  * sidebar's half-width one) instead of wrapping; only a card too narrow for even the smallest size wraps them.
  */
-export const UnitSummaryCard: React.FC<UnitSummaryCardProps> = ({ unit, unitInfo, buttonSize = 44, iconSize = 18, fill = false, testID = 'unit-summary-card' }) => {
+export const UnitSummaryCard: React.FC<UnitSummaryCardProps> = ({ unit, unitInfo, buttonSize = 44, iconSize = 18, fill = false, onNavigate, testID = 'unit-summary-card' }) => {
   const colors = useThemeColors();
   const { t } = useTranslation();
   const voice = useCapability('voice');
@@ -136,11 +138,29 @@ export const UnitSummaryCard: React.FC<UnitSummaryCardProps> = ({ unit, unitInfo
           </View>
         ) : null}
         <View style={slotStyle}>
-          <RoundButton icon={Radio} active={isStreamPlaying} size={size} iconSize={glyphSize} hitSlop={hitSlop} label={t('audio_streams.title')} onPress={openAudioStreamSheet} testID={`${testID}-audio-streams`} />
+          <RoundButton
+            icon={Radio}
+            active={isStreamPlaying}
+            size={size}
+            iconSize={glyphSize}
+            hitSlop={hitSlop}
+            label={t('audio_streams.title')}
+            onPress={() => openAudioStreamSheet(onNavigate)}
+            testID={`${testID}-audio-streams`}
+          />
         </View>
         {voice.ptt ? (
           <View style={slotStyle}>
-            <RoundButton icon={Phone} active={isConnected} size={size} iconSize={glyphSize} hitSlop={hitSlop} label={t('livekit.title')} onPress={() => void openVoiceChannelSheet()} testID={`${testID}-voice`} />
+            <RoundButton
+              icon={Phone}
+              active={isConnected}
+              size={size}
+              iconSize={glyphSize}
+              hitSlop={hitSlop}
+              label={t('livekit.title')}
+              onPress={() => void openVoiceChannelSheet(onNavigate)}
+              testID={`${testID}-voice`}
+            />
           </View>
         ) : null}
       </View>

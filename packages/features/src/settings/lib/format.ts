@@ -60,3 +60,6 @@ export const outboxErrorLabel = (error: OutboxError | null | undefined): string 
 
   return parts.length > 0 ? parts.join(' · ') : error.message || null;
 };
+
+/** A queued change's name in Pending changes. Every outbox type has one (`__tests__/outbox-type-names.test.ts`). */
+export const outboxTypeKey = (type: string): string => `storage_sync.types.${type.replace(/[^a-zA-Z0-9]+/g, '_')}`;

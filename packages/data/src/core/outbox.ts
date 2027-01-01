@@ -1,6 +1,7 @@
 import { isActionRefusal, isApiError, isDepartmentLocked, V4FailureError } from '@resgrid/api';
 import { defaultClassify, type EnqueueInput, type OutboxErrorClass, type OutboxHandler } from '@resgrid/offline';
 
+import { type DataError, outboxDataError } from './errors';
 import { getDataOutbox } from './runtime';
 
 /**
@@ -92,12 +93,15 @@ export interface WriteResult {
   outcome: WriteOutcome;
   /** Outbox event id = idempotency key (= client GUID for creates). */
   id: string;
+  /** Why the server refused it (`rejected`). */
+  error?: DataError;
 }
 
 /**
  * Queues a write durably, then tries to deliver it right away (Unit status rule generalized): the drain
  * pass delivers earlier writes with the same `orderKey` first, so a newer status can never overtake an
- * older queued one. Offline, the drain is skipped and the write stays queued.
+ * older queued one. Offline, the drain is skipped and the write stays queued. Queuing also wakes the outbox's own pass, which can
+ * deliver the write before this one runs: the outcome is then read from how the write settled, never reported as still queued.
  */
 export async function submitWrite<P>(input: EnqueueInput<P>, options: { deliverNow?: boolean } = {}): Promise<WriteResult> {
   const outbox = getDataOutbox();
@@ -108,9 +112,11 @@ export async function submitWrite<P>(input: EnqueueInput<P>, options: { deliverN
   const orderKey = input.orderKey;
   const result = await outbox.drain({ filter: (event) => event.id === id || (orderKey !== undefined && event.orderKey === orderKey) });
 
-  if (result.sent.includes(id)) return { outcome: 'sent', id };
+  const settled = outbox.getSettlement?.(id) ?? null;
 
-  if (result.dead.includes(id)) return { outcome: 'rejected', id };
+  if (result.sent.includes(id) || settled?.outcome === 'sent') return { outcome: 'sent', id };
+
+  if (result.dead.includes(id) || settled?.outcome === 'dead') return { outcome: 'rejected', id, error: settled?.error && outboxDataError(settled.error) };
 
   return { outcome: 'queued', id };
 }

@@ -16,7 +16,7 @@ import {
   type TaskCreateInput,
 } from '@resgrid/models';
 import { useToastStore } from '@resgrid/ui';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 
@@ -425,6 +425,17 @@ describe('TaskDetailPanel', () => {
 
     await fireEvent.press(screen.getByTestId('task-action-claim'));
     expect(store.claim).toHaveBeenCalledWith('t1');
+  });
+
+  it('keeps every step button on one row, sharing its width', async () => {
+    useTasksStore.setState({ detailsById: { t1: detail({ Can: can({ CanStart: true, CanComplete: true, CanBlock: true, CanCancel: true }) }) } });
+    await render(<TaskDetailPanel taskId="t1" />);
+    const row = screen.getByTestId('task-actions-row');
+    expect(row.props.className).not.toContain('flex-wrap');
+
+    for (const key of ['start', 'complete', 'block', 'cancel']) {
+      expect(within(row).getByTestId(`task-action-${key}`).props.className).toContain('flex-1');
+    }
   });
 
   it('asks for a required completion note before completing', async () => {

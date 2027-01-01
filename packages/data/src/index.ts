@@ -562,6 +562,9 @@ export {
   useOperationsStore,
   withQueuedTimeEntries,
 } from './operations/operations-store';
+
+// Built-in record types (no schema on the server); the field modules stay alphabetical across this break.
+export { BUILT_IN_RECORD_KEYS, BUILT_IN_SECTIONS, type BuiltInDraftBody, builtInDraftBody, type BuiltInRecordKey, builtInRecordKey } from './records/built-in-draft';
 export { type RecordDeploymentsState, useRecordDeploymentsStore } from './records/record-deployments-store';
 export {
   mergeRecentRecords,

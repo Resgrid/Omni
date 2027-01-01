@@ -14,6 +14,7 @@ jest.mock('@resgrid/api', () => {
     getMyTradeLedger: jest.fn(),
     getMemberTradeLedger: jest.fn(),
     getDepartmentTradeLedger: jest.fn(),
+    getTradeRules: jest.fn(),
     forgiveTradeHours: jest.fn(),
   };
 });
@@ -87,6 +88,22 @@ describe('trade ledger store: reads', () => {
     expect(useTradeLedgerStore.getState().mine?.HoursOwedToMember).toBe(24);
     expect(useTradeLedgerStore.getState().errors.mine?.code).toBe('network');
     expect(useTradeLedgerStore.getState().availability).not.toBe('unavailable');
+  });
+
+  it('keeps the trade rules when a later read fails offline, and drops them when the flag is off (404)', async () => {
+    jest.mocked(api.getTradeRules).mockResolvedValueOnce(ok({ ApprovalMode: 0, LeadTimeHours: 12, NotifyOverdue: true }));
+    await useTradeLedgerStore.getState().fetchRules();
+    await useTradeLedgerStore.getState().fetchRules();
+    expect(api.getTradeRules).toHaveBeenCalledTimes(1);
+    expect(useTradeLedgerStore.getState().rules?.LeadTimeHours).toBe(12);
+
+    jest.mocked(api.getTradeRules).mockRejectedValueOnce(networkError());
+    await useTradeLedgerStore.getState().fetchRules({ bypassCache: true });
+    expect(useTradeLedgerStore.getState().rules?.LeadTimeHours).toBe(12);
+
+    jest.mocked(api.getTradeRules).mockRejectedValueOnce(httpError(404));
+    await useTradeLedgerStore.getState().fetchRules({ bypassCache: true });
+    expect(useTradeLedgerStore.getState()).toMatchObject({ rules: null, availability: 'unavailable' });
   });
 
   it('marks a member outside the manager’s scope as missing and reads the access again', async () => {

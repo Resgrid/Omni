@@ -4,7 +4,7 @@ import * as api from '../../index';
 const body = (config: { data?: unknown }) => JSON.parse(String(config.data));
 
 describe('Shifts trade ledger (ShiftTradeLedger v4)', () => {
-  it('reads the access, my ledger, a member’s ledger by query and the department ledger', async () => {
+  it('reads the access, my ledger, a member’s ledger by query, the department ledger and the trade rules', async () => {
     const { ctx, adapter } = createTestContext();
 
     await api.getTradeLedgerAccess(ctx);
@@ -15,6 +15,8 @@ describe('Shifts trade ledger (ShiftTradeLedger v4)', () => {
     expect(lastRequest(adapter).url).toBe('/ShiftTradeLedger/GetMemberTradeLedger?userId=u-2');
     await api.getDepartmentTradeLedger(ctx);
     expect(lastRequest(adapter).url).toBe('/ShiftTradeLedger/GetDepartmentTradeLedger');
+    await api.getTradeRules(ctx);
+    expect(lastRequest(adapter)).toMatchObject({ method: 'get', url: '/ShiftTradeLedger/GetTradeRules' });
   });
 
   it('forgives hours on a debt as JSON (all of them without Hours)', async () => {

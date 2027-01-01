@@ -23,7 +23,8 @@ export interface FireWatchHomeCardProps {
 
 /**
  * The member home's "Fire watches" entry: shown while the member holds or is offered a watch, with what needs them (an
- * acceptance, an overdue round). Hidden where the module is not available.
+ * acceptance, an overdue round) on a second line. Hidden where the module is not available. It sits in the home's row of
+ * entries beside `DueChecksCard`: both flex, so either one alone fills the row.
  */
 export const FireWatchHomeCard: React.FC<FireWatchHomeCardProps> = ({ testID = 'home-fire-watches' }) => {
   const { t } = useTranslation();
@@ -39,14 +40,25 @@ export const FireWatchHomeCard: React.FC<FireWatchHomeCardProps> = ({ testID = '
   const pending = myWatches.filter((summary) => summary.PendingForMe).length;
   const overdue = myWatches.filter((summary) => holdsWatch(summary) && (summary.Overdue || roundClock(summary.Watch, now).kind === 'overdue')).length;
   const detail = pending > 0 ? t('fire_watch.home_pending', { count: pending }) : overdue > 0 ? t('fire_watch.home_overdue', { count: overdue }) : null;
-  const label = `${t('fire_watch.title')} (${myWatches.length})${detail ? ` · ${detail}` : ''}`;
+  const title = `${t('fire_watch.title')} (${myWatches.length})`;
+  const label = detail ? `${title} · ${detail}` : title;
 
   return (
-    <Button variant="outline" action={pending > 0 || overdue > 0 ? 'negative' : 'primary'} onPress={() => pushRoutePath(router, fireWatchRoutes.list())} accessibilityLabel={label} testID={testID}>
+    <Button
+      variant="outline"
+      action={pending > 0 || overdue > 0 ? 'negative' : 'primary'}
+      className="mx-2 mt-4 h-auto min-h-11 flex-1 px-2 py-1.5"
+      onPress={() => pushRoutePath(router, fireWatchRoutes.list())}
+      accessibilityLabel={label}
+      testID={testID}
+    >
       <View>
         <Flame size={16} color={pending > 0 || overdue > 0 ? colors.error : colors.primary} />
       </View>
-      <ButtonText>{label}</ButtonText>
+      <View className="shrink">
+        <ButtonText className="text-center">{title}</ButtonText>
+        {detail ? <ButtonText className="text-center text-xs">{detail}</ButtonText> : null}
+      </View>
     </Button>
   );
 };

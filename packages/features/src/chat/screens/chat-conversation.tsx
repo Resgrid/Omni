@@ -20,7 +20,7 @@ import { MessageComposer } from '../components/message-composer';
 import { useActiveChatChannel } from '../hooks/use-active-chat-channel';
 import { useChatChannelRealtime } from '../hooks/use-chat-channel-realtime';
 import { flagMessage, moderatorDeleteMessage, setMessagePinned } from '../lib/chat-actions';
-import { buildGifMetadata, isOwnMessage, orderMessages } from '../lib/chat-format';
+import { buildGifMetadata, isOwnMessage, orderMessages, shouldShowSender } from '../lib/chat-format';
 import { messageBodyText } from '../lib/message-text';
 
 export interface ChatConversationScreenProps {
@@ -126,7 +126,6 @@ function ChatConversationContent({ channelId, keyboardOffset = 0 }: { channelId:
 
   const isFrozen = !!channel?.IsArchived;
   const isReadOnly = isFrozen || !!channel?.IsLocked;
-  const showSender = channel?.ChannelType !== ChatChannelType.DirectMessage;
 
   if (!isResolved) return <Loading testID="chat-conversation-loading" />;
 
@@ -142,7 +141,9 @@ function ChatConversationContent({ channelId, keyboardOffset = 0 }: { channelId:
           <FlatList
             data={ordered}
             keyExtractor={(message) => message.ClientMessageId || message.ChatMessageId}
-            renderItem={({ item }) => <MessageBubble message={item} isOwn={isOwnMessage(item, userId, asUnitId)} showSender={showSender} onLongPress={setActionsFor} onOpenImage={setViewingImage} />}
+            renderItem={({ item }) => (
+              <MessageBubble message={item} isOwn={isOwnMessage(item, userId, asUnitId)} showSender={shouldShowSender(channel?.ChannelType, item)} onLongPress={setActionsFor} onOpenImage={setViewingImage} />
+            )}
             maintainVisibleContentPosition={{ startRenderingFromBottom: true, autoscrollToBottomThreshold: 0.2 }}
             onStartReached={() => void useChatStore.getState().loadOlderMessages(channelId)}
             contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 8 }}

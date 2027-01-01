@@ -47,7 +47,7 @@ export interface TaskActionsProps {
 const NO_POLICY: TaskCompletionPolicy = { photoRequired: false, signatureRequired: false };
 
 /**
- * A task's step buttons (44 px, icon and text), from its `Can` flags. A step that takes a note (block reason, completion note,
+ * A task's step buttons, from its `Can` flags: always one row of equal widths, the icon above the text so four or five fit a phone. A step that takes a note (block reason, completion note,
  * return reason, cancel or reopen reason) opens a note box first; a required note keeps Confirm disabled until written. Complete
  * can carry a photo (required when the category asks for one, and then sent online); a category that asks for a signature is
  * completed on the web.
@@ -170,7 +170,7 @@ export const TaskActions: React.FC<TaskActionsProps> = ({ can, completionNoteReq
 
   return (
     <VStack space="xs" testID="task-actions">
-      <View className="flex-row flex-wrap">
+      <View className="mb-2 flex-row gap-2" testID="task-actions-row">
         {actions.map((action) => {
           const Icon = ICONS[action.key];
           const waiting = !action.offline && !isOnline;
@@ -183,7 +183,7 @@ export const TaskActions: React.FC<TaskActionsProps> = ({ can, completionNoteReq
               key={action.key}
               action={action.tone}
               variant={action.tone === 'secondary' ? 'outline' : 'solid'}
-              className="mb-2 mr-2 min-h-[44px]"
+              className="h-auto min-h-[56px] min-w-0 max-w-[160px] flex-1 flex-col gap-1 px-1 py-2"
               onPress={() => press(action)}
               isDisabled={busy !== null || waiting || unsigned}
               accessibilityLabel={t(`tasks.action.${action.key}`)}
@@ -196,7 +196,9 @@ export const TaskActions: React.FC<TaskActionsProps> = ({ can, completionNoteReq
                   <Icon size={18} color={iconColor} />
                 </View>
               )}
-              <ButtonText>{t(`tasks.action.${action.key}`)}</ButtonText>
+              <ButtonText className="text-center text-xs" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>
+                {t(`tasks.action.${action.key}`)}
+              </ButtonText>
             </Button>
           );
         })}

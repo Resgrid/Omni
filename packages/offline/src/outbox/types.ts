@@ -147,6 +147,13 @@ export interface DrainResult {
   waiting: number;
 }
 
+/** How a write last settled in this app session (see `Outbox.getSettlement`). */
+export interface OutboxSettlement {
+  outcome: 'sent' | 'dead';
+  /** Why it was refused (`dead`). */
+  error?: OutboxError;
+}
+
 export interface DrainOptions {
   /** Only attempt matching events (e.g. a unit's queued statuses before submitting a new one). */
   filter?: (event: OutboxItemView) => boolean;

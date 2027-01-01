@@ -21,7 +21,7 @@ import { StatusTimerCard } from './status-timer-card';
 import { UnitSummaryCard } from './unit-summary-card';
 
 export interface UnitStatusPanelProps {
-  /** Close the drawer after navigating (no-op for a permanent sidebar). */
+  /** Close the drawer after navigating or opening one of the shell's sheets (no-op for a permanent sidebar). */
   onNavigate?: () => void;
   /** Clears the crew's active call (the shell owns the active call); the deselect action is hidden without it. */
   onClearActiveCall?: () => void;
@@ -86,7 +86,7 @@ export const UnitStatusPanel: React.FC<UnitStatusPanelProps> = ({ onNavigate, on
     <VStack space="md">
       <HStack space="md" testID={`${testID}-top-row`}>
         <View style={styles.half}>
-          <UnitSummaryCard unit={unit} unitInfo={unitInfo} buttonSize={metrics.density === 'mdt' ? 48 : 36} iconSize={metrics.iconSize} fill />
+          <UnitSummaryCard unit={unit} unitInfo={unitInfo} buttonSize={metrics.density === 'mdt' ? 48 : 36} iconSize={metrics.iconSize} fill onNavigate={onNavigate} />
         </View>
         <VStack space="xs" style={styles.half}>
           <CurrentStatusTile status={unitId ? status : null} />
@@ -128,7 +128,7 @@ export const UnitStatusPanel: React.FC<UnitStatusPanelProps> = ({ onNavigate, on
   // One column (phones): the buttons come right under the current status, not below the shortcuts, off the screen.
   const screenSummary = (
     <VStack space="md">
-      <UnitSummaryCard unit={unit} unitInfo={unitInfo} buttonSize={Math.max(44, metrics.buttonMinHeight - 8)} iconSize={metrics.iconSize} />
+      <UnitSummaryCard unit={unit} unitInfo={unitInfo} buttonSize={Math.max(44, metrics.buttonMinHeight - 8)} iconSize={metrics.iconSize} onNavigate={onNavigate} />
       {unitId ? <CurrentStatusCard status={status} /> : null}
       {unitId ? <StatusTimerCard unitId={unitId} /> : null}
       {wide ? null : buttons}

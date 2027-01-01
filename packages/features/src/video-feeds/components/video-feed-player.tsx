@@ -18,8 +18,10 @@ export interface VideoFeedPlayerProps {
 /** Full-screen player (Dispatch player + Unit modal) in a NativeModal so toasts (e.g. "URL copied") show above it. */
 export const VideoFeedPlayer: React.FC<VideoFeedPlayerProps> = ({ feed, isOpen, onClose, onCopyUrl }) => {
   const { t } = useTranslation();
+
   if (!feed) return null;
   const copyOnly = feedPlayback(feed.FeedFormat, feed.Url) === 'copy-only';
+
   return (
     <NativeModal visible={isOpen} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose} testID="video-feed-player">
       <NativeModalScreen style={styles.screen}>

@@ -12,6 +12,7 @@ import { ChatImageThumbnail } from './chat-image';
 export interface MessageBubbleProps {
   message: ChatMessageResultData;
   isOwn: boolean;
+  /** Names who wrote it, own messages too: everyone signed in on a unit writes as that unit ("Engine 1 (Alice Smith)"). */
   showSender: boolean;
   onLongPress?: (message: ChatMessageResultData) => void;
   /** Makes a failed send tappable ("tap to retry") — the assistant, whose sends are online only. */
@@ -30,7 +31,7 @@ const gifSize = (width?: number, height?: number): { width: number; height: numb
   return { width: GIF_MAX_WIDTH, height: Math.min(240, Math.max(80, scaledHeight)) };
 };
 
-/** One message (Responder bubble): sender in group channels, body, GIF or picture, urgency, edited/deleted/pinned markers and send state. */
+/** One message (Responder bubble): sender, body, GIF or picture, urgency, edited/deleted/pinned markers and send state. */
 export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message, isOwn, showSender, onLongPress, onRetry, onOpenImage }) => {
   const { t } = useTranslation();
   const colors = useThemeColors();
@@ -55,7 +56,11 @@ export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message
       className={`my-1 max-w-[85%] ${isOwn ? 'self-end' : 'self-start'}`}
     >
       <VStack className={`rounded-2xl px-3 py-2 ${isOwn ? 'bg-primary-500' : 'bg-background-100'} ${isUrgent ? 'border-2 border-error-500' : ''}`}>
-        {showSender && !isOwn ? <Text className="mb-0.5 text-xs font-semibold text-typography-600">{message.SenderDisplayName || t('chat.someone')}</Text> : null}
+        {showSender ? (
+          <Text className={`mb-0.5 text-xs font-semibold ${isOwn ? 'text-typography-0' : 'text-typography-600'}`} testID={`${testID}-sender`}>
+            {message.SenderDisplayName || t(isOwn ? 'chat.you' : 'chat.someone')}
+          </Text>
+        ) : null}
         {isUrgent ? (
           <HStack space="xs" className="items-center">
             <AlertTriangle size={12} color={isOwn ? colors.textInverse : colors.token('error-600')} />

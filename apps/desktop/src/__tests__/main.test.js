@@ -42,7 +42,7 @@ const mockReset = (appData) => {
   mockState.protocol = { registerSchemesAsPrivileged: jest.fn(), handle: jest.fn() };
   mockState.session = {
     defaultSession: {
-      webRequest: { onHeadersReceived: jest.fn() },
+      webRequest: { onHeadersReceived: jest.fn(), onBeforeSendHeaders: jest.fn() },
       setPermissionRequestHandler: jest.fn(),
       setPermissionCheckHandler: jest.fn(),
       flushStorageData: jest.fn(),
@@ -211,6 +211,13 @@ describe('main process wiring', () => {
     expect(win.options.webPreferences).toMatchObject({ contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, webviewTag: false });
     expect(win.options.webPreferences.additionalArguments).toContain('--resgrid-variant=dispatch');
     expect(win.loadURL).toHaveBeenCalledWith('app://./');
+
+    // Framed video players are told which app frames them.
+    const [filter, onSend] = mockState.session.defaultSession.webRequest.onBeforeSendHeaders.mock.calls[0];
+    expect(filter.urls).toContain('https://www.youtube-nocookie.com/embed/*');
+    const sent = jest.fn();
+    onSend({ requestHeaders: {} }, sent);
+    expect(sent.mock.calls[0][0].requestHeaders.Referer).toMatch(/^https:\/\/[a-z0-9.-]+\/$/);
 
     // CSP is added to app documents only.
     const onHeaders = mockState.session.defaultSession.webRequest.onHeadersReceived.mock.calls[0][0];

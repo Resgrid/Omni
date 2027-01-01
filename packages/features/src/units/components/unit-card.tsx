@@ -40,7 +40,7 @@ export const UnitCard: React.FC<UnitCardProps> = React.memo(({ unit, onPress, ha
             </Text>
             {unit.Type ? <Text className="text-xs text-typography-500">{unit.Type}</Text> : null}
           </HStack>
-          <CurrentStatusBadge text={unit.CurrentStatus} color={unit.CurrentStatusColor} baseType={unit.CurrentStatusBaseType} isPending={hasPendingStatus} size="sm" testID={`unit-card-${unit.UnitId}-status`} />
+          <CurrentStatusBadge text={unit.CurrentStatus} color={unit.CurrentStatusColor} isPending={hasPendingStatus} size="sm" testID={`unit-card-${unit.UnitId}-status`} />
           <UnitNavigationEtaChip unitId={unit.UnitId} testID={`unit-card-${unit.UnitId}-eta`} />
           {unit.GroupName ? (
             <HStack space="xs" className="items-center">

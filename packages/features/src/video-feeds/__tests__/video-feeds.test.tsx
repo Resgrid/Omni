@@ -8,9 +8,11 @@ import * as Clipboard from 'expo-clipboard';
 import React from 'react';
 
 import { activateVariant, hidden } from '../../calls/__tests__/test-utils';
+import { FRAMED_PLAYER_SANDBOX } from '../components/framed-player.web';
 import { VideoFeedPlayer } from '../components/video-feed-player';
 import { VideoFeedsTab } from '../components/video-feeds-tab';
 import { detectFeedFormat, feedPlayback, isAcceptedFeedUrl } from '../lib/feed-format';
+import { framedPlayer, framedPlayerPage } from '../lib/framed-player';
 
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 
@@ -71,6 +73,48 @@ describe('feed format utils', () => {
     expect(feedPlayback(CallVideoFeedFormat.Embed, 'javascript:alert(1)')).toBe('unsupported');
     expect(feedPlayback(CallVideoFeedFormat.WebRTC, 'https://x')).toBe('unsupported');
     expect(isAcceptedFeedUrl('ftp://x')).toBe(false);
+  });
+});
+
+describe('framedPlayer', () => {
+  const PLAYER = 'https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?playsinline=1&rel=0';
+
+  it.each([
+    'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+    'https://m.youtube.com/watch?app=desktop&v=aqz-KE-bpKQ&t=5s',
+    'https://youtu.be/aqz-KE-bpKQ?si=abc',
+    'https://www.youtube.com/live/aqz-KE-bpKQ',
+    'http://youtube.com/embed/aqz-KE-bpKQ?autoplay=1',
+    ' https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ ',
+  ])('turns %s into the player', (link) => {
+    expect(framedPlayer(link)).toEqual({ url: PLAYER, pageUrl: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' });
+  });
+
+  it('keeps a channel live stream and an unlisted Vimeo key', () => {
+    const channel = 'UCabcdefghijklmnopqrstuv';
+    const live = `https://www.youtube-nocookie.com/embed/live_stream?channel=${channel}&playsinline=1&rel=0`;
+    expect(framedPlayer(`https://www.youtube.com/embed/live_stream?channel=${channel}`)?.url).toBe(live);
+    expect(framedPlayer(`https://www.youtube.com/channel/${channel}/live`)?.url).toBe(live);
+    expect(framedPlayer('https://vimeo.com/76979871')?.url).toBe('https://player.vimeo.com/video/76979871');
+    expect(framedPlayer('https://vimeo.com/76979871/abcdef1234')?.url).toBe('https://player.vimeo.com/video/76979871?h=abcdef1234');
+    expect(framedPlayer('https://player.vimeo.com/video/76979871?h=abcdef1234')?.url).toBe('https://player.vimeo.com/video/76979871?h=abcdef1234');
+  });
+
+  it.each([
+    'https://www.youtube.com.evil.test/embed/aqz-KE-bpKQ',
+    'https://evil.test/?u=https://youtu.be/aqz-KE-bpKQ',
+    'https://www.youtube.com/@agency/live',
+    'https://www.youtube.com/embed/live_stream',
+    'javascript:alert(1)',
+    '',
+    null,
+  ])('leaves %s alone', (link) => {
+    expect(framedPlayer(link)).toBeNull();
+  });
+
+  it('escapes what goes into the page, and gives web frames no more than they need', () => {
+    expect(framedPlayerPage(PLAYER, '"><b>')).toContain('title="&quot;&gt;&lt;b&gt;"');
+    expect(FRAMED_PLAYER_SANDBOX).toBe('allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox');
   });
 });
 
@@ -141,6 +185,16 @@ describe('VideoFeedsTab', () => {
 });
 
 describe('VideoFeedPlayer', () => {
+  it('frames a YouTube link on a page that identifies the app, whatever format was chosen', async () => {
+    for (const FeedFormat of [CallVideoFeedFormat.YouTubeLive, CallVideoFeedFormat.Embed, CallVideoFeedFormat.Other]) {
+      activateVariant('dispatch');
+      const { unmount } = await render(<VideoFeedPlayer feed={feed({ Url: 'https://youtu.be/aqz-KE-bpKQ', FeedFormat })} isOpen onClose={jest.fn()} onCopyUrl={jest.fn()} />);
+      expect(screen.getByTestId('video-feed-framed', hidden)).toBeTruthy();
+      expect(screen.getByTestId('webview-html', hidden).props.children).toContain('https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ');
+      await unmount();
+    }
+  });
+
   it('plays HLS in expo-video only where the variant links the video module, else in a page view', async () => {
     activateVariant('unit');
     const { unmount } = await render(<VideoFeedPlayer feed={feed()} isOpen onClose={jest.fn()} onCopyUrl={jest.fn()} />);

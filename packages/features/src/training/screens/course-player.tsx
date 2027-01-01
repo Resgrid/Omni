@@ -3,7 +3,7 @@ import { downloadLessonFile, useProtocolsStore, useTrainingStore } from '@resgri
 import { FileList } from '@resgrid/features/protocols/components/file-list';
 import { QuizForm, type QuizSubmission } from '@resgrid/features/protocols/components/quiz-form';
 import { useTranslation } from '@resgrid/i18n';
-import type { LmsAttemptOutcomeResult, LmsAttemptResult, LmsLessonData, ProtocolVersionContentData } from '@resgrid/models';
+import type { LmsAttemptOutcomeResult, LmsAttemptResult, LmsCaptionTrackData, LmsLessonData, ProtocolVersionContentData } from '@resgrid/models';
 import {
   Button,
   ButtonSpinner,
@@ -32,9 +32,11 @@ import { Linking, StyleSheet } from 'react-native';
 import { EvidencePicker } from '../components/evidence-picker';
 import { HostedVideoPlayer } from '../components/hosted-video-player';
 import { LessonLaunchPanel, LessonLaunchPlayer, useLessonLaunch } from '../components/lesson-launch';
+import { LinkedVideoPlayer } from '../components/linked-video-player';
 import { SurveyForm } from '../components/survey-form';
 import { type EvidenceFile, MAX_EVIDENCE_FILE_BYTES } from '../lib/evidence';
 import { isLaunchLesson } from '../lib/lesson-launch';
+import { lessonVideo } from '../lib/lesson-video';
 import { assessmentQuestions, currentLesson, HEARTBEAT_SECONDS, isPlayableLesson, lmsErrorKey, lmsVisibility } from '../lib/training-format';
 import { watchedPercent } from '../lib/webvtt';
 import { parseTrainingRouteId, trainingRoutes } from '../routes';
@@ -42,6 +44,8 @@ import { parseTrainingRouteId, trainingRoutes } from '../routes';
 export interface CoursePlayerScreenProps {
   enrollmentId?: number;
 }
+
+const NO_CAPTIONS: readonly LmsCaptionTrackData[] = [];
 
 const httpsOnly = (url: string | null | undefined): string | null => (url && /^https:\/\//i.test(url) ? url : null);
 
@@ -54,32 +58,36 @@ interface VideoProgress {
 
 /**
  * Seat time while a lesson is open: a heartbeat every HEARTBEAT_SECONDS and the rest when the lesson closes (the server caps it by
- * its clock), with the video position and watched percent for a hosted video lesson.
+ * its clock), with the video position and watched percent for a video that reports them. Returns the report itself, for a caller that needs
+ * Core to know before it asks something (completing a lesson checks both).
  */
-function useSeatTime(enrollmentId: number | null, lessonId: number | null, video: React.RefObject<VideoProgress | null>): void {
+function useSeatTime(enrollmentId: number | null, lessonId: number | null, video: React.RefObject<VideoProgress | null>): () => Promise<void> {
   const since = useRef(Date.now());
+
+  const flush = useCallback(async () => {
+    if (!enrollmentId || !lessonId) return;
+    const seconds = (Date.now() - since.current) / 1000;
+    const progress = video.current;
+
+    since.current = Date.now();
+
+    if (seconds >= 1 || progress)
+      await useTrainingStore.getState().saveProgress(enrollmentId, lessonId, seconds, progress ? { positionSeconds: progress.position, watchedPercent: watchedPercent(progress.furthest, progress.duration) } : undefined);
+  }, [enrollmentId, lessonId, video]);
 
   useEffect(() => {
     if (!enrollmentId || !lessonId) return undefined;
     since.current = Date.now();
 
-    const flush = () => {
-      const seconds = (Date.now() - since.current) / 1000;
-      const progress = video.current;
-
-      since.current = Date.now();
-
-      if (seconds >= 1)
-        void useTrainingStore.getState().saveProgress(enrollmentId, lessonId, seconds, progress ? { positionSeconds: progress.position, watchedPercent: watchedPercent(progress.furthest, progress.duration) } : undefined);
-    };
-
-    const timer = setInterval(flush, HEARTBEAT_SECONDS * 1000);
+    const timer = setInterval(() => void flush(), HEARTBEAT_SECONDS * 1000);
 
     return () => {
       clearInterval(timer);
-      flush();
+      void flush();
     };
-  }, [enrollmentId, lessonId, video]);
+  }, [enrollmentId, flush, lessonId]);
+
+  return flush;
 }
 
 const LessonOutline: React.FC<{ lessons: readonly LmsLessonData[]; selectedId: number | null; onSelect: (lesson: LmsLessonData) => void }> = ({ lessons, selectedId, onSelect }) => {
@@ -155,8 +163,8 @@ const ProtocolVersionLesson: React.FC<{ lesson: LmsLessonData }> = ({ lesson }) 
 
 /**
  * The LMS course player (`/training/course/[id]`, an enrollment): the outline with each lesson's progress and lock, the lesson in the
- * centre — content, the protocol version it points at, a hosted video played in the app with captions (or a linked one), a document,
- * a free response, a file to upload, a survey — with "Mark complete" (Core checks seat time, watched percent, the response and the
+ * centre — content, the protocol version it points at, a video played in the app (hosted, Resgrid Academy, YouTube or Vimeo; one on
+ * another site opens in the browser), a document, a free response, a file to upload, a survey — with "Mark complete" (Core checks seat time, watched percent, the response and the
  * file), and assessments drawn and scored on the server. SCORM, cmi5 and LTI lessons play in the app through Core's signed launch
  * (round 10 A8; full screen, with the system browser for LTI tools that refuse the embedded view); live sessions are taken on the
  * web. Seat time and video progress are reported while a lesson is open.
@@ -188,17 +196,23 @@ export default function CoursePlayerScreen({ enrollmentId: enrollmentIdProp }: C
 
   const lessons = useMemo(() => course?.Lessons ?? [], [course]);
   const lesson = useMemo(() => lessons.find((item) => item.LessonId === selectedId) ?? currentLesson(lessons, course?.CurrentLessonId), [course?.CurrentLessonId, lessons, selectedId]);
-  const isHostedVideo = lesson?.Kind === 'Video' && lesson.VideoSource === 'Hosted';
+  const playback = useMemo(() => (lesson ? lessonVideo(lesson) : null), [lesson]);
+  const reportsPosition = playback?.kind === 'hosted' || playback?.kind === 'file';
+  const lessonId = lesson?.LessonId ?? null;
+  const resumeAt = useRef(0);
+
+  resumeAt.current = lesson?.VideoPositionSeconds ?? 0;
   // The lesson on screen now: an answer that comes back after the member moved on is not shown under another lesson.
   const shown = useRef<string | null>(null);
 
   shown.current = enrollmentId && lesson ? `${enrollmentId}:${lesson.LessonId}` : null;
 
+  // Per lesson, not per read of the course: a refresh must not forget how far the open video got.
   useEffect(() => {
-    video.current = isHostedVideo && lesson ? { position: lesson.VideoPositionSeconds, furthest: lesson.VideoPositionSeconds, duration: 0 } : null;
-  }, [isHostedVideo, lesson]);
+    video.current = reportsPosition && lessonId ? { position: resumeAt.current, furthest: resumeAt.current, duration: 0 } : null;
+  }, [lessonId, reportsPosition]);
 
-  useSeatTime(enrollmentId, lesson && !lesson.IsLocked ? lesson.LessonId : null, video);
+  const saveSeatTime = useSeatTime(enrollmentId, lesson && !lesson.IsLocked ? lesson.LessonId : null, video);
 
   const launch = useLessonLaunch(enrollmentId, lesson && isLaunchLesson(lesson) ? lesson : null, reload);
 
@@ -252,6 +266,10 @@ export default function CoursePlayerScreen({ enrollmentId: enrollmentIdProp }: C
     try {
       const target = shown.current;
       const extra = { responseText: response.trim() || undefined, file: file ? { name: file.name, contentType: file.contentType, base64: file.base64 } : undefined };
+
+      // Core checks seat time and the watched percent it was told: tell it what the last heartbeat has not.
+      await saveSeatTime();
+
       const result = await useTrainingStore.getState().completeLesson(enrollmentId, lesson.LessonId, extra);
 
       report(result);
@@ -322,7 +340,6 @@ export default function CoursePlayerScreen({ enrollmentId: enrollmentIdProp }: C
     }
   };
 
-  const videoUrl = httpsOnly(lesson.VideoUrl);
   const documentUrl = httpsOnly(lesson.DocumentUrl);
   const isAssessment = lesson.Kind === 'Assessment';
   const isSurvey = lesson.Kind === 'Survey';
@@ -354,27 +371,32 @@ export default function CoursePlayerScreen({ enrollmentId: enrollmentIdProp }: C
           ) : lesson.ContentHtml ? (
             <HtmlRenderer html={lesson.ContentHtml} rendererKey={`lesson-${lesson.LessonId}`} autoHeight testID="course-lesson-html" />
           ) : null}
-          {lesson.Kind === 'Video' ? (
-            isHostedVideo ? (
-              lesson.IsLocked ? null : (
-                <HostedVideoPlayer
-                  key={lesson.LessonId}
-                  enrollmentId={enrollmentId}
-                  lessonId={lesson.LessonId}
-                  lessonCaptions={lesson.Captions ?? []}
-                  resumeAt={lesson.VideoPositionSeconds}
-                  onProgress={onVideoProgress}
-                />
-              )
-            ) : videoUrl ? (
-              <Button variant="outline" className="mt-3" onPress={() => void Linking.openURL(videoUrl)} testID="course-lesson-video">
-                <View>
-                  <ExternalLink size={16} color={colors.primary} />
-                </View>
-                <ButtonText>{t('training.watch_video')}</ButtonText>
-              </Button>
-            ) : null
-          ) : null}
+          {lesson.IsLocked || !playback ? null : playback.kind === 'hosted' ? (
+            <HostedVideoPlayer
+              key={lesson.LessonId}
+              enrollmentId={enrollmentId}
+              lessonId={lesson.LessonId}
+              lessonCaptions={lesson.Captions ?? NO_CAPTIONS}
+              resumeAt={lesson.VideoPositionSeconds}
+              onProgress={onVideoProgress}
+            />
+          ) : playback.kind === 'link' ? (
+            <Button variant="outline" className="mt-3" onPress={() => void Linking.openURL(playback.url)} testID="course-lesson-video">
+              <View>
+                <ExternalLink size={16} color={colors.primary} />
+              </View>
+              <ButtonText>{t('training.watch_video')}</ButtonText>
+            </Button>
+          ) : (
+            <LinkedVideoPlayer
+              key={lesson.LessonId}
+              video={playback}
+              title={lesson.Title ?? t('training.launch.player_title')}
+              lessonCaptions={lesson.Captions ?? NO_CAPTIONS}
+              resumeAt={lesson.VideoPositionSeconds}
+              onProgress={onVideoProgress}
+            />
+          )}
           {lesson.TranscriptText ? (
             <Text size="sm" className="mt-3 text-typography-700">
               {lesson.TranscriptText}

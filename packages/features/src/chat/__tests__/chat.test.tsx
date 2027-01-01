@@ -350,6 +350,38 @@ describe('ChatConversationScreen', () => {
     expect(within(screen.getByTestId('chat-composer')).getByTestId('ai-prompt-warning')).toBeOnTheScreen();
   });
 
+  describe('who sent a message', () => {
+    const show = async (channelId: string, item: ChatMessageResultData, asUnitId: number | null = null) => {
+      useChatStore.setState({ messagesByChannel: { [channelId]: [item] } });
+      await render(
+        <ChatIdentityProvider asUnitId={asUnitId}>
+          <ChatConversationScreen channelId={channelId} />
+        </ChatIdentityProvider>
+      );
+    };
+
+    // Everyone signed in on a unit writes as that unit, so a crewmate's message is on the "own" side too.
+    it.each(['c1', 'd1'])('names the crew member on a message from this unit (%s)', async (channelId) => {
+      await show(channelId, message('u1', { SenderParticipantType: 1, SenderUnitId: 7, SenderDisplayName: 'Engine 1 (Alice Smith)' }), 7);
+      expect(screen.getByTestId('chat-message-u1-sender')).toHaveTextContent('Engine 1 (Alice Smith)');
+    });
+
+    it('names own and other senders in a channel', async () => {
+      await show('c1', message('m2', { SenderUserId: 'me', SenderDisplayName: 'Sam Reed' }));
+      expect(screen.getByTestId('chat-message-m2-sender')).toHaveTextContent('Sam Reed');
+    });
+
+    it('says "You" on a send the server has not confirmed yet', async () => {
+      await show('c1', message('m2', { SenderUserId: 'me', _localStatus: 'pending' }));
+      expect(screen.getByTestId('chat-message-m2-sender')).toHaveTextContent('chat.you');
+    });
+
+    it('leaves the name out between two people in a direct message', async () => {
+      await show('d1', message('m1', { SenderDisplayName: 'Pat Lee' }));
+      expect(screen.queryByTestId('chat-message-m1-sender')).toBeNull();
+    });
+  });
+
   it('passes the unit identity to SetActiveChannel and sends (Unit)', async () => {
     await render(
       <ChatIdentityProvider asUnitId={7}>

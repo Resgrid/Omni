@@ -41,10 +41,8 @@ export const PersonnelCard: React.FC<PersonnelCardProps> = React.memo(({ person,
             </HStack>
           ) : null}
           <HStack space="xs" className="flex-wrap items-center">
-            <CurrentStatusBadge text={person.Status} color={person.StatusColor} baseType={person.StatusBaseType} isPending={hasPendingStatus} size="sm" testID={`personnel-card-${person.UserId}-status`} />
-            {person.Staffing ? (
-              <CurrentStatusBadge text={person.Staffing} color={person.StaffingColor} baseType={person.StaffingBaseType} kind="staffing" size="sm" testID={`personnel-card-${person.UserId}-staffing`} />
-            ) : null}
+            <CurrentStatusBadge text={person.Status} color={person.StatusColor} isPending={hasPendingStatus} size="sm" testID={`personnel-card-${person.UserId}-status`} />
+            {person.Staffing ? <CurrentStatusBadge text={person.Staffing} color={person.StaffingColor} size="sm" testID={`personnel-card-${person.UserId}-staffing`} /> : null}
           </HStack>
           {canViewPII && person.EmailAddress ? (
             <HStack space="xs" className="items-center" testID={`personnel-card-${person.UserId}-email`}>

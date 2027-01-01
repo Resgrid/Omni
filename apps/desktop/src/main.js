@@ -13,6 +13,7 @@ const path = require('path');
 const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, nativeTheme, net, protocol, session, shell } = require('electron');
 
 const { buildContentSecurityPolicy } = require('./core/csp');
+const { EMBED_PLAYER_URLS, withEmbedReferer } = require('./core/embed-referer');
 const { createDeepLinkQueue, findDeepLink, parseDeepLink } = require('./core/deep-links');
 const { shouldEnableAutoUpdate } = require('./core/update-feed');
 const { isAllowedNavigation, isFramedFullscreenAllowed, isPermissionAllowed, originOf, safeDevServerUrl, safeExternalUrl } = require('./core/url-guards');
@@ -346,6 +347,7 @@ function main() {
         responseHeaders['Content-Security-Policy'] = [csp];
         callback({ responseHeaders });
       });
+      session.defaultSession.webRequest.onBeforeSendHeaders({ urls: EMBED_PLAYER_URLS }, (details, callback) => callback({ requestHeaders: withEmbedReferer(details.requestHeaders, config.appId) }));
       session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
         const requestingUrl = (details && details.requestingUrl) || contents.getURL();
         // A framed lesson (the LMS launch page) may go fullscreen for its media; nothing else is granted to a frame.

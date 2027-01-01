@@ -18,6 +18,7 @@ import { CallModalFrame, type CallModalFrameProps } from './components/call-moda
 import { CallNotesPanel, type CallNotesPanelProps } from './components/call-notes-panel';
 import { CallSummaryModal, type CallSummaryModalProps } from './components/call-summary-modal';
 import { CloseCallSheet, type CloseCallSheetProps } from './components/close-call-sheet';
+import { DetailRow, type DetailRowProps } from './components/detail/detail-row';
 import { DispatchSelectionModal, type DispatchSelectionModalProps, summarizeDispatchSelection } from './components/dispatch-selection';
 import { DispatchTicker, type DispatchTickerProps } from './components/dispatch-ticker';
 import { IntakeScreeningBadge, type IntakeScreeningBadgeProps } from './components/intake-screening-badge';
@@ -158,6 +159,8 @@ export {
   type ChipOption,
   CloseCallSheet,
   type CloseCallSheetProps,
+  DetailRow,
+  type DetailRowProps,
   DispatchSelectionModal,
   type DispatchSelectionModalProps,
   DispatchTicker,

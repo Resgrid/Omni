@@ -135,7 +135,7 @@ const SHEET_SNAP_POINT = 80;
 /** How long the destination step waits for the destination rules' suggestion ("Suggest and fill") before it moves on without. */
 export const SUGGESTION_WAIT_MS = 8000;
 
-/** Room the list leaves in the sheet for the title, tabs, summary, hint and buttons (a two-line title included). */
+/** Room the list leaves in the sheet for the title, tabs, summary, hint and buttons. The title is held to one line, which leaves slack for larger system text. */
 const SHEET_CHROME_HEIGHT = 300;
 const LIST_MIN_HEIGHT = 120;
 
@@ -560,7 +560,8 @@ export const StatusPicker: React.FC<StatusPickerProps> = ({
     <CustomBottomSheet isOpen={isOpen} onClose={handleClose} snapPoints={[SHEET_SNAP_POINT]} testID={testID}>
       <VStack space="md" className="w-full">
         <VStack space="xs">
-          <Text className="text-xl font-bold text-typography-900" accessibilityRole="header">
+          {/* One line always: a title that wraps pushes the buttons off the bottom of the sheet (SHEET_CHROME_HEIGHT). */}
+          <Text className="text-lg font-bold text-typography-900" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">
             {title}
           </Text>
           {isOnBehalf && subjectName ? (

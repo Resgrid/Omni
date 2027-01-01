@@ -2,7 +2,7 @@ import { reportOperatorActivity, updateActivity } from '@resgrid/auth';
 import type { VariantManifest } from '@resgrid/config';
 import { isDev, recordUserActivity } from '@resgrid/core';
 import { useBadgeCountLookup } from '@resgrid/data';
-import { AppBarExitContext, BottomInsetConsumedContext, countBadgeColors, formatBadgeCount, TAB_BAR_SAFE_AREA_INSETS, useFormFactor, useThemeColors } from '@resgrid/ui';
+import { AppBarExitContext, BottomInsetConsumedContext, countBadgeColors, formatBadgeCount, useFormFactor, useTabBarSafeAreaInsets, useThemeColors } from '@resgrid/ui';
 import { Stack, Tabs } from 'expo-router';
 import React, { type ComponentProps, type ComponentType, useCallback, useEffect, useMemo, useRef } from 'react';
 import { type ColorValue, Platform, StyleSheet, View } from 'react-native';
@@ -95,6 +95,7 @@ export function RegistryTabs({ nav, sideInsets = NO_SIDE_INSETS }: { nav: NavReg
   const label = useNavLabel();
   const colors = useThemeColors();
   const { formFactor, isLandscape } = useFormFactor();
+  const tabBarInsets = useTabBarSafeAreaInsets();
   const { t } = useShellTranslation();
   const screens = useMemo(() => buildTabScreens(nav.entries, context, label), [nav, context, label]);
   // Tab badges (open calls, severe weather alerts…): ShellBadgeCounts asks for every visible entry's count.
@@ -128,7 +129,7 @@ export function RegistryTabs({ nav, sideInsets = NO_SIDE_INSETS }: { nav: NavReg
       <Tabs
         backBehavior="history"
         screenLayout={screenLayout}
-        safeAreaInsets={TAB_BAR_SAFE_AREA_INSETS}
+        safeAreaInsets={tabBarInsets}
         screenListeners={screenListeners}
         screenOptions={{
           headerShown: false,

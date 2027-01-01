@@ -1,4 +1,4 @@
-import { useChecklistsStore } from '@resgrid/data';
+import { type DataError, useChecklistsStore } from '@resgrid/data';
 import type { ChecklistInput, ChecklistRun } from '@resgrid/models';
 import { useSyncExternalStore } from 'react';
 
@@ -19,6 +19,8 @@ export interface ChecklistRunSaveResult {
   outcome: 'sent' | 'queued' | 'rejected';
   /** The run as the server now holds it, when it answered. */
   run?: ChecklistRun | null;
+  /** Why the server refused it (`rejected`). */
+  error?: DataError | null;
 }
 
 export interface ChecklistRunWriter {
@@ -35,10 +37,13 @@ const listeners = new Set<() => void>();
 
 export function registerChecklistRunWriter(next: ChecklistRunWriter): () => void {
   writer = next;
+
   for (const listener of [...listeners]) listener();
+
   return () => {
     if (writer === next) {
       writer = null;
+
       for (const listener of [...listeners]) listener();
     }
   };
@@ -48,6 +53,7 @@ export const getChecklistRunWriter = (): ChecklistRunWriter | null => writer;
 
 const subscribe = (listener: () => void): (() => void) => {
   listeners.add(listener);
+
   return () => listeners.delete(listener);
 };
 
@@ -58,5 +64,6 @@ export function useChecklistRunWriter(): ChecklistRunWriter | null {
 /** Test helper. */
 export function resetChecklistRunWriterForTests(): void {
   writer = null;
+
   for (const listener of [...listeners]) listener();
 }
