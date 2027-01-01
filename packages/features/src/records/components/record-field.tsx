@@ -62,7 +62,9 @@ export const RecordField: React.FC<RecordFieldProps> = ({ field, value, required
   const text = value?.Value ?? '';
   const selected = value?.Values ?? [];
   const setText = useCallback((next: string) => onChange({ Value: next }), [onChange]);
-  const options = (field.Options ?? []).filter((option) => !option.IsInactive).map((option) => ({ value: option.Key, label: option.Label }));
+  // A retired option is offered no more, but one the record already holds keeps its name (and can be taken off).
+  const choices = (field.Options ?? []).filter((option) => !option.IsInactive || option.Key === text || selected.includes(option.Key));
+  const options = choices.map((option) => ({ value: option.Key, label: option.Label }));
 
   const wrap = (control: React.ReactNode) => (
     <View style={styles.field} testID={testID}>
@@ -148,16 +150,7 @@ export const RecordField: React.FC<RecordFieldProps> = ({ field, value, required
 
     case RmsFieldType.SingleSelect:
       if (options.length > MAX_CHIPS) {
-        return wrap(
-          <RecordOptionPicker
-            label={field.Label}
-            options={(field.Options ?? []).filter((option) => !option.IsInactive)}
-            value={text}
-            disabled={disabled}
-            onChange={setText}
-            testID={testID ? `${testID}-options` : undefined}
-          />
-        );
+        return wrap(<RecordOptionPicker label={field.Label} options={choices} value={text} disabled={disabled} onChange={setText} testID={testID ? `${testID}-options` : undefined} />);
       }
 
       return wrap(

@@ -499,6 +499,21 @@ describe('RecordDetailScreen', () => {
       expect(screen.queryByTestId('record-fixed-edit-on-web')).toBeNull();
     });
 
+    it('reads the roster to name the investigator when it is not loaded yet', async () => {
+      // SAFETY: a test double: the roster fields the name is made from.
+      const casey = { UserId: 'u9', FirstName: 'Casey', LastName: 'Lane' } as ReturnType<typeof usePersonnelStore.getState>['personnel'][number];
+
+      const fetchPersonnel = jest.fn(async () => {
+        usePersonnelStore.setState({ personnel: [casey] });
+      });
+
+      usePersonnelStore.setState({ personnel: [], fetchPersonnel });
+      mockFetchRecord.mockResolvedValue(run({ Details: { InvestigatedByUserId: 'u9' } }));
+      await render(<RecordDetailScreen recordId="r1" />);
+      await waitFor(() => expect(screen.getByText('Casey Lane')).toBeTruthy());
+      expect(fetchPersonnel).toHaveBeenCalledTimes(1);
+    });
+
     it('shows protected and restricted values as protected, never the sentinel', async () => {
       mockFetchRecord.mockResolvedValue(run({ WithheldFields: ['CaseNumber'] }));
       await render(<RecordDetailScreen recordId="r1" />);

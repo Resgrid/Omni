@@ -133,6 +133,33 @@ describe('saves queued one after another (own revisions)', () => {
   });
 });
 
+describe('without a payload cipher (web, Electron): saves go online only', () => {
+  beforeEach(async () => {
+    runtime = await createDataTestRuntime({ variant: 'responder', handlers: ALL_DATA_OUTBOX_HANDLERS });
+    jest.mocked(startChecklistRun).mockResolvedValue(serverRun(1));
+    jest.mocked(saveChecklistRunProgress).mockResolvedValue(serverRun(2));
+    jest.mocked(completeChecklistRun).mockResolvedValue(serverRun(2));
+  });
+
+  it.each([
+    ['progress', false, saveChecklistRunProgress],
+    ['a submit', true, completeChecklistRun],
+  ])('sends %s of a previewed run at the revision its start produced', async (_what, submit, send) => {
+    expect(await useChecklistsStore.getState().saveRun(preview, answers('a'), submit)).toMatchObject({ outcome: 'sent', run: { Revision: 2 } });
+    expect(startChecklistRun).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(send).mock.calls.map(([, body]) => body.Input?.Revision)).toEqual([1]);
+    expect(useChecklistsStore.getState().revisionSteps['run-9'] === undefined).toBe(submit);
+  });
+
+  it('sends the save tried again after a failure at the revision the start produced', async () => {
+    jest.mocked(saveChecklistRunProgress).mockRejectedValueOnce(networkError());
+    expect(await useChecklistsStore.getState().saveRun(preview, answers('a'), false)).toMatchObject({ outcome: 'rejected' });
+    expect(await useChecklistsStore.getState().saveRun(preview, answers('a'), false)).toMatchObject({ outcome: 'sent' });
+    expect(startChecklistRun).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(saveChecklistRunProgress).mock.calls.map(([, body]) => body.Input?.Revision)).toEqual([1, 1]);
+  });
+});
+
 describe('reading a run', () => {
   it('throws a failed read when nothing is held, so it is never taken for "no run"; keeps the held copy otherwise', async () => {
     jest.mocked(getChecklistRun).mockRejectedValueOnce(networkError());

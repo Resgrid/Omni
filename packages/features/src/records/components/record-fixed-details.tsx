@@ -6,7 +6,7 @@ import { personName } from '@resgrid/features/personnel';
 import { useTranslation } from '@resgrid/i18n';
 import type { RecordData } from '@resgrid/models';
 import { Heading, richTextToPlain, Text } from '@resgrid/ui';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { formatWhen } from '../lib/deployment-format';
@@ -31,6 +31,12 @@ export const RecordFixedDetails: React.FC<RecordFixedDetailsProps> = ({ record, 
   const units = record.Units ?? [];
   const investigatorId = record.Details?.InvestigatedByUserId;
   const investigator = investigatorId ? personnel.find((person) => person.UserId === investigatorId) : undefined;
+  const needsRoster = Boolean(investigatorId) && !investigator;
+
+  // The record carries only the investigator's id: opened first thing (a link), the roster may not be loaded yet.
+  useEffect(() => {
+    if (needsRoster) void usePersonnelStore.getState().fetchPersonnel();
+  }, [needsRoster]);
 
   return (
     <View testID="record-fixed-details">

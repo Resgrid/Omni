@@ -10,7 +10,7 @@ import { type DataError, DataReadError, toDataError } from '../core/errors';
 import { defineDataHandler, drainOrderGroup, submitWrite, type WriteOutcome } from '../core/outbox';
 import { dataPersistOptions, registerPersistedStore } from '../core/persist';
 import { registerDataStoreReset } from '../core/reset';
-import { getDataApiContext } from '../core/runtime';
+import { dataNow, getDataApiContext } from '../core/runtime';
 import { createSliceRunner, emptySliceMeta, type FetchOptions, type SliceMeta, type SliceRunner } from '../core/slices';
 
 type ChecklistsSlice = 'access' | 'run';
@@ -226,8 +226,11 @@ export const useChecklistsStore = create<ChecklistsState>()(
               // RF-1 online path: make sure the run exists before sending the save directly.
               if (start) await drainOrderGroup(`checklist-run:${run.Id}`);
 
-              return sendChecklistRunSave(payload);
+              // That start, queued just before this save, moved the run on from the preview's revision.
+              return sendChecklistRunSave(atCurrentRevision(payload, dataNow()));
             });
+
+            if (saved && submit) get().forgetRevisionSteps(run.Id);
 
             return saved ? { outcome: 'sent', run: saved } : { outcome: 'rejected', run: null, error: get().actionError };
           }

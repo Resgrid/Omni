@@ -306,6 +306,9 @@ export class Outbox {
 
       const written = await tx.insert(OUTBOX_TABLE, row, { onConflict: 'ignore' });
 
+      // An id used again waits anew (see `getSettlement`).
+      if (written > 0) this.settlements.delete(id);
+
       return { id, status: written === 0 ? 'duplicate' : 'queued', replaced };
     });
 
@@ -739,6 +742,7 @@ export class Outbox {
     const row = await this.ownRow(id);
 
     if (!row || (row.state !== 'failed' && row.state !== 'dead')) return false;
+    this.settlements.delete(id);
     await this.db.update(OUTBOX_TABLE, { id }, { state: 'pending', retryFailures: 0, nextAttemptAt: null, lastError: null, updatedAt: this.now(), stateChangedAt: this.now() });
     await this.refresh();
     this.wake();
@@ -752,11 +756,11 @@ export class Outbox {
 
     if (!scope) return 0;
 
-    const changed = await this.db.update(
-      OUTBOX_TABLE,
-      { ...this.scopeWhere(scope), state: { in: ['failed', 'dead'] } },
-      { state: 'pending', retryFailures: 0, nextAttemptAt: null, lastError: null, updatedAt: this.now(), stateChangedAt: this.now() }
-    );
+    const where = { ...this.scopeWhere(scope), state: { in: ['failed', 'dead'] } };
+    const waitingAgain = await this.db.select<{ id: string } & DbRow>(OUTBOX_TABLE, { where, columns: ['id'] });
+    waitingAgain.forEach((row) => this.settlements.delete(row.id));
+
+    const changed = await this.db.update(OUTBOX_TABLE, where, { state: 'pending', retryFailures: 0, nextAttemptAt: null, lastError: null, updatedAt: this.now(), stateChangedAt: this.now() });
 
     await this.refresh();
     this.wake();
@@ -779,6 +783,7 @@ export class Outbox {
       event = null;
     }
 
+    this.settlements.delete(id);
     await this.db.delete(OUTBOX_TABLE, { id });
     getOfflineLogger().info({ message: 'Outbox event discarded by the user', context: { id, type: row.type } });
     const handler = this.registry.get(row.type);
@@ -798,6 +803,7 @@ export class Outbox {
     const row = await this.ownRow(id);
 
     if (!row || Number(row.requiresOnlineAuth) !== 1 || row.state === 'processing') return false;
+    this.settlements.delete(id);
     await this.db.update(OUTBOX_TABLE, { id }, { confirmedAt: this.now(), state: 'pending', nextAttemptAt: null, updatedAt: this.now() });
     await this.refresh();
     this.wake();
@@ -818,6 +824,7 @@ export class Outbox {
 
     if (serialized === undefined) throw new TypeError('Outbox payload must be JSON-serializable.');
     const encoded = await this.encode(serialized, Boolean(options.protected));
+    this.settlements.delete(id);
     await this.db.update(OUTBOX_TABLE, { id }, { ...encoded, state: 'pending', retryFailures: 0, nextAttemptAt: null, lastError: null, confirmedAt: null, updatedAt: this.now(), stateChangedAt: this.now() });
     await this.refresh();
     this.wake();
@@ -836,7 +843,8 @@ export class Outbox {
   }
 
   /**
-   * How a write settled, whichever pass delivered it, or null while it waits (or when it settled too long ago). Queuing a write
+   * How a write settled, whichever pass delivered it, or null while it waits (or when it settled too long ago). Putting a write
+   * back in the queue clears it, before the row is pending again so a pass that then takes it keeps its own outcome. Queuing a write
    * also wakes a background pass, which can take it before the caller's own `drain()` runs: that drain then reports nothing for
    * it, and only this tells "already sent" or "already refused" from "still queued".
    */
